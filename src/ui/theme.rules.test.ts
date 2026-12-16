@@ -12,6 +12,17 @@ const rules = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(
 const themeBody = (selector: string) => css.slice(css.indexOf(`${selector} {`)).split('}')[0]
 const bodyOf = (selector: string) => rules.filter(([s]) => s.split(',').map((x) => x.trim()).includes(selector)).map(([, b]) => b).join(';')
 
+describe('theme.css spacing', () => {
+  it('keeps every gap, padding and margin on the 4px rhythm; 1 and 2px only as hairline or optical nudges', () => {
+    const off = [...css.matchAll(/(?<![\w-])(gap|row-gap|column-gap|padding(?:-\w+)?|margin(?:-\w+)?)\s*:\s*([^;}]+)/g)]
+      .flatMap((m) => [...m[2].matchAll(/(-?\d+(?:\.\d+)?)px/g)].map((v) => [m[0].trim(), Math.abs(Number(v[1]))] as const))
+      .filter(([, px]) => px > 2 && px % 4 !== 0)
+      .map(([decl]) => decl)
+    // The one exception is not spacing: the avatars' overlap, tested below.
+    expect(off).toEqual(['margin-left: -3px'])
+  })
+})
+
 describe('theme.css type scale', () => {
   it('uses six sizes only: 11, 12, 13, 14, 17 and 22', () => {
     const sizes = new Set([...css.matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1])))

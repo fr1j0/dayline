@@ -350,8 +350,8 @@ describe('Card sizes', () => {
     expect(container.querySelector('.prl')).toBeNull()
   })
 
-  it('sets the medium card tighter in the stylesheet: 8px 10px padding, 13px title, 18px avatars, one meta line', () => {
-    expect(css).toMatch(/\.cd\.md \{[^}]*padding: 8px 10px/)
+  it('sets the medium card tighter in the stylesheet: 8px 12px padding, 13px title, 18px avatars, one meta line', () => {
+    expect(css).toMatch(/\.cd\.md \{[^}]*padding: 8px 12px/)
     expect(css).toMatch(/\.cd\.md \.tt \{[^}]*font-size: 13px/)
     expect(css).toMatch(/\.cd\.md \.av \{[^}]*width: 18px; height: 18px/)
     expect(css).toMatch(/\.cd\.md \.ft \{[^}]*flex-wrap: nowrap/)
