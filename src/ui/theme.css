@@ -426,7 +426,7 @@ kbd {
   /* Folding grows the tile around the label: its side padding never changes, so the label never moves sideways;
      the surface and the height ease in with the fold. */
   transition: background-color var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease),
-    border-radius var(--t-med) var(--ease), padding var(--t-med) var(--ease), margin var(--t-med) var(--ease);
+              border-radius var(--t-med) var(--ease), padding var(--t-med) var(--ease), margin var(--t-med) var(--ease);
 }
 /* The icon keeps the group's meaning colour; the label is always plain text ink, a heading and not a warning. */
 .cgh .gi { color: var(--mt); }
