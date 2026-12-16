@@ -166,9 +166,15 @@ describe('RefreshButton motion', () => {
   const button = (phase: RefreshControl['phase'], failures = 0) => <RefreshButton control={control({ phase, failures })} />
 
   it('stays still for a refresh nobody asked for: only a click or ⌘R moves the icon', () => {
-    const { rerender } = render(<AppFooter {...props()} />)
-    rerender(<AppFooter {...props()} />)
+    // A timer refresh reaches the footer as a fresh control (still idle) and, here, an offline notice clearing.
+    const offline = { kind: 'offline', since: '2026-12-16T03:30:00Z' } as const
+    const { rerender } = render(<AppFooter {...props({ notice: offline })} />)
+    rerender(<AppFooter {...props({ refresh: control(), notice: null })} />)
+    rerender(<AppFooter {...props({ refresh: control() })} />)
     expect(animate).not.toHaveBeenCalled()
+    // The spy does see a refresh the user asked for.
+    rerender(<AppFooter {...props({ refresh: control({ phase: 'busy' }) })} />)
+    expect(animate).toHaveBeenCalled()
   })
 
   it('spins continuously while busy, 900ms a turn and linear, then eases out to the end of that turn', () => {
@@ -236,7 +242,10 @@ describe('RefreshButton motion', () => {
     expect(screen.getByRole('button', { name: 'Refreshing…' })).toBeInTheDocument()
     rerender(button('done'))
     rerender(button('idle', 1))
-    rerender(<RefreshButton control={control({ refused: 1 })} />)
+    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    rerender(<RefreshButton control={control({ failures: 1, paused })} />)
+    rerender(<RefreshButton control={control({ failures: 1, paused, refused: 1 })} />)
+    expect(screen.getByText(paused, { selector: '[aria-live]' })).toBeInTheDocument()
     expect(animate).not.toHaveBeenCalled()
     expect(container.querySelector('.rf-out')).toBeNull()
   })
