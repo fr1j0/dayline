@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import type { Card as CardModel, Lane, ParentSummary, WorkItem } from '../../domain/types'
 import octicons from '@primer/octicons'
 import { ParentCard } from './ParentCard'
@@ -164,5 +164,62 @@ describe('ParentCard', () => {
     expect(more).toHaveAttribute('aria-expanded', 'true')
     expect(rest).not.toHaveAttribute('inert')
     expect(container.querySelectorAll('.kids .kid')).toHaveLength(14)
+  })
+})
+
+describe('ParentCard sub-issue toggle', () => {
+  const toggle = () => screen.getByRole('button', { name: 'Sub-issues: 2 of 14 done' })
+  const listShown = (container: HTMLElement) => container.querySelector('.kids')?.closest('.collapse')?.classList.contains('open') ?? false
+
+  it.each(['medium', 'large'] as const)('%s: opens and closes on the same control', (size) => {
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size={size} />)
+    const start = size === 'large'
+    expect(toggle()).toHaveAttribute('aria-expanded', String(start))
+    fireEvent.click(toggle())
+    expect(toggle()).toHaveAttribute('aria-expanded', String(!start))
+    expect(listShown(container)).toBe(!start)
+    fireEvent.click(toggle())
+    expect(toggle()).toHaveAttribute('aria-expanded', String(start))
+    expect(listShown(container)).toBe(start)
+  })
+
+  it('large starts open and can be closed', () => {
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
+    expect(listShown(container)).toBe(true)
+    fireEvent.click(toggle())
+    expect(listShown(container)).toBe(false)
+    expect(container.querySelector('.kids')!.closest('.collapse')).toHaveAttribute('inert')
+  })
+
+  it('turns "Show all N" into "Show fewer", which goes back to the short list', () => {
+    render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 14' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }))
+    expect(screen.getByRole('button', { name: 'Show all 14' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('never opens GitHub from the toggle, Show all, Show fewer or a gap in the list', () => {
+    const onOpen = vi.fn()
+    const { container } = render(<ParentCard card={card(summary())} onOpen={onOpen} size="large" />)
+    fireEvent.click(toggle())
+    fireEvent.click(toggle())
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 14' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }))
+    fireEvent.click(container.querySelector('.kids')!)
+    expect(onOpen).not.toHaveBeenCalled()
+    // The title still opens it.
+    fireEvent.click(screen.getByRole('button', { name: /#1 Component library/ }))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/1')
+  })
+
+  it('folds on Esc from inside the open list and gives focus back to the toggle', () => {
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
+    const kid = container.querySelector<HTMLButtonElement>('.kid')!
+    kid.focus()
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    act(() => { kid.dispatchEvent(esc) })
+    expect(esc.defaultPrevented).toBe(true)
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle()).toHaveFocus()
   })
 })

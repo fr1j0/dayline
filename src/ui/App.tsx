@@ -164,7 +164,9 @@ export default function App() {
       if (document.querySelector('header.hd [aria-expanded="true"]')) return
       if (!showingDays || isTyping(e.target) || inCommandBar(e.target)) return
       if (e.key === 'Escape') {
-        if (browsedDay === null || greetingCardOpen()) return
+        // An open sub-issue list folds on its own Esc first.
+        const inSubIssues = e.target instanceof Element && e.target.closest('.kids') !== null
+        if (browsedDay === null || greetingCardOpen() || inSubIssues) return
         e.preventDefault()
         e.stopPropagation()
         selectDay(null)

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
 import { Collapse } from '../Collapse'
@@ -50,8 +50,10 @@ function Bar({ s }: { s: ParentSummary }) {
 }
 
 /**
- * A parent issue's card. Small, it is any small card. Medium folds its sub-issues to the progress bar and
- * "2 of 14 done"; the bar opens the list. Large shows the bar, the list open, and the large card's extras.
+ * A parent issue's card. Small, it is any small card. Medium and Large carry a toggle (the progress bar,
+ * "2 of 14 done" and a chevron) that opens and closes the sub-issue list; Medium starts folded, Large open.
+ * The toggle, the list and "Show all" / "Show fewer" never open the parent on GitHub; Esc inside the open
+ * list folds it and returns focus to the toggle.
  */
 export function ParentCard({ card, onOpen, size = 'medium', today, glow = false }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize; today?: Date
@@ -61,6 +63,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false 
   const large = size === 'large'
   const [listOpen, setListOpen] = useState(large)
   const [all, setAll] = useState(false)
+  const toggleRef = useRef<HTMLButtonElement>(null)
   // A new size starts from that size's own fold: large opens the list, medium folds it, "Show all" resets.
   const [shownSize, setShownSize] = useState(size)
   if (shownSize !== size) {
@@ -73,12 +76,20 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false 
   const { item } = card
   // Stable sort: in progress, then next, then done; the summary's own order holds within each.
   const children = [...s.children].sort((a, b) => ORDER[a.lane] - ORDER[b.lane])
-  const listed = large || listOpen
+  const listed = listOpen
   const first = children.slice(0, FOLDED)
   const rest = children.slice(FOLDED)
   const shown = !listed ? [] : all ? children : first
   // A failing child that is folded away still shows on the card.
   const hiddenFailure = card.signal?.kind === 'checks_failing' && !shown.some((c) => c.checksFailing)
+  const stop = (e: MouseEvent) => e.stopPropagation()
+  const foldOnEsc = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !listOpen) return
+    e.preventDefault()
+    e.stopPropagation()
+    setListOpen(false)
+    toggleRef.current?.focus()
+  }
   const classes = cardClass(`cd pc ${SIZE_CLASS[size]}${card.lane === 'done' ? ' done' : ''}`, card, glow)
   const progress = `${s.done} of ${s.total} done`
 
@@ -89,16 +100,12 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false 
         <Icon name="issue-tracks" className="pi" />
         <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} />
       </div>
-      {large
-        ? <div className="pbw"><Bar s={s} /></div>
-        : (
-          <button
-            type="button" className="pb-b" aria-expanded={listOpen} aria-label={`Sub-issues: ${progress}`}
-            onClick={(e) => { e.stopPropagation(); setListOpen(!listOpen) }}
-          >
-            <Bar s={s} /><span className="pb-t">{progress}</span><Icon name="chevron-down" size={12} className="chev" />
-          </button>
-        )}
+      <button
+        ref={toggleRef} type="button" className="pb-b" aria-expanded={listOpen} aria-label={`Sub-issues: ${progress}`}
+        onClick={(e) => { e.stopPropagation(); setListOpen(!listOpen) }}
+      >
+        <Bar s={s} /><span className="pb-t">{progress}</span><Icon name="chevron-down" size={12} className="chev" />
+      </button>
       <CardMeta
         card={card}
         signals={(
@@ -108,13 +115,13 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false 
               <span className="st bad"><Icon name="bug" size={12} />{s.bugCount} {s.bugCount === 1 ? 'bug' : 'bugs'}</span>
             )}
             {s.unfetched > 0 && <span className="st muted">{s.unfetched} not loaded</span>}
-            {large && <span className="st muted">{progress}</span>}
           </span>
         )}
       />
       {children.length > 0 && (
         <Collapse open={listed}>
-          <div className="kids">
+          {/* Its own region: a click in it (a gap, Show all) is never a click on the card. */}
+          <div className="kids" onClick={stop} onKeyDown={foldOnEsc}>
             {first.map((c) => <ChildRow key={c.item.id} child={c} onOpen={onOpen} />)}
             {rest.length > 0 && (
               <>
