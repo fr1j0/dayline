@@ -18,8 +18,14 @@
   /* The active row in a popover: --hover is too close to --pop in Night shift. */
   --pop-hover: #EEF1F6;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
-  /* How long a fold takes; Collapse.tsx's FOLD_MS holds the same number (a test checks they match). */
-  --fold-ms: 200ms;
+  /* Motion: the only durations and curves in the file; motion.ts holds the same numbers (a test checks they
+     match). Fast for hover and press, med for folds, popovers and tokens, slow for layout. */
+  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-open: 180ms; --t-glow: 900ms; --t-spin: 600ms; --t-shimmer: 1600ms;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  /* The window's own curve: gentler, still no overshoot. */
+  --ease-window: cubic-bezier(.22,1,.36,1);
+  /* How long a fold takes: Collapse.tsx's FOLD_MS is MOTION.med. */
+  --fold-ms: var(--t-med);
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
   /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
   --key: #E2E7EF; --keyb: #B4BCC9;
@@ -58,6 +64,12 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* Reduced motion: every transition and animation becomes an instant change, here once for the whole app.
+   Motion driven from JS (motion.ts) checks the same preference itself. A pressed card stays put too. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .cd:hover, .cd:active { transform: none; }
+}
 html, body { margin: 0; background: var(--bg); }
 body {
   font-family: 'Instrument Sans', system-ui, sans-serif; color: var(--tx); text-align: left; line-height: 1.5;
@@ -266,11 +278,11 @@ kbd {
    the wrapper fades; at rest it is fully opaque. The chevron turns with it. */
 .collapse {
   display: grid; grid-template-rows: 0fr; opacity: 0; min-width: 0;
-  transition: grid-template-rows var(--fold-ms) cubic-bezier(.2, .8, .2, 1), opacity var(--fold-ms) cubic-bezier(.2, .8, .2, 1);
+  transition: grid-template-rows var(--fold-ms) var(--ease), opacity var(--fold-ms) var(--ease);
 }
 .collapse.open { grid-template-rows: 1fr; opacity: 1; }
 .collapse-in { min-height: 0; overflow: hidden; min-width: 0; }
-.chev { transition: transform var(--fold-ms) cubic-bezier(.2, .8, .2, 1); }
+.chev { transition: transform var(--fold-ms) var(--ease); }
 [aria-expanded=false] .chev { transform: rotate(-90deg); }
 
 /* Notices */
@@ -332,7 +344,7 @@ kbd {
    title button's focus rings the whole card. */
 .cd {
   position: relative; background: var(--card); border-radius: 8px; padding: 12px 14px; box-shadow: var(--edge);
-  cursor: default; transition: box-shadow .12s ease, background-color .12s ease, transform .12s ease;
+  cursor: default; transition: box-shadow var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 .cd:hover { background: var(--card-hover); box-shadow: var(--edge-hover); --av-ring: var(--card-hover); }
 .cd:active { transform: translateY(.5px); box-shadow: var(--edge); }
@@ -344,12 +356,6 @@ kbd {
 .cd:has(.tl:focus-visible) { box-shadow: var(--focus); }
 .cd-go { position: absolute; top: 14px; right: 12px; color: var(--fa); visibility: hidden; }
 .cd:hover .cd-go { visibility: visible; }
-@media (prefers-reduced-motion: reduce) {
-  .cd { transition: none; }
-  .cd:active { transform: none; }
-  /* Folds snap. */
-  .collapse, .chev { transition: none; }
-}
 /* Done titles step down to the done pair, in colour, never by opacity. */
 .cd.done .tt, .tbl tr.done .tl { color: var(--done-tx); }
 .cd.done .tt .nm, .tbl tr.done .tl .nm { color: var(--done-mt); }
@@ -812,13 +818,10 @@ html, body, * { scrollbar-width: none; }
 .hw .g { display: inline-block; white-space: pre; }
 /* The glyph dissolve: out left to right, blurring away; in, blurring into focus as it rises 3px. Only these
    transient keyframes use opacity; a resting word is always at full strength. */
-.hw .g.out { animation: hello-out 200ms ease-in both; }
-.hw .g.in { animation: hello-in 200ms ease-out both; }
+.hw .g.out { animation: hello-out var(--t-med) var(--ease) both; }
+.hw .g.in { animation: hello-in var(--t-med) var(--ease) both; }
 @keyframes hello-out { to { opacity: 0; filter: blur(6px); } }
 @keyframes hello-in { from { opacity: 0; filter: blur(6px); transform: translateY(3px); } }
-@media (prefers-reduced-motion: reduce) {
-  .hw .g.out, .hw .g.in { animation: none; }
-}
 /* The dictionary card, held hover or ↓ on focus: the word and its language, how to say it, its part of speech. */
 .dict {
   position: absolute; left: -10px; top: calc(100% + 8px); z-index: 30; display: flex; flex-direction: column; gap: 2px;

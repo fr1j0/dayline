@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { MOTION, reducedMotion } from './motion'
 
-/** How long a fold takes: theme.css's --fold-ms holds the same number, and a test keeps them equal. */
-export const FOLD_MS = 200
+/** How long a fold takes: MOTION.med, which theme.css's --fold-ms (var(--t-med)) also is. */
+export const FOLD_MS = MOTION.med
 /** Folded content stays mounted this long, the fold plus a little, so it is never cut off mid-close. */
 export const CLOSE_MS = FOLD_MS + 40
-
-const reducedMotion = () =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** True while open, and for the close animation after; at once false under reduced motion. */
 function useClosing(open: boolean): boolean {

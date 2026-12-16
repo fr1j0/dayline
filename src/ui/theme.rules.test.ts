@@ -110,9 +110,10 @@ describe('theme.css surfaces', () => {
   })
 
   it('keeps cards still under reduced motion', () => {
+    // The global guard stops every transition; cards also drop their lift and press.
     const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\})\s*\}/.exec(css)?.[1] ?? ''
-    expect(reduced).toMatch(/\.cd[^{]*\{[^}]*transition:\s*none/)
-    expect(reduced).toMatch(/\.cd:active[^{]*\{[^}]*transform:\s*none/)
+    expect(reduced).toMatch(/\*, \*::before, \*::after \{[^}]*transition:\s*none !important/)
+    expect(reduced).toMatch(/\.cd:hover, \.cd:active\s*\{[^}]*transform:\s*none/)
   })
 
   it("keeps the table's ring outside the faded scroller", () => {

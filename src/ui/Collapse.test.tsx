@@ -65,25 +65,26 @@ describe('Collapse', () => {
 
   it('animates rows from 0fr to 1fr over --fold-ms, fading the wrapper, and snaps under reduced motion', () => {
     expect(css).toMatch(/\.collapse \{[^}]*display: grid;[^}]*grid-template-rows: 0fr/)
-    expect(css).toMatch(/\.collapse \{[^}]*transition:[^}]*grid-template-rows var\(--fold-ms\) cubic-bezier\(\.2,\s*\.8,\s*\.2,\s*1\)/)
+    expect(css).toMatch(/\.collapse \{[^}]*transition:[^}]*grid-template-rows var\(--fold-ms\) var\(--ease\)/)
     expect(css).toMatch(/\.collapse \{[^}]*opacity: 0/)
     expect(css).toMatch(/\.collapse\.open \{[^}]*grid-template-rows: 1fr;[^}]*opacity: 1/)
     expect(css).toMatch(/\.collapse-in \{[^}]*min-height: 0;[^}]*overflow: hidden/)
+    // Folds snap under reduced motion through the global guard (theme.motion.test.ts checks it).
     const media = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\})\s*\}/g)].map((m) => m[1]).join('\n')
-    expect(media).toMatch(/\.collapse[^{]*\{[^}]*transition: none/)
-    expect(media).toMatch(/\.chev[^{]*\{[^}]*transition: none/)
+    expect(media).toMatch(/\*, \*::before, \*::after \{[^}]*transition: none !important/)
   })
 
   it('turns the chevron a quarter left when folded, with the same timing', () => {
-    expect(css).toMatch(/\.chev \{[^}]*transition: transform var\(--fold-ms\) cubic-bezier\(\.2,\s*\.8,\s*\.2,\s*1\)/)
+    expect(css).toMatch(/\.chev \{[^}]*transition: transform var\(--fold-ms\) var\(--ease\)/)
     expect(css).toMatch(/\[aria-expanded=false\] \.chev \{[^}]*transform: rotate\(-90deg\)/)
   })
 })
 
 describe('the fold duration', () => {
-  it('is one number: theme.css --fold-ms is FOLD_MS, every fold transition uses it, and the close outlasts it', () => {
+  it('is one number: theme.css --fold-ms is --t-med, which is FOLD_MS; every fold transition uses it, and the close outlasts it', () => {
     const theme = css
-    expect(theme).toMatch(new RegExp(`--fold-ms:\\s*${FOLD_MS}ms;`))
+    expect(theme).toMatch(/--fold-ms:\s*var\(--t-med\);/)
+    expect(theme).toMatch(new RegExp(`--t-med:\\s*${FOLD_MS}ms;`))
     const collapse = /\.collapse \{([^}]*)\}/.exec(theme)![1]
     expect(collapse.match(/var\(--fold-ms\)/g)).toHaveLength(2)
     expect(collapse).not.toMatch(/\d+ms/)
