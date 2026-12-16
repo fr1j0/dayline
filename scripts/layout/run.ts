@@ -45,8 +45,8 @@ const ALLOWED = {
   },
   // Only for data-refresh steps.
   arrived: {
-    anchors: /^card-/, axes: ['y'],
-    reason: 'A refresh landed a new card first in a column: the cards already there move down. The frame holds exactly.',
+    anchors: /^card-next$/, axes: ['y'],
+    reason: 'A refresh landed a new card first in Next: the cards already there move down. The other columns and the frame hold exactly.',
   },
 } satisfies Record<string, Allowance>
 
