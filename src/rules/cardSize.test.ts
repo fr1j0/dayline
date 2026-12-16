@@ -56,6 +56,11 @@ describe('the small card\'s one signal', () => {
       .toEqual({ kind: 'checks_failing', text: 'Checks failing', tone: 'bad' })
   })
 
+  it('counts a parent whose sub-issue has failing checks, keeping the sub-issue number', () => {
+    const parent = card({ signal: { kind: 'checks_failing', text: 'Checks failing on #31', tone: 'bad' }, due: '2026-12-17' })
+    expect(urgentSignal(parent, today)).toEqual({ kind: 'checks_failing', text: 'Checks failing on #31', tone: 'bad' })
+  })
+
   it('then a review waiting on me, before due soon', () => {
     const review = card({ row: 'reviews', lane: 'next', due: '2026-12-17', signal: { kind: 'from', text: 'From sam', tone: 'review' } })
     expect(urgentSignal(review, today)).toEqual({ kind: 'needs_me', text: 'Waiting on you', tone: 'review' })

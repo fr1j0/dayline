@@ -33,6 +33,8 @@ export function urgentSignal(card: Card, today: Date): UrgentSignal | null {
   const date = card.item.projectValues.find((v) => v.projectId === card.project?.id)?.targetDate ?? null
   const due = dueSignal(date, today)
   if (date && due?.kind === 'overdue') return { kind: 'overdue', text: dueText('overdue', due.days, date), tone: 'bad' }
+  // The card's own signal covers a parent whose sub-issue fails, and names that sub-issue.
+  if (card.signal?.kind === 'checks_failing') return { kind: 'checks_failing', text: card.signal.text, tone: 'bad' }
   if (card.item.pulls.some((p) => p.state === 'open' && p.checks === 'fail')) {
     return { kind: 'checks_failing', text: 'Checks failing', tone: 'bad' }
   }
