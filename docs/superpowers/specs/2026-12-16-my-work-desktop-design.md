@@ -121,6 +121,25 @@ The person this is for wants one place that answers four things at a glance: wha
   - expandable rows in the table.
 
   The content's height eases open or shut in about 200ms, ease-out, while it fades in or out, and the chevron rotates with it. Cards below slide rather than snap. Under reduced motion it snaps instantly.
+- **Graceful throughout** (decided 2026-12-16: "make the whole app gracefully appealing"). A polish pass sets one motion language and applies it everywhere. Motion answers what the user did and shows what changed; nothing moves on its own. Reduced motion turns all of it into instant changes.
+  - **Motion tokens:** 120ms for hover and press, 200ms for fold and popover, 280ms for layout. One ease-out curve, `cubic-bezier(.2,.8,.2,1)`, and a gentle spring-like curve for the window. No bounce.
+  - **Dropdown open:** it grows from the menu-bar icon (scale .97 to 1, fading in, about 180ms) and leaves faster than it arrives.
+  - **Collapsed to expanded:** the content crossfades while the window resizes, so it never flashes empty.
+  - **Cards:**
+    - hover lifts by 1px with a soft shadow, and press settles back;
+    - when filters, the view or the day change, cards slide to their new places (FLIP), leaving cards fade out and arriving cards fade in;
+    - a card whose state changed since the last refresh glows briefly once.
+  - **Command bar:** tokens pop in and shrink away, the suggestion list unfolds from the bar, and the active row slides between options.
+  - **Week bar:** moving to another day slides the board slightly in that direction, and the day marker glides.
+  - **Refresh:** the sync icon turns once per refresh, and "Updated" ticks over without a jump.
+  - **Loading:** skeleton cards shaped like the real ones, with a slow shimmer. Empty columns get a calm one-line message and no illustration.
+  - **Settings, menus and the dictionary card** open with the same popover motion.
+  - **Visual consistency:**
+    - one radius scale (window 16, column 14, card 10, chip 8, pill 999);
+    - one shadow scale (card, popover, window), soft and Mac-like;
+    - an 8px spacing rhythm;
+    - tabular numbers for counts and times;
+    - focus rings consistent everywhere.
 - **No swimlanes: groups inside each column** (decided 2026-12-16, replacing board rows; the user found the row labels detached from their rows and folded rows reading like content). As in the reference mockup's right-hand column, each column (Next, In progress, Done) lists its cards in groups with a small heading: Bugs, Features and tasks, Your reviews, each with its count and the same icon as before. A group folds from its heading; a folded group is just the heading line. Empty groups are left out. Folded groups are remembered between launches (per group, across all columns). The left row-label gutter is gone, so cards get the full column width.
 - **Weekdays are browsable** (decided 2026-12-16): clicking a day in the week bar (or a chip in "Your day") shows that day, with a "Showing Tuesday · Back to today" bar; Esc returns to today. A past day shows what you finished that day (closed, merged, reviews submitted); in-progress work shows as it is now, because GitHub keeps no per-day status history. Today or a future day shows what's due that day, with the rest dimmed. Arrows step day by day and back into earlier weeks, up to 30 days. Sprint mode browses the sprint's days.
 - **The dropdown opens on a brief** (paradigm chosen 2026-12-16; the user delegated the pick after seeing three concepts, mockups `screenshots/paradigm-*.png`):
