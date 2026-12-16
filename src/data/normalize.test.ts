@@ -183,27 +183,44 @@ describe('buildSearchQueries', () => {
 })
 
 describe('fetchMine', () => {
-  it('pages each search and fetches each project once', async () => {
-    const page = (nodes: unknown[], next: string | null) =>
-      ({ search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } })
-    const [first, ...rest] = searchIssues.search.nodes
+  // The search returns light issues: a sub-issue count and the parent's id.
+  // Sub-issue lists come from one batched follow-up query, for parents only.
+  type Node = Record<string, unknown> & { id: string; subIssues?: { nodes: unknown[] }; parent?: { id: string } | null }
+  const full = searchIssues.search.nodes as Node[]
+  const light = full.map(({ subIssues, parent, ...rest }) => ({
+    ...rest,
+    ...(rest.__typename === 'Issue' ? { subIssuesSummary: { total: subIssues?.nodes.length ?? 0 }, parent: parent ? { id: parent.id } : null } : {}),
+  }))
+  const parentsById = new Map<string, unknown>([
+    ['I_30', { __typename: 'Issue', ...full.find((n) => n.id === 'I_30') }],
+    ['I_5', { __typename: 'Issue', ...full.find((n) => n.id === 'I_12')!.parent }],
+  ])
+  const page = (nodes: unknown[], next: string | null) =>
+    ({ search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } })
+
+  const run = async () => {
     const calls: { kind: string; vars: Record<string, unknown> }[] = []
     const f = vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
-      const kind = query.includes('viewer') && !query.includes('search') ? 'viewer'
-        : query.includes('search(') ? 'search' : 'project'
+      const kind = query.includes('search(') ? 'search' : query.includes('nodes(ids') ? 'parents'
+        : query.includes('viewer') ? 'viewer' : 'project'
       calls.push({ kind, vars: variables })
       let data: unknown
       if (kind === 'viewer') data = { viewer: { login: 'rowan-dev' } }
       else if (kind === 'project') data = { node: { ...projectMeta.node, id: variables.id } }
-      else if (variables.q === 'is:open assignee:@me') data = variables.cursor ? page(rest, null) : page([first], 'c1')
+      else if (kind === 'parents') data = { nodes: (variables.ids as string[]).map((id) => parentsById.get(id) ?? null) }
+      else if (variables.q === 'is:open assignee:@me') data = variables.cursor ? page(light.slice(1), null) : page(light.slice(0, 1), 'c1')
       else if (variables.q.includes('review-requested')) data = searchReviews.requested
       else if (variables.q.includes('reviewed-by')) data = searchReviews.reviewed
       else data = page([], null)
       return new Response(JSON.stringify({ data }))
     })
     const out = await fetchMine('tok', { assigned: true, reviews: true, created: false, mentions: false }, '2026-12-09', f as unknown as typeof fetch)
+    return { out, calls }
+  }
 
+  it('pages each search and fetches each project once', async () => {
+    const { out, calls } = await run()
     expect(out.viewer).toBe('rowan-dev')
     expect(calls.filter((c) => c.vars.q === 'is:open assignee:@me').map((c) => c.vars.cursor)).toEqual([null, 'c1'])
     expect(out.items.map((i) => i.id).sort()).toEqual(['I_12', 'I_20', 'I_30', 'I_5', 'PR_50'])
@@ -211,5 +228,17 @@ describe('fetchMine', () => {
     const projectCalls = calls.filter((c) => c.kind === 'project').map((c) => c.vars.id)
     expect(projectCalls.sort()).toEqual(['PVT_kite1', 'PVT_ops2'])
     expect(out.projects.map((p) => p.id).sort()).toEqual(['PVT_kite1', 'PVT_ops2'])
+  })
+
+  it('fetches sub-issues in one batch, only for parents', async () => {
+    const { out, calls } = await run()
+    const batches = calls.filter((c) => c.kind === 'parents')
+    expect(batches).toHaveLength(1)
+    expect((batches[0].vars.ids as string[]).sort()).toEqual(['I_30', 'I_5'])
+    const item = (id: string) => out.items.find((i) => i.id === id)!
+    expect(item('I_30').subIssues.map((s) => s.id)).toEqual(['I_31', 'I_32'])
+    expect(item('I_12')).toMatchObject({ parentId: 'I_5', subIssues: [] })
+    expect(item('I_5')).toMatchObject({ reasons: [], title: 'Sync rework' })
+    expect(item('I_5').subIssues.map((s) => s.id)).toEqual(['I_12', 'I_13'])
   })
 })

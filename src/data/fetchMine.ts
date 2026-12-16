@@ -2,7 +2,7 @@ import type { MineReason, MineSettings, ProjectMeta, ReviewItem, WorkItem } from
 import { dedupItems } from '../rules/board'
 import { gql } from './graphql'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
-import { PROJECT_QUERY, SEARCH_QUERY, VIEWER_QUERY } from './queries'
+import { PARENTS_QUERY, PROJECT_QUERY, SEARCH_QUERY, VIEWER_QUERY } from './queries'
 
 type SearchKind = MineReason | 'requested' | 'reviewed'
 interface Search { q: string; kind: SearchKind }
@@ -52,6 +52,42 @@ async function searchAll(
   return { search: { nodes } }
 }
 
+interface LightIssue {
+  __typename: 'Issue'; id: string
+  subIssuesSummary?: { total: number }; parent?: { id: string } | null
+  subIssues?: unknown
+}
+const PARENT_BATCH = 20
+
+/**
+ * Gives each searched issue its sub-issue list and its parent in full (with
+ * that parent's sub-issues), the shape normalizeIssues reads. A parent GitHub
+ * does not return (no access) is dropped.
+ */
+async function hydrateParents(
+  token: string, searches: { search: { nodes: unknown[] } }[], fetchImpl: typeof fetch,
+): Promise<void> {
+  const issues = searches.flatMap((r) => r.search.nodes)
+    .filter((n): n is LightIssue => (n as LightIssue | null)?.__typename === 'Issue')
+  const ids = new Set<string>()
+  for (const issue of issues) {
+    if ((issue.subIssuesSummary?.total ?? 0) > 0) ids.add(issue.id)
+    if (issue.parent) ids.add(issue.parent.id)
+  }
+  const batches: string[][] = []
+  const list = [...ids]
+  for (let i = 0; i < list.length; i += PARENT_BATCH) batches.push(list.slice(i, i + PARENT_BATCH))
+  const pages = await Promise.all(
+    batches.map((b) => gql<{ nodes: ({ id: string; subIssues?: unknown } | null)[] }>(token, PARENTS_QUERY, { ids: b }, fetchImpl)),
+  )
+  const parents = new Map(pages.flatMap((p) => p.nodes).filter((n) => n !== null).map((n) => [n.id, n]))
+  for (const issue of issues) {
+    const own = parents.get(issue.id)
+    if (own) issue.subIssues = own.subIssues
+    if (issue.parent) issue.parent = parents.get(issue.parent.id) ?? null
+  }
+}
+
 export async function fetchMine(
   token: string, mine: MineSettings, doneSince: string, fetchImpl: typeof fetch = fetch,
 ): Promise<{ viewer: string; items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[] }> {
@@ -59,6 +95,7 @@ export async function fetchMine(
 
   const plan = searchPlan(mine, doneSince)
   const results = await Promise.all(plan.map((s) => searchAll(token, s.q, viewer, fetchImpl)))
+  await hydrateParents(token, results, fetchImpl)
 
   const items: WorkItem[] = []
   let requested: unknown = null

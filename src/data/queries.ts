@@ -1,6 +1,7 @@
-// Read-only queries for GitHub GraphQL API v4. Connection sizes are kept small:
-// a search page of 50 issues, each with two lists of up to 50 sub-issues (its
-// own and its parent's), stays under GitHub's 500,000-node limit.
+// Read-only queries for GitHub GraphQL API v4. GitHub charges by the `first:`
+// sizes asked for, not by what comes back, so the search stays light: it
+// returns a sub-issue count and the parent's id, and PARENTS_QUERY fetches
+// sub-issue lists only for the issues that are parents.
 
 const FIELD_VALUES = (first: number) => `
   fieldValues(first: ${first}) {
@@ -35,7 +36,16 @@ const ISSUE_CORE = (items: number, values: number) => `
   ${PROJECT_ITEMS(items, values)}
   ${CLOSING_PULLS}`
 
-const SUB_ISSUE = ISSUE_CORE(5, 12)
+// Sub-issues only need state, type, status and their pulls.
+const SUB_ISSUE = `
+  id number title url state stateReason closedAt updatedAt
+  repository { nameWithOwner }
+  issueType { name }
+  labels(first: 5) { nodes { name } }
+  ${PROJECT_ITEMS(3, 8)}
+  closedByPullRequestsReferences(first: 3, includeClosedPrs: true) {
+    nodes { number url state isDraft reviewDecision ${LAST_COMMIT} }
+  }`
 
 export const SEARCH_QUERY = `
 query Search($q: String!, $cursor: String, $viewer: String!) {
@@ -44,22 +54,32 @@ query Search($q: String!, $cursor: String, $viewer: String!) {
     nodes {
       __typename
       ... on Issue {
-        ${ISSUE_CORE(10, 20)}
-        subIssues(first: 50) { nodes { ${SUB_ISSUE} } }
-        parent {
-          ${ISSUE_CORE(10, 20)}
-          subIssues(first: 50) { nodes { ${SUB_ISSUE} } }
-        }
+        ${ISSUE_CORE(5, 20)}
+        subIssuesSummary { total }
+        parent { id }
       }
       ... on PullRequest {
         id number title url state closedAt updatedAt isDraft reviewDecision
         repository { nameWithOwner }
         author { login }
         labels(first: 10) { nodes { name } }
-        ${PROJECT_ITEMS(10, 20)}
+        ${PROJECT_ITEMS(5, 20)}
         ${LAST_COMMIT}
         reviews(author: $viewer, last: 1) { nodes { submittedAt author { login } } }
       }
+    }
+  }
+}`
+
+// Parents with their sub-issues, by id: issues of mine that have sub-issues,
+// and the parents of mine that the searches did not return.
+export const PARENTS_QUERY = `
+query Parents($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    __typename
+    ... on Issue {
+      ${ISSUE_CORE(5, 20)}
+      subIssues(first: 50) { nodes { ${SUB_ISSUE} } }
     }
   }
 }`
