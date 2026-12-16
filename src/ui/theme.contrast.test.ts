@@ -218,14 +218,13 @@ describe('Night shift layering', () => {
 describe('theme.css opacity', () => {
   // Opacity hides a colour from the pairs above, so text is never faded with it. These are the only
   // rules allowed to use it, and none of them paints text: bar segments, avatar photos, a native checkbox.
-  // The greeting's glyph dissolve is the one text exception: only its transient keyframes fade, and the
-  // words rest at full opacity once it is over. So is a fold: .collapse is at 0 only while folded (inert,
+  // A fold is the one text exception: .collapse is at 0 only while folded (inert,
   // its content gone after the 200ms close) or mid-transition, and at rest open it is 1. @starting-style is
   // the same fold's first frame for a table row a fold adds (.collapse.open.enter). @keyframes pop-in is a
   // popover's first frame as it opens; it ends at full opacity.
   const ALLOWED = [
     '.day.future i', '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style',
-    '@keyframes hello-out', '@keyframes hello-in', '.st-check input:disabled',
+    '.st-check input:disabled',
   ]
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
     .filter((m) => /(^|[;\s])opacity:\s*(0?\.\d+|0)\s*(;|$)/.test(m[2]))

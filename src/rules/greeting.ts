@@ -70,7 +70,7 @@ export function localHello(userLanguage: string | undefined): Hello {
 
 /**
  * A random hello, never the previous one (by `lang`) nor the same word in another language (你好 is both
- * Mandarin and Cantonese). For an English speaker English is left out: hovering would have nothing to
+ * Mandarin and Cantonese). For an English speaker English is left out: its card would have nothing to
  * translate.
  */
 export function pickHello(previous?: string, rand: () => number = Math.random, userLanguage?: string): Hello {
@@ -92,46 +92,24 @@ export const isRightToLeft = (lang: string) => RTL.includes(primary(lang))
 export const TALL_SCRIPTS: readonly string[] = ['th', 'hi', 'ne', 'bn', 'ta', 'my', 'km', 'lo']
 export const isTall = (lang: string) => TALL_SCRIPTS.includes(primary(lang))
 
-/**
- * Joined (Arabic, Persian), right-to-left, and Khmer and Burmese, whose stacked consonants span
- * grapheme boundaries: split into boxes they would lose their joins, order or stacks, so they move as
- * one piece.
- */
-const WHOLE = ['ar', 'fa', 'he', 'km', 'my']
-
-/**
- * The word's glyphs for the dissolve: grapheme clusters by Intl.Segmenter, never code units. Without
- * Intl.Segmenter (older WebKit) the word swaps whole rather than risk splitting a grapheme.
- */
-export function glyphs(word: string, lang: string): string[] {
-  if (WHOLE.includes(primary(lang)) || typeof Intl.Segmenter !== 'function') return [word]
-  const segmenter = new Intl.Segmenter(lang, { granularity: 'grapheme' })
-  return [...segmenter.segment(word)].map((s) => s.segment)
+/** Lower-case a word for the middle of a line, in its own language's rules. */
+const lower = (word: string, lang: string) => {
+  try { return word.toLocaleLowerCase(lang) } catch { return word.toLowerCase() }
 }
 
-export const GLYPH_STAGGER_MS = 18
-export const GLYPH_MS = 200
-export const ARRIVE_AT_MS = 120
-export const WIDTH_MS = 380
-
-export interface RevealTimeline {
-  out: { glyph: string; delay: number }[]
-  in: { glyph: string; delay: number }[]
-  /** False under reduced motion: an instant swap. */
-  animate: boolean
-  glyphMs: number
-  widthMs: number
-  /** When the last glyph has arrived. */
-  total: number
-}
-
-/** The glyph dissolve from one word to another; under reduced motion, an instant swap. */
-export function revealTimeline(from: string[], to: string[], reducedMotion: boolean): RevealTimeline {
-  if (reducedMotion) {
-    return { out: [], in: to.map((glyph) => ({ glyph, delay: 0 })), animate: false, glyphMs: 0, widthMs: 0, total: 0 }
+/**
+ * What the hello means, for the dictionary card: the language's name and the word's sense, both in the user's
+ * own language ("Zulu, hello"; "Zulú, hola"). The English name where the system has no name in that language.
+ */
+export function helloMeaning(hello: Hello, userLanguage: string | undefined): string {
+  const mine = localHello(userLanguage)
+  let name = hello.language
+  if (typeof Intl.DisplayNames === 'function' && userLanguage) {
+    try {
+      const shown = new Intl.DisplayNames([mine.lang], { type: 'language' }).of(hello.lang)
+      if (shown && shown !== hello.lang) name = shown
+    } catch { /* an unknown tag keeps the English name */ }
   }
-  const out = from.map((glyph, i) => ({ glyph, delay: i * GLYPH_STAGGER_MS }))
-  const arrive = to.map((glyph, i) => ({ glyph, delay: ARRIVE_AT_MS + i * GLYPH_STAGGER_MS }))
-  const last = arrive.length > 0 ? arrive[arrive.length - 1].delay : 0
-  return { out, in: arrive, animate: true, glyphMs: GLYPH_MS, widthMs: WIDTH_MS, total: last + GLYPH_MS }
+  const head = name.charAt(0).toLocaleUpperCase(mine.lang) + name.slice(1)
+  return `${head}, ${lower(mine.word, mine.lang)}`
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { afterFontsLoad, preloadScriptFont } from './fonts'
+import { preloadScriptFont } from './fonts'
 
 const fakeFonts = (status: 'loading' | 'loaded') => {
   let resolve = () => {}
@@ -16,20 +16,5 @@ describe('the script font', () => {
 
   it('does nothing where the browser has no font loading API', () => {
     expect(() => preloadScriptFont(undefined)).not.toThrow()
-  })
-
-  it('re-runs a measurement once late fonts arrive, and only then', async () => {
-    const late = fakeFonts('loading')
-    const then = vi.fn()
-    afterFontsLoad(then, late.fonts)
-    expect(then).not.toHaveBeenCalled()
-    late.resolve()
-    await late.fonts.ready
-    expect(then).toHaveBeenCalledTimes(1)
-
-    const ready = vi.fn()
-    afterFontsLoad(ready, fakeFonts('loaded').fonts)
-    await Promise.resolve()
-    expect(ready).not.toHaveBeenCalled()
   })
 })

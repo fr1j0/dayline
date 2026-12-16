@@ -1,13 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { afterFontsLoad } from './fonts'
-import { EASE, MOTION, reducedMotion } from './motion'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useOnShow } from './useOnShow'
-import {
-  HELLOS, glyphs, isRightToLeft, isTall, localHello, pickHello, revealTimeline, type Hello, type RevealTimeline,
-} from '../rules/greeting'
+import { helloMeaning, isRightToLeft, isTall, pickHello, type Hello } from '../rules/greeting'
 
-const CARD_DELAY_MS = 900
-const ENGLISH = HELLOS[0]
+const CARD_DELAY_MS = 300
 const systemLanguage = () => (typeof navigator === 'undefined' ? 'en' : navigator.language)
 
 export { DROPDOWN_SHOWN } from './useOnShow'
@@ -32,10 +27,10 @@ function wordProps(h: Hello) {
 }
 
 /**
- * "<hello> <name>": the hello in a random language, in accent ink; the name bold, in primary text.
- * Hovering or focusing the hello turns it, glyph by glyph, into the user's own hello while the name
- * glides to the new width; holding the hover (or ↓ / Enter on focus) opens a dictionary-style card.
- * The accessible name stays "<Language>: hello" throughout, so nothing is re-announced.
+ * "<hello> <name>": the hello in a random language, in accent ink; the name bold, in primary text. The word
+ * stays put. Holding the hover for 300ms, or focusing it, opens a dictionary-style card over the line: the
+ * word, its language, how to say it, and what it means in the user's own language. The accessible name is
+ * "<Language>: hello".
  */
 export function Greeting(props: GreetingProps) {
   return props.hello ? <Greeted {...props} hello={props.hello} /> : <SelfPicked {...props} />
@@ -46,7 +41,7 @@ interface GreetingProps {
   hello?: Hello
   /** The first name; null shows the hello alone. */
   name: string | null
-  /** The user's language, for the hello it turns into; the system language by default. */
+  /** The user's language, for the card's meaning line; the system language by default. */
   userLanguage?: string
 }
 
@@ -56,76 +51,23 @@ function SelfPicked(props: GreetingProps) {
 }
 
 function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps & { hello: Hello }) {
-  const mine = localHello(userLanguage)
-  const target = mine.word === hello.word ? ENGLISH : mine
-
-  const [revealed, setRevealed] = useState(false)
   const [card, setCard] = useState(false)
-  const [motion, setMotion] = useState<{ timeline: RevealTimeline; from: Hello } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const settle = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const box = useRef<HTMLSpanElement>(null)
-  const inner = useRef<HTMLSpanElement>(null)
-  const lastWidth = useRef<number | null>(null)
-  // Hover and focus each hold the turn; it goes back only when neither does.
+  // Hover and focus each hold the card open; it closes only when neither does.
   const hovered = useRef(false)
   const focused = useRef(false)
   const cardId = useId()
 
-  const shownWord = revealed ? target : hello
-
-  // A new pick while hidden: back to it, with nothing in flight.
-  useEffect(() => { setRevealed(false); setMotion(null); setCard(false) }, [hello.lang])
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current)
-    if (settle.current) clearTimeout(settle.current)
-  }, [])
-
-  const turn = (to: boolean) => {
-    if (to === revealed) return
-    const from = to ? hello : target
-    const next = to ? target : hello
-    lastWidth.current = box.current?.getBoundingClientRect().width ?? null
-    const timeline = revealTimeline(glyphs(from.word, from.lang), glyphs(next.word, next.lang), reducedMotion())
-    setRevealed(to)
-    if (settle.current) clearTimeout(settle.current)
-    if (!timeline.animate) { setMotion(null); return }
-    setMotion({ timeline, from })
-    settle.current = setTimeout(() => setMotion(null), timeline.total)
-  }
-
-  // FLIP: the box goes from the old word's width to the new one's, so the name glides instead of jumping.
-  useLayoutEffect(() => {
-    const el = box.current
-    const from = lastWidth.current
-    lastWidth.current = null
-    if (!el || from === null || !motion || typeof el.animate !== 'function') return
-    const to = inner.current?.getBoundingClientRect().width ?? from
-    if (Math.abs(to - from) < 0.5) return
-    const glide = el.animate([{ width: `${from}px` }, { width: `${to}px` }], {
-      duration: motion.timeline.widthMs, easing: EASE,
-    })
-    // Caveat may still be loading: once it lands the word changes width. Mid-glide, it glides on from where
-    // the box is; after the glide, from the width the word had in the fallback font, so it never snaps.
-    // Gone by then (the greeting unmounted), there is nothing to move.
-    afterFontsLoad(() => {
-      if (!el.isConnected) return
-      const settled = inner.current?.getBoundingClientRect().width
-      if (settled === undefined || Math.abs(settled - to) < 0.5) return
-      const start = glide.playState === 'running' ? el.getBoundingClientRect().width : to
-      glide.cancel()
-      el.animate([{ width: `${start}px` }, { width: `${settled}px` }], { duration: MOTION.fast, easing: EASE })
-    })
-  }, [revealed, motion])
+  // A new pick while hidden: nothing open.
+  useEffect(() => { setCard(false) }, [hello.lang])
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
   const release = () => {
     if (hovered.current || focused.current) return
     setCard(false)
-    turn(false)
   }
   const enter = () => {
     hovered.current = true
-    turn(true)
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => setCard(true), CARD_DELAY_MS)
   }
@@ -134,7 +76,7 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
     if (timer.current) clearTimeout(timer.current)
     release()
   }
-  const focus = () => { focused.current = true; turn(true) }
+  const focus = () => { focused.current = true; setCard(true) }
   const blur = () => { focused.current = false; release() }
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'Enter') {
@@ -157,20 +99,7 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
     return () => document.removeEventListener('keydown', onEsc)
   }, [card])
 
-  const word = (h: Hello, list: RevealTimeline['in'] | null, className: string) => {
-    const p = wordProps(h)
-    return (
-      <span
-        ref={className === 'hw-in' ? inner : undefined} lang={p.lang} dir={p.dir}
-        className={[className, p.tall && 'tall', h.script && 'script'].filter(Boolean).join(' ')}
-      >
-        {list ? list.map((g, i) => (
-          <span key={i} className={className === 'hw-in' ? 'g in' : 'g out'} style={{ animationDelay: `${g.delay}ms` }}>{g.glyph}</span>
-        )) : h.word}
-      </span>
-    )
-  }
-  const original = wordProps(hello)
+  const word = wordProps(hello)
 
   return (
     <span className="greet">
@@ -178,13 +107,17 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
         role="term" className="hello" tabIndex={0} aria-label={`${hello.language}: hello`} aria-describedby={cardId}
         onMouseEnter={enter} onMouseLeave={leave} onFocus={focus} onBlur={blur} onKeyDown={onKey}
       >
-        <span className="hw" ref={box} aria-hidden="true">
-          {motion && <span className="hw-out-wrap">{word(motion.from, motion.timeline.out, 'hw-out')}</span>}
-          {word(shownWord, motion ? motion.timeline.in : null, 'hw-in')}
+        <span className="hw" aria-hidden="true">
+          <span
+            lang={word.lang} dir={word.dir}
+            className={['hw-w', word.tall && 'tall', hello.script && 'script'].filter(Boolean).join(' ')}
+          >
+            {hello.word}
+          </span>
         </span>
         <span className="dict" id={cardId} role="tooltip" hidden={!card}>
           <span className="dict-h">
-            <span className="dict-w" lang={original.lang} dir={original.dir}>{hello.word}</span>
+            <span className="dict-w" lang={word.lang} dir={word.dir}>{hello.word}</span>
             <span className="dict-l">{hello.language}</span>
           </span>
           <span className="dict-p">
@@ -192,6 +125,7 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
             <span className="dict-s">{hello.respelling}</span>
           </span>
           <span className="dict-pos">interjection</span>
+          <span className="dict-m">{helloMeaning(hello, userLanguage)}</span>
         </span>
       </dfn>
       {name && <>{' '}<bdi className="gname">{name}</bdi></>}

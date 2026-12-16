@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  HELLOS, firstName, glyphs, helloFor, isRightToLeft, localHello, pickHello, revealTimeline, TALL_SCRIPTS,
+  HELLOS, firstName, helloFor, helloMeaning, isRightToLeft, localHello, pickHello, TALL_SCRIPTS,
 } from './greeting'
 
 describe('the hello list', () => {
@@ -107,40 +107,6 @@ describe('localHello', () => {
   })
 })
 
-describe('glyphs', () => {
-  it('splits by grapheme, keeping Thai vowels and tone marks with their consonant', () => {
-    expect(glyphs('สวัสดี', 'th')).toEqual(['ส', 'วั', 'ส', 'ดี'])
-  })
-
-  it('keeps Hindi conjuncts and vowel signs whole', () => {
-    const parts = glyphs('नमस्ते', 'hi')
-    expect(parts.join('')).toBe('नमस्ते')
-    expect(parts[0]).toBe('न')
-    // No part starts with a combining mark or a virama.
-    for (const p of parts) expect(p).not.toMatch(/^[ा-्]/)
-  })
-
-  it('moves joined and right-to-left scripts as one piece', () => {
-    expect(glyphs('مرحبًا', 'ar')).toEqual(['مرحبًا'])
-    expect(glyphs('שלום', 'he')).toEqual(['שלום'])
-    expect(glyphs('សួស្តី', 'km')).toEqual(['សួស្តី'])
-  })
-
-  it('splits Latin per letter', () => {
-    expect(glyphs('Hola', 'es')).toEqual(['H', 'o', 'l', 'a'])
-  })
-
-  it('swaps the whole word where Intl.Segmenter is missing, never splitting a grapheme', () => {
-    vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }))
-    try {
-      expect(glyphs('สวัสดี', 'th')).toEqual(['สวัสดี'])
-      expect(glyphs('Hola', 'es')).toEqual(['Hola'])
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-})
-
 describe('the script details', () => {
   it('knows which words run right to left', () => {
     expect(isRightToLeft('ar')).toBe(true)
@@ -154,22 +120,25 @@ describe('the script details', () => {
   })
 })
 
-describe('revealTimeline', () => {
-  it('dissolves the old glyphs left to right, 18 ms apart, then brings the new ones in from 120 ms', () => {
-    const t = revealTimeline(['你', '好'], ['H', 'o', 'l', 'a'], false)
-    expect(t.out.map((g) => g.delay)).toEqual([0, 18])
-    expect(t.in.map((g) => g.delay)).toEqual([120, 138, 156, 174])
-    expect(t.glyphMs).toBe(200)
-    expect(t.widthMs).toBe(380)
-    expect(t.total).toBe(174 + 200)
+describe('helloMeaning', () => {
+  const zu = helloFor('zu')!
+  it("names the language and the word's sense in the user's own language", () => {
+    expect(helloMeaning(zu, 'en-US')).toBe('Zulu, hello')
+    expect(helloMeaning(zu, 'es-ES')).toBe('Zulú, hola')
+    expect(helloMeaning(helloFor('ja')!, 'ru')).toBe('Японский, привет')
   })
 
-  it('swaps at once under reduced motion: nothing leaves, nothing waits, no width animation', () => {
-    const t = revealTimeline(['你', '好'], ['H', 'o', 'l', 'a'], true)
-    expect(t.out).toEqual([])
-    expect(t.in.every((g) => g.delay === 0)).toBe(true)
-    expect(t.animate).toBe(false)
-    expect(t.widthMs).toBe(0)
-    expect(t.total).toBe(0)
+  it("falls back to the English name and English where the user's language is unknown", () => {
+    expect(helloMeaning(zu, '')).toBe('Zulu, hello')
+    expect(helloMeaning(zu, 'xx')).toBe('Zulu, hello')
+  })
+
+  it('keeps going without Intl.DisplayNames, on the English name', () => {
+    vi.stubGlobal('Intl', Object.create(Intl, { DisplayNames: { value: undefined } }))
+    try {
+      expect(helloMeaning(zu, 'es')).toBe('Zulu, hola')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

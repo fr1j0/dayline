@@ -180,7 +180,7 @@ describe('theme.css hello in Caveat', () => {
     const body = bodyOf('.hw .script')
     expect(body).toMatch(/font-family:\s*'Caveat'/)
     expect(body).toMatch(/font-weight:\s*500/)
-    // Padding, not margin: the reveal measures the word's box, and margin would fall outside it.
+    // Padding, not margin: the gap stays inside the word's own box.
     expect(body).toMatch(/padding-inline-end:\s*\.15em/)
     expect(body).not.toMatch(/margin/)
   })

@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 const hello = () => screen.getByRole('term')
-const shown = () => hello().querySelector('.hw-in')!
+const shown = () => hello().querySelector('.hw-w')!
 
 describe('Greeting', () => {
   it('reads "<hello> <name>", the word in its own lang and the name isolated', () => {
@@ -57,78 +57,49 @@ describe('Greeting', () => {
     }
   })
 
-  it("sets the user's own Latin hello in the script font when it is revealed", () => {
-    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es-ES" /></h1>)
-    fireEvent.mouseEnter(hello())
-    expect(shown()).toHaveAttribute('lang', 'es')
-    expect(shown()).toHaveClass('script')
-  })
-
   it('shows the hello alone before the name is known', () => {
     const { container } = render(<h1><Greeting hello={h('es')} name={null} userLanguage="en" /></h1>)
     expect(container.querySelector('.hw')).toHaveTextContent(/^Hola$/)
     expect(container.querySelector('bdi')).toBeNull()
   })
 
-  it("turns into the user's own hello on hover and focus, and back on leave and blur, keeping its name", () => {
-    render(<h1><Greeting hello={h('zh-Hans')} name="Alex" userLanguage="es-MX" /></h1>)
-    fireEvent.mouseEnter(hello())
-    expect(shown()).toHaveTextContent('Hola')
-    expect(shown()).toHaveAttribute('lang', 'es')
-    expect(hello()).toHaveAttribute('aria-label', 'Mandarin Chinese: hello')
-    fireEvent.mouseLeave(hello())
-    expect(shown()).toHaveTextContent('你好')
-    fireEvent.focus(hello())
-    expect(shown()).toHaveTextContent('Hola')
-    fireEvent.blur(hello())
-    expect(shown()).toHaveTextContent('你好')
-  })
-
-  it('shows English when the picked language is already the user’s', () => {
-    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="th-TH" /></h1>)
-    fireEvent.mouseEnter(hello())
-    expect(shown()).toHaveTextContent('Hello')
-  })
-
-  it('dissolves glyph by glyph, each glyph its own grapheme, with staggered delays', () => {
-    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
-    fireEvent.mouseEnter(hello())
-    const out = [...hello().querySelectorAll<HTMLElement>('.hw-out .g')]
-    expect(out.map((g) => g.textContent)).toEqual(['ส', 'วั', 'ส', 'ดี'])
-    expect(out.map((g) => g.style.animationDelay)).toEqual(['0ms', '18ms', '36ms', '54ms'])
-    const arriving = [...shown().querySelectorAll<HTMLElement>('.g')]
-    expect(arriving.map((g) => g.textContent)).toEqual(['H', 'o', 'l', 'a'])
-    expect(arriving[0].style.animationDelay).toBe('120ms')
-  })
-
-  it('settles back to plain text once the dissolve is over', () => {
+  it('never changes the word on hover or focus: the hello stays put', () => {
     vi.useFakeTimers()
-    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
+    render(<h1><Greeting hello={h('zu')} name="Alex" userLanguage="es-MX" /></h1>)
+    const before = hello().querySelector('.hw')!.innerHTML
     fireEvent.mouseEnter(hello())
-    act(() => { vi.advanceTimersByTime(600) })
-    expect(hello().querySelector('.hw-out')).toBeNull()
-    expect(shown().querySelector('.g')).toBeNull()
-    expect(shown()).toHaveTextContent('Hola')
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(hello().querySelector('.hw')!.innerHTML).toBe(before)
+    fireEvent.focus(hello())
+    expect(shown()).toHaveTextContent('Sawubona')
+    expect(shown()).toHaveAttribute('lang', 'zu')
+    expect(hello()).toHaveAttribute('aria-label', 'Zulu: hello')
   })
 
-  it('swaps at once under reduced motion', () => {
-    reduced = true
-    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
-    fireEvent.mouseEnter(hello())
-    expect(hello().querySelector('.hw-out')).toBeNull()
-    expect(shown().querySelector('.g')).toBeNull()
-    expect(shown()).toHaveTextContent('Hola')
+  it('has nothing left of the old reveal: no dissolving glyphs, no second word, no width glide', () => {
+    const animate = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate })
+    try {
+      const { container } = render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
+      fireEvent.mouseEnter(hello())
+      fireEvent.focus(hello())
+      expect(container.querySelector('.g, .hw-out, .hw-out-wrap, .hw-in')).toBeNull()
+      expect(container.querySelectorAll('.hw [lang]')).toHaveLength(1)
+      expect(animate).not.toHaveBeenCalled()
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate')
+    }
   })
 
-  it('opens the dictionary card when the hover is held for 900 ms', () => {
+  it('opens the dictionary card when the hover is held for 300 ms', () => {
     vi.useFakeTimers()
     render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
     const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
     expect(card).not.toBeVisible()
     fireEvent.mouseEnter(hello())
-    act(() => { vi.advanceTimersByTime(800) })
+    act(() => { vi.advanceTimersByTime(299) })
     expect(card).not.toBeVisible()
-    act(() => { vi.advanceTimersByTime(100) })
+    act(() => { vi.advanceTimersByTime(1) })
     expect(card).toBeVisible()
     expect(card).toHaveTextContent('สวัสดี')
     expect(card).toHaveTextContent('Thai')
@@ -137,6 +108,30 @@ describe('Greeting', () => {
     expect(card).toHaveTextContent('interjection')
     expect(card.querySelector('[lang="th"]')).toHaveTextContent('สวัสดี')
     fireEvent.mouseLeave(hello())
+    expect(card).not.toBeVisible()
+  })
+
+  it("states the meaning: the language and the word's sense, in the user's own language", () => {
+    const meaning = (lang: string, user: string) => {
+      const { unmount } = render(<h1><Greeting hello={h(lang)} name="Alex" userLanguage={user} /></h1>)
+      const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
+      const text = card.querySelector('.dict-m')?.textContent
+      unmount()
+      return text
+    }
+    expect(meaning('zu', 'en-US')).toBe('Zulu, hello')
+    expect(meaning('zu', 'es-ES')).toBe('Zulú, hola')
+    expect(meaning('ja', 'de')).toBe('Japanisch, hallo')
+    // The user's own language picked: the sense is still given, in their words.
+    expect(meaning('es', 'es-MX')).toBe('Español, hola')
+  })
+
+  it('opens the card on focus, and closes it on blur', () => {
+    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
+    const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
+    fireEvent.focus(hello())
+    expect(card).toBeVisible()
+    fireEvent.blur(hello())
     expect(card).not.toBeVisible()
   })
 
@@ -170,7 +165,7 @@ describe('Greeting', () => {
       render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
       const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
       fireEvent.mouseEnter(hello())
-      act(() => { vi.advanceTimersByTime(900) })
+      act(() => { vi.advanceTimersByTime(300) })
       expect(card).toBeVisible()
       expect(greetingCardOpen()).toBe(true)
       fireEvent.keyDown(document.body, { key: 'Escape' })
@@ -185,28 +180,20 @@ describe('Greeting', () => {
     }
   })
 
-  it('stays turned while hover or focus still holds, and turns back only when neither does', () => {
-    render(<h1><Greeting hello={h('zh-Hans')} name="Alex" userLanguage="es-MX" /></h1>)
+  it('keeps the card open while hover or focus still holds, and closes it only when neither does', () => {
+    vi.useFakeTimers()
+    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
+    const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
     fireEvent.focus(hello())
     fireEvent.mouseEnter(hello())
     fireEvent.mouseLeave(hello())
-    expect(shown()).toHaveTextContent('Hola')
-    fireEvent.mouseEnter(hello())
-    fireEvent.blur(hello())
-    expect(shown()).toHaveTextContent('Hola')
-    fireEvent.mouseLeave(hello())
-    expect(shown()).toHaveTextContent('你好')
-  })
-
-  it('still turns and arms the card where Intl.Segmenter is missing', () => {
-    vi.useFakeTimers()
-    vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }))
-    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
-    const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
-    fireEvent.mouseEnter(hello())
-    expect(shown()).toHaveTextContent('Hola')
-    act(() => { vi.advanceTimersByTime(900) })
     expect(card).toBeVisible()
+    fireEvent.mouseEnter(hello())
+    act(() => { vi.advanceTimersByTime(300) })
+    fireEvent.blur(hello())
+    expect(card).toBeVisible()
+    fireEvent.mouseLeave(hello())
+    expect(card).not.toBeVisible()
   })
 
   it('picks its own hello once, without a second picker when one is given', () => {
@@ -293,68 +280,5 @@ describe('useHello', () => {
       visibility('visible') // shown again without having been hidden
     })
     expect(result.current).toBe(first)
-  })
-})
-
-describe('Greeting width glide when Caveat lands late', () => {
-  const widths = { box: 40, inner: 60 }
-  let landFonts: () => void
-  let playState: AnimationPlayState
-  const animate = vi.fn()
-
-  beforeEach(() => {
-    widths.box = 40
-    widths.inner = 60
-    playState = 'finished'
-    animate.mockReset()
-    animate.mockImplementation(() => ({ playState, cancel: vi.fn() }))
-    let land!: () => void
-    const ready = new Promise<void>((resolve) => { land = resolve })
-    landFonts = land
-    Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', ready } })
-    Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate })
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const width = this.classList.contains('hw') ? widths.box : this.classList.contains('hw-in') ? widths.inner : 0
-      return { width, height: 20, top: 0, left: 0, right: width, bottom: 20, x: 0, y: 0, toJSON() {} } as DOMRect
-    })
-  })
-  afterEach(() => {
-    Reflect.deleteProperty(document, 'fonts')
-    Reflect.deleteProperty(HTMLElement.prototype, 'animate')
-    vi.restoreAllMocks()
-  })
-
-  const widthsOf = (call: unknown[]) => (call[0] as { width: string }[]).map((k) => k.width)
-
-  it('glides from the fallback width to the landed one when the font arrives after the glide ended', async () => {
-    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es-ES" /></h1>)
-    fireEvent.mouseEnter(hello())
-    expect(animate).toHaveBeenCalledTimes(1)
-    expect(widthsOf(animate.mock.calls[0])).toEqual(['40px', '60px'])
-    // The glide is over and the box already sits at the landed width; until the font came it was 60px.
-    widths.box = 70
-    widths.inner = 70
-    await act(async () => { landFonts() })
-    expect(animate).toHaveBeenCalledTimes(2)
-    expect(widthsOf(animate.mock.calls[1])).toEqual(['60px', '70px'])
-  })
-
-  it('glides on from where the box is while the first glide is still running', async () => {
-    playState = 'running'
-    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es-ES" /></h1>)
-    fireEvent.mouseEnter(hello())
-    widths.box = 52
-    widths.inner = 70
-    await act(async () => { landFonts() })
-    expect(widthsOf(animate.mock.calls[1])).toEqual(['52px', '70px'])
-  })
-
-  it('moves nothing when the greeting is gone by the time the font lands', async () => {
-    const { unmount } = render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es-ES" /></h1>)
-    fireEvent.mouseEnter(hello())
-    unmount()
-    widths.inner = 70
-    await act(async () => { landFonts() })
-    expect(animate).toHaveBeenCalledTimes(1)
   })
 })
