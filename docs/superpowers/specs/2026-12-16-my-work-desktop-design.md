@@ -84,7 +84,7 @@ The person this is for wants one place that answers four things at a glance: wha
 - **Read-only first.** Dragging to change status comes later.
 - **A quick-look panel from the menu bar: "Your day"**, a pocket version of the board (`screenshots/panel-day-light.png` and `screenshots/panel-day-dark.png`). It's our own design; the user asked for something creative rather than a copy of another app.
   - Clicking the menu-bar icon opens a translucent panel about 560 points wide. A small red dot on the icon means something needs you (failing checks, a new review request, overdue).
-  - **Header:** "Your day", with the working days of the week in the corner and today highlighted.
+  - **Header:** the greeting (see "Greeting" below), with the working days of the week in the corner and today highlighted.
   - **Three lanes side by side:** Next, Doing and Done. Doing is tinted with the accent colour.
   - **Cards:** each one shows its number, title and one signal line ("Overdue 1 day", "Checks failing", "From Avery"). Bugs show a red bug icon. Done cards are faded.
   - **Project colours:** each project has a small square colour mark on its cards, with a legend below the lanes. There are no per-project sections.
@@ -158,11 +158,12 @@ The person this is for wants one place that answers four things at a glance: wha
   - Has an open pull request.
   - A text search over number and title (/ focuses it).
   - Active filters show as removable chips with a "Clear" control; counts in lane and row headers reflect the filtered set.
+  - The quick filters and the project shape the expanded board and table only. "Your day", its brief and the menu-bar dot always cover every project, unfiltered, so they never leave work out.
 - **Visual language from the user's reference mockup** (decided 2026-12-16; reference image kept untracked as `screenshots/ref-user-mockup.png`, as it shows real titles). Dayline stays menu-bar only; the expanded view takes this look, without the reference's sidebar:
-  - **Tinted columns:** each lane has its own soft hue (Next blue, In progress amber, Done green), with matching status pills on cards and a small status legend. Both themes; contrast rules still apply.
-  - **Greeting header:** "Good morning" (afternoon, evening) with the date beside it, the week bar under it, and more air around cards.
+  - **Tinted columns:** each lane has its own soft hue (Next blue, In progress amber, Done green), with matching status pills on cards. There is no status legend: the column titles and group headings carry the meaning. Both themes; contrast rules still apply.
+  - **Greeting header:** the "hello" greeting (see "Greeting" above) with the date beside it, the week bar under it, and more air around cards.
   - **Avatars:** assignees on cards, and the requester on review cards, from GitHub avatar URLs (the CSP allows that image host).
-  - **Saved views:** named views that remember project, filters and board/table, chosen from a "Views" menu in the header with a "Default view". A view can also show a project as its own column, as in the reference.
+  - **Saved views:** named views that remember project, filters and board/table, chosen from the command bar (below) and its view chips, with a default view.
   - **Command bar, no sidebar** (decided 2026-12-16 after four layout mockups, `screenshots/layout-*.png`; the user chose option 4 as "gorgeous, engineering oriented and good UX"; it replaces the sidebar decision). The expanded view's content area holds only the columns (or the table), at full width.
     - One bar at the top, "Filter or jump to…" (⌘K, or / to focus). The current options sit inside it as tokens: the view (Board or Table), the project, each active quick filter, the saved view. Each token is removable (Backspace removes the last).
     - Typing shows suggestions grouped as View, Projects, Filters, Views, and Go to (an issue by number or title, which opens it). Arrow keys move, Enter applies, Esc closes the list.
@@ -203,6 +204,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - In Next, use sprint order where there is one, then priority, then target date.
   - Overdue items are marked in red but are not moved.
 - **Sub-issues you only partly own:** the parent card appears, shows your sub-issues first and greys out the rest. The progress bar covers all of them.
+- **A parent card speaks for your sub-issues:** failing checks on a sub-issue of yours show as "Checks failing on #N". After that come the parent's own failing checks or overdue date, then your most overdue open sub-issue as "#N overdue 2 days". The menu-bar dot, notifications, Needs me and the brief all count it.
 - **Deeper nesting:** the card shows one level, and the side panel shows deeper levels.
 - **Card status line, one line, by importance:**
   1. Failing checks
@@ -216,7 +218,9 @@ The person this is for wants one place that answers four things at a glance: wha
   - checks failed on your pull request
   - a review was requested from you
   - an item became overdue
-- **Refresh:** every 5 minutes, when the window gains focus, and with a manual refresh. A small "Updated 2 min ago" shows in the header. There's no webhook server.
+- **Refresh:** every 5 minutes, when the window gains focus, and with a manual refresh. A small "Updated 2 min ago" shows in the footer. There's no webhook server.
+  - A show (the window gaining focus) less than 60 seconds after the last fetch finished doesn't refresh, and the brief uses the board as it is. The timer and a manual refresh always run.
+  - When GitHub's rate limit is spent (a GraphQL `RATE_LIMITED` error, or a 403 or 429 with `x-ratelimit-remaining: 0`), Dayline fetches nothing until `x-ratelimit-reset`, a manual refresh included, and then retries by itself. The notice reads "GitHub rate limit reached. Retrying at 14:05.", and the refresh button says it is paused until then.
 - **Sign-in:**
   - On first launch, offer to use the existing GitHub CLI login (`gh auth token`) or a pasted fine-grained token.
   - The token is stored in the macOS Keychain and never written to disk in plain text.
@@ -231,7 +235,7 @@ The person this is for wants one place that answers four things at a glance: wha
 - **Data:**
   - One GraphQL search query for "my" items, built from the settings. Each issue returns its `projectItems` with field values, `subIssues` and `subIssuesSummary`, `issueType`, labels, and linked pull requests with their check status.
   - Review requests come from a second search (`is:pr is:open review-requested:@me`).
-  - Project field definitions (status options, iteration field, size field) are fetched per project and cached.
+  - Project field definitions (status options, iteration field, size field) are fetched per project and kept in memory for 30 minutes between refreshes.
   - All of this lives in one data module, separate from the UI, so a hosted web version could reuse it.
 - **Rules** (status mapping, parent placement, bug detection, sprint or week mode, card status line) are plain functions with unit tests. They decide what's true on screen, so they are tested first.
 - **Settings:** stored locally as JSON in the app's data folder.
@@ -239,7 +243,6 @@ The person this is for wants one place that answers four things at a glance: wha
 ## Left to the builder
 
 - Exact GraphQL queries and paging (the search API caps at 1,000 results; a person's open work is far below that).
-- Rate-limit handling and backoff.
 - Keyboard shortcuts inside the app (J/K to move, Enter to open, / to search, P to switch project, as in the Night shift mockup).
 - Window size, minimum size, and the responsive rules for narrow windows.
 - Empty states and error wording, written in the app's plain voice.
@@ -251,6 +254,7 @@ The person this is for wants one place that answers four things at a glance: wha
 - AI-written prose for the brief, the same opt-in.
 - A focus moment for one item with live checks, and an end-of-day wrap-up with a standup draft (`screenshots/paradigm-3-moments-*.png`).
 
+- A saved view that shows a project as its own column, as in the reference mockup (deferred 2026-12-16).
 - Drag a card to change its status, with write access. Moving back to "Next" when a project has several matching statuses needs a rule.
 - A hosted version for teammates, reusing the data module.
 - A side panel for the full issue view (mockup C, `screenshots/c-issue-view.png`).
