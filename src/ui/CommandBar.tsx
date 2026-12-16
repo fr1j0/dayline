@@ -141,8 +141,11 @@ export function CommandBar(props: CommandBarProps) {
       add({ key: `size:${size}`, group: 'View', label: SIZE_LABEL[size], icon: 'rows', checked: knownSize(tokens.size) === size, run: () => set({ size }) })
     }
     add({ key: 'project:all', group: 'Projects', label: 'All projects', mark: null, checked: tokens.project === null, run: () => set({ project: null }) })
+    // One project at a time: with one in scope, every other says beforehand that it takes its place.
+    const scoped = projects.find((p) => p.id === tokens.project)
     for (const p of projects) {
-      add({ key: `project:${p.id}`, group: 'Projects', label: p.title, mark: p.colorIndex, checked: tokens.project === p.id, run: () => set({ project: p.id }) })
+      const hint = scoped && scoped.id !== p.id ? `Replaces ${scoped.title}` : undefined
+      add({ key: `project:${p.id}`, group: 'Projects', label: p.title, mark: p.colorIndex, hint, checked: tokens.project === p.id, run: () => set({ project: p.id }) })
     }
     for (const f of FILTER_KEYS) {
       add({ key: `filter:${f}`, group: 'Filters', label: FILTER_LABEL[f], icon: FILTER_ICON[f], checked: tokens.filters.includes(f), run: () => toggleFilter(f) })

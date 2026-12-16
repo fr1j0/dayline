@@ -82,6 +82,27 @@ describe('CommandBar', () => {
     expect(groupNames()).toEqual(['View', 'Projects', 'Filters', 'Views'])
   })
 
+  it('says beforehand that another project replaces the one in scope, and swaps it on pick', () => {
+    const spy = vi.fn()
+    const { unmount } = render(<Harness spy={spy} start={{ view: 'board', project: 'P_app', filters: [] }} />)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    const projectsGroup = screen.getByRole('group', { name: 'Projects' })
+    const opt = (label: string) => within(projectsGroup).getAllByRole('option').find((o) => o.querySelector('.grow')?.textContent === label)!
+    expect(opt('Acme Relay').querySelector('.sg-hint')).toHaveTextContent('Replaces Acme App')
+    expect(opt('Design system').querySelector('.sg-hint')).toHaveTextContent('Replaces Acme App')
+    // The current project's own option: checked, no hint. All projects is no project: no hint either.
+    expect(opt('Acme App').querySelector('.sg-hint')).toBeNull()
+    expect(opt('Acme App')).toHaveAttribute('aria-checked', 'true')
+    expect(opt('All projects').querySelector('.sg-hint')).toBeNull()
+    fireEvent.click(opt('Acme Relay'))
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: 'P_relay', filters: [] })
+    unmount()
+    // No project in scope: no hints.
+    render(<Harness />)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    expect(within(screen.getByRole('group', { name: 'Projects' })).getAllByRole('option').some((o) => o.querySelector('.sg-hint'))).toBe(false)
+  })
+
   it('shows at most six per group', () => {
     render(<Harness />)
     fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
