@@ -280,6 +280,8 @@ kbd {
 .done > .ch .cn { color: var(--lane-done-ink); }
 .cc { color: var(--mt); font-size: 12px; }
 .col-empty { margin: 2px 6px; font-size: 12px; color: var(--fa); }
+.col-empty .lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ac); border-radius: 4px; cursor: default; }
+.col-empty .lnk:hover { text-decoration: underline; }
 /* A group: its heading line (the fold control), then its cards. Folded, it is just the heading. */
 .cg { display: flex; flex-direction: column; gap: 8px; }
 .cgh {

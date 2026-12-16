@@ -210,3 +210,24 @@ describe('BoardView on a past day', () => {
     expect(container.querySelector('.board')).not.toHaveClass('past-day')
   })
 })
+
+describe('BoardView with filters', () => {
+  const empty = (lane: typeof LANES[number]) => ({
+    ...board, cells: { ...board.cells, bugs: { ...board.cells.bugs, [lane]: [] }, work: { ...board.cells.work, [lane]: [] }, reviews: { ...board.cells.reviews, [lane]: [] } },
+  })
+
+  it('says a column is empty because of the filters, with a way to clear them', () => {
+    const onClearFilters = vi.fn()
+    render(<BoardView board={empty('done')} onOpen={() => {}} filtersActive onClearFilters={onClearFilters} />)
+    const done = column('Done this week')
+    expect(done).toHaveTextContent('Nothing here with these filters')
+    expect(within(column('Next')).queryByText(/with these filters/)).toBeNull()
+    fireEvent.click(within(done).getByRole('button', { name: 'Clear filters' }))
+    expect(onClearFilters).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the plain empty line without filters', () => {
+    render(<BoardView board={empty('done')} onOpen={() => {}} />)
+    expect(column('Done this week')).toHaveTextContent(/^Done this week0 itemsNothing here$/)
+  })
+})

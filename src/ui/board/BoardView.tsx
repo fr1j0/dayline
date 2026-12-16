@@ -59,8 +59,13 @@ const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
  * Features and tasks, Your reviews) under a small heading. Empty groups are left out. A group folds
  * from any of its headings, in every column at once, down to the heading line.
  */
-export function BoardView({ board, onOpen, doneWindowDays = 7, foldedGroups = [], onFoldedGroupsChange }: {
+export function BoardView({
+  board, onOpen, doneWindowDays = 7, foldedGroups = [], onFoldedGroupsChange, filtersActive = false, onClearFilters,
+}: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
+  /** Quick filters are on: an empty column says so, with a way to clear them. */
+  filtersActive?: boolean
+  onClearFilters?: () => void
   /** Groups folded to their heading; their cards are not rendered, so J and K pass over them. */
   foldedGroups?: RowKind[]
   onFoldedGroupsChange?: (groups: RowKind[]) => void
@@ -99,7 +104,14 @@ export function BoardView({ board, onOpen, doneWindowDays = 7, foldedGroups = []
                 <span className="cn">{name(lane)}</span>
                 <span className="cc">{itemCount(count)}</span>
               </div>
-              {groups.length === 0 && <p className="col-empty">Nothing here</p>}
+              {groups.length === 0 && (filtersActive
+                ? (
+                  <p className="col-empty">
+                    Nothing here with these filters
+                    {onClearFilters && <>{' '}<button type="button" className="lnk" onClick={onClearFilters}>Clear filters</button></>}
+                  </p>
+                )
+                : <p className="col-empty">Nothing here</p>)}
               {groups.map((group) => {
                 const cards = board.cells[group.kind][lane]
                 const folded = foldedGroups.includes(group.kind)

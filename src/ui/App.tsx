@@ -189,6 +189,7 @@ export default function App() {
       : { appliedViewId: null })
   }, [settings.savedViews, update])
   const views = settings.savedViews
+  const onClearFilters = useCallback(() => update({ filters: [] }), [update])
   const onSaveView = useCallback((name: string) => {
     const id = `v-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
     update({ savedViews: [...views, { id, name, ...tokens }], appliedViewId: id })
@@ -297,6 +298,7 @@ export default function App() {
             <BoardView
               board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
               foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
+              filtersActive={settings.filters.length > 0} onClearFilters={onClearFilters}
             />
           )}
       </main>
