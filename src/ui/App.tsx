@@ -254,7 +254,8 @@ export default function App() {
     const v = shownViews.find((x) => x.id === id)
     update(v
       ? { view: v.view, filterProjectId: v.project, filters: [...v.filters], cardSize: knownSize(v.size), appliedViewId: v.id }
-      : { appliedViewId: null })
+      // Taking a view's token off takes off what it narrowed (filters and project); Board/Table and card size stay.
+      : { appliedViewId: null, filters: [], filterProjectId: null })
   }, [shownViews, update])
   const views = settings.savedViews
   const onClearFilters = useCallback(() => update({ filters: [] }), [update])

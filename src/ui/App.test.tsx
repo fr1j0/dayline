@@ -351,6 +351,16 @@ describe('the command bar', () => {
     expect(setSettingsMock.mock.lastCall![0].savedViews).toEqual([{ ...v, filters: ['bugs'], size: 'medium' }])
   })
 
+  it("removing the applied view's token takes its filters and project off too, and keeps the layout", () => {
+    const v = { id: 'v1', name: 'Assigned to me', view: 'table' as const, project: 'p1', filters: ['assigned' as const] }
+    settings = { ...EXPANDED, view: 'table', cardSize: 'small', savedViews: [v], appliedViewId: 'v1', filterProjectId: 'p1', filters: ['assigned'] }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove view Assigned to me' }))
+    expect(setSettingsMock.mock.lastCall![0]).toMatchObject({
+      appliedViewId: null, filters: [], filterProjectId: null, view: 'table', cardSize: 'small',
+    })
+  })
+
   it('makes a view the default, and deleting it clears the default and the applied view', () => {
     const v = { id: 'v1', name: 'Release prep', view: 'board' as const, project: null, filters: [] }
     settings = { ...EXPANDED, savedViews: [v], appliedViewId: 'v1' }
