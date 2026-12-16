@@ -348,6 +348,16 @@ describe('theme.css folded group tiles', () => {
     expect(head).toMatch(/transition:[^;]*box-shadow var\(--t-med\) var\(--ease\)/)
   })
 
+  it('never moves the label sideways as a group folds: the side padding holds, and the rest eases over --t-med', () => {
+    const sides = (body: string) => /padding:\s*\d+px (\d+px)/.exec(body)?.[1]
+    const open = rules.find(([sel]) => sel === '.cgh')![1]
+    const tile = rules.find(([sel]) => sel === '.cg.folded .cgh')![1]
+    expect(sides(open)).toBeDefined()
+    expect(sides(tile)).toBe(sides(open))
+    expect(open).toMatch(/transition:[^;]*padding var\(--t-med\) var\(--ease\)/)
+    expect(open).toMatch(/transition:[^;]*margin var\(--t-med\) var\(--ease\)/)
+  })
+
   it('puts the summary on its own line under the label, the chevron at the end of the first', () => {
     expect(bodyOf('.cgh')).toMatch(/display:\s*grid/)
     expect(bodyOf('.cgh .gsum')).toMatch(/grid-(row|area):\s*2/)
