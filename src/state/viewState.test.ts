@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { deriveViewState } from './viewState'
-import { GithubError, TokenScopeError } from '../data/graphql'
+import { GithubError, RateLimitError, TokenScopeError } from '../data/graphql'
 import type { Board } from '../domain/types'
 
 const board = { mode: { kind: 'week', weekdays: [], todayIndex: 0, doneSince: '2026-12-09' }, cells: {}, needsYou: 0, generatedAt: 'x' } as unknown as Board
@@ -20,6 +20,14 @@ describe('deriveViewState', () => {
   it('is ready and offline since the cache time when a cache and an error exist', () => {
     expect(deriveViewState({ hasToken: true, cache, lastError: new Error('net'), loading: false }))
       .toEqual({ kind: 'ready', board, notice: { kind: 'offline', since: cache.fetchedAt } })
+  })
+  it('shows the rate limit notice, with when it retries, for a rate limit with a cache', () => {
+    expect(deriveViewState({ hasToken: true, cache, lastError: new RateLimitError('2026-12-16T07:05:00Z'), loading: false }))
+      .toEqual({ kind: 'ready', board, notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } })
+  })
+  it('says when it retries for a rate limit with no cache', () => {
+    expect(deriveViewState({ hasToken: true, cache: null, lastError: new RateLimitError('2026-12-16T07:05:00Z'), loading: false }))
+      .toEqual({ kind: 'error', message: 'GitHub rate limit reached. Retrying at 14:05.', canRetry: true, retryAt: '2026-12-16T07:05:00Z' })
   })
   it('shows the scope notice, not offline, for a scope error with a cache', () => {
     expect(deriveViewState({ hasToken: true, cache, lastError: new TokenScopeError(['read:project']), loading: false }))

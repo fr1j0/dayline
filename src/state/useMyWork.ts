@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { load } from '@tauri-apps/plugin-store'
-import { fetchMine } from '../data/fetchMine'
-import { GithubError, TokenScopeError } from '../data/graphql'
+import { clearProjectCache, fetchMine } from '../data/fetchMine'
+import { GithubError, RateLimitError, TokenScopeError } from '../data/graphql'
 import type { Board, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
@@ -15,6 +15,10 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './s
 import { deriveViewState, type ViewState } from './viewState'
 
 export const REFRESH_MS = 300_000
+/** A show (the window takes focus) this soon after the last fetch finished uses the board as it is. */
+export const FOCUS_FLOOR_MS = 60_000
+/** A rate-limited refresh retries this long after the reset, so GitHub has reset by then. */
+const RESET_MARGIN_MS = 1000
 const CACHE_FILE = 'cache.json'
 const SNAPSHOT_KEY = 'snapshot'
 const ERROR_KEY = 'refreshError'
@@ -43,7 +47,11 @@ export interface Browse {
   step(dir: -1 | 1): void
 }
 /** The last failed refresh, kept with the cache for the next launch. Never holds the token. */
-interface StoredError { message: string; missing: string[] | null; status: number | null }
+interface StoredError {
+  message: string; missing: string[] | null; status: number | null
+  /** Rate-limited until then (ISO); absent in caches written before it was kept. */
+  resetAt?: string | null
+}
 
 /** What needs the user as of the last refresh (each sent at most once), and the query that fetched it. */
 interface NotifyBaseline { known: Set<string>; query: string }
@@ -54,6 +62,7 @@ const openCache = () => load(CACHE_FILE, { defaults: {}, autoSave: false })
 function toError(e: StoredError | null | undefined): Error | null {
   if (!e) return null
   if (e.missing) return new TokenScopeError(e.missing)
+  if (e.resetAt) return new RateLimitError(e.resetAt)
   return e.status !== null && e.status !== undefined ? new GithubError(e.message, e.status) : new Error(e.message)
 }
 
@@ -117,6 +126,21 @@ export function useMyWork(): {
   const [browsedDay, setBrowsedDay] = useState<string | null>(null)
   // The earliest day browsed this session: every fetch reaches back to it, so it is fetched once.
   const reachBack = useRef<string | null>(null)
+  // When the last fetch finished (ms), for the focus floor.
+  const lastFinished = useRef<number | null>(null)
+  // Rate-limited until then (ms): nothing is fetched before it, and a retry is set for it.
+  const limitedUntil = useRef<number | null>(null)
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const limited = useCallback(() => limitedUntil.current !== null && Date.now() < limitedUntil.current, [])
+  // Set below, once refresh exists; the retry timer calls it.
+  const refreshRef = useRef<() => void>(() => {})
+  const backOff = useCallback((e: RateLimitError) => {
+    const until = Date.parse(e.resetAt)
+    limitedUntil.current = until
+    if (retryTimer.current) clearTimeout(retryTimer.current)
+    retryTimer.current = setTimeout(() => { retryTimer.current = null; refreshRef.current() }, until - Date.now() + RESET_MARGIN_MS)
+  }, [])
+  useEffect(() => () => { if (retryTimer.current) clearTimeout(retryTimer.current) }, [])
 
   // The board covers every project, whatever the filter, and a board fetched for other
   // "mine" settings is no baseline.
@@ -165,16 +189,17 @@ export function useMyWork(): {
     // Offline mode: the last good snapshot stays, only the error is recorded.
     const err = e instanceof Error ? e : new Error('Refresh failed')
     setLastError(err)
+    if (err instanceof RateLimitError) backOff(err)
     try {
       const cache = await openCache()
       const stored: StoredError = { message: err.message, missing: err instanceof TokenScopeError ? err.missing : null,
-        status: err instanceof GithubError ? err.status : null }
+        status: err instanceof GithubError ? err.status : null, resetAt: err instanceof RateLimitError ? err.resetAt : null }
       await cache.set(ERROR_KEY, stored)
       await cache.save()
     } catch {
       console.warn('Could not write the cache')
     }
-  }, [])
+  }, [backOff])
 
   // Initial load of settings, cache and token presence. Fetching waits for it.
   const init = useCallback(async () => {
@@ -188,6 +213,8 @@ export function useMyWork(): {
       setHasToken(exists)
       setSnapshot(snap)
       setLastError(err)
+      // A rate limit from the last session still holds until it resets.
+      if (err instanceof RateLimitError && Date.parse(err.resetAt) > Date.now()) backOff(err)
       ready.current = true
       setInitialised(true)
       return true
@@ -196,9 +223,11 @@ export function useMyWork(): {
       setLastError(e instanceof Error ? e : new Error('Could not load Dayline'))
       return false
     }
-  }, [])
+  }, [backOff])
 
+  // Every refresh: manual, the timer, a show, a settings change. None fetches while rate-limited.
   const refresh = useCallback(() => {
+    if (ready.current && limited()) return
     if (inFlight.current) {
       dirty.current = true
       return
@@ -208,33 +237,46 @@ export function useMyWork(): {
     void (async () => {
       try {
         if (!ready.current && !(await init())) return
-        do {
+        while (!limited()) {
           dirty.current = false
           try {
             await fetchOnce()
+            limitedUntil.current = null
           } catch (e) {
             await recordError(e)
           }
-        } while (dirty.current)
+          lastFinished.current = Date.now()
+          if (!dirty.current) break
+        }
       } finally {
         inFlight.current = false
         setLoading(false)
       }
     })()
-  }, [init, fetchOnce, recordError])
+  }, [init, fetchOnce, recordError, limited])
+  refreshRef.current = refresh
 
   useEffect(() => { refresh() }, [refresh])
 
-  // Refresh on a timer and each time the dropdown opens (it takes focus), once the initial load is done.
+  // Refresh on a timer and each time the dropdown opens (it takes focus), once the initial load is done. A show
+  // within a minute of the last fetch uses the board as it is.
   useEffect(() => {
     if (!initialised) return
     const timer = setInterval(refresh, REFRESH_MS)
-    window.addEventListener('focus', refresh)
-    return () => { clearInterval(timer); window.removeEventListener('focus', refresh) }
+    const onFocus = () => {
+      if (lastFinished.current !== null && Date.now() - lastFinished.current < FOCUS_FLOOR_MS) return
+      refresh()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => { clearInterval(timer); window.removeEventListener('focus', onFocus) }
   }, [initialised, refresh])
 
   const signOut = useCallback(async () => {
     await clearSignedInData()
+    clearProjectCache()
+    limitedUntil.current = null
+    if (retryTimer.current) clearTimeout(retryTimer.current)
+    retryTimer.current = null
     baseline.current = null
     reachBack.current = null
     setBrowsedDay(null)

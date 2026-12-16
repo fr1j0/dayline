@@ -5,6 +5,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import type { RowKind } from '../domain/types'
 import { moveView, moveViewTo, suggestName, withKnownProject, type SavedView, type ViewTokens } from '../rules/filters'
 import { knownSize, type CardSize } from '../rules/cardSize'
+import { clockTime } from '../rules/time'
 import { expandedRequest, type WindowSize } from '../rules/windowSize'
 import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
@@ -30,6 +31,19 @@ import { WindowControls } from './WindowControls'
 import './theme.css'
 
 const SIGN_OUT_FAILED = 'Could not sign out. Try again.'
+
+/** Try again after a failed first load; while GitHub rate-limits it waits, and says until when. */
+function TryAgain({ retryAt, onRetry, className }: { retryAt?: string; onRetry(): void; className: string }) {
+  const paused = retryAt ? `Dayline retries by itself at ${clockTime(retryAt)}, when the GitHub rate limit resets` : undefined
+  return (
+    <button
+      type="button" className={className} title={paused} aria-description={paused} aria-disabled={paused ? true : undefined}
+      onClick={paused ? undefined : onRetry}
+    >
+      Try again
+    </button>
+  )
+}
 /** "Your day" is this wide; its height follows its content. */
 export const COLLAPSED_WIDTH = 560
 
@@ -280,7 +294,7 @@ export default function App() {
     if (state.kind === 'error') {
       // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
       const action = state.canRetry
-        ? <button type="button" className="bt" onClick={refresh}>Try again</button>
+        ? <TryAgain className="bt" retryAt={state.retryAt} onRetry={refresh} />
         : <button type="button" className="bt" onClick={signInAgain}>Sign in again</button>
       return (
         <YourDayMessage {...shared} action={action}>
@@ -323,7 +337,7 @@ export default function App() {
             <h1>Dayline could not load your work</h1>
             <p>{state.message}</p>
             {state.canRetry
-              ? <button type="button" className="bt primary wide" onClick={refresh}>Try again</button>
+              ? <TryAgain className="bt primary wide" retryAt={state.retryAt} onRetry={refresh} />
               : <button type="button" className="bt primary wide" onClick={signInAgain}>Sign in again</button>}
             {signOutFailed && <div className="err" role="alert"><Icon name="alert" />{SIGN_OUT_FAILED}</div>}
           </div>

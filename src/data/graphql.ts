@@ -18,6 +18,25 @@ export class TokenScopeError extends Error {
   }
 }
 
+/** GitHub's rate limit is spent; nothing is fetched before `resetAt` (ISO). */
+export class RateLimitError extends Error {
+  resetAt: string
+  constructor(resetAt: string) {
+    super('GitHub rate limit reached')
+    this.name = 'RateLimitError'
+    this.resetAt = resetAt
+  }
+}
+
+/** Without a reset time, a minute is waited. */
+const FALLBACK_WAIT_MS = 60_000
+
+/** When the limit resets, from x-ratelimit-reset (epoch seconds). */
+function resetAt(headers: Headers): string {
+  const reset = Number(headers.get('x-ratelimit-reset'))
+  return new Date(reset > 0 ? reset * 1000 : Date.now() + FALLBACK_WAIT_MS).toISOString()
+}
+
 interface GqlError { type?: string; message?: string }
 
 // GitHub names the needed scopes as "requires one of the following scopes: ['read:project']".
@@ -38,10 +57,16 @@ export async function gql<T>(
     headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, variables }),
   })
-  if (!res.ok) throw new GithubError(`GitHub answered ${res.status} ${res.statusText}`.trim(), res.status)
+  if (!res.ok) {
+    if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
+      throw new RateLimitError(resetAt(res.headers))
+    }
+    throw new GithubError(`GitHub answered ${res.status} ${res.statusText}`.trim(), res.status)
+  }
 
   const body = (await res.json()) as { data?: T | null; errors?: GqlError[] }
   const errors = body.errors ?? []
+  if (errors.some((e) => e.type === 'RATE_LIMITED')) throw new RateLimitError(resetAt(res.headers))
   if (errors.some((e) => e.type === 'INSUFFICIENT_SCOPES')) {
     const missing = missingScopes(errors)
     throw new TokenScopeError(missing.length > 0 ? missing : ['read:project'])

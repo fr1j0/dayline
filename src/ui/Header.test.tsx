@@ -21,6 +21,7 @@ describe('noticeText', () => {
     [{ kind: 'offline', since: '2026-12-16T03:42:00Z' }, 'Offline, showing data from 10:42'],
     [{ kind: 'scope', missing: ['read:project'] }, "Your token can't read projects. Add the read:project scope."],
     [{ kind: 'auth' }, 'GitHub refused the token. Sign in again.'],
+    [{ kind: 'rate_limited', until: '2026-12-16T07:05:00Z' }, 'GitHub rate limit reached. Retrying at 14:05.'],
   ])('%o', (notice, text) => {
     expect(noticeText(notice)).toBe(text)
   })
@@ -178,6 +179,14 @@ describe('Header', () => {
     render(<Header {...props({ notice: { kind: 'auth' }, onSignIn })} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(onSignIn).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the rate limit in the notice style, with no Sign in', () => {
+    const { container } = render(<Header {...props({ notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } })} />)
+    const notice = container.querySelector('.notice') as HTMLElement
+    expect(notice).toHaveTextContent('GitHub rate limit reached. Retrying at 14:05.')
+    expect(notice).toHaveAttribute('role', 'status')
+    expect(within(notice).queryByRole('button')).toBeNull()
   })
 
   it('has no Sign in button on the offline notice', () => {

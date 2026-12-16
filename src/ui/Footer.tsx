@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useSyncTurn } from './useSyncTurn'
 import { CARD_SIZES, stepSize, type CardSize } from '../rules/cardSize'
+import { clockTime } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { isTyping } from './CommandBar'
 import { noticeText, updatedText } from './Header'
@@ -61,9 +62,15 @@ export function AppFooter({
   const icon = useRef<HTMLSpanElement>(null)
   const turnNow = useSyncTurn(icon, lastUpdated)
   const offline = notice?.kind === 'offline' && !noticeInBanner
+  // Nothing is fetched while GitHub rate-limits, a manual refresh included; the button says until when.
+  const paused = notice?.kind === 'rate_limited' ? `Refresh paused until ${clockTime(notice.until)}: GitHub rate limit reached` : null
+  const label = paused ?? 'Refresh now'
   return (
     <footer className="app-ft">
-      <button type="button" className="ft-sync" aria-label="Refresh now" title="Refresh now" onClick={() => { turnNow(); onRefresh() }}>
+      <button
+        type="button" className="ft-sync" aria-label={label} title={label} aria-disabled={paused ? true : undefined}
+        onClick={() => { if (paused) return; turnNow(); onRefresh() }}
+      >
         <span className="sync-i" ref={icon}><Icon name="sync" size={12} /></span>
       </button>
       <span className="ft-upd">

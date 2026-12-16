@@ -6,6 +6,23 @@ import {
   PARENTS_QUERY, PROJECT_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
 } from './queries'
 
+/** Project metadata (fields, options, iterations) changes rarely: it is kept in memory this long. */
+export const PROJECT_CACHE_MS = 30 * 60_000
+const projectCache = new Map<string, { meta: ProjectMeta; at: number }>()
+
+/** Forgets the kept project metadata (on sign-out, so another account fetches its own). */
+export function clearProjectCache(): void {
+  projectCache.clear()
+}
+
+async function projectMeta(token: string, id: string, fetchImpl: typeof fetch): Promise<ProjectMeta> {
+  const kept = projectCache.get(id)
+  if (kept && Date.now() - kept.at < PROJECT_CACHE_MS) return kept.meta
+  const meta = normalizeProject(await gql(token, PROJECT_QUERY, { id }, fetchImpl))
+  projectCache.set(id, { meta, at: Date.now() })
+  return meta
+}
+
 type SearchKind = MineReason | 'requested' | 'reviewed'
 interface Search { q: string; kind: SearchKind }
 
@@ -138,11 +155,11 @@ export async function fetchMine(
   const merged = dedupItems(items)
   const reviews = normalizeReviews({ requested, reviewed }, viewer)
 
-  // Each project a card can show, fetched once per call.
+  // Each project a card can show, fetched once per call and kept for PROJECT_CACHE_MS.
   const metas = new Map<string, Promise<ProjectMeta>>()
   const all = [...merged, ...reviews.map((r) => r.pr)]
   for (const id of all.flatMap((i) => i.projectValues.map((v) => v.projectId))) {
-    if (!metas.has(id)) metas.set(id, gql(token, PROJECT_QUERY, { id }, fetchImpl).then(normalizeProject))
+    if (!metas.has(id)) metas.set(id, projectMeta(token, id, fetchImpl))
   }
   const projects = await Promise.all(metas.values())
 

@@ -146,6 +146,17 @@ describe('the collapsed dropdown', () => {
     expect(refreshMock).toHaveBeenCalledTimes(1)
   })
 
+  it('holds Try again while GitHub rate-limits, saying when it retries', () => {
+    state = { kind: 'error', message: 'GitHub rate limit reached. Retrying at 14:05.', canRetry: true, retryAt: '2026-12-16T07:05:00Z' }
+    render(<App />)
+    expect(screen.getByText('GitHub rate limit reached. Retrying at 14:05.')).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Try again' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAttribute('title', 'Dayline retries by itself at 14:05, when the GitHub rate limit resets')
+    fireEvent.click(button)
+    expect(refreshMock).not.toHaveBeenCalled()
+  })
+
   it('offers Sign in again when GitHub refused the token', () => {
     state = { kind: 'error', message: 'GitHub refused the token. Sign in again.', canRetry: false }
     render(<App />)

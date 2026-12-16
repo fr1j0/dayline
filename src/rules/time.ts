@@ -96,3 +96,12 @@ export function updatedAgo(iso: string, now: Date): string {
   const days = Math.floor(hours / 24)
   return `Updated ${days} ${days === 1 ? 'day' : 'days'} ago`
 }
+
+/** 24-hour local time, "10:42". */
+export function clockTime(iso: string): string {
+  const d = new Date(iso)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** "GitHub rate limit reached. Retrying at 14:05." */
+export const rateLimitText = (until: string) => `GitHub rate limit reached. Retrying at ${clockTime(until)}.`

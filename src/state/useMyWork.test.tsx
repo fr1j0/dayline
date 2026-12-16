@@ -22,7 +22,10 @@ vi.mock('@tauri-apps/plugin-store', () => ({
     }
   }),
 }))
-vi.mock('../data/fetchMine', () => ({ fetchMine: (...a: unknown[]) => fetchMineMock(...a) }))
+const clearProjectCacheMock = vi.fn()
+vi.mock('../data/fetchMine', () => ({
+  fetchMine: (...a: unknown[]) => fetchMineMock(...a), clearProjectCache: () => clearProjectCacheMock(),
+}))
 const notify = { granted: true, answer: 'granted' as NotificationPermission }
 const sendMock = vi.fn()
 const requestMock = vi.fn(async () => notify.answer)
@@ -34,6 +37,7 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
 
 import { useMyWork } from './useMyWork'
 import { DEFAULT_SETTINGS } from './settings'
+import { RateLimitError } from '../data/graphql'
 
 const result = { viewer: 'me', items: [], reviews: [], projects: [] }
 
@@ -128,11 +132,51 @@ describe('useMyWork', () => {
     expect(fetchMineMock).toHaveBeenCalledTimes(1)
   })
 
-  it('refreshes each time the dropdown opens', async () => {
+  it('refreshes each time the dropdown opens, unless the last fetch finished under a minute ago', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+      const hook = await loaded()
+      vi.setSystemTime(new Date(2026, 11, 16, 10, 0, 59))
+      act(() => { window.dispatchEvent(new Event('focus')) })
+      await new Promise((r) => setTimeout(r, 20))
+      expect(fetchMineMock).toHaveBeenCalledTimes(1)
+      vi.setSystemTime(new Date(2026, 11, 16, 10, 1, 1))
+      act(() => { window.dispatchEvent(new Event('focus')) })
+      await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+      await act(async () => {})
+      // A manual refresh is never held back.
+      act(() => hook.current.refresh())
+      await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('backs off until the rate limit resets: no fetch before then, a manual refresh included, then retries by itself', async () => {
     const hook = await loaded()
+    fetchMineMock.mockRejectedValueOnce(new RateLimitError(new Date(Date.now() + 200).toISOString()))
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(hook.current.state).toMatchObject({ kind: 'ready', notice: { kind: 'rate_limited' } }))
+    act(() => hook.current.refresh())
     act(() => { window.dispatchEvent(new Event('focus')) })
-    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(fetchMineMock).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3), { timeout: 3000 })
+    await waitFor(() => expect(hook.current.state).toMatchObject({ kind: 'ready', notice: null }))
+  })
+
+  it('keeps backing off after a relaunch inside the rate limit', async () => {
+    const until = new Date(Date.now() + 600_000).toISOString()
+    files.set('cache.json', new Map<string, unknown>([
+      ['snapshot', { ...result, fetchedAt: '2026-12-16T09:00:00Z' }],
+      ['refreshError', { message: 'GitHub rate limit reached', missing: null, status: null, resetAt: until }],
+    ]))
+    const { result: hook } = renderHook(() => useMyWork())
+    await waitFor(() => expect(hook.current.state).toMatchObject({ kind: 'ready', notice: { kind: 'rate_limited', until } }))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(fetchMineMock).not.toHaveBeenCalled()
   })
 
   it('derives the auth notice from a stored 401 plus a snapshot while the first refresh runs', async () => {

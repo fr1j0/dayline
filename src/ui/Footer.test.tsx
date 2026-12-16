@@ -45,6 +45,16 @@ describe('AppFooter', () => {
     expect(container).toHaveTextContent('Updated')
   })
 
+  it('pauses refresh while GitHub rate-limits, and its button says until when', () => {
+    const onRefresh = vi.fn()
+    render(<AppFooter {...props({ onRefresh, notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } })} />)
+    const button = screen.getByRole('button', { name: 'Refresh paused until 14:05: GitHub rate limit reached' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAttribute('title', 'Refresh paused until 14:05: GitHub rate limit reached')
+    fireEvent.click(button)
+    expect(onRefresh).not.toHaveBeenCalled()
+  })
+
   it('says when nothing was loaded yet', () => {
     render(<AppFooter {...props({ lastUpdated: null })} />)
     expect(screen.getByText('Not updated yet')).toBeInTheDocument()

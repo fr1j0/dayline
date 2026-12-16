@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
+import { clockTime, rateLimitText } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
 import { Icon, type OcticonName } from './Icon'
@@ -10,7 +11,6 @@ import type { ThemeSetting } from './theme'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
   'November', 'December']
-const pad = (n: number) => String(n).padStart(2, '0')
 
 /** "Wednesday, 16 December" */
 export function longDate(d: Date): string {
@@ -64,11 +64,6 @@ export function DayBanner({ day, today, loading, failed = false, onRetry, onBack
   )
 }
 
-/** 24-hour local time, "10:42". */
-export function clockTime(iso: string): string {
-  const d = new Date(iso)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
 
 export function updatedText(iso: string, now: Date): string {
   const minutes = Math.floor((now.getTime() - Date.parse(iso)) / 60_000)
@@ -82,6 +77,7 @@ export function noticeText(notice: ReadyNotice): string {
     case 'offline': return `Offline, showing data from ${clockTime(notice.since)}`
     case 'scope': return "Your token can't read projects. Add the read:project scope."
     case 'auth': return 'GitHub refused the token. Sign in again.'
+    case 'rate_limited': return rateLimitText(notice.until)
     default: {
       const _exhaustive: never = notice
       return _exhaustive
@@ -347,8 +343,8 @@ export function Header(props: HeaderProps) {
         onRetry={browse.onRetry} onBack={() => browse.onSelect(null)}
       />
       {notice && (
-        <div className={notice.kind === 'offline' ? 'notice' : 'notice bad'} role="status">
-          <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} />
+        <div className={notice.kind === 'offline' || notice.kind === 'rate_limited' ? 'notice' : 'notice bad'} role="status">
+          <Icon name={notice.kind === 'offline' ? 'cloud-offline' : notice.kind === 'rate_limited' ? 'clock' : 'alert'} />
           <span className="msg">{noticeText(notice)}</span>
           {notice.kind === 'auth' && <button type="button" className="bt" onClick={props.onSignIn}>Sign in</button>}
         </div>

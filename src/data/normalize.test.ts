@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import searchIssues from './__fixtures__/search-issues.json'
 import searchReviews from './__fixtures__/search-reviews.json'
 import projectMeta from './__fixtures__/project-meta.json'
 import scopeError from './__fixtures__/scope-error.json'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
-import { GithubError, TokenScopeError, gql } from './graphql'
-import { buildSearchQueries, fetchMine } from './fetchMine'
+import { GithubError, RateLimitError, TokenScopeError, gql } from './graphql'
+import { PROJECT_CACHE_MS, buildSearchQueries, clearProjectCache, fetchMine } from './fetchMine'
 import { REVIEWED_SEARCH_QUERY, SEARCH_QUERY } from './queries'
 
 const byId = (id: string) => normalizeIssues(searchIssues, 'assigned').find((i) => i.id === id)!
@@ -212,6 +212,26 @@ describe('gql', () => {
     const mixed = { ...body, errors: [...body.errors, { type: 'MAX_NODE_LIMIT_EXCEEDED', message: 'Too many nodes' }] }
     expect(await rejection(gql('tok', 'query {}', {}, respond(mixed)))).toBeInstanceOf(GithubError)
   })
+  it('rejects with RateLimitError on a GraphQL RATE_LIMITED error, retrying at x-ratelimit-reset', async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ data: null, errors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }] }), {
+      status: 200, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1797404700' },
+    }))
+    const err = await rejection(gql('tok', 'query {}', {}, f))
+    expect(err).toBeInstanceOf(RateLimitError)
+    expect((err as RateLimitError).resetAt).toBe(new Date(1797404700 * 1000).toISOString())
+  })
+  it.each([403, 429])('rejects with RateLimitError on HTTP %i with no requests remaining', async (status) => {
+    const f = vi.fn(async () => new Response('{}', { status, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1797404700' } }))
+    const err = await rejection(gql('tok', 'query {}', {}, f))
+    expect(err).toBeInstanceOf(RateLimitError)
+    expect((err as RateLimitError).resetAt).toBe('2026-12-16T07:05:00.000Z')
+  })
+  it('keeps a 403 with requests remaining a plain GithubError', async () => {
+    const f = vi.fn(async () => new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '12' } }))
+    const err = await rejection(gql('tok', 'query {}', {}, f))
+    expect(err).not.toBeInstanceOf(RateLimitError)
+    expect(err).toBeInstanceOf(GithubError)
+  })
   it('rejects with GithubError on other GraphQL errors', async () => {
     const err = await rejection(gql('tok', 'query {}', {}, respond({ errors: [{ message: 'Field x does not exist' }] })))
     expect(err).toBeInstanceOf(GithubError)
@@ -287,6 +307,24 @@ describe('fetchMine', () => {
     const out = await fetchMine('tok', { assigned: true, reviews: true, created: false, mentions: false, teamReviews: false }, '2026-12-09', f as unknown as typeof fetch)
     return { out, calls }
   }
+
+  beforeEach(() => clearProjectCache())
+  afterEach(() => vi.useRealTimers())
+
+  it('keeps project metadata in memory for 30 minutes between refreshes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+    const projectCalls = (calls: { kind: string }[]) => calls.filter((c) => c.kind === 'project').length
+    expect(projectCalls((await run()).calls)).toBe(2)
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0).getTime() + PROJECT_CACHE_MS - 1000)
+    const cached = await run()
+    expect(projectCalls(cached.calls)).toBe(0)
+    expect(cached.out.projects.map((p) => p.id).sort()).toEqual(['PVT_kite1', 'PVT_ops2'])
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0).getTime() + PROJECT_CACHE_MS + 1000)
+    expect(projectCalls((await run()).calls)).toBe(2)
+    clearProjectCache()
+    expect(projectCalls((await run()).calls)).toBe(2)
+  })
 
   it('pages each search and fetches each project once', async () => {
     const { out, calls } = await run()
