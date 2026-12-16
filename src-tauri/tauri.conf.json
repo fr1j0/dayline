@@ -12,15 +12,9 @@
   "app": {
     "windows": [
       {
-        "label": "main",
+        "label": "dropdown",
         "title": "Dayline",
-        "width": 800,
-        "height": 600
-      },
-      {
-        "label": "panel",
-        "title": "Your day",
-        "url": "panel.html",
+        "url": "index.html",
         "width": 560,
         "height": 470,
         "visible": false,

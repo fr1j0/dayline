@@ -1,5 +1,5 @@
 // Declaring the app's commands gives each one a permission (allow-token-get and so on),
-// so every window's capability lists exactly the commands it may call.
+// so the dropdown's capability lists exactly the commands it may call.
 const COMMANDS: &[&str] = &[
     "token_get",
     "token_exists",
@@ -7,8 +7,9 @@ const COMMANDS: &[&str] = &[
     "token_delete",
     "token_from_gh_cli",
     "tray_set_attention",
-    "show_main",
-    "open_settings",
+    "dropdown_set_size",
+    "dropdown_set_pinned",
+    "dropdown_show",
     "app_quit",
 ];
 

@@ -1,32 +1,70 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { RowKind } from '../domain/types'
+import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
+import { YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
 import { TableView } from './table/TableView'
 import { nextTheme, useEffectiveTheme } from './theme'
+import { WindowControls } from './WindowControls'
 import './theme.css'
 
 const SIGN_OUT_FAILED = 'Could not sign out. Try again.'
+/** The full app, in points. The window shrinks it to fit a smaller screen. */
+export const EXPANDED_SIZE = { width: 1100, height: 720 }
+/** "Your day" is this wide; its height follows its content. */
+export const COLLAPSED_WIDTH = 560
 
+// Opening a link leaves the dropdown open; it closes on blur, unless pinned.
 function open(url: string) {
   openUrl(url).catch(() => console.warn('Could not open the link'))
 }
+const hide = () => { getCurrentWindow().hide().catch(() => console.warn('Could not close Dayline')) }
+const quit = () => { invoke('app_quit').catch(() => console.warn('Could not quit Dayline')) }
 
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+
+/** Asks the window for the size the page needs: the full app when expanded, else the measured "Your day". */
+function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean) {
+  useEffect(() => {
+    const ask = (width: number, height: number) => {
+      invoke('dropdown_set_size', { width, height }).catch(() => console.warn('Could not size Dayline'))
+    }
+    if (expanded) {
+      ask(EXPANDED_SIZE.width, EXPANDED_SIZE.height)
+      return
+    }
+    const el = root.current
+    if (!el) return
+    const fit = () => ask(COLLAPSED_WIDTH, Math.ceil(el.getBoundingClientRect().height))
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [root, expanded])
+}
+
+/** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
-  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects } = useMyWork('main')
+  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects } = useMyWork()
   useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
-  const signedOut = useRef(false)
-  signedOut.current = state.kind === 'signed_out'
+  const root = useRef<HTMLDivElement>(null)
+  const signedOut = state.kind === 'signed_out'
+  // Sign-in fits the collapsed width, whatever size was last used.
+  const expanded = settings.expanded && !signedOut
+  useWindowSize(root, expanded)
 
   // The menu-bar icon shows a dot while something needs the user.
   const needsYou = state.kind === 'ready' && state.board.needsYou > 0
@@ -34,16 +72,48 @@ export default function App() {
     invoke('tray_set_attention', { on: needsYou }).catch(() => console.warn('Could not update the menu-bar icon'))
   }, [needsYou])
 
-  // The panel's gear shows this window and asks it for settings.
   useEffect(() => {
-    let unlisten: (() => void) | null = null
-    let live = true
-    listen('open-settings', () => { if (!signedOut.current) setView('settings') }).then(
-      (u) => { if (live) unlisten = u; else u() },
-      () => console.warn('Could not follow the panel'),
-    )
-    return () => { live = false; unlisten?.() }
-  }, [])
+    invoke('dropdown_set_pinned', { pinned: settings.pinned }).catch(() => console.warn('Could not pin Dayline'))
+  }, [settings.pinned])
+
+  // Nothing opens at launch, except sign-in: with no token, the dropdown opens once so a token can be pasted.
+  const askedForSignIn = useRef(false)
+  useEffect(() => {
+    if (!signedOut || askedForSignIn.current) return
+    askedForSignIn.current = true
+    invoke('dropdown_show').catch(() => console.warn('Could not open Dayline'))
+  }, [signedOut])
+
+  const update = useCallback((patch: Partial<Settings>) => setSettings({ ...settings, ...patch }), [settings, setSettings])
+  const toggleExpanded = useCallback(() => {
+    if (expanded) setView('board')
+    update({ expanded: !expanded })
+  }, [expanded, update])
+  const togglePinned = useCallback(() => update({ pinned: !settings.pinned }), [settings.pinned, update])
+  // Settings need the room: from "Your day" they expand the dropdown first.
+  const openSettings = useCallback(() => {
+    if (!settings.expanded) update({ expanded: true })
+    setView('settings')
+  }, [settings.expanded, update])
+
+  // Esc closes the dropdown, pinned or not; in settings it goes back to the board first (SettingsView does that).
+  // E expands or collapses; Cmd+Q quits.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
+      if (e.metaKey && e.key.toLowerCase() === 'q') {
+        e.preventDefault()
+        quit()
+      } else if (e.key === 'Escape') {
+        if (!(expanded && view === 'settings')) hide()
+      } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target) && !signedOut) {
+        e.preventDefault()
+        toggleExpanded()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [expanded, view, signedOut, toggleExpanded])
 
   const closeSettings = useCallback(() => setView('board'), [])
   // Signing in again starts by signing out; if the Keychain refuses, the user is told.
@@ -53,70 +123,95 @@ export default function App() {
   }, [signOut])
   const onSignedIn = useCallback(() => { setView('board'); refresh() }, [refresh])
 
-  const onFilter = useCallback((id: string | null) => setSettings({ ...settings, filterProjectId: id }), [settings, setSettings])
-  const onCycleTheme = useCallback(
-    () => setSettings({ ...settings, theme: nextTheme(settings.theme) }), [settings, setSettings],
-  )
-  const onView = useCallback((v: 'board' | 'table') => setSettings({ ...settings, view: v }), [settings, setSettings])
-  const onCollapsedRowsChange = useCallback(
-    (rows: RowKind[]) => setSettings({ ...settings, collapsedRows: rows }), [settings, setSettings],
-  )
-  const onHiddenChange = useCallback(
-    (cols: string[]) => setSettings({ ...settings, tableHiddenColumns: cols }), [settings, setSettings],
+  const onFilter = useCallback((id: string | null) => update({ filterProjectId: id }), [update])
+  const onCycleTheme = useCallback(() => update({ theme: nextTheme(settings.theme) }), [settings.theme, update])
+  const onView = useCallback((v: 'board' | 'table') => update({ view: v }), [update])
+  const onCollapsedRowsChange = useCallback((rows: RowKind[]) => update({ collapsedRows: rows }), [update])
+  const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
+
+  const controls = (className: string) => (
+    <WindowControls
+      expanded={expanded} pinned={settings.pinned} onExpand={toggleExpanded} onPin={togglePinned} className={className}
+    />
   )
 
-  if (state.kind === 'signed_out') return <SignIn onSignedIn={onSignedIn} />
-
-  if (view === 'settings') {
+  const collapsed = () => {
+    const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon') }
+    if (state.kind === 'ready') return <YourDay board={state.board} onOpen={open} {...shared} />
     return (
-      <SettingsView
-        settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings}
-      />
+      <YourDayMessage {...shared}>
+        {state.kind === 'loading' ? 'Loading your work.' : state.kind === 'error' ? state.message : null}
+      </YourDayMessage>
     )
   }
 
-  if (state.kind === 'loading') {
-    return <main className="center"><span className="quiet" role="status">Loading your work</span></main>
-  }
-
-  if (state.kind === 'error') {
+  const full = () => {
+    if (view === 'settings') {
+      return (
+        <SettingsView
+          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings}
+        />
+      )
+    }
+    if (state.kind === 'loading') {
+      return <main className="center"><span className="quiet" role="status">Loading your work</span></main>
+    }
+    if (state.kind === 'error') {
+      return (
+        <main className="center">
+          <div className="panel">
+            <h1>Dayline could not load your work</h1>
+            <p>{state.message}</p>
+            {state.canRetry
+              ? <button type="button" className="bt primary wide" onClick={refresh}>Try again</button>
+              : <button type="button" className="bt primary wide" onClick={signInAgain}>Sign in again</button>}
+            {signOutFailed && <div className="err" role="alert"><Icon name="alert" />{SIGN_OUT_FAILED}</div>}
+          </div>
+        </main>
+      )
+    }
+    if (state.kind !== 'ready') return null
     return (
-      <main className="center">
-        <div className="panel">
-          <h1>Dayline could not load your work</h1>
-          <p>{state.message}</p>
-          {state.canRetry
-            ? <button type="button" className="bt primary wide" onClick={refresh}>Try again</button>
-            : <button type="button" className="bt primary wide" onClick={signInAgain}>Sign in again</button>}
-          {signOutFailed && <div className="err" role="alert"><Icon name="alert" />{SIGN_OUT_FAILED}</div>}
-        </div>
+      <main className="app">
+        <Header
+          mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId} onFilter={onFilter}
+          doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
+          onOpenSettings={openSettings} lastUpdated={lastUpdated} onRefresh={refresh}
+          notice={state.notice} onSignIn={signInAgain}
+          view={settings.view} onView={onView} toolsSlot={setToolsSlot} controls={controls('bt sq')}
+        />
+        {signOutFailed && <div className="notice bad" role="alert"><Icon name="alert" /><span className="msg">{SIGN_OUT_FAILED}</span></div>}
+        {settings.view === 'table'
+          ? (
+            <TableView
+              board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange} onOpen={open}
+              doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot}
+            />
+          )
+          : (
+            <BoardView
+              board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
+              collapsedRows={settings.collapsedRows} onCollapsedRowsChange={onCollapsedRowsChange}
+            />
+          )}
       </main>
     )
   }
 
   return (
-    <main className="app">
-      <Header
-        mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId} onFilter={onFilter}
-        doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
-        onOpenSettings={() => setView('settings')} lastUpdated={lastUpdated} onRefresh={refresh}
-        notice={state.notice} onSignIn={signInAgain}
-        view={settings.view} onView={onView} toolsSlot={setToolsSlot}
-      />
-      {signOutFailed && <div className="notice bad" role="alert"><Icon name="alert" /><span className="msg">{SIGN_OUT_FAILED}</span></div>}
-      {settings.view === 'table'
-        ? (
-          <TableView
-            board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange} onOpen={open}
-            doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot}
-          />
-        )
-        : (
-          <BoardView
-            board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
-            collapsedRows={settings.collapsedRows} onCollapsedRowsChange={onCollapsedRowsChange}
-          />
-        )}
-    </main>
+    <div ref={root} className="dd">
+      {signedOut
+        ? <div className="dd-sheet"><SignIn onSignedIn={onSignedIn} /></div>
+        : expanded
+          ? (
+            <div className="dd-x">
+              <div className="dd-body">{full()}</div>
+              <footer className="dd-ft">
+                <button type="button" className="dd-quit" onClick={quit}>Quit Dayline<kbd>⌘Q</kbd></button>
+              </footer>
+            </div>
+          )
+          : collapsed()}
+    </div>
   )
 }

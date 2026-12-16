@@ -8,9 +8,7 @@ import type { ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
 import { searchSince } from '../rules/time'
-import {
-  DEFAULT_SETTINGS, SETTINGS_FILE, SETTINGS_KEY, loadSettings, mergeSettings, saveSettings, type Settings,
-} from './settings'
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 import { deriveViewState, type ViewState } from './viewState'
 
 export const REFRESH_MS = 300_000
@@ -22,7 +20,7 @@ const ERROR_KEY = 'refreshError'
 export interface Snapshot {
   viewer: string; items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]; fetchedAt: string
 }
-/** What the main window tells the panel about the last failed refresh. Never holds the token. */
+/** The last failed refresh, kept with the cache for the next launch. Never holds the token. */
 interface StoredError { message: string; missing: string[] | null; status: number | null }
 
 /** What needs the user as of the last refresh (each sent at most once), and the query that fetched it. */
@@ -58,7 +56,7 @@ async function clearSignedInData(): Promise<void> {
   await cache.save()
 }
 
-export function useMyWork(role: 'main' | 'panel'): {
+export function useMyWork(): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
   signOut(): Promise<void>; projects: ProjectMeta[]
 } {
@@ -77,8 +75,8 @@ export function useMyWork(role: 'main' | 'panel'): {
   const baseline = useRef<NotifyBaseline | null>(null)
   const askedPermission = useRef(false)
 
-  // Only the main window fetches, so only it notifies. The board covers every project,
-  // whatever the filter, and a board fetched for other "mine" settings is no baseline.
+  // The board covers every project, whatever the filter, and a board fetched for other
+  // "mine" settings is no baseline.
   const notifyChanges = useCallback((snap: Snapshot, s: Settings, now: Date) => {
     const board = buildBoard({
       items: snap.items, reviews: snap.reviews, projects: snap.projects, mappings: s.statusMappings,
@@ -157,7 +155,6 @@ export function useMyWork(role: 'main' | 'panel'): {
   }, [])
 
   const refresh = useCallback(() => {
-    if (role !== 'main') return
     if (inFlight.current) {
       dirty.current = true
       return
@@ -180,48 +177,17 @@ export function useMyWork(role: 'main' | 'panel'): {
         setLoading(false)
       }
     })()
-  }, [role, init, fetchOnce, recordError])
+  }, [init, fetchOnce, recordError])
 
-  useEffect(() => {
-    if (role === 'main') refresh()
-    else void init()
-  }, [role, refresh, init])
+  useEffect(() => { refresh() }, [refresh])
 
-  // Main: refresh on a timer and on window focus, once the initial load is done.
+  // Refresh on a timer and each time the dropdown opens (it takes focus), once the initial load is done.
   useEffect(() => {
-    if (role !== 'main' || !initialised) return
+    if (!initialised) return
     const timer = setInterval(refresh, REFRESH_MS)
     window.addEventListener('focus', refresh)
     return () => { clearInterval(timer); window.removeEventListener('focus', refresh) }
-  }, [role, initialised, refresh])
-
-  // Both windows follow store changes made by the other window.
-  useEffect(() => {
-    const unlisten: Array<() => void> = []
-    let live = true
-    void (async () => {
-      try {
-        const settingsStore = await load(SETTINGS_FILE, { defaults: {}, autoSave: false })
-        unlisten.push(await settingsStore.onKeyChange<Partial<Settings>>(SETTINGS_KEY, (v) => {
-          const next = mergeSettings(v)
-          settingsRef.current = next
-          setSettingsState(next)
-        }))
-        if (role === 'panel') {
-          const cache = await openCache()
-          const recheckToken = () => { void invoke<boolean>('token_exists').then(setHasToken, () => {}) }
-          unlisten.push(
-            await cache.onKeyChange<Snapshot>(SNAPSHOT_KEY, (v) => { setSnapshot(v ?? null); recheckToken() }),
-            await cache.onKeyChange<StoredError | null>(ERROR_KEY, (v) => { setLastError(toError(v)); recheckToken() }),
-          )
-        }
-      } catch {
-        console.warn('Could not follow store changes')
-      }
-      if (!live) unlisten.forEach((u) => u())
-    })()
-    return () => { live = false; unlisten.forEach((u) => u()) }
-  }, [role])
+  }, [initialised, refresh])
 
   const signOut = useCallback(async () => {
     await clearSignedInData()
@@ -238,8 +204,8 @@ export function useMyWork(role: 'main' | 'panel'): {
     settingsRef.current = s
     setSettingsState(s)
     void saveSettings(s).catch(() => console.warn('Could not save settings'))
-    if (role === 'main' && queryChanged) refresh()
-  }, [role, refresh])
+    if (queryChanged) refresh()
+  }, [refresh])
 
   const board = useMemo(() => {
     if (!snapshot) return null

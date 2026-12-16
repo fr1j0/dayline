@@ -22,7 +22,11 @@ import issueTracks from '@primer/octicons/build/svg/issue-tracks-16.svg?raw'
 import key from '@primer/octicons/build/svg/key-16.svg?raw'
 import markGithub from '@primer/octicons/build/svg/mark-github-16.svg?raw'
 import moon from '@primer/octicons/build/svg/moon-16.svg?raw'
+import pin from '@primer/octicons/build/svg/pin-16.svg?raw'
+import pinFill from '@primer/octicons/build/svg/pin-fill-16.svg?raw'
 import project from '@primer/octicons/build/svg/project-16.svg?raw'
+import screenFull from '@primer/octicons/build/svg/screen-full-16.svg?raw'
+import screenNormal from '@primer/octicons/build/svg/screen-normal-16.svg?raw'
 import search from '@primer/octicons/build/svg/search-16.svg?raw'
 import signOut from '@primer/octicons/build/svg/sign-out-16.svg?raw'
 import sun from '@primer/octicons/build/svg/sun-16.svg?raw'
@@ -39,7 +43,7 @@ const SOURCES = {
   circle, clock, 'cloud-offline': cloudOffline, columns, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye, filter,
   gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'mark-github': markGithub,
-  moon, project, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
+  moon, pin, 'pin-fill': pinFill, project, 'screen-full': screenFull, 'screen-normal': screenNormal, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle,
 }
 

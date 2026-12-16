@@ -64,7 +64,7 @@ function PanelCard({ card, onOpen }: { card: Card; onOpen: (url: string) => void
   )
 }
 
-/** Re-renders every half minute, so "Updated 2 min ago" and today's chip stay true while the panel is open. */
+/** Re-renders every half minute, so "Updated 2 min ago" and today's chip stay true while the dropdown is open. */
 function useNow(fixed?: Date): Date {
   const [now, setNow] = useState(() => fixed ?? new Date())
   useEffect(() => {
@@ -87,9 +87,9 @@ function todayChip(board: Board, now: Date): number {
   return dow === 6 ? DAYS.length : dow - 1
 }
 
-type FooterActions = { onOpenMain: () => void; onOpenSettings: () => void; onQuit: () => void }
+type FooterActions = { onOpenSettings: () => void; onQuit: () => void }
 
-function Footer({ lastUpdated, now, onOpenMain, onOpenSettings, onQuit }: {
+function Footer({ lastUpdated, now, onOpenSettings, onQuit }: {
   lastUpdated: string | null; now: Date
 } & FooterActions) {
   return (
@@ -98,9 +98,6 @@ function Footer({ lastUpdated, now, onOpenMain, onOpenSettings, onQuit }: {
         <Icon name="sync" size={12} />
         {lastUpdated ? updatedText(lastUpdated, now) : 'Not updated yet'}
       </span>
-      <button type="button" className="yd-open" onClick={onOpenMain}>
-        Open Dayline<kbd>⌘⇧M</kbd>
-      </button>
       <button type="button" className="yd-icon" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
         <Icon name="gear" size={12} />
       </button>
@@ -116,10 +113,12 @@ export interface YourDayProps extends FooterActions {
   lastUpdated: string | null
   onOpen: (url: string) => void
   now?: Date
+  /** The dropdown's own controls (pin, expand), at the end of the header. */
+  controls?: ReactNode
 }
 
-/** The menu-bar panel: the board in miniature, three cards per lane at most. */
-export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, ...actions }: YourDayProps) {
+/** The collapsed dropdown: the board in miniature, three cards per lane at most. */
+export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, ...actions }: YourDayProps) {
   const now = useNow(fixedNow)
   const today = todayChip(board, now)
   const lanes = LANES.map((l) => ({ ...l, ...pickLane(board, l.lane) }))
@@ -131,16 +130,19 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, ...actions 
     <div className="yd">
       <header className="yd-h">
         <h1>Your day</h1>
-        <ul className="yd-days" aria-label="This week">
-          {DAYS.map(([letter, name], i) => (
-            <li
-              key={name} title={name} aria-current={i === today ? 'date' : undefined}
-              className={i === today ? 'now' : i < today ? 'past' : undefined}
-            >
-              {letter}
-            </li>
-          ))}
-        </ul>
+        <div className="yd-hr">
+          <ul className="yd-days" aria-label="This week">
+            {DAYS.map(([letter, name], i) => (
+              <li
+                key={name} title={name} aria-current={i === today ? 'date' : undefined}
+                className={i === today ? 'now' : i < today ? 'past' : undefined}
+              >
+                {letter}
+              </li>
+            ))}
+          </ul>
+          {controls && <div className="yd-ctl">{controls}</div>}
+        </div>
       </header>
       <div className="yd-lanes">
         {lanes.map(({ lane, name, icon, cards, more }) => (
@@ -164,14 +166,17 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, ...actions 
   )
 }
 
-/** The panel before the board is ready: signed out, loading or failed. */
-export function YourDayMessage({ children, lastUpdated, ...actions }: {
-  children: ReactNode; lastUpdated: string | null
+/** The collapsed dropdown before the board is ready: loading or failed. */
+export function YourDayMessage({ children, lastUpdated, controls, ...actions }: {
+  children: ReactNode; lastUpdated: string | null; controls?: ReactNode
 } & FooterActions) {
   const now = useNow()
   return (
     <div className="yd">
-      <header className="yd-h"><h1>Your day</h1></header>
+      <header className="yd-h">
+        <h1>Your day</h1>
+        {controls && <div className="yd-ctl">{controls}</div>}
+      </header>
       <p className="yd-msg">{children}</p>
       <Footer lastUpdated={lastUpdated} now={now} {...actions} />
     </div>

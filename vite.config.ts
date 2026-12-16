@@ -8,12 +8,7 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   plugins: [react()],
 
-  // Two pages: the main window and the menu-bar panel. preview.html is dev-only and stays out of the build.
-  build: {
-    rollupOptions: {
-      input: { main: "index.html", panel: "panel.html" },
-    },
-  },
+  // One page, the menu-bar dropdown (index.html, Vite's default input). preview.html is dev-only and stays out of the build.
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

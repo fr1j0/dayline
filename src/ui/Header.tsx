@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import type { ReadyNotice } from '../state/viewState'
 import { Icon, type OcticonName } from './Icon'
@@ -188,6 +188,8 @@ export interface HeaderProps {
   onView(view: 'board' | 'table'): void
   /** Receives the element where the active view puts its own tools (the table's Columns menu). */
   toolsSlot?: (el: HTMLElement | null) => void
+  /** The dropdown's own controls (pin, collapse), after the settings gear. */
+  controls?: ReactNode
 }
 
 const THEME_MODE: Record<ThemeSetting, { name: string; icon: OcticonName }> = {
@@ -240,6 +242,7 @@ export function Header(props: HeaderProps) {
             <button type="button" className="bt sq" onClick={props.onOpenSettings} aria-label="Settings">
               <Icon name="gear" />
             </button>
+            {props.controls}
           </div>
           {lastUpdated && (
             <button type="button" className="upd" onClick={props.onRefresh} title="Refresh now">

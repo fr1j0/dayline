@@ -29,7 +29,7 @@ pub fn token_get() -> Result<Option<String>, String> {
     }
 }
 
-/// Lets the panel follow sign-in and sign-out without the token entering its webview.
+/// Tells the page whether it is signed in without reading the token into it.
 #[tauri::command(async)]
 pub fn token_exists() -> Result<bool, String> {
     token_get().map(|t| t.is_some())

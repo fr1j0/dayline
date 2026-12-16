@@ -75,10 +75,10 @@ async function refreshWith(hook: Hook, items: unknown[]) {
   await act(async () => {})
 }
 
-/** The main window after its first load, with `items`. */
+/** The dropdown after its first load, with `items`. */
 async function loaded(items: unknown[] = []) {
   fetchMineMock.mockResolvedValue({ ...result, items })
-  const { result: hook } = renderHook(() => useMyWork('main'))
+  const { result: hook } = renderHook(() => useMyWork())
   await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
   await act(async () => {})
   return hook
@@ -89,7 +89,7 @@ describe('useMyWork', () => {
     let release!: () => void
     gate.settingsLoad = new Promise<void>((r) => { release = r })
     files.set('settings.json', new Map([['settings', { mine: { created: true } }]]))
-    renderHook(() => useMyWork('main'))
+    renderHook(() => useMyWork())
     act(() => { window.dispatchEvent(new Event('focus')) })
     await new Promise((r) => setTimeout(r, 20))
     expect(fetchMineMock).not.toHaveBeenCalled()
@@ -100,7 +100,7 @@ describe('useMyWork', () => {
 
   it('recovers from a cache open failure and is not stuck loading', async () => {
     gate.cacheFail = true
-    const { result: hook } = renderHook(() => useMyWork('main'))
+    const { result: hook } = renderHook(() => useMyWork())
     await waitFor(() => expect(hook.current.state.kind).toBe('error'))
     gate.cacheFail = false
     act(() => hook.current.refresh())
@@ -111,7 +111,7 @@ describe('useMyWork', () => {
   it('refetches when the mine settings change, and once more if a fetch was running', async () => {
     let finish!: () => void
     fetchMineMock.mockImplementationOnce(() => new Promise((r) => { finish = () => r(result) }))
-    const { result: hook } = renderHook(() => useMyWork('main'))
+    const { result: hook } = renderHook(() => useMyWork())
     await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(1))
     act(() => hook.current.setSettings({ ...DEFAULT_SETTINGS, mine: { ...DEFAULT_SETTINGS.mine, created: true } }))
     expect(fetchMineMock).toHaveBeenCalledTimes(1)
@@ -121,31 +121,32 @@ describe('useMyWork', () => {
   })
 
   it('does not refetch for a settings change that leaves the query alone', async () => {
-    const { result: hook } = renderHook(() => useMyWork('main'))
+    const { result: hook } = renderHook(() => useMyWork())
     await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
     act(() => hook.current.setSettings({ ...DEFAULT_SETTINGS, theme: 'dark' }))
     await new Promise((r) => setTimeout(r, 20))
     expect(fetchMineMock).toHaveBeenCalledTimes(1)
   })
 
-  it('panel never fetches and never reads the token', async () => {
-    renderHook(() => useMyWork('panel'))
-    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('token_exists'))
-    expect(fetchMineMock).not.toHaveBeenCalled()
-    expect(invokeMock).not.toHaveBeenCalledWith('token_get')
+  it('refreshes each time the dropdown opens', async () => {
+    const hook = await loaded()
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
   })
 
-  it('derives the auth notice from a stored 401 plus a snapshot (panel)', async () => {
+  it('derives the auth notice from a stored 401 plus a snapshot while the first refresh runs', async () => {
+    fetchMineMock.mockImplementation(() => new Promise(() => {}))
     files.set('cache.json', new Map<string, unknown>([
       ['snapshot', { ...result, fetchedAt: '2026-12-16T09:00:00Z' }],
       ['refreshError', { message: 'Bad credentials', missing: null, status: 401 }],
     ]))
-    const { result: hook } = renderHook(() => useMyWork('panel'))
+    const { result: hook } = renderHook(() => useMyWork())
     await waitFor(() => expect(hook.current.state).toMatchObject({ kind: 'ready', notice: { kind: 'auth' } }))
   })
 
   it('signOut deletes the token, clears the cache and resets the in-memory state', async () => {
-    const { result: hook } = renderHook(() => useMyWork('main'))
+    const { result: hook } = renderHook(() => useMyWork())
     await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
     await act(async () => { await hook.current.signOut() })
     expect(invokeMock).toHaveBeenCalledWith('token_delete')
@@ -157,7 +158,7 @@ describe('useMyWork', () => {
   it('exposes the fetched projects for the project filter', async () => {
     const project = { id: 'P1', title: 'Acme App' }
     fetchMineMock.mockResolvedValue({ ...result, projects: [project] })
-    const { result: hook } = renderHook(() => useMyWork('main'))
+    const { result: hook } = renderHook(() => useMyWork())
     expect(hook.current.projects).toEqual([])
     await waitFor(() => expect(hook.current.projects).toEqual([project]))
   })
@@ -216,14 +217,6 @@ describe('useMyWork', () => {
     await refreshWith(hook, [failing])
     act(() => hook.current.setSettings(DEFAULT_SETTINGS))
     await refreshWith(hook, [failing])
-    expect(sendMock).not.toHaveBeenCalled()
-  })
-
-  it('the panel never notifies', async () => {
-    files.set('cache.json', new Map<string, unknown>([['snapshot', { ...result, items: [failing], fetchedAt: '2026-12-16T09:00:00Z' }]]))
-    const { result: hook } = renderHook(() => useMyWork('panel'))
-    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
-    await act(async () => {})
     expect(sendMock).not.toHaveBeenCalled()
   })
 })

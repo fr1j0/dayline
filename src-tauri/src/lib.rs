@@ -4,7 +4,7 @@ mod tray;
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-/// CmdOrCtrl+Shift+M brings the main window forward from anywhere.
+/// CmdOrCtrl+Shift+M opens or closes the dropdown from anywhere.
 fn open_shortcut() -> Shortcut {
     #[cfg(target_os = "macos")]
     let cmd_or_ctrl = Modifiers::SUPER;
@@ -13,7 +13,7 @@ fn open_shortcut() -> Shortcut {
     Shortcut::new(Some(cmd_or_ctrl | Modifiers::SHIFT), Code::KeyM)
 }
 
-/// A taken shortcut is not fatal: Dayline still opens from the menu bar and the Dock.
+/// A taken shortcut is not fatal: Dayline still opens from the menu bar.
 fn register_shortcut<R: Runtime>(app: &AppHandle<R>) {
     if let Err(e) = app.global_shortcut().register(open_shortcut()) {
         eprintln!("Dayline: could not register Cmd+Shift+M: {e}");
@@ -22,21 +22,23 @@ fn register_shortcut<R: Runtime>(app: &AppHandle<R>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     if event.state == ShortcutState::Pressed && *shortcut == open_shortcut() {
-                        let _ = tray::bring_main(app);
+                        tray::toggle(app, None);
                     }
                 })
                 .build(),
         )
         .setup(|app| {
+            // Menu bar only: no Dock icon, no app menu bar, no Cmd+Tab entry.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             tray::setup(app.handle())?;
             register_shortcut(app.handle());
             Ok(())
@@ -48,20 +50,13 @@ pub fn run() {
             token::token_delete,
             token::token_from_gh_cli,
             tray::tray_set_attention,
-            tray::show_main,
-            tray::open_settings,
+            tray::dropdown_set_size,
+            tray::dropdown_set_pinned,
+            tray::dropdown_show,
             tray::app_quit
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building tauri application");
-
-    app.run(|_app, _event| {
-        // Clicking the Dock icon brings back the hidden main window.
-        #[cfg(target_os = "macos")]
-        if let tauri::RunEvent::Reopen { .. } = _event {
-            let _ = tray::bring_main(_app);
-        }
-    });
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
 }
 
 #[cfg(test)]

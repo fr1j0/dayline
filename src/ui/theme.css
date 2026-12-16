@@ -294,9 +294,28 @@ button { font: inherit; color: inherit; }
 .panel .err .ic { margin-top: 2px; }
 .quiet { color: var(--mt); font-size: 14px; }
 
-/* Menu-bar panel ("Your day"). The page is transparent so the window's vibrancy shows through the tint. */
-html.panel-page, html.panel-page body { background: transparent; }
-html.panel-page body { overflow: hidden; }
+/* The menu-bar dropdown, Dayline's only window. The page is transparent so the window's vibrancy shows
+   through "Your day"; the expanded app and sign-in sit on the theme's background, with the window's corners. */
+html.dropdown-page, html.dropdown-page body { background: transparent; }
+html.dropdown-page body { overflow: hidden; }
+.dd-sheet { background: var(--bg); border-radius: 16px; }
+.dd-sheet .center { min-height: 0; }
+.dd-x { height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: 16px; overflow: hidden; }
+.dd-body { flex: 1; min-height: 0; overflow: auto; }
+.dd-body .app, .dd-body .settings { min-height: 0; }
+.dd-body .center { min-height: 100%; }
+.dd-ft {
+  display: flex; justify-content: flex-end; padding: 6px 20px; border-top: 1px solid var(--line);
+  font-size: 12.5px; color: var(--mt);
+}
+.dd-quit {
+  display: inline-flex; gap: 8px; align-items: center; border: 0; background: none; padding: 4px 8px;
+  border-radius: 7px; font-weight: 500; color: var(--mt); cursor: default;
+}
+.dd-quit:hover { background: var(--hover); color: var(--tx); }
+.dd-quit:focus-visible { outline: none; box-shadow: var(--focus); }
+.dd-quit kbd { font-family: inherit; font-weight: 400; font-size: 11px; color: var(--fa); }
+.bt.sq[aria-pressed=true] { color: var(--ac); }
 .yd {
   --yd-pn: rgba(248,249,252,.9); --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
   --yd-edge: 0 0 0 1px rgba(27,34,48,.07), 0 1px 2px rgba(27,34,48,.05);
@@ -313,6 +332,9 @@ html.panel-page body { overflow: hidden; }
 .yd button:focus-visible { outline: none; box-shadow: var(--focus); }
 .yd-h { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 12px; }
 .yd-h h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; line-height: 1.5; margin: 0; }
+.yd-hr, .yd-ctl { display: flex; align-items: center; gap: 2px; }
+.yd-hr { gap: 10px; }
+.yd .yd-ctl .yd-icon[aria-pressed=true] { color: var(--ac); }
 .yd-days { display: flex; gap: 4px; }
 .yd-days li {
   width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
@@ -360,13 +382,8 @@ html.panel-page body { overflow: hidden; }
   font-size: 12.5px; color: var(--mt);
 }
 .yd-upd { display: inline-flex; gap: 5px; align-items: center; color: var(--fa); flex: 1; padding-left: 6px; }
-.yd .yd-open {
-  display: inline-flex; gap: 8px; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--tx);
-  padding: 4px 6px; border-radius: 7px;
-}
-.yd-open kbd { font-family: inherit; font-weight: 400; font-size: 11px; color: var(--fa); }
 .yd .yd-icon { display: inline-flex; padding: 6px; border-radius: 7px; color: var(--mt); }
-.yd .yd-open:hover, .yd .yd-icon:hover { background: var(--yd-hov); }
+.yd .yd-icon:hover { background: var(--yd-hov); }
 .yd-msg { font-size: 13px; color: var(--mt); margin: 0 2px; }
 
 /* Settings: one calm column */

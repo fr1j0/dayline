@@ -22,6 +22,8 @@ describe('DEFAULT_SETTINGS', () => {
     expect(DEFAULT_SETTINGS.tableHiddenColumns).toEqual(['updated'])
     expect(DEFAULT_SETTINGS.theme).toBe('system')
     expect(DEFAULT_SETTINGS.collapsedRows).toEqual([])
+    expect(DEFAULT_SETTINGS.pinned).toBe(false)
+    expect(DEFAULT_SETTINGS.expanded).toBe(false)
   })
 })
 

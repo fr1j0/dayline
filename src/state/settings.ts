@@ -12,6 +12,10 @@ export interface Settings {
   filterProjectId: string | null
   /** Board rows folded to a single line. */
   collapsedRows: RowKind[]
+  /** The dropdown stays open when the user clicks elsewhere. */
+  pinned: boolean
+  /** The dropdown shows the full app rather than "Your day"; kept between openings and launches. */
+  expanded: boolean
 }
 
 export const SETTINGS_FILE = 'settings.json'
@@ -27,6 +31,8 @@ export const DEFAULT_SETTINGS: Settings = {
   tableHiddenColumns: ['updated'],
   filterProjectId: null,
   collapsedRows: [],
+  pinned: false,
+  expanded: false,
 }
 
 type StoredSettings = Partial<Omit<Settings, 'mine' | 'notifications'>> & {

@@ -1,17 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { board } from '../preview/fixtures'
 import type { ViewState } from '../state/viewState'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 
-const invokeMock = vi.fn(async () => undefined)
+const invokeMock = vi.fn(async (..._a: unknown[]) => undefined)
+const hideMock = vi.fn(async () => undefined)
 let state: ViewState = { kind: 'ready', board, notice: null }
-vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock(...(a as [])) }))
+vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock(...a) }))
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ hide: hideMock }) }))
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }))
-const listeners = new Map<string, () => void>()
-vi.mock('@tauri-apps/api/event', () => ({
-  listen: vi.fn(async (name: string, cb: () => void) => { listeners.set(name, cb); return () => listeners.delete(name) }),
-}))
 const signOutMock = vi.fn(async () => {})
 let settings: Settings = DEFAULT_SETTINGS
 const setSettingsMock = vi.fn((s: Settings) => { settings = s })
@@ -27,18 +25,87 @@ vi.mock('../state/useMyWork', () => ({
 
 const { default: App } = await import('./App')
 
+const EXPANDED: Settings = { ...DEFAULT_SETTINGS, expanded: true }
+const key = (k: string, init: KeyboardEventInit = {}, target: Element = document.body) =>
+  fireEvent.keyDown(target, { key: k, ...init })
+const calls = (cmd: string) => invokeMock.mock.calls.filter(([c]) => c === cmd)
+
 beforeEach(() => {
   invokeMock.mockClear()
+  hideMock.mockClear()
   signOutMock.mockClear()
   setSettingsMock.mockClear()
   settings = DEFAULT_SETTINGS
-  listeners.clear()
+  state = { kind: 'ready', board, notice: null }
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 
-describe('App', () => {
+describe('the collapsed dropdown', () => {
+  it('opens on "Your day", not the full board', () => {
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Your day' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'View' })).not.toBeInTheDocument()
+  })
+
+  it('asks the window for the collapsed width', async () => {
+    render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', expect.objectContaining({ width: 560 })))
+  })
+
+  it('expands from the header button and remembers it', () => {
+    const { rerender } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
+    rerender(<App />)
+    expect(screen.getByRole('group', { name: 'View' })).toBeInTheDocument()
+  })
+
+  it('expands with E, but not while typing or with a modifier', () => {
+    render(<App />)
+    const input = document.body.appendChild(document.createElement('input'))
+    key('e', {}, input)
+    key('e', { metaKey: true })
+    expect(setSettingsMock).not.toHaveBeenCalled()
+    key('e')
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
+    input.remove()
+  })
+
+  it('opens settings expanded, from the footer gear', () => {
+    const { rerender } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
+    rerender(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('shows a message, with the controls, until the board is ready', () => {
+    state = { kind: 'loading' }
+    render(<App />)
+    expect(screen.getByText('Loading your work.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Expand' })).toBeInTheDocument()
+  })
+})
+
+describe('the expanded dropdown', () => {
+  beforeEach(() => { settings = EXPANDED })
+
+  it('asks the window for the full size', async () => {
+    render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', { width: 1100, height: 720 }))
+  })
+
+  it('collapses from the header button and with E', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith(DEFAULT_SETTINGS)
+    settings = EXPANDED
+    setSettingsMock.mockClear()
+    key('E')
+    expect(setSettingsMock).toHaveBeenLastCalledWith(DEFAULT_SETTINGS)
+  })
+
   it('cycles the theme setting from the header, starting at System', () => {
-    state = { kind: 'ready', board, notice: null }
     const { rerender } = render(<App />)
     for (const [label, next] of [['System', 'light'], ['Daylight', 'dark'], ['Night shift', 'system']] as const) {
       fireEvent.click(screen.getByRole('button', { name: `Theme: ${label}` }))
@@ -48,28 +115,14 @@ describe('App', () => {
   })
 
   it('saves a folded board row in settings and shows it folded', () => {
-    state = { kind: 'ready', board, notice: null }
     const { rerender } = render(<App />)
     fireEvent.click(screen.getByRole('button', { name: /^Your reviews/ }))
-    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, collapsedRows: ['reviews'] })
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, collapsedRows: ['reviews'] })
     rerender(<App />)
     expect(screen.getByRole('button', { name: /^Your reviews/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('turns the menu-bar dot on when something needs the user', async () => {
-    state = { kind: 'ready', board: { ...board, needsYou: 3 }, notice: null }
-    render(<App />)
-    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('tray_set_attention', { on: true }))
-  })
-
-  it('turns the dot off when nothing does', async () => {
-    state = { kind: 'ready', board: { ...board, needsYou: 0 }, notice: null }
-    render(<App />)
-    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('tray_set_attention', { on: false }))
-  })
-
   it('opens settings from the header gear and goes back to the board', () => {
-    state = { kind: 'ready', board, notice: null }
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
@@ -77,34 +130,22 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
   })
 
-  it('opens settings when the panel asks for them', async () => {
-    state = { kind: 'ready', board, notice: null }
+  it('leaves settings with Esc instead of closing the dropdown', () => {
     render(<App />)
-    await waitFor(() => expect(listeners.has('open-settings')).toBe(true))
-    act(() => listeners.get('open-settings')!())
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    key('Escape')
+    expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
+    expect(hideMock).not.toHaveBeenCalled()
   })
 
   it('signs out from settings', () => {
-    state = { kind: 'ready', board, notice: null }
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(signOutMock).toHaveBeenCalledTimes(1)
   })
 
-  it('ignores the panel asking for settings while signed out', async () => {
-    state = { kind: 'signed_out' }
-    const { rerender } = render(<App />)
-    await waitFor(() => expect(listeners.has('open-settings')).toBe(true))
-    act(() => listeners.get('open-settings')!())
-    state = { kind: 'ready', board, notice: null }
-    rerender(<App />)
-    expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
-  })
-
   it('shows the board after signing in again from settings', () => {
-    state = { kind: 'ready', board, notice: null }
     const { rerender } = render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     state = { kind: 'signed_out' }
@@ -129,5 +170,70 @@ describe('App', () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.'))
+  })
+
+  it('has Quit Dayline in its footer', () => {
+    render(<App />)
+    fireEvent.click(within(screen.getByRole('contentinfo')).getByRole('button', { name: /Quit Dayline/ }))
+    expect(calls('app_quit')).toHaveLength(1)
+  })
+})
+
+describe('the dropdown window', () => {
+  it('closes with Esc', () => {
+    render(<App />)
+    key('Escape')
+    expect(hideMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes with Esc when pinned too', () => {
+    settings = { ...DEFAULT_SETTINGS, pinned: true }
+    render(<App />)
+    key('Escape')
+    expect(hideMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('quits from the footer and with Cmd+Q', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline' }))
+    key('q', { metaKey: true })
+    expect(calls('app_quit')).toHaveLength(2)
+  })
+
+  it('pins from the header, saves it, and tells the window', async () => {
+    const { rerender } = render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_pinned', { pinned: false }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep open' }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, pinned: true })
+    rerender(<App />)
+    expect(screen.getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_pinned', { pinned: true }))
+  })
+
+  it('opens itself once for sign-in when there is no token', async () => {
+    state = { kind: 'signed_out' }
+    const { rerender } = render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_show'))
+    rerender(<App />)
+    expect(screen.getByRole('button', { name: 'Signed in' })).toBeInTheDocument()
+    expect(calls('dropdown_show')).toHaveLength(1)
+  })
+
+  it('opens nothing by itself when signed in', async () => {
+    render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_pinned', { pinned: false }))
+    expect(calls('dropdown_show')).toHaveLength(0)
+  })
+
+  it('turns the menu-bar dot on when something needs the user', async () => {
+    state = { kind: 'ready', board: { ...board, needsYou: 3 }, notice: null }
+    render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('tray_set_attention', { on: true }))
+  })
+
+  it('turns the dot off when nothing does', async () => {
+    state = { kind: 'ready', board: { ...board, needsYou: 0 }, notice: null }
+    render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('tray_set_attention', { on: false }))
   })
 })

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { Board, Card, Lane, RowKind, Signal, WorkItem } from '../../domain/types'
-import { YourDay } from './YourDay'
+import { YourDay, YourDayMessage } from './YourDay'
 
 // Invented data. Wednesday 16 December 2026, 11:36 in the test zone (+07:00).
 const now = new Date('2026-12-16T04:36:00Z')
@@ -67,7 +67,7 @@ const board = makeBoard([
 ])
 
 const props = (over: Partial<Parameters<typeof YourDay>[0]> = {}) => ({
-  board, lastUpdated: twoMinAgo, onOpen: () => {}, onOpenMain: () => {}, onOpenSettings: () => {}, onQuit: () => {}, now,
+  board, lastUpdated: twoMinAgo, onOpen: () => {}, onOpenSettings: () => {}, onQuit: () => {}, now,
   ...over,
 })
 
@@ -169,19 +169,29 @@ describe('YourDay', () => {
     expect(container.querySelector('.count-tile')).toBeNull()
   })
 
-  it('opens a card, the main window and quits', () => {
+  it('opens a card and quits, with no separate window to open', () => {
     const onOpen = vi.fn()
-    const onOpenMain = vi.fn()
     const onQuit = vi.fn()
-    render(<YourDay {...props({ onOpen, onOpenMain, onQuit })} />)
+    render(<YourDay {...props({ onOpen, onQuit })} />)
     fireEvent.click(within(lane('Doing')).getAllByRole('button')[0])
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/310')
-    const open = screen.getByRole('button', { name: /Open Dayline/ })
-    expect(open).toHaveTextContent('⌘⇧M')
-    fireEvent.click(open)
-    expect(onOpenMain).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Open Dayline/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline' }))
     expect(onQuit).toHaveBeenCalled()
+  })
+
+  it('shows the window controls it is given in its header', () => {
+    render(<YourDay {...props({ controls: <button type="button">Expand</button> })} />)
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Expand' })).toBeInTheDocument()
+  })
+
+  it('shows the window controls with a message too', () => {
+    render(
+      <YourDayMessage lastUpdated={null} onOpenSettings={() => {}} onQuit={() => {}} controls={<button type="button">Expand</button>}>
+        Loading your work.
+      </YourDayMessage>,
+    )
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Expand' })).toBeInTheDocument()
   })
 
   it('opens settings from the gear', () => {
