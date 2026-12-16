@@ -3,11 +3,12 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { RowKind } from '../domain/types'
-import type { ViewTokens } from '../rules/filters'
+import { moveView, moveViewTo, suggestName, type SavedView, type ViewTokens } from '../rules/filters'
 import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
+import { ViewChips } from './ViewChips'
 import { Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
@@ -187,6 +188,27 @@ export default function App() {
       ? { view: v.view, filterProjectId: v.project, filters: [...v.filters], appliedViewId: v.id }
       : { appliedViewId: null })
   }, [settings.savedViews, update])
+  const views = settings.savedViews
+  const onSaveView = useCallback((name: string) => {
+    const id = `v-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    update({ savedViews: [...views, { id, name, ...tokens }], appliedViewId: id })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [views, settings.view, settings.filterProjectId, settings.filters, update])
+  const editView = (id: string, patch: (v: SavedView) => SavedView) =>
+    update({ savedViews: views.map((v) => (v.id === id ? patch(v) : v)) })
+  const viewActions = {
+    onApply: (id: string) => onApplyView(id),
+    onUpdate: (id: string) => editView(id, (v) => ({ ...v, ...tokens, filters: [...tokens.filters] })),
+    onRename: (id: string, name: string) => editView(id, (v) => ({ ...v, name })),
+    onDelete: (id: string) => update({
+      savedViews: views.filter((v) => v.id !== id),
+      appliedViewId: settings.appliedViewId === id ? null : settings.appliedViewId,
+      defaultViewId: settings.defaultViewId === id ? null : settings.defaultViewId,
+    }),
+    onMakeDefault: (id: string | null) => update({ defaultViewId: id }),
+    onMove: (id: string, dir: -1 | 1) => update({ savedViews: moveView(views, id, dir) }),
+    onMoveTo: (id: string, index: number) => update({ savedViews: moveViewTo(views, id, index) }),
+  }
   const onCycleTheme = useCallback(() => update({ theme: nextTheme(settings.theme) }), [settings.theme, update])
   const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
   const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
@@ -253,6 +275,13 @@ export default function App() {
             <CommandBar
               tokens={tokens} onTokens={onTokens} projects={projects} views={settings.savedViews}
               appliedViewId={settings.appliedViewId} onApplyView={onApplyView} items={goTo} onOpen={open}
+              onSaveView={onSaveView} suggestedName={suggestName(tokens, projects)}
+            />
+          )}
+          chips={(
+            <ViewChips
+              views={views} tokens={tokens} appliedViewId={settings.appliedViewId} defaultViewId={settings.defaultViewId}
+              {...viewActions}
             />
           )}
         />

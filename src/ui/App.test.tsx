@@ -262,6 +262,39 @@ describe('the command bar', () => {
     })
   })
 
+  it('saves the tokens as a view from the star and applies it', async () => {
+    settings = { ...EXPANDED, filters: ['bugs'] }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a view' }))
+    const name = await screen.findByRole('textbox', { name: 'Name for the saved view' })
+    expect(name).toHaveValue('Bugs only')
+    fireEvent.keyDown(name, { key: 'Enter' })
+    const saved = setSettingsMock.mock.lastCall![0]
+    expect(saved.savedViews).toEqual([{ id: expect.stringMatching(/^v-/), name: 'Bugs only', view: 'board', project: null, filters: ['bugs'] }])
+    expect(saved.appliedViewId).toBe(saved.savedViews[0].id)
+  })
+
+  it('shows the edited view with Save, which stores the current tokens in it', () => {
+    const v = { id: 'v1', name: 'Release prep', view: 'board' as const, project: null, filters: ['needsMe' as const] }
+    settings = { ...EXPANDED, savedViews: [v], appliedViewId: 'v1', filters: ['bugs'] }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes to Release prep' }))
+    expect(setSettingsMock.mock.lastCall![0].savedViews).toEqual([{ ...v, filters: ['bugs'] }])
+  })
+
+  it('makes a view the default, and deleting it clears the default and the applied view', () => {
+    const v = { id: 'v1', name: 'Release prep', view: 'board' as const, project: null, filters: [] }
+    settings = { ...EXPANDED, savedViews: [v], appliedViewId: 'v1' }
+    const { rerender } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'More for Release prep' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Make default' }))
+    expect(setSettingsMock.mock.lastCall![0].defaultViewId).toBe('v1')
+    rerender(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'More for Release prep' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ savedViews: [], defaultViewId: null, appliedViewId: null })
+  })
+
   it('is not in "Your day"', () => {
     render(<App />)
     expect(screen.queryByRole('combobox')).toBeNull()

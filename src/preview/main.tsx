@@ -3,7 +3,10 @@ import ReactDOM from 'react-dom/client'
 import { BoardView } from '../ui/board/BoardView'
 import { Header } from '../ui/Header'
 import { CommandBar } from '../ui/CommandBar'
-import { filterBoard, knownFilters, type ViewTokens } from '../rules/filters'
+import { ViewChips } from '../ui/ViewChips'
+import {
+  filterBoard, knownFilters, moveView, moveViewTo, suggestName, type SavedView, type ViewTokens,
+} from '../rules/filters'
 import { Icon } from '../ui/Icon'
 import { YourDay } from '../ui/panel/YourDay'
 import { SettingsView } from '../ui/settings/SettingsView'
@@ -42,6 +45,14 @@ const SCENE = `
   .scene .dd-x { width: 1100px; height: 720px; box-shadow: 0 10px 30px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.18); }
   [data-theme=dark] .scene .dd-x { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10); }
 `
+
+// Invented saved views for ?views=1.
+const SAMPLE_VIEWS: SavedView[] = [
+  { id: 'v1', name: 'Acme App, Needs me', view: 'board', project: 'P_app', filters: ['needsMe'] },
+  { id: 'v2', name: 'My reviews', view: 'table', project: null, filters: ['review'] },
+  { id: 'v3', name: 'Bugs this week', view: 'board', project: null, filters: ['bugs', 'dueThisWeek'] },
+  { id: 'v4', name: 'Design system', view: 'board', project: 'P_ds', filters: [] },
+]
 
 const goTo = Object.values(board.cells).flatMap((lanes) => Object.values(lanes).flat())
   .map((c) => ({ number: c.item.number, title: c.item.title, url: c.item.url, repo: c.item.repo }))
@@ -123,7 +134,7 @@ function CollapsedPreview({ browse }: { browse: BrowseProps }) {
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
-// ?notice=offline|scope|auth, ?project=P_app, ?filters=needsMe,bugs, ?folded=bugs,reviews, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// ?notice=offline|scope|auth, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?folded=bugs,reviews, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table.
 function Preview() {
   const params = new URLSearchParams(location.search)
@@ -135,6 +146,14 @@ function Preview() {
     filters: knownFilters(params.get('filters')?.split(',') ?? []),
   }))
   const { view, project: filter } = tokens
+  const [views, setViews] = useState<SavedView[]>(params.get('views') ? SAMPLE_VIEWS : [])
+  const [applied, setApplied] = useState<string | null>(params.get('applied'))
+  const [defaultId, setDefaultId] = useState<string | null>(params.get('default'))
+  const applyView = (id: string | null) => {
+    const v = views.find((x) => x.id === id)
+    if (v) setTokens({ view: v.view, project: v.project, filters: [...v.filters] })
+    setApplied(v ? v.id : null)
+  }
   const dropdown = params.get('dropdown')
   const [pinned, setPinned] = useState(false)
   const [hidden, setHidden] = useState<string[]>(['updated'])
@@ -158,8 +177,23 @@ function Preview() {
         toolsSlot={setSlot} browse={browse}
         bar={(
           <CommandBar
-            tokens={tokens} onTokens={setTokens} projects={projects} views={[]} appliedViewId={null}
-            onApplyView={() => {}} items={goTo} onOpen={(url) => console.info('open', url)}
+            tokens={tokens} onTokens={setTokens} projects={projects} views={views} appliedViewId={applied}
+            onApplyView={applyView} items={goTo} onOpen={(url) => console.info('open', url)}
+            onSaveView={(name) => {
+              const id = `v-${views.length + 1}`
+              setViews([...views, { id, name, ...tokens }])
+              setApplied(id)
+            }}
+            suggestedName={suggestName(tokens, projects)}
+          />
+        )}
+        chips={(
+          <ViewChips
+            views={views} tokens={tokens} appliedViewId={applied} defaultViewId={defaultId} onApply={applyView}
+            onUpdate={(id) => setViews(views.map((v) => (v.id === id ? { ...v, ...tokens } : v)))}
+            onRename={(id, name) => setViews(views.map((v) => (v.id === id ? { ...v, name } : v)))}
+            onDelete={(id) => setViews(views.filter((v) => v.id !== id))} onMakeDefault={setDefaultId}
+            onMove={(id, dir) => setViews(moveView(views, id, dir))} onMoveTo={(id, i) => setViews(moveViewTo(views, id, i))}
           />
         )}
         controls={dropdown === 'expanded' && (

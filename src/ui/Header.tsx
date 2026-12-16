@@ -176,6 +176,7 @@ const KEYS: { keys: string[]; what: string }[] = [
   { keys: ['E'], what: 'Expand or collapse' },
   { keys: ['⌘K', '/'], what: 'Filter or jump to' },
   { keys: ['⌘1', '⌘2'], what: 'Board or table' },
+  { keys: ['⌥1–9'], what: 'Apply a saved view' },
   { keys: ['Esc'], what: 'Back to today, then close' },
 ]
 

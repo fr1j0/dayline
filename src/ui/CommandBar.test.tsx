@@ -176,4 +176,33 @@ describe('CommandBar', () => {
     expect(outside.mock.calls.every(([e]) => (e as KeyboardEvent).defaultPrevented)).toBe(true)
     window.removeEventListener('keydown', outside)
   })
+
+  it('saves the tokens as a view from the star, naming it inline with a sensible name', async () => {
+    const onSaveView = vi.fn()
+    render(<Harness onSaveView={onSaveView} suggestedName="Acme App, Needs me" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a view' }))
+    const name = await screen.findByRole('textbox', { name: 'Name for the saved view' })
+    expect(name).toHaveValue('Acme App, Needs me')
+    expect(screen.queryByRole('combobox')).toBeNull()
+    fireEvent.change(name, { target: { value: 'Morning' } })
+    fireEvent.keyDown(name, { key: 'Enter' })
+    expect(onSaveView).toHaveBeenCalledWith('Morning')
+    expect(box()).toHaveValue('')
+  })
+
+  it('cancels naming with Esc, saving nothing', () => {
+    const onSaveView = vi.fn()
+    render(<Harness onSaveView={onSaveView} suggestedName="All projects" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a view' }))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name for the saved view' }), { key: 'Escape' })
+    expect(onSaveView).not.toHaveBeenCalled()
+    expect(box()).toBeInTheDocument()
+  })
+
+  it('shows the applied view as a token that can be removed', () => {
+    const onApplyView = vi.fn()
+    render(<Harness appliedViewId="v2" onApplyView={onApplyView} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove view My reviews' }))
+    expect(onApplyView).toHaveBeenCalledWith(null)
+  })
 })
