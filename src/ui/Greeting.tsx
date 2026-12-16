@@ -181,7 +181,10 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
   const word = (h: Hello, list: RevealTimeline['in'] | null, className: string) => {
     const p = wordProps(h)
     return (
-      <span ref={className === 'hw-in' ? inner : undefined} lang={p.lang} dir={p.dir} className={p.tall ? `${className} tall` : className}>
+      <span
+        ref={className === 'hw-in' ? inner : undefined} lang={p.lang} dir={p.dir}
+        className={[className, p.tall && 'tall', h.script && 'script'].filter(Boolean).join(' ')}
+      >
         {list ? list.map((g, i) => (
           <span key={i} className={className === 'hw-in' ? 'g in' : 'g out'} style={{ animationDelay: `${g.delay}ms` }}>{g.glyph}</span>
         )) : h.word}

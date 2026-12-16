@@ -10,37 +10,39 @@ export interface Hello {
   romanized?: string
   /** A plain English respelling, the stressed syllable in capitals. */
   respelling: string
+  /** Latin or Cyrillic: Caveat has its glyphs, so it is set in that script font. Other scripts stay upright. */
+  script?: true
 }
 
 // Thirty languages, Asian ones well represented, each word the common everyday hello.
 export const HELLOS: readonly Hello[] = [
-  { word: 'Hello', lang: 'en', language: 'English', respelling: 'heh-LOH' },
-  { word: 'Hola', lang: 'es', language: 'Spanish', respelling: 'OH-lah' },
-  { word: 'Bonjour', lang: 'fr', language: 'French', respelling: 'bohn-ZHOOR' },
-  { word: 'Hallo', lang: 'de', language: 'German', respelling: 'HAH-loh' },
-  { word: 'Ciao', lang: 'it', language: 'Italian', respelling: 'CHOW' },
-  { word: 'Olá', lang: 'pt', language: 'Portuguese', respelling: 'oh-LAH' },
-  { word: 'Привет', lang: 'ru', language: 'Russian', romanized: 'privet', respelling: 'pree-VYET' },
+  { word: 'Hello', lang: 'en', language: 'English', respelling: 'heh-LOH', script: true },
+  { word: 'Hola', lang: 'es', language: 'Spanish', respelling: 'OH-lah', script: true },
+  { word: 'Bonjour', lang: 'fr', language: 'French', respelling: 'bohn-ZHOOR', script: true },
+  { word: 'Hallo', lang: 'de', language: 'German', respelling: 'HAH-loh', script: true },
+  { word: 'Ciao', lang: 'it', language: 'Italian', respelling: 'CHOW', script: true },
+  { word: 'Olá', lang: 'pt', language: 'Portuguese', respelling: 'oh-LAH', script: true },
+  { word: 'Привет', lang: 'ru', language: 'Russian', romanized: 'privet', respelling: 'pree-VYET', script: true },
   { word: 'Γεια σου', lang: 'el', language: 'Greek', romanized: 'geia sou', respelling: 'YAH-soo' },
-  { word: 'Merhaba', lang: 'tr', language: 'Turkish', respelling: 'MEHR-hah-bah' },
+  { word: 'Merhaba', lang: 'tr', language: 'Turkish', respelling: 'MEHR-hah-bah', script: true },
   { word: 'مرحبًا', lang: 'ar', language: 'Arabic', romanized: 'marḥaban', respelling: 'MAR-ha-ban' },
   { word: 'שלום', lang: 'he', language: 'Hebrew', romanized: 'shalom', respelling: 'shah-LOHM' },
   { word: 'سلام', lang: 'fa', language: 'Persian', romanized: 'salâm', respelling: 'sah-LAHM' },
-  { word: 'Habari', lang: 'sw', language: 'Swahili', respelling: 'hah-BAH-ree' },
-  { word: 'Sawubona', lang: 'zu', language: 'Zulu', respelling: 'sah-woo-BOH-nah' },
+  { word: 'Habari', lang: 'sw', language: 'Swahili', respelling: 'hah-BAH-ree', script: true },
+  { word: 'Sawubona', lang: 'zu', language: 'Zulu', respelling: 'sah-woo-BOH-nah', script: true },
   { word: 'こんにちは', lang: 'ja', language: 'Japanese', romanized: 'konnichiwa', respelling: 'kohn-NEE-chee-wah' },
   { word: '안녕하세요', lang: 'ko', language: 'Korean', romanized: 'annyeonghaseyo', respelling: 'ahn-nyung-HAH-say-yoh' },
   { word: '你好', lang: 'zh-Hans', language: 'Mandarin Chinese', romanized: 'nǐ hǎo', respelling: 'nee HOW' },
   { word: '你好', lang: 'yue-Hant-HK', language: 'Cantonese', romanized: 'nei5 hou2', respelling: 'nay HOH' },
   { word: 'สวัสดี', lang: 'th', language: 'Thai', romanized: 'sà-wàt-dii', respelling: 'sa-wat-DEE' },
-  { word: 'Xin chào', lang: 'vi', language: 'Vietnamese', respelling: 'sin CHOW' },
+  { word: 'Xin chào', lang: 'vi', language: 'Vietnamese', respelling: 'sin CHOW', script: true },
   { word: 'नमस्ते', lang: 'hi', language: 'Hindi', romanized: 'namaste', respelling: 'nuh-MUS-tay' },
   { word: 'নমস্কার', lang: 'bn', language: 'Bengali', romanized: 'nômoskar', respelling: 'NOH-mosh-kar' },
   { word: 'வணக்கம்', lang: 'ta', language: 'Tamil', romanized: 'vaṇakkam', respelling: 'vah-NAHK-kum' },
   { word: 'नमस्ते', lang: 'ne', language: 'Nepali', romanized: 'namaste', respelling: 'nuh-MUS-tay' },
-  { word: 'Halo', lang: 'id', language: 'Indonesian', respelling: 'HAH-loh' },
-  { word: 'Helo', lang: 'ms', language: 'Malay', respelling: 'HEH-loh' },
-  { word: 'Kumusta', lang: 'fil', language: 'Filipino', respelling: 'koo-moos-TAH' },
+  { word: 'Halo', lang: 'id', language: 'Indonesian', respelling: 'HAH-loh', script: true },
+  { word: 'Helo', lang: 'ms', language: 'Malay', respelling: 'HEH-loh', script: true },
+  { word: 'Kumusta', lang: 'fil', language: 'Filipino', respelling: 'koo-moos-TAH', script: true },
   { word: 'សួស្តី', lang: 'km', language: 'Khmer', romanized: 'suŏsdei', respelling: 'soo-uhs-DEY' },
   { word: 'ສະບາຍດີ', lang: 'lo', language: 'Lao', romanized: 'sabaidi', respelling: 'sa-bai-DEE' },
   { word: 'မင်္ဂလာပါ', lang: 'my', language: 'Burmese', romanized: 'mingalaba', respelling: 'min-gah-lah-BAH' },

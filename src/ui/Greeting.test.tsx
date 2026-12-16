@@ -47,6 +47,23 @@ describe('Greeting', () => {
     expect(container.querySelector('bdi')!.textContent).toBe('Alex')
   })
 
+  it('sets Latin and Cyrillic hellos in the script font, and every other script upright', () => {
+    for (const [lang, script] of [['es', true], ['ru', true], ['vi', true], ['ja', false], ['ar', false], ['el', false]] as const) {
+      const { container, unmount } = render(<h1><Greeting hello={h(lang)} name="Alex" userLanguage="th" /></h1>)
+      expect(container.querySelector(`.hw span[lang="${lang}"]`)!.classList.contains('script'), lang).toBe(script)
+      // The name stays in the sans.
+      expect(container.querySelector('bdi')).not.toHaveClass('script')
+      unmount()
+    }
+  })
+
+  it("sets the user's own Latin hello in the script font when it is revealed", () => {
+    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es-ES" /></h1>)
+    fireEvent.mouseEnter(hello())
+    expect(shown()).toHaveAttribute('lang', 'es')
+    expect(shown()).toHaveClass('script')
+  })
+
   it('shows the hello alone before the name is known', () => {
     const { container } = render(<h1><Greeting hello={h('es')} name={null} userLanguage="en" /></h1>)
     expect(container.querySelector('.hw')).toHaveTextContent(/^Hola$/)

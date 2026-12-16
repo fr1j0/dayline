@@ -2,6 +2,10 @@
 @import '@fontsource/instrument-sans/500.css';
 @import '@fontsource/instrument-sans/600.css';
 @import '@fontsource/instrument-sans/700.css';
+/* Caveat, for the hello only, at 500, in the subsets the Latin and Cyrillic hellos need. */
+@import '@fontsource/caveat/latin-500.css';
+@import '@fontsource/caveat/latin-ext-500.css';
+@import '@fontsource/caveat/cyrillic-500.css';
 
 /* Daylight */
 :root {
@@ -776,6 +780,9 @@ html, body, * { scrollbar-width: none; }
 /* The word's box: its width glides between words (FLIP in Greeting.tsx). Tall scripts get room for their marks. */
 .hw { display: inline-block; position: relative; white-space: nowrap; vertical-align: bottom; }
 .hw .tall { line-height: 1.25; }
+/* Latin and Cyrillic hellos in Caveat, a little larger so it matches the sans name optically, and nudged
+   down: Caveat sits high on its baseline. Same accent ink; its strokes are thin, so never lighter. */
+.hw .script { font-family: 'Caveat', cursive; font-weight: 500; font-size: 1.15em; letter-spacing: 0; position: relative; top: .06em; }
 .hw-out-wrap { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
 .hw .g { display: inline-block; white-space: pre; }
 /* The glyph dissolve: out left to right, blurring away; in, blurring into focus as it rises 3px. Only these

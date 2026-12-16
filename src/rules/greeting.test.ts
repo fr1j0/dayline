@@ -4,6 +4,14 @@ import {
 } from './greeting'
 
 describe('the hello list', () => {
+  it('marks exactly the Latin and Cyrillic words for the Caveat script font', () => {
+    const latinOrCyrillic = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{M} ]+$/u
+    for (const h of HELLOS) expect(h.script === true, `${h.language} ${h.word}`).toBe(latinOrCyrillic.test(h.word))
+    expect(HELLOS.filter((h) => h.script).map((h) => h.lang)).toEqual(
+      ['en', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'tr', 'sw', 'zu', 'vi', 'id', 'ms', 'fil'],
+    )
+  })
+
   it('holds 30 entries, each with a word, a BCP-47 lang, an English language name and a respelling', () => {
     expect(HELLOS).toHaveLength(30)
     for (const h of HELLOS) {
