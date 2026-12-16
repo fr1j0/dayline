@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22">
+  <defs><mask id="st-a"><rect width="22" height="22" fill="#fff"/><circle cx="19" cy="3.2" r="3.4" fill="#000"/></mask></defs>
+  <g fill="#000" stroke="#000" mask="url(#st-a)">
+    <circle cx="5.4" cy="11" r="3.35" stroke-width="1.7" fill="none"/>
+    <path d="M10.2 11H11.6" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+    <circle cx="16.4" cy="11" r="4.1" stroke="none"/>
+  </g>
+  <circle cx="19" cy="3.2" r="2.3" fill="#000"/>
+</svg>
