@@ -9,7 +9,7 @@ vi.mock('@tauri-apps/plugin-store', () => ({
   })),
 }))
 
-import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings'
+import { DEFAULT_SETTINGS, loadSettings, mergeSettings, saveSettings } from './settings'
 
 beforeEach(() => data.clear())
 
@@ -126,5 +126,13 @@ describe('loadSettings', () => {
   it('round-trips through saveSettings', async () => {
     await saveSettings({ ...DEFAULT_SETTINGS, view: 'table' })
     expect((await loadSettings()).view).toBe('table')
+  })
+})
+
+describe('table columns', () => {
+  it('maps a hidden PR column from before the split onto both Pull request and Checks', () => {
+    expect(mergeSettings({ tableHiddenColumns: ['pull', 'updated'] }).tableHiddenColumns).toEqual(['prs', 'checks', 'updated'])
+    expect(mergeSettings({ tableHiddenColumns: ['updated'] }).tableHiddenColumns).toEqual(['updated'])
+    expect(mergeSettings({ tableHiddenColumns: ['checks'] }).tableHiddenColumns).toEqual(['checks'])
   })
 })

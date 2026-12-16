@@ -74,6 +74,11 @@ const PLAIN_KEYS = [
   'doneWindowDays', 'statusMappings', 'theme', 'tableHiddenColumns', 'pinned', 'expanded',
 ] as const satisfies readonly (keyof Settings)[]
 
+/** The table's PR column became two, Pull request and Checks: a hidden PR column hides both. */
+function migrateColumns(cols: string[]): string[] {
+  return [...new Set(cols.flatMap((c) => (c === 'pull' ? ['prs', 'checks'] : [c])))]
+}
+
 const idOrNull = (value: unknown) => (typeof value === 'string' && value ? value : null)
 
 /**
@@ -98,6 +103,8 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     defaultViewId: known(stored.defaultViewId),
     appliedViewId: known(stored.appliedViewId),
     cardSize: knownSize(stored.cardSize),
+    tableHiddenColumns: Array.isArray(plain.tableHiddenColumns)
+      ? migrateColumns(plain.tableHiddenColumns) : DEFAULT_SETTINGS.tableHiddenColumns,
     foldedGroups: knownGroups(stored.foldedGroups !== undefined ? stored.foldedGroups : stored.collapsedRows),
     mine: { ...DEFAULT_SETTINGS.mine, ...stored.mine },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...stored.notifications },

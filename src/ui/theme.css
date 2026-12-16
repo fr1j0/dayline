@@ -21,6 +21,8 @@
   --pop-hover: #EEF1F6;
   /* The changed-card pulse: the accent, softened. */
   --glow: rgba(66,85,203,.28);
+  /* Tints behind a failing and a running checks pill. */
+  --badbg: #FBEAEC; --duebg: #FBF0D6;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
   /* One radius scale, nesting outward: window, column, card, chip, a small control inside a chip or row, the
      smallest (key caps, inline links), and pills. Tiny marks (2-3px) and round avatars are shapes, not the scale. */
@@ -58,6 +60,7 @@
   --tx: #F3F5F9; --mt: #B7BFCF; --fa: #A9B1C2; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
   --pop: #2A3242; --sh-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357; --glow: rgba(140,203,255,.32);
+  --badbg: #43222A; --duebg: #3A2F15;
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
   --key: #2A3244; --keyb: #4A556B;
   --rv: #CDB6FF; --rvbg: #33294F;
@@ -310,7 +313,7 @@ kbd {
 [aria-expanded=false] .chev { transform: rotate(-90deg); }
 
 /* Counts, times and numbers keep their width as they change. */
-.cc, .gc, .nm, .ft-upd, .yd-upd, .day span, .sprint-dates, .av-more, .cd-upd, .mbc, .pb-t, .dt, .also, .yd-more, .hdate,
+.cc, .gc, .nm, .pr-n, .ft-upd, .yd-upd, .day span, .sprint-dates, .av-more, .cd-upd, .mbc, .pb-t, .dt, .also, .yd-more, .hdate,
 .lbl-more, .yd .cc { font-variant-numeric: tabular-nums; }
 
 /* Notices */
@@ -360,6 +363,8 @@ kbd {
 .cg .collapse, .pc .collapse { margin-bottom: -4px; }
 /* A table cell's fold: room on every side, as a cell's control can sit against any of its edges. */
 .tbl .collapse-in { margin: -4px -6px; padding: 4px 6px; }
+/* Except past the table's right edge, where that room would make the table scroll sideways by 6px. */
+.tbl td:last-child .collapse-in { margin-right: 0; padding-right: 0; }
 .cgh {
   display: flex; align-items: center; gap: 6px; width: 100%; margin: 2px 0 -2px; padding: 4px 6px; border: 0;
   border-radius: var(--r-ctl); background: none; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--mt);
@@ -569,7 +574,7 @@ kbd {
 .tw { background: var(--panel); border-radius: var(--r-col); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
 .tw-wrap { overflow: auto; min-height: 0; }
 /* Size, Priority and PR take only what they need; the title takes the rest and ends in an ellipsis. */
-.tbl th.h-size, .tbl th.h-priority, .tbl th.h-pull { width: 1%; }
+.tbl th.h-size, .tbl th.h-priority, .tbl th.h-prs, .tbl th.h-checks { width: 1%; }
 .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 /* The head stays put while the rows scroll under it (a separate border model, so its line sticks too). */
 .tbl thead th { position: sticky; top: 0; z-index: 1; }
@@ -644,10 +649,20 @@ kbd {
 .dt { display: inline-flex; align-items: center; gap: 5px; }
 .dt.soon { color: var(--due); font-weight: 500; }
 .dt.over { color: var(--bad); font-weight: 600; }
-.pr { display: inline-flex; align-items: center; gap: 5px; color: var(--mt); }
-.prs { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
-.prs.bad { font-weight: 500; }
-.prs.due { font-weight: 400; }
+/* Pull request and Checks: two columns whose lines pair up, one per pull, each the height of a pill. */
+.pr-lines { display: flex; flex-direction: column; }
+.pr-line { display: flex; align-items: center; gap: 5px; height: 22px; color: var(--mt); }
+.pr-more { font-size: 12px; color: var(--fa); }
+/* A checks pill: as tall as the table's other pills, never bold; tinted only when it needs the eye. */
+.ck {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--r-pill); font-size: 12px;
+  font-weight: 400; line-height: 18px; color: var(--mt);
+}
+.ck.bad { background: var(--badbg); color: var(--bad); font-weight: 400; }
+.ck.due { background: var(--duebg); color: var(--due); font-weight: 400; }
+.ck.ok { padding-left: 0; }
+.pr-from { gap: 6px; font-size: 12px; }
+.pr-from .av { width: 16px; height: 16px; box-shadow: none; }
 .mb { display: inline-flex; gap: 2px; width: 84px; height: 5px; margin-left: 5px; flex-shrink: 0; }
 .mb i { border-radius: 3px; }
 .mb .d { background: var(--ok); }

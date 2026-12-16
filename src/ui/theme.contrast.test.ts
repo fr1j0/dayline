@@ -107,6 +107,8 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
   })
 
   it('status pills keep their text readable', () => {
+    expect(ratio(c('bad'), c('badbg'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('due'), c('duebg'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('ac'), c('acbg'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('rv'), c('rvbg'))).toBeGreaterThanOrEqual(4.5)
   })

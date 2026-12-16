@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, WorkItem } from '../../domain/types'
+import type { Board, Card, ChecksState, Lane, ParentSummary, Person, ProjectValues, PullSignal, WorkItem } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
 import { isHighPriority } from '../../rules/note'
 import { chooseValues } from '../../rules/projectChoice'
@@ -11,7 +11,7 @@ import { Collapse, FoldRows } from '../Collapse'
 import { Icon, type OcticonName } from '../Icon'
 import { useScrollFade } from '../useScrollFade'
 
-export type ColumnId = 'title' | 'project' | 'status' | 'size' | 'priority' | 'target' | 'pull' | 'updated'
+export type ColumnId = 'title' | 'project' | 'status' | 'size' | 'priority' | 'target' | 'prs' | 'checks' | 'updated'
 export const COLUMNS: { id: ColumnId; label: string }[] = [
   { id: 'title', label: 'Title' },
   { id: 'project', label: 'Project' },
@@ -19,7 +19,8 @@ export const COLUMNS: { id: ColumnId; label: string }[] = [
   { id: 'size', label: 'Size' },
   { id: 'priority', label: 'Priority' },
   { id: 'target', label: 'Target date' },
-  { id: 'pull', label: 'PR' },
+  { id: 'prs', label: 'Pull request' },
+  { id: 'checks', label: 'Checks' },
   { id: 'updated', label: 'Updated' },
 ]
 
@@ -44,12 +45,12 @@ const dateOnly = (ymd: string) => {
 /** One table row's facts, for a card or for a parent's sub-issue. */
 interface RowData {
   key: string; item: WorkItem; lane: Lane; values: ProjectValues | null; project: string | null
-  isBug: boolean; review: boolean; from: string | null; checksFailing: boolean
+  isBug: boolean; review: boolean; from: string | null
+  /** Who asked for the review, for the avatar beside "From …". */
+  requester: Person | null
   /** A browsed day's de-emphasis, from the card; a sub-issue follows its parent. */
   dim: Card['dim']
 }
-
-const failing = (item: WorkItem) => item.pulls.some((p) => p.state === 'open' && p.checks === 'fail')
 
 /** The card's own project entry: the one the board chose and named in `card.project`. */
 function cardValues(card: Card): ProjectValues | null {
@@ -60,7 +61,7 @@ function cardRow(card: Card): RowData {
   return {
     key: card.key, item: card.item, lane: card.lane, values: cardValues(card), project: card.project?.title ?? null,
     isBug: card.isBug, review: card.row === 'reviews', from: card.signal?.kind === 'from' ? card.signal.text : null,
-    checksFailing: failing(card.item), dim: card.dim,
+    requester: card.row === 'reviews' ? card.item.people[0] ?? null : null, dim: card.dim,
   }
 }
 
@@ -71,19 +72,28 @@ function childRow(card: Card, child: ParentSummary['children'][number], titles: 
   return {
     key: `${card.key}/${item.id}`, item, lane: child.lane, values,
     project: values ? titles.get(values.projectId) ?? null : null,
-    isBug: false, review: false, from: null, checksFailing: child.checksFailing, dim: card.dim,
+    isBug: false, review: false, from: null, requester: null, dim: card.dim,
   }
 }
 
-/** The pull to show: the item itself for a pull request, else its open (failing first) or merged pull. */
-function shownPull(item: WorkItem): PullSignal | null {
+/**
+ * The pulls a row lists: the item itself for a pull request; else its open pulls, failing first, or failing
+ * that, its merged one.
+ */
+function rowPulls(item: WorkItem): PullSignal[] {
   if (item.kind === 'pr') {
-    return item.pulls.find((p) => p.number === item.number)
-      ?? { number: item.number, url: item.url, state: item.state, isDraft: false, checks: 'none', reviewDecision: null }
+    return [item.pulls.find((p) => p.number === item.number)
+      ?? { number: item.number, url: item.url, state: item.state, isDraft: false, checks: 'none', reviewDecision: null }]
   }
   const open = item.pulls.filter((p) => p.state === 'open')
-  return open.find((p) => p.checks === 'fail') ?? open[0] ?? item.pulls.find((p) => p.state === 'merged') ?? null
+  if (open.length > 0) return [...open.filter((p) => p.checks === 'fail'), ...open.filter((p) => p.checks !== 'fail')]
+  const merged = item.pulls.find((p) => p.state === 'merged')
+  return merged ? [merged] : []
 }
+/** Pull requests listed in a cell before "+N". */
+const SHOWN_PULLS = 2
+const CHECKS_RANK: Record<ChecksState, number | null> = { fail: 0, pending: 1, pass: 2, none: null }
+const checksOf = (p: PullSignal): ChecksState => (p.state === 'open' ? p.checks : 'none')
 
 const sizeText = (v: ProjectValues | null): string | null =>
   v?.size !== null && v?.size !== undefined && v.size !== '' ? String(v.size) : v?.estimate != null ? String(v.estimate) : null
@@ -111,7 +121,11 @@ function sortKey(row: RowData, column: ColumnId): SortKey {
     }
     case 'priority': return v?.priority ? rankOf(v.priority, PRIORITY_ORDER) : null
     case 'target': return v?.targetDate ?? null
-    case 'pull': return shownPull(row.item)?.number ?? null
+    case 'prs': return rowPulls(row.item)[0]?.number ?? null
+    case 'checks': {
+      const pulls = rowPulls(row.item)
+      return pulls.length > 0 ? CHECKS_RANK[checksOf(pulls[0])] : null
+    }
     case 'updated': return row.item.updatedAt
     default: {
       const _exhaustive: never = column
@@ -160,16 +174,58 @@ function TargetCell({ row, today }: { row: RowData; today: Date }) {
   return <span className="dt">{dayLabel(dateOnly(date))}</span>
 }
 
-function PullCell({ row }: { row: RowData }) {
-  const p = shownPull(row.item)
-  if (!p) return DASH
-  let state: ReactNode = null
-  if (row.from) state = <span className="prs">{row.from}</span>
-  else if (p.state === 'merged') state = <span className="prs merged">Merged</span>
-  else if (row.checksFailing && p.checks === 'fail') {
-    state = <span className="prs bad"><Icon name="x-circle" size={12} />Checks failing</span>
-  } else if (p.state === 'open' && p.checks === 'pending') state = <span className="prs due">Checks running</span>
-  return <span className="pr"><Icon name="git-pull-request" size={12} />#{p.number}{state}</span>
+/** The Pull request column: each pull's icon and number, one per line, two at most, then "+N". */
+function PullsCell({ row }: { row: RowData }) {
+  const pulls = rowPulls(row.item)
+  if (pulls.length === 0) return DASH
+  const more = pulls.length - SHOWN_PULLS
+  return (
+    <span className="pr-lines">
+      {pulls.slice(0, SHOWN_PULLS).map((p) => (
+        <span key={p.number} className="pr-line">
+          <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={12} className={p.state === 'merged' ? 'i-mrg' : 'i-ok'} />
+          <span className="pr-n">#{p.number}</span>
+        </span>
+      ))}
+      {more > 0 && <span className="pr-line pr-more">+{more}</span>}
+    </span>
+  )
+}
+
+const CHECKS_PILL: Record<Exclude<ChecksState, 'none'>, { text: string; tone: string; icon: OcticonName }> = {
+  fail: { text: 'Failing', tone: 'bad', icon: 'x-circle' },
+  pending: { text: 'Running', tone: 'due', icon: 'clock' },
+  pass: { text: 'Passing', tone: 'ok', icon: 'check' },
+}
+
+/**
+ * The Checks column: a quiet pill per listed pull, on the same line as its number, an empty line where a pull
+ * has none; then, on its own line, who asked for the review. Nothing to say leaves the cell empty.
+ */
+function ChecksCell({ row }: { row: RowData }) {
+  const checks = rowPulls(row.item).slice(0, SHOWN_PULLS).map(checksOf)
+  const anyChecks = checks.some((c) => c !== 'none')
+  if (!anyChecks && !row.from) return null
+  return (
+    <span className="pr-lines">
+      {anyChecks && checks.map((c, i) => {
+        if (c === 'none') return <span key={i} className="pr-line" />
+        const pill = CHECKS_PILL[c]
+        return <span key={i} className="pr-line"><span className={`ck ${pill.tone}`}><Icon name={pill.icon} size={12} />{pill.text}</span></span>
+      })}
+      {row.from && (
+        <span className="pr-line pr-from">
+          {row.requester && (
+            <img
+              className="av" src={row.requester.avatarUrl} alt="" width={16} height={16} referrerPolicy="no-referrer"
+              onError={(e) => { e.currentTarget.hidden = true }}
+            />
+          )}
+          {row.from}
+        </span>
+      )}
+    </span>
+  )
 }
 
 function Cell({ column, row, today }: { column: Exclude<ColumnId, 'title'>; row: RowData; today: Date }) {
@@ -183,7 +239,8 @@ function Cell({ column, row, today }: { column: Exclude<ColumnId, 'title'>; row:
       return <span className={isHighPriority(v.priority) ? 'pri hi' : 'pri'}>{v.priority}</span>
     }
     case 'target': return <TargetCell row={row} today={today} />
-    case 'pull': return <PullCell row={row} />
+    case 'prs': return <PullsCell row={row} />
+    case 'checks': return <ChecksCell row={row} />
     case 'updated': return dayLabel(new Date(row.item.updatedAt))
     default: {
       const _exhaustive: never = column
@@ -371,7 +428,7 @@ export function TableView({
           ), 'cell ct')}
         </td>
         {columns.filter((c) => c.id !== 'title').map((c) => (
-          <td key={c.id}>{cell(open, enter, <Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} />)}</td>
+          <td key={c.id} className={`c-${c.id}`}>{cell(open, enter, <Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} />)}</td>
         ))}
       </tr>
     )

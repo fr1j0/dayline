@@ -111,8 +111,8 @@ describe('TableView', () => {
     expect(titles()).toEqual(['#10 Parent', '#11 Child one', '#12 Child two'])
     const child = screen.getByRole('button', { name: '#11 Child one' }).closest('tr')!
     expect(child).toHaveClass('child')
-    expect(within(child).getByText('Checks failing')).toHaveClass('bad')
-    expect(child.querySelector('.bad svg')).not.toBeNull()
+    expect(within(child).getByText('Failing').closest('.ck')).toHaveClass('bad')
+    expect(child.querySelector('.ck.bad svg')).not.toBeNull()
   })
 
   it('sorts by target date ascending with nulls last, then descending', () => {
@@ -227,10 +227,57 @@ describe('TableView', () => {
     })
   })
 
-  it('names the pull request column PR, so the last column fits', () => {
+  it('splits pull requests into two columns, Pull request and Checks, each with its own heading', () => {
     render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
-    expect(screen.getByRole('columnheader', { name: /^PR$/ })).toBeInTheDocument()
-    expect(screen.queryByRole('columnheader', { name: /Pull request/ })).toBeNull()
+    const heads = screen.getAllByRole('columnheader').map((th) => th.textContent)
+    expect(heads).toContain('Pull request')
+    expect(heads).toContain('Checks')
+    expect(heads.indexOf('Checks')).toBe(heads.indexOf('Pull request') + 1)
+    expect(screen.queryByRole('columnheader', { name: /^PR$/ })).toBeNull()
+  })
+
+  it('lines each pull request up with its checks pill, two at most, then +N', () => {
+    const pulls = [
+      pull({ number: 117, checks: 'fail' }), pull({ number: 1143, checks: 'pending' }), pull({ number: 9, checks: 'pass' }),
+    ]
+    const b = board({ work: { next: [card(item(1, 'Many pulls', { pulls }), 'work', 'next')] } })
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const row = screen.getByRole('button', { name: '#1 Many pulls' }).closest('tr')!
+    const prLines = [...row.querySelectorAll('.c-prs .pr-line')].map((l) => l.textContent)
+    expect(prLines).toEqual(['#117', '#1143', '+1'])
+    // The numbers sit in tabular figures, so they line up down the column.
+    expect(container.querySelector('.c-prs .pr-n')).toBeTruthy()
+    const checks = [...row.querySelectorAll('.c-checks .pr-line')]
+    expect(checks.map((l) => l.textContent)).toEqual(['Failing', 'Running'])
+    expect(checks[0].querySelector('.ck')).toHaveClass('bad')
+    expect(checks[1].querySelector('.ck')).toHaveClass('due')
+  })
+
+  it('says Passing quietly, leaves a pull with no checks empty, and puts a review request on its own line', () => {
+    const passing = card(item(1, 'Passing', { pulls: [pull({ number: 3, checks: 'pass' })] }), 'work', 'next')
+    const quiet = card(item(2, 'Quiet', { pulls: [pull({ number: 4, checks: 'none' })] }), 'work', 'next')
+    const review = {
+      ...card(item(5, 'Review me', { kind: 'pr', pulls: [pull({ number: 5, checks: 'fail' })], people: [{ login: 'sam-q', avatarUrl: 'data:image/svg+xml,a' }] }), 'reviews', 'next'),
+      signal: { kind: 'from' as const, text: 'From sam-q', tone: 'review' as const },
+    }
+    const b = board({ work: { next: [passing, quiet] }, reviews: { next: [review] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const cellOf = (title: string) => screen.getByRole('button', { name: new RegExp(title) }).closest('tr')!.querySelector('.c-checks')!
+    expect(cellOf('Passing').querySelector('.ck')).toHaveClass('ok')
+    expect(cellOf('Quiet').textContent).toBe('')
+    const lines = [...cellOf('Review me').querySelectorAll('.pr-line')].map((l) => l.textContent)
+    expect(lines).toEqual(['Failing', 'From sam-q'])
+    expect(cellOf('Review me').querySelector('img.av')).toHaveAttribute('width', '16')
+  })
+
+  it('shows and hides each of the two columns from the Columns menu', () => {
+    const onHiddenChange = vi.fn()
+    render(<TableView board={board({})} hidden={['checks']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    expect(screen.queryByRole('columnheader', { name: 'Checks' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Columns/ }))
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Pull request' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Checks' }))
+    expect(onHiddenChange).toHaveBeenCalledWith([])
   })
 
   it('fades the table sideways when it scrolls, instead of a scroll bar', () => {
