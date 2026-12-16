@@ -317,7 +317,14 @@ export default function App() {
 
   const collapsed = () => {
     const shared = { onOpenSettings: openSettings, onOpenBoard: toggleExpanded, refresh: refreshControl }
-    if (dayBoard) return <YourDay board={dayBoard} onOpen={open} notice={state.kind === 'ready' ? state.notice : null} {...shared} />
+    if (dayBoard) {
+      return (
+        <YourDay
+          board={dayBoard} onOpen={open} notice={state.kind === 'ready' ? state.notice : null} onSignIn={signInAgain}
+          signInError={signOutFailed ? SIGN_OUT_FAILED : null} {...shared}
+        />
+      )
+    }
     if (state.kind === 'error') {
       // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
       const action = state.canRetry

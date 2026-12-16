@@ -156,6 +156,15 @@ describe('the collapsed dropdown', () => {
     expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
   })
 
+  it('signs in again from the collapsed notice line when GitHub refused the token, and says if that fails', async () => {
+    state = { kind: 'ready', board, notice: { kind: 'auth' } }
+    signOutMock.mockRejectedValueOnce(new Error('keychain'))
+    render(<App />)
+    fireEvent.click(within(document.querySelector('.yd-notice') as HTMLElement).getByRole('button', { name: 'Sign in' }))
+    expect(signOutMock).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out. Try again.')
+  })
+
   it('shows the notice on one line above the rows', () => {
     state = { kind: 'ready', board, notice: { kind: 'offline', since: '2026-12-16T03:00:00Z' } }
     render(<App />)

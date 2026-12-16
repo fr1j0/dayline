@@ -237,6 +237,28 @@ describe('YourDay', () => {
   })
 })
 
+describe('YourDay notices that need an action', () => {
+  it.each([
+    ['auth', { kind: 'auth' as const }],
+    ['scope', { kind: 'scope' as const, missing: ['read:project'] }],
+  ])('offers Sign in on the %s notice line', (_, notice) => {
+    const onSignIn = vi.fn()
+    render(<YourDay {...props({ notice, onSignIn })} />)
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Sign in' }))
+    expect(onSignIn).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers nothing on an offline or rate-limit line', () => {
+    render(<YourDay {...props({ notice: { kind: 'offline', since: '2026-12-16T04:00:00Z' }, onSignIn: () => {} })} />)
+    expect(within(screen.getByRole('status')).queryByRole('button')).toBeNull()
+  })
+
+  it('says so when signing in again failed', () => {
+    render(<YourDay {...props({ notice: { kind: 'auth' }, onSignIn: () => {}, signInError: 'Could not sign out. Try again.' })} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.')
+  })
+})
+
 describe('YourDayMessage', () => {
   const footer = { refresh, onOpenSettings: () => {}, onOpenBoard: () => {} }
 

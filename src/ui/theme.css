@@ -910,6 +910,11 @@ html, body, * { scrollbar-width: none; }
   font-size: 11.5px; line-height: 16px; color: var(--mt); background: var(--yd-hov); white-space: nowrap;
 }
 .yd-notice .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.yd .yd-notice-act {
+  flex: none; margin-left: auto; padding: 0 8px; border-radius: var(--r-ctl); font-size: 11.5px; font-weight: 600;
+  line-height: 16px; color: var(--ac);
+}
+.yd .yd-notice-act:hover { background: var(--yd-hov); }
 /* On a screen too short for it all, the rows scroll between the fixed header and footer. */
 /* The panel's inline padding lives here, inside the scroller, so the rows' edges and their 2px focus ring are not
    clipped by the scroller's overflow. */

@@ -168,6 +168,10 @@ export interface YourDayProps extends FooterProps {
   now?: Date
   /** Offline, rate-limited and the like: one line above the rows. */
   notice?: ReadyNotice | null
+  /** A refused token or a missing scope: the notice line offers to sign in again, with a new token. */
+  onSignIn?(): void
+  /** Signing in again failed (the Keychain refused to sign out first): said under the notice. */
+  signInError?: string | null
 }
 
 /**
@@ -175,7 +179,9 @@ export interface YourDayProps extends FooterProps {
  * first row the place to start, then "Up next" (in progress, then the top of Next), seven rows at most. The header's
  * expand icon and the footer's "N more" open the board; the footer also refreshes and opens settings.
  */
-export function YourDay({ board, onOpen, now: fixedNow, notice = null, ...footer }: YourDayProps) {
+export function YourDay({
+  board, onOpen, now: fixedNow, notice = null, onSignIn, signInError = null, ...footer
+}: YourDayProps) {
   const now = useNow(fixedNow)
   const { needs, next, rest, needsTotal } = useMemo(() => pickToday(board, now), [board, now])
   const fade = useScrollFade<HTMLDivElement>()
@@ -192,8 +198,12 @@ export function YourDay({ board, onOpen, now: fixedNow, notice = null, ...footer
         <p className="yd-notice" role="status" title={noticeText(notice)}>
           <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />
           <span className="msg">{noticeText(notice)}</span>
+          {(notice.kind === 'auth' || notice.kind === 'scope') && onSignIn && (
+            <button type="button" className="yd-notice-act" onClick={onSignIn}>Sign in</button>
+          )}
         </p>
       )}
+      {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
       {/* Header and footer stay put; when the screen is too short for it all, only this part scrolls. */}
       <div className="yd-scroll" ref={setList} data-fit-scroll="">
         {needs.length > 0 && (
