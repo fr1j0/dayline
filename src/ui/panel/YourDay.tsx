@@ -2,17 +2,19 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Board, Card, Lane, RowKind } from '../../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind } from '../../rules/browse'
 import { DayBanner, dateOf, dayName, updatedText, type BrowseProps } from '../Header'
-import { DimNote, LANE_TONE, cardClass } from '../board/Card'
+import { Card as CardView, LANE_TONE, markClass } from '../board/Card'
 import { Icon } from '../Icon'
 
 const PER_LANE = 3
 const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
+// One vocabulary with the board: Next, In progress, Done.
 const LANES: { lane: Lane; name: string }[] = [
   { lane: 'next', name: 'Next' },
-  { lane: 'progress', name: 'Doing' },
+  { lane: 'progress', name: 'In progress' },
   { lane: 'done', name: 'Done' },
 ]
-const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+// Two letters, so Tuesday and Thursday never look alike.
+const CHIP = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
 /** Lower is more urgent: checks failing, overdue, bug, due soon, review, then the rest. */
 function urgency(card: Card): number {
@@ -25,46 +27,10 @@ function urgency(card: Card): number {
 }
 
 /** The most urgent cards of a lane across all rows, and how many are left out. Ties keep row and board order. */
-export function pickLane(board: Board, lane: Lane, limit = PER_LANE): { cards: Card[]; more: number } {
+export function pickLane(board: Board, lane: Lane, limit = PER_LANE): { cards: Card[]; more: number; total: number } {
   const all = ROWS.flatMap((row) => board.cells[row][lane])
   const ranked = all.map((card, i) => ({ card, i })).sort((a, b) => urgency(a.card) - urgency(b.card) || a.i - b.i)
-  return { cards: ranked.slice(0, limit).map((r) => r.card), more: Math.max(all.length - limit, 0) }
-}
-
-/** The one line under a card title, only when there is something to act on. */
-function note(card: Card): { text: string; tone: 'bad' | 'bug' | 'due' | 'rv' } | null {
-  if (card.lane === 'done') return null
-  const { signal } = card
-  if (signal?.kind === 'checks_failing' || signal?.kind === 'overdue') return { text: signal.text, tone: 'bad' }
-  if (card.isBug) {
-    const priority = card.item.projectValues.find((v) => v.projectId === card.project?.id)?.priority
-    return { text: priority ? `Bug, ${priority.toLowerCase()}` : 'Bug', tone: 'bug' }
-  }
-  if (signal?.kind === 'due_soon') return { text: signal.text, tone: 'due' }
-  if (card.row === 'reviews' && signal) return { text: signal.text, tone: 'rv' }
-  return null
-}
-
-const markClass = (project: Card['project']) => `yd-pm ${project ? `c${project.colorIndex % 6}` : 'none'}`
-
-function PanelCard({ card, onOpen }: { card: Card; onOpen: (url: string) => void }) {
-  const n = note(card)
-  return (
-    <button
-      type="button" className={cardClass(card.lane === 'done' ? 'yd-card dn' : 'yd-card', card)}
-      title={`#${card.item.number} ${card.item.title}`} onClick={() => onOpen(card.item.url)}
-    >
-      <span className="yd-cb">
-        <span className="yd-tt">
-          <span className={markClass(card.project)} aria-hidden="true" />
-          {card.isBug && <Icon name="bug" size={12} className="i-bad yd-bug" />}
-          <span className="yd-nm">#{card.item.number}</span>{' '}{card.item.title}
-        </span>
-        {n && <span className={`yd-note ${n.tone}`}>{n.text}</span>}
-        <DimNote dim={card.dim} />
-      </span>
-    </button>
-  )
+  return { cards: ranked.slice(0, limit).map((r) => r.card), more: Math.max(all.length - limit, 0), total: all.length }
 }
 
 /** Re-renders every half minute, so "Updated 2 min ago" and today's chip stay true while the dropdown is open. */
@@ -94,8 +60,8 @@ function Footer({ lastUpdated, now, onOpenSettings, onQuit }: {
       <button type="button" className="yd-icon" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
         <Icon name="gear" size={12} />
       </button>
-      <button type="button" className="yd-icon" aria-label="Quit Dayline" title="Quit Dayline" onClick={onQuit}>
-        <Icon name="sign-out" size={12} />
+      <button type="button" className="yd-icon" aria-label="Quit Dayline" title="Quit Dayline (⌘Q)" onClick={onQuit}>
+        <Icon name="x" size={12} />
       </button>
     </footer>
   )
@@ -133,12 +99,12 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, b
               return (
                 <li key={day}>
                   <button
-                    type="button" className={kind === 'today' ? 'now' : kind === 'past' ? 'past' : undefined}
+                    type="button" className={kind === 'today' ? 'now' : kind}
                     aria-current={kind === 'today' ? 'date' : undefined} aria-pressed={(browse.day ?? today) === day}
                     aria-label={`Show ${dayName(day)}`} title={dayName(day)} disabled={!canBrowse(day, browse.bounds)}
                     onClick={() => browse.onSelect(day === today ? null : day)}
                   >
-                    {LETTERS[dateOf(day).getDay()]}
+                    {CHIP[dateOf(day).getDay()]}
                   </button>
                 </li>
               )
@@ -152,10 +118,13 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, b
         onBack={() => browse.onSelect(null)} className="yd-bar"
       />
       <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'}>
-        {lanes.map(({ lane, name, cards, more }) => (
+        {lanes.map(({ lane, name, cards, more, total }) => (
           <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>
-            <h2 id={`yd-${lane}`}><span className={`spill ${LANE_TONE[lane]}`}>{name}</span></h2>
-            {cards.map((card) => <PanelCard key={card.key} card={card} onOpen={onOpen} />)}
+            <div className="ch">
+              <h2 id={`yd-${lane}`} className="cn">{name}</h2>
+              <span className="cc">{total}</span>
+            </div>
+            {cards.map((card) => <CardView key={card.key} card={card} onOpen={onOpen} size="compact" />)}
             {cards.length === 0 && <span className="yd-more">Nothing here</span>}
             {more > 0 && <span className="yd-more">+{more} more</span>}
           </section>

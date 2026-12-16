@@ -4,8 +4,9 @@
 
 /* Daylight */
 :root {
-  --bg: #EEF1F6; --lane: #E4E8EF; --lane-bug: #F2D5DA; --card: #fff;
-  --edge: 0 1px 2px rgba(27,34,48,.06), 0 0 0 1px rgba(27,34,48,.05);
+  --bg: #EEF1F6; --lane: #E4E8EF; --card: #fff; --card-hover: #fff;
+  --edge: 0 0 0 1px rgba(27,34,48,.08), 0 1px 2px rgba(27,34,48,.06);
+  --edge-hover: 0 1px 2px rgba(27,34,48,.06), 0 0 0 1px rgba(27,34,48,.10), 0 4px 12px rgba(27,34,48,.08);
   --tx: #1B2230; --mt: #4F5B6E; --fa: #556075; --btn: #fff; --btnb: #DCE2EB; --ac: #4255CB;
   --bad: #B42D41; --mrg: #6449C2; --ok: #1A6A3F; --track: #D5DBE5; --due: #7F5600; --sep: #EEF1F6; --pcb: #F8F9FC;
   --pop: #fff; --pop-shadow: 0 8px 24px rgba(27,34,48,.14), 0 0 0 1px rgba(27,34,48,.06); --hover: #F2F4F8;
@@ -20,23 +21,27 @@
   --dim-tx: #6B7588; --dim-mt: #717B8D;
   /* Done work's titles and numbers: quieter than the rest, still 4.5:1 everywhere. */
   --done-tx: #4F5B6E; --done-mt: #556075;
+  /* Project colour marks: small squares, never text. */
+  --p0: #E0884A; --p1: #4C5FD5; --p2: #2FA39A; --p3: #7A4BC4; --p4: #2C8A57; --p5: #C2508A;
   color-scheme: light;
 }
 
 /* Night shift: darkest background, lanes a step up, cards clearly lighter with a 1px edge. Text pairs are checked in theme.contrast.test.ts. */
 [data-theme=dark] {
-  --bg: #0B0E15; --lane: #1A202D; --lane-bug: #3E2533; --card: #2F3747;
-  --edge: 0 0 0 1px #404A5E;
+  --bg: #0B0E15; --lane: #1A202D; --card: #2F3747; --card-hover: #343D4F;
+  --edge: 0 0 0 1px #404A5E; --edge-hover: 0 0 0 1px #56627A;
   --tx: #F3F5F9; --mt: #B7BFCF; --fa: #A9B1C2; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
   --pop: #2A3242; --pop-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343;
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
   --rv: #CDB6FF; --rvbg: #33294F; --seg-on: #3A4357;
-  --lane-next: #18233A; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
-  --lane-doing: #2A2214; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
-  --lane-done: #13281E; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
+  /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
+  --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
+  --lane-doing: #26231B; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
+  --lane-done: #17251F; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
   --dim-tx: #959EAF; --dim-mt: #868FA1;
   --done-tx: #B7BFCF; --done-mt: #A9B1C2;
+  --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
   color-scheme: dark;
 }
 
@@ -51,48 +56,71 @@ button { font: inherit; color: inherit; }
 .ic { flex-shrink: 0; fill: currentColor; }
 
 /* Window */
-.app { padding: 32px; min-height: 100vh; }
+.app { padding: 18px 24px 24px; min-height: 100vh; }
 /* Visually hidden, still read by screen readers. */
 .vh {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%);
   white-space: nowrap; border: 0;
 }
 
-/* Header */
-.hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 30px; }
-/* Brand, hairline, greeting and the date, on one line. */
-.hrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
-.brand .ic { width: 18px; height: 18px; color: var(--ac); }
-.brand-rule { width: 1px; height: 24px; background: var(--btnb); }
-.h1 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.3; margin: 0; }
-.hdate { color: var(--mt); font-size: 16px; margin-top: 4px; }
-.hd .sub { color: var(--mt); font-size: 14px; margin-top: 6px; }
-.week { display: flex; gap: 6px; margin-top: 14px; }
-/* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. */
+/* Header: one line (brand, greeting and date, week bar, window controls), then the bar with the view,
+   the project and the update time. */
+.hd { margin-bottom: 16px; }
+.hd-row { display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
+.brand { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; letter-spacing: -.01em; flex-shrink: 0; }
+.brand .ic { width: 14px; height: 14px; color: var(--ac); }
+.brand-rule { width: 1px; height: 18px; background: var(--btnb); flex-shrink: 0; }
+.h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }
+.hdate { color: var(--mt); font-size: 14px; margin-top: 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hd-row > .week, .hd-row > .sprint { margin-left: auto; flex-shrink: 0; }
+.week { display: flex; gap: 2px; }
+/* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. Past and future
+   bars are both plain track, the future one paler; only today's is accent, so the bar never reads as
+   progress. */
 .day {
-  display: flex; flex-direction: column; gap: 5px; width: 64px; padding: 5px 6px 4px; margin: -5px -6px -4px 0;
-  border: 0; border-radius: 8px; background: none; font-size: 11.5px; line-height: 1.5; color: var(--fa);
+  display: flex; flex-direction: column; gap: 4px; width: 52px; padding: 4px 6px 3px;
+  border: 0; border-radius: 7px; background: none; font-size: 11px; line-height: 14px; color: var(--fa);
   text-align: left; cursor: default;
 }
-.day:first-child { margin-left: -6px; }
-.day i { height: 6px; border-radius: 3px; background: var(--track); }
-.day.past i { background: var(--ac); opacity: .45; }
+.day i { height: 4px; border-radius: 2px; background: var(--track); }
+.day.past span { color: var(--mt); }
+.day.future i { opacity: .5; }
 .day.today i { background: var(--ac); }
 .day.today span { color: var(--tx); font-weight: 600; }
 .day:not(:disabled):hover { background: var(--hover); }
 .day[aria-pressed=true] { background: var(--acbg); }
 .day[aria-pressed=true] span { color: var(--ac); font-weight: 600; }
 .day:disabled span { color: var(--fa); }
-.day:disabled i { background: var(--track); opacity: .5; }
+.day:disabled i { opacity: .5; }
 .day:focus-visible { outline: none; box-shadow: var(--focus); }
-.sprint { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; font-size: 11.5px; color: var(--fa); }
-.sprint .week { margin-top: 0; gap: 2px; }
-.sprint .day { width: 34px; text-align: center; }
-.sprint-dates { display: flex; justify-content: space-between; width: 100%; }
-.side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex-shrink: 0; }
+.sprint { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--fa); }
+.sprint .day { width: 30px; text-align: center; padding: 3px 4px 2px; }
+.sprint-dates { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 0 4px; line-height: 14px; }
+.sprint-name { color: var(--mt); font-weight: 500; }
+/* Window controls: borderless icon buttons that read as chrome, theme and the gear first, then pin and
+   collapse after a hairline. */
+.wc { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.wc-rule { width: 1px; height: 18px; background: var(--btnb); margin: 0 6px; }
+.ib {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 7px; background: none; color: var(--mt); cursor: default;
+}
+.ib:hover, .ib[aria-expanded=true] { background: var(--hover); color: var(--tx); }
+.ib[aria-pressed=true] { background: var(--acbg); color: var(--ac); }
+.ib:focus-visible { outline: none; box-shadow: var(--focus); }
+.hd-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.hd-bar .upd { margin-left: auto; }
 .tools { display: flex; gap: 8px; align-items: center; }
 .slot { display: contents; }
+/* The keys worth knowing, in the settings menu. */
+.menu-keys { list-style: none; margin: 4px 0; padding: 6px 8px; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep); }
+.menu-keys li { display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 22px; color: var(--mt); }
+.menu-keys .keys { width: 44px; flex-shrink: 0; }
+kbd {
+  display: inline-block; min-width: 18px; padding: 0 4px; border-radius: 4px; background: var(--pill);
+  font-family: inherit; font-size: 11px; line-height: 16px; text-align: center; color: var(--mt);
+}
+.menu-item kbd { margin-left: auto; }
 
 /* Board / Table switch */
 .seg {
@@ -100,7 +128,7 @@ button { font: inherit; color: inherit; }
   box-shadow: inset 0 0 0 1px var(--btnb);
 }
 .seg button {
-  display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 5px 11px;
+  display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 10px;
   border-radius: 7px; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--mt); cursor: default;
 }
 .seg button:hover { color: var(--tx); }
@@ -111,7 +139,6 @@ button { font: inherit; color: inherit; }
   padding: 7px 12px; border-radius: 8px; background: var(--btn); border: 1px solid var(--btnb); color: var(--tx);
   cursor: default;
 }
-.bt.sq { padding: 7px 9px; }
 .bt:hover { background: var(--hover); }
 .bt:focus-visible, .kid:focus-visible, .more:focus-visible, .upd:focus-visible,
 .menu-item:focus-visible, .lnk:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -146,54 +173,48 @@ button { font: inherit; color: inherit; }
 
 /* Notices */
 .notice {
-  display: flex; align-items: center; gap: 10px; margin: -12px 0 20px; padding: 9px 12px; border-radius: 10px;
+  display: flex; align-items: center; gap: 10px; margin: -4px 0 14px; padding: 9px 12px; border-radius: 10px;
   font-size: 13px; background: var(--lane); color: var(--mt);
 }
-.notice.bad { background: var(--lane-bug); color: var(--bad); font-weight: 500; }
+.notice.bad { color: var(--bad); font-weight: 500; }
 .notice .msg { flex: 1; }
-.notice .bt { padding: 4px 10px; font-size: 12.5px; }
+.notice .bt { padding: 4px 10px; font-size: 12px; }
 /* The day being browsed: which day, what it holds, and the way back. */
 .notice.day-bar { color: var(--mt); }
 .day-bar .ic { color: var(--ac); }
 .day-bar .msg { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .day-bar .db-day { color: var(--tx); font-weight: 600; }
 
-/* Board grid. Grid row 1 holds the column headers, rows 2 to 4 the swimlanes; every item is placed by hand.
-   Each column is one tinted surface from its header to its last row. */
-.grid { display: grid; grid-template-columns: 176px repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); gap: 10px 16px; }
-.lane-col { border-radius: 16px; }
-.lane-col.next { background: var(--lane-next); }
-.lane-col.doing { background: var(--lane-doing); }
-.lane-col.done { background: var(--lane-done); }
-.ch { display: flex; gap: 8px; align-items: baseline; padding: 14px 18px 0; }
-.cn { font-weight: 600; font-size: 15px; }
-.ch.next .cn { color: var(--lane-next-ink); }
-.ch.doing .cn { color: var(--lane-doing-ink); }
-.ch.done .cn { color: var(--lane-done-ink); }
-.cc { color: var(--mt); font-size: 13px; }
-/* The row label is the row's fold control. */
-.rh {
-  display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; padding: 14px 6px 4px 0; margin: 0;
-  align-self: start; justify-self: start; color: var(--mt); border: 0; background: none; text-align: left; white-space: nowrap;
-  border-radius: 6px; cursor: default;
+/* The board: three tinted columns, edge to edge, each listing its cards in groups. No row gutter. */
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.col { border-radius: 10px; padding: 2px 8px 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.col.next, .yd-lane.next { background: var(--lane-next); }
+.col.doing, .yd-lane.doing { background: var(--lane-doing); }
+.col.done, .yd-lane.done { background: var(--lane-done); }
+.ch { display: flex; gap: 8px; align-items: baseline; padding: 10px 6px 0; }
+.cn { font-weight: 600; font-size: 14px; line-height: 20px; margin: 0; }
+.next > .ch .cn { color: var(--lane-next-ink); }
+.doing > .ch .cn { color: var(--lane-doing-ink); }
+.done > .ch .cn { color: var(--lane-done-ink); }
+.cc { color: var(--mt); font-size: 12px; }
+.col-empty { margin: 2px 6px; font-size: 12px; color: var(--fa); }
+/* A group: its heading line (the fold control), then its cards. Folded, it is just the heading. */
+.cg { display: flex; flex-direction: column; gap: 8px; }
+.cgh {
+  display: flex; align-items: center; gap: 6px; width: 100%; margin: 2px 0 -2px; padding: 4px 6px; border: 0;
+  border-radius: 6px; background: none; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--mt);
+  text-align: left; cursor: default;
 }
-.rh:hover { color: var(--tx); }
-.rh.bugs { color: var(--bad); }
-.rh:focus-visible { outline: none; box-shadow: var(--focus); }
-.rh .rf { color: var(--fa); }
-.rh.folded { align-self: center; padding-top: 4px; }
-.rc { font-weight: 500; font-size: 12px; }
-/* A folded row: one slim line across the three columns, with each column's count. */
-.fold-line { display: grid; grid-template-columns: subgrid; list-style: none; margin: 0; padding: 0; }
-.fold-line li { margin: 0 8px; padding: 7px 10px; border-radius: 10px; color: var(--mt); font-size: 12.5px; font-weight: 500; }
-/* The Bugs row keeps its own rose band, inset in each column so the column's tint shows around it. */
-.fold-line.bugs li, .cell.bugs { background: var(--lane-bug); }
-.cell { display: flex; flex-direction: column; gap: 10px; min-height: 62px; margin: 0 8px; padding: 8px; border-radius: 12px; }
-.cell.reviews, .fold-line.reviews li { margin-bottom: 8px; }
+.cgh:hover { color: var(--tx); }
+.cgh.bugs { color: var(--bad); }
+.cgh.reviews { color: var(--rv); }
+.cgh .gc { font-weight: 500; }
+.cgh .gf { margin-left: auto; color: var(--fa); }
+.cgh:focus-visible { outline: none; box-shadow: var(--focus); }
 /* The status legend under the board: square marks, never stripes. */
 .legend {
-  display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; margin: 22px 0 0; padding: 0 2px;
-  font-size: 12.5px; color: var(--mt);
+  display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; margin: 18px 0 0; padding: 0 2px;
+  font-size: 12px; color: var(--mt);
 }
 .legend li { display: inline-flex; align-items: center; gap: 7px; }
 .lg-mark { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
@@ -203,17 +224,29 @@ button { font: inherit; color: inherit; }
 .lg-mark.bugs { background: var(--bad); }
 .lg-mark.work { background: var(--fa); }
 
-/* Cards */
-.cd { background: var(--card); border-radius: 12px; padding: 14px 16px; box-shadow: var(--edge); cursor: default; }
+/* Cards: one card, two sizes. Hover lifts it and shows where a click goes, pressing nudges it, and the
+   title button's focus rings the whole card. */
+.cd {
+  position: relative; background: var(--card); border-radius: 8px; padding: 12px 14px; box-shadow: var(--edge);
+  cursor: default; transition: box-shadow .12s ease, background-color .12s ease, transform .12s ease;
+}
+.cd:hover { background: var(--card-hover); box-shadow: var(--edge-hover); --av-ring: var(--card-hover); }
+.cd:active { transform: translateY(.5px); box-shadow: var(--edge); }
 /* The title button is the focus target; the ring goes round the whole card. */
 .tl {
   display: inline; border: 0; background: none; padding: 0; margin: 0; font: inherit; line-height: inherit;
   color: inherit; text-align: left; cursor: default; outline: none;
 }
 .cd:has(.tl:focus-visible) { box-shadow: var(--focus); }
+.cd-go { position: absolute; top: 14px; right: 12px; color: var(--fa); visibility: hidden; }
+.cd:hover .cd-go { visibility: visible; }
+@media (prefers-reduced-motion: reduce) {
+  .cd { transition: none; }
+  .cd:active { transform: none; }
+}
 /* Done titles step down to the done pair, in colour, never by opacity. */
-.cd.done .tt, .yd-card.dn .yd-tt, .tbl tr.done .tl { color: var(--done-tx); }
-.cd.done .tt .nm, .yd-card.dn .yd-nm, .tbl tr.done .tl .nm { color: var(--done-mt); }
+.cd.done .tt, .tbl tr.done .tl { color: var(--done-tx); }
+.cd.done .tt .nm, .tbl tr.done .tl .nm { color: var(--done-mt); }
 /* A past day is about what was finished on it: its Done cards keep full strength. */
 .past-day { --done-tx: var(--tx); --done-mt: var(--fa); }
 /* De-emphasised for the browsed day: every text and mark token steps down to the dim pair, so the
@@ -228,16 +261,21 @@ button { font: inherit; color: inherit; }
 .dim .av { filter: grayscale(1); opacity: .55; }
 /* A bug is marked by its icon before the number, never by a coloured edge. */
 .tl .nb { margin-right: 5px; vertical-align: -1px; }
-.tt { font-size: 13.5px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
-.nm { color: var(--fa); font-weight: 400; margin-right: 6px; }
+.tt { font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; padding-right: 14px; }
+.nm { color: var(--fa); font-weight: 400; margin-right: 6px; font-variant-numeric: tabular-nums; }
 /* The real space after the number (0.197em in Instrument Sans) plus this margin keep the 6px gap. */
 .tl .nm { margin-right: calc(6px - .197em); }
-.ft { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; }
-/* The card's last line: the status pill in the lane's colour, then the people on it. */
-.cf { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; min-height: 22px; }
+/* The meta row: the project (and a pill worth showing) on the left; the signal and the people right. */
+.ft {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 8px; margin-top: 8px;
+  font-size: 12px; line-height: 16px; min-height: 20px;
+}
+/* When the row is too narrow, the right side drops to a line of its own rather than cutting the project. */
+.ft-l { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.ft-r { display: flex; align-items: center; gap: 10px; flex-shrink: 0; margin-left: auto; }
 .spill {
-  display: inline-block; min-width: 0; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 500;
-  line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: inline-block; flex-shrink: 0; max-width: 110px; padding: 1px 7px; border-radius: 6px;
+  font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .spill.next { background: var(--lane-next-pill); color: var(--lane-next-ink); }
 .spill.doing { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
@@ -245,45 +283,75 @@ button { font: inherit; color: inherit; }
 .avs { display: inline-flex; align-items: center; flex-shrink: 0; }
 .av {
   width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--track);
-  box-shadow: 0 0 0 2px var(--av-ring, var(--card));
+  box-shadow: 0 0 0 1.5px var(--av-ring, var(--card));
 }
-.av + .av { margin-left: -5px; }
-.av-x { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: var(--tx); }
+.av + .av { margin-left: -6px; }
+/* Initials stand in for a photo: the hue's tint behind, the hue itself for the letters (AA pairs). */
+.av-x { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; letter-spacing: -.02em; }
+.av-x.h0 { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.av-x.h1 { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.av-x.h2 { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.av-x.h3 { background: var(--acbg); color: var(--ac); }
+.av-x.h4 { background: var(--rvbg); color: var(--rv); }
 .av-more { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--mt); }
-.pj { color: var(--mt); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.also { color: var(--fa); margin-left: 8px; }
+.pj { display: inline-flex; align-items: center; gap: 6px; color: var(--mt); min-width: 0; }
+.pj-n { min-width: 7ch; }
+.pj-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.also { color: var(--fa); flex-shrink: 0; white-space: nowrap; }
+/* The project's square colour mark, the same on cards and in the legend. */
+.pm { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; background: var(--track); }
+.pm.c0 { background: var(--p0); } .pm.c1 { background: var(--p1); } .pm.c2 { background: var(--p2); }
+.pm.c3 { background: var(--p3); } .pm.c4 { background: var(--p4); } .pm.c5 { background: var(--p5); }
 .st { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0; }
-.sts { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.sts { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .muted { color: var(--mt); }
 .bad { color: var(--bad); font-weight: 600; }
 .merged { color: var(--mrg); }
 .ok { color: var(--ok); }
 .due { color: var(--due); font-weight: 500; }
+/* The compact card in "Your day": the title with its project mark, clamped (the tooltip holds it all),
+   and one line for the most urgent fact. */
+.cd.compact { padding: 8px 10px; box-shadow: var(--yd-edge, var(--edge)); }
+.cd.compact:hover { background: var(--hover); box-shadow: var(--yd-edge, var(--edge)); }
+.cd.compact .tt {
+  font-size: 13px; line-height: 18px; padding-right: 0;
+  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tt.l2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.tt.l3 { -webkit-line-clamp: 3; line-clamp: 3; }
+.cd.compact .pm { margin-right: 6px; vertical-align: 1px; }
+.cd.compact .tl .nm { margin-right: calc(4px - .197em); }
+.cd-note { display: block; margin-top: 3px; font-size: 12px; line-height: 16px; color: var(--mt); }
+.cd-note.bad { color: var(--bad); font-weight: 500; }
+.cd-note.due { color: var(--due); font-weight: 500; }
+.cd-note.rv { color: var(--rv); }
 
 /* Parent card */
 .pc { background: var(--pcb); --av-ring: var(--pcb); }
 .ph { display: flex; gap: 8px; }
 .pi { color: var(--ac); margin-top: 2px; }
-.pb { display: flex; gap: 2px; height: 5px; margin-top: 10px; }
+.pb { display: flex; gap: 2px; height: 5px; margin-top: 10px; padding: 3px 0; box-sizing: content-box; }
 .pb i { border-radius: 3px; }
 .pb .d { background: var(--ok); }
 .pb .p { background: var(--ac); }
 .pb .t { background: var(--track); }
-.pc .ft { margin-top: 6px; }
+.pc .ft { margin-top: 8px; }
 .kids { margin-top: 10px; border-top: 1px solid var(--sep); padding-top: 6px; }
 .kid {
-  display: flex; gap: 8px; align-items: center; width: 100%; font-size: 12.5px; padding: 4px 0;
+  display: flex; gap: 8px; align-items: center; width: 100%; font-size: 13px; padding: 4px 0;
   border: 0; background: none; text-align: left; border-radius: 4px; cursor: default;
 }
 .kid .nm { margin-right: 0; }
 .kid .kt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kid .st { margin-left: auto; }
 .kid.not-mine {
-  --fa: var(--dim-mt); --ac: var(--dim-mt); --ok: var(--dim-mt); --bad: var(--dim-mt); color: var(--dim-tx);
+  --fa: var(--dim-mt); --ac: var(--dim-mt); --ok: var(--dim-mt); --bad: var(--dim-mt); --lane-doing-ink: var(--dim-mt);
+  color: var(--dim-tx);
 }
-.kp { color: var(--ac); display: inline-flex; }
-.kt2 { color: var(--fa); display: inline-flex; }
-.kd { color: var(--ok); display: inline-flex; }
+.km { display: inline-flex; }
+.kp { color: var(--lane-doing-ink); }
+.kt2 { color: var(--fa); }
+.kd { color: var(--ok); }
 .kt.dn { color: var(--fa); text-decoration: line-through; }
 .more {
   display: inline-block; border: 0; background: none; padding: 0; font-size: 12px; color: var(--ac); font-weight: 500;
@@ -294,10 +362,12 @@ button { font: inherit; color: inherit; }
 .table-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .menu.narrow { width: 200px; }
 .menu-item.off { color: var(--fa); }
-.tw-wrap { background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.tw-wrap { background: var(--panel); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); overflow-x: auto; overflow-y: hidden; }
+/* Size, Priority and PR take only what they need; the title takes the rest and ends in an ellipsis. */
+.tbl th.h-size, .tbl th.h-priority, .tbl th.h-pull { width: 1%; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl th {
-  background: var(--head); text-align: left; font-weight: 500; font-size: 12.5px; color: var(--mt); padding: 0;
+  background: var(--head); text-align: left; font-weight: 500; font-size: 12px; color: var(--mt); padding: 0;
   border-bottom: 1px solid var(--line); white-space: nowrap;
 }
 .tbl th.sorted { color: var(--tx); }
@@ -309,9 +379,9 @@ button { font: inherit; color: inherit; }
 .tbl td { padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; color: var(--mt); }
 .tbl tbody tr:last-child td { border-bottom: 0; }
 /* The title cell stays a table cell; its contents lay out in the inner .ct flex box. */
-.tbl td.c-t { color: var(--tx); font-weight: 500; }
+.tbl td.c-t { color: var(--tx); font-weight: 500; width: 100%; max-width: 0; }
 .ct { display: flex; align-items: center; gap: 7px; }
-.ct .tl { min-width: 0; max-width: 560px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+.ct .tl { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
 .tbl .tl .nm { margin-right: calc(7px - .197em); }
 .tbl .tl:focus-visible { box-shadow: var(--focus); border-radius: 4px; }
 .fold {
@@ -330,14 +400,14 @@ button { font: inherit; color: inherit; }
 .tbl tr.child td, .tbl tr.sub-more td { background: var(--grp); }
 .tbl tr.child td.c-t { padding-left: 34px; font-weight: 400; }
 .tbl tr.sub-more td { padding: 7px 12px 9px 55px; }
-.tbl .more { margin-top: 0; font-size: 12.5px; }
+.tbl .more { margin-top: 0; font-size: 12px; }
 /* Group headings are section headings: no band, a larger label, a muted count, a hairline below, space above. */
 .tbl tr.gr td { background: none; padding: 26px 0 0; }
 .tbl tbody tr.gr:first-child td { padding-top: 10px; }
 .gh { margin: 0; font: inherit; }
 .gt {
   display: flex; align-items: center; width: 100%; padding: 4px 12px 8px; border: 0; background: none; font: inherit;
-  font-size: 14.5px; font-weight: 600; color: var(--tx); text-align: left; cursor: default; border-radius: 6px;
+  font-size: 14px; font-weight: 600; color: var(--tx); text-align: left; cursor: default; border-radius: 6px;
 }
 .gt .ic { color: var(--mt); margin-right: 8px; }
 .gc { color: var(--mt); font-weight: 500; font-size: 13px; margin-left: 8px; }
@@ -366,7 +436,7 @@ button { font: inherit; color: inherit; }
 .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 28px; }
 .panel { width: 420px; background: var(--card); border-radius: 14px; box-shadow: var(--edge); padding: 28px; }
 .panel h1 { font-size: 22px; font-weight: 600; letter-spacing: -.015em; margin: 0; }
-.panel p { color: var(--mt); font-size: 13.5px; line-height: 1.5; margin: 8px 0 0; }
+.panel p { color: var(--mt); font-size: 13px; line-height: 1.5; margin: 8px 0 0; }
 .panel .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); justify-content: center; }
 .panel .bt.wide { width: 100%; justify-content: center; margin-top: 20px; }
 .panel .or { display: flex; align-items: center; gap: 10px; color: var(--fa); font-size: 12px; margin: 18px 0 14px; }
@@ -388,36 +458,39 @@ button { font: inherit; color: inherit; }
    through "Your day"; the expanded app and sign-in sit on the theme's background, with the window's corners. */
 html.dropdown-page, html.dropdown-page body { background: transparent; }
 html.dropdown-page body { overflow: hidden; }
-/* The window may be shrunk to fit a small screen; the content then scrolls inside it. */
+/* The window may be shrunk to fit a small screen; the content then scrolls inside it. Scroll bars are
+   hidden, so they never take space or shift the content; the edge with more content fades instead
+   (useScrollFade sets the classes). */
 .dd { max-height: 100vh; overflow: auto; }
-.dd-sheet { background: var(--bg); border-radius: 16px; }
+.dd, .dd-body, .tw-wrap { scrollbar-width: none; }
+.dd::-webkit-scrollbar, .dd-body::-webkit-scrollbar, .tw-wrap::-webkit-scrollbar { width: 0; height: 0; }
+.more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+.more-above { -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
+.more-above.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); }
+.more-left.more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.dd-sheet { background: var(--bg); border-radius: 14px; }
 .dd-sheet .center { min-height: 0; }
-.dd-x { height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: 16px; overflow: hidden; }
+/* Radii nest: the window 14, columns 10, cards 8, pills 6. */
+.dd-x { height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: 14px; overflow: hidden; }
 .dd-body { flex: 1; min-height: 0; overflow: auto; }
 .dd-body .app, .dd-body .settings { min-height: 0; }
 .dd-body .center { min-height: 100%; }
-.dd-ft {
-  display: flex; justify-content: flex-end; padding: 6px 20px; border-top: 1px solid var(--line);
-  font-size: 12.5px; color: var(--mt);
-}
-.dd-quit {
-  display: inline-flex; gap: 8px; align-items: center; border: 0; background: none; padding: 4px 8px;
-  border-radius: 7px; font-weight: 500; color: var(--mt); cursor: default;
-}
-.dd-quit:hover { background: var(--hover); color: var(--tx); }
-.dd-quit:focus-visible { outline: none; box-shadow: var(--focus); }
-.dd-quit kbd { font-family: inherit; font-weight: 400; font-size: 11px; color: var(--fa); }
-.bt.sq[aria-pressed=true] { color: var(--ac); }
 .yd {
   --yd-pn: rgba(248,249,252,.9); --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
   --yd-edge: 0 0 0 1px rgba(27,34,48,.07), 0 1px 2px rgba(27,34,48,.05);
-  --p0: #E0884A; --p1: #4C5FD5; --p2: #2FA39A; --p3: #7A4BC4; --p4: #2C8A57; --p5: #C2508A;
-  background: var(--yd-pn); border-radius: 16px; padding: 16px; box-shadow: inset 0 0 0 1px var(--yd-line);
+  background: var(--yd-pn); border-radius: 14px; padding: 16px; box-shadow: inset 0 0 0 1px var(--yd-line);
   line-height: 1.5; cursor: default; user-select: none; -webkit-user-select: none;
 }
 [data-theme=dark] .yd {
   --yd-pn: rgba(16,20,30,.92); --yd-hov: rgba(255,255,255,.05); --yd-line: #343C4E; --yd-edge: 0 0 0 1px #404A5E;
-  --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
 }
 .yd ul { list-style: none; margin: 0; padding: 0; }
 .yd button { border: 0; background: none; padding: 0; text-align: left; cursor: default; }
@@ -426,22 +499,29 @@ html.dropdown-page body { overflow: hidden; }
 .yd-h h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; line-height: 1.5; margin: 0; }
 .yd-hr, .yd-ctl { display: flex; align-items: center; gap: 2px; }
 .yd-hr { gap: 10px; }
-.yd .yd-ctl .yd-icon[aria-pressed=true] { color: var(--ac); }
+.yd .yd-ctl .yd-icon[aria-pressed=true] { color: var(--ac); background: var(--acbg); }
+/* Day chips: two letters each. The day shown is filled; today, when another day is shown, keeps the
+   accent and a dot under its label. */
 .yd-days { display: flex; gap: 4px; }
 .yd .yd-days button {
-  width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 600; color: var(--fa); background: var(--yd-hov); text-align: center;
+  position: relative; width: 26px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center;
+  justify-content: center; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--fa);
+  background: var(--yd-hov); text-align: center;
 }
 .yd .yd-days .past { color: var(--mt); }
-.yd .yd-days .now { background: var(--ac); color: var(--card); }
-/* The browsed day, when it is not today: a ring in the accent, today keeping its fill. */
-.yd .yd-days button[aria-pressed=true]:not(.now) { box-shadow: inset 0 0 0 1.5px var(--ac); color: var(--ac); }
+.yd .yd-days .now { color: var(--ac); padding-bottom: 3px; }
+.yd .yd-days .now::after {
+  content: ''; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px;
+  border-radius: 50%; background: var(--ac);
+}
+.yd .yd-days button[aria-pressed=true] { background: var(--ac); color: var(--card); }
+.yd .yd-days button[aria-pressed=true]::after { background: var(--card); }
 .yd .yd-days button:disabled { color: var(--dim-mt); background: none; box-shadow: inset 0 0 0 1px var(--yd-line); }
-.yd .yd-days button:not(:disabled):not(.now):hover { color: var(--tx); }
+.yd .yd-days button:not(:disabled):not([aria-pressed=true]):hover { color: var(--tx); }
 .yd .yd-days button:focus-visible { box-shadow: var(--focus); }
 .yd-bar {
   display: flex; align-items: center; gap: 8px; margin: -2px 2px 12px; padding: 7px 8px 7px 10px; border-radius: 10px;
-  font-size: 12.5px; color: var(--mt); background: var(--yd-hov);
+  font-size: 12px; color: var(--mt); background: var(--yd-hov);
 }
 .yd-bar .ic { color: var(--ac); }
 .yd-bar .msg { flex: 1; display: flex; flex-direction: column; }
@@ -449,41 +529,15 @@ html.dropdown-page body { overflow: hidden; }
 .yd .yd-bar .bt { padding: 3px 9px; font-size: 12px; background: var(--btn); border: 1px solid var(--btnb); }
 .yd .yd-bar .bt:hover { background: var(--hover); }
 .yd-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.yd-lane { border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.yd-lane.next { background: var(--lane-next); }
-.yd-lane.doing { background: var(--lane-doing); }
-.yd-lane.done { background: var(--lane-done); }
-.yd-lane h2 { display: flex; font-size: 12.5px; font-weight: 600; line-height: 1.5; padding: 0 0 2px; margin: 0; }
-.yd-lane h2 .spill { font-weight: 600; }
-.yd .yd-card {
-  display: flex; gap: 8px; width: 100%; background: var(--card); box-shadow: var(--yd-edge); border-radius: 9px;
-  padding: 8px 9px; color: var(--tx);
-}
-/* The project's square colour mark, the same in the cards and the legend. */
-.yd-pm { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; background: var(--track); }
-.yd-tt .yd-pm { margin-right: 6px; vertical-align: 1px; }
-.yd-bug { margin-right: 4px; vertical-align: -1px; }
-.yd-pm.c0 { background: var(--p0); } .yd-pm.c1 { background: var(--p1); } .yd-pm.c2 { background: var(--p2); }
-.yd-pm.c3 { background: var(--p3); } .yd-pm.c4 { background: var(--p4); } .yd-pm.c5 { background: var(--p5); }
-.yd-cb { display: flex; flex-direction: column; min-width: 0; }
-/* Two lines at most keep the pocket board short; the button's title holds the whole name. */
-.yd-tt {
-  font-size: 12.5px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-}
-/* The real space after the number plus this margin keep the 4px gap. */
-.yd-nm { color: var(--fa); font-weight: 400; margin-right: calc(4px - .197em); }
-.yd-note { font-size: 11.5px; line-height: 1.5; color: var(--mt); margin-top: 3px; }
-.yd-note.bad { color: var(--bad); font-weight: 500; }
-.yd-note.bug { color: var(--bad); }
-.yd-note.due { color: var(--due); font-weight: 500; }
-.yd-note.rv { color: var(--rv); }
+.yd-lane { border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.yd-lane .ch { padding: 0 2px 2px; }
+.yd .cn { font-size: 13px; line-height: 18px; }
 .yd-more { font-size: 12px; color: var(--fa); padding: 2px 4px; }
 .yd .yd-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--mt); margin: 12px 4px 0; }
 .yd-legend li { display: inline-flex; gap: 6px; align-items: center; }
 .yd-ft {
   display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--yd-line); margin-top: 14px; padding-top: 12px;
-  font-size: 12.5px; color: var(--mt);
+  font-size: 12px; color: var(--mt);
 }
 .yd-upd { display: inline-flex; gap: 5px; align-items: center; color: var(--fa); flex: 1; padding-left: 6px; }
 .yd .yd-icon { display: inline-flex; padding: 6px; border-radius: 7px; color: var(--mt); }
@@ -506,7 +560,7 @@ html.dropdown-page body { overflow: hidden; }
 .st-sec > legend, .st-sec > h2 { float: left; width: 100%; padding: 0; margin: 0 0 2px; font-size: 14px; font-weight: 600; }
 .st-sec > legend + * { clear: both; }
 .st-hint { margin: 0; font-size: 13px; color: var(--mt); line-height: 1.45; }
-.st-check { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.st-check { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .st-check.sub { padding-left: 26px; color: var(--mt); }
 .st-check:has(input:disabled) { color: var(--fa); }
 .st-check input:disabled { opacity: .5; }
@@ -518,7 +572,7 @@ html.dropdown-page body { overflow: hidden; }
   letter-spacing: .04em;
 }
 .st-map, .st-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13.5px; min-height: 34px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; min-height: 34px;
 }
 .st-map + .st-map { border-top: 1px solid var(--line); }
 .st-field { color: var(--fa); margin-right: 8px; }

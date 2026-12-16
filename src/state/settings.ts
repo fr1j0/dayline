@@ -10,8 +10,8 @@ export interface Settings {
   view: 'board' | 'table'
   tableHiddenColumns: string[]
   filterProjectId: string | null
-  /** Board rows folded to a single line. */
-  collapsedRows: RowKind[]
+  /** Card groups folded to their heading line, in every column of the board. */
+  foldedGroups: RowKind[]
   /** The dropdown stays open when the user clicks elsewhere. */
   pinned: boolean
   /** The dropdown shows the full app rather than "Your day"; kept between openings and launches. */
@@ -30,7 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   view: 'board',
   tableHiddenColumns: ['updated'],
   filterProjectId: null,
-  collapsedRows: [],
+  foldedGroups: [],
   pinned: false,
   expanded: false,
 }
@@ -38,14 +38,18 @@ export const DEFAULT_SETTINGS: Settings = {
 type StoredSettings = Partial<Omit<Settings, 'mine' | 'notifications'>> & {
   mine?: Partial<MineSettings>
   notifications?: Partial<Settings['notifications']>
+  /** Before groups, the board folded whole rows; each folded row becomes that group folded. */
+  collapsedRows?: RowKind[]
 }
 
 /** Stored values win; nested groups merge key by key so a new key gets its default. */
 export function mergeSettings(stored: StoredSettings | undefined | null): Settings {
   if (!stored) return DEFAULT_SETTINGS
+  const { collapsedRows, ...rest } = stored
   return {
     ...DEFAULT_SETTINGS,
-    ...stored,
+    ...rest,
+    foldedGroups: rest.foldedGroups ?? collapsedRows ?? DEFAULT_SETTINGS.foldedGroups,
     mine: { ...DEFAULT_SETTINGS.mine, ...stored.mine },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...stored.notifications },
   }

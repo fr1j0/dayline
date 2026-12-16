@@ -32,12 +32,24 @@ function card(parent: ParentSummary): CardModel {
 }
 
 describe('ParentCard', () => {
-  it('ends with its lane pill and its people, like any card', () => {
+  it('has the meta row of any card, its people at the end and no pill repeating the column', () => {
     const c = card(summary())
     c.item = { ...c.item, people: [{ login: 'ana-r', avatarUrl: 'data:image/svg+xml,a' }] }
-    const { container } = render(<ParentCard card={c} laneLabel="In progress" onOpen={() => {}} />)
-    expect(container.querySelector('.cf .spill.doing')).toHaveTextContent('In progress')
+    const { container } = render(<ParentCard card={c} onOpen={() => {}} />)
+    expect(container.querySelector('.ft .ft-r')!.lastElementChild).toHaveClass('avs')
     expect(screen.getByRole('img', { name: 'ana-r' })).toHaveAttribute('title', 'ana-r')
+    expect(container.querySelector('.spill')).toBeNull()
+  })
+
+  it('marks each sub-issue by its lane with a distinct icon, and names the bar on hover', () => {
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} />)
+    const path = (name: string) => /d="([^"]+)"/.exec(octicons[name as keyof typeof octicons].heights[16]!.path)![1]
+    const mark = (lane: string) => container.querySelector(`.kid[data-lane="${lane}"] .km path`)!.getAttribute('d')
+    expect(mark('progress')).toBe(path('dot-fill'))
+    expect(mark('next')).toBe(path('circle'))
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 14' }))
+    expect(mark('done')).toBe(path('check-circle-fill'))
+    expect(container.querySelector('.pb')).toHaveAttribute('title', '2 done, 3 in progress, 9 next')
   })
 
   it('shows the progress text and a three-part bar', () => {

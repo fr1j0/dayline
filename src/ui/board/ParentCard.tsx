@@ -1,16 +1,22 @@
 import { useState } from 'react'
 import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import { Icon } from '../Icon'
-import { CardFooter, CardTitle, ProjectTag, SignalText, cardClass } from './Card'
+import { CardMeta, CardTitle, OpenMark, SignalText, cardClass } from './Card'
 
 const FOLDED = 5
 const ORDER: Record<Lane, number> = { progress: 0, next: 1, done: 2 }
 type Child = ParentSummary['children'][number]
 
+/** Each sub-issue's lane by shape as well as colour: a dot in progress, a ring next, a filled check done. */
+const LANE_MARK: Record<Lane, { icon: 'dot-fill' | 'circle' | 'check-circle-fill'; tone: string }> = {
+  progress: { icon: 'dot-fill', tone: 'kp' },
+  next: { icon: 'circle', tone: 'kt2' },
+  done: { icon: 'check-circle-fill', tone: 'kd' },
+}
+
 function LaneMark({ lane }: { lane: Lane }) {
-  if (lane === 'progress') return <span className="kp"><Icon name="dot-fill" size={12} /></span>
-  if (lane === 'done') return <span className="kd"><Icon name="check" size={12} /></span>
-  return <span className="kt2"><Icon name="circle" size={12} /></span>
+  const { icon, tone } = LANE_MARK[lane]
+  return <span className={`km ${tone}`}><Icon name={icon} size={12} /></span>
 }
 
 function ChildRow({ child, onOpen }: { child: Child; onOpen: (url: string) => void }) {
@@ -30,11 +36,7 @@ function ChildRow({ child, onOpen }: { child: Child; onOpen: (url: string) => vo
   )
 }
 
-export function ParentCard({ card, onOpen, laneLabel }: {
-  card: CardModel; onOpen: (url: string) => void
-  /** The lane's name as the board shows it, for a card with no project status. */
-  laneLabel?: string
-}) {
+export function ParentCard({ card, onOpen }: { card: CardModel; onOpen: (url: string) => void }) {
   const [open, setOpen] = useState(false)
   const s = card.parent!
   const { item } = card
@@ -47,27 +49,29 @@ export function ParentCard({ card, onOpen, laneLabel }: {
 
   return (
     <article className={classes} onClick={() => onOpen(item.url)}>
+      <OpenMark />
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
         <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} />
       </div>
-      <div className="pb" aria-hidden="true">
+      <div className="pb" aria-hidden="true" title={`${s.done} done, ${s.progress} in progress, ${s.next} next`}>
         <i className="d" style={{ flexGrow: s.done }} />
         <i className="p" style={{ flexGrow: s.progress }} />
         <i className="t" style={{ flexGrow: s.next }} />
       </div>
-      <div className="ft">
-        <ProjectTag card={card} />
-        <span className="sts">
-          {hiddenFailure && card.signal && <SignalText signal={card.signal} />}
-          {s.bugCount > 0 && (
-            <span className="st bad"><Icon name="bug" size={12} />{s.bugCount} {s.bugCount === 1 ? 'bug' : 'bugs'}</span>
-          )}
-          {s.unfetched > 0 && <span className="st muted">{s.unfetched} not loaded</span>}
-          <span className="st muted">{s.done} of {s.total} done</span>
-        </span>
-      </div>
-      <CardFooter card={card} laneLabel={laneLabel} />
+      <CardMeta
+        card={card}
+        signals={(
+          <span className="sts">
+            {hiddenFailure && card.signal && <SignalText signal={card.signal} />}
+            {s.bugCount > 0 && (
+              <span className="st bad"><Icon name="bug" size={12} />{s.bugCount} {s.bugCount === 1 ? 'bug' : 'bugs'}</span>
+            )}
+            {s.unfetched > 0 && <span className="st muted">{s.unfetched} not loaded</span>}
+            <span className="st muted">{s.done} of {s.total} done</span>
+          </span>
+        )}
+      />
       {children.length > 0 && (
         <div className="kids">
           {shown.map((c) => <ChildRow key={c.item.id} child={c} onOpen={onOpen} />)}

@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, WorkItem } from '../../domain/types'
+import { isHighPriority } from '../../rules/note'
 import { chooseValues } from '../../rules/projectChoice'
 import { dueSignal } from '../../rules/time'
 import { laneName, stepFocus } from '../board/BoardView'
 import { DimNote } from '../board/Card'
 import { Icon, type OcticonName } from '../Icon'
+import { useScrollFade } from '../useScrollFade'
 
 export type ColumnId = 'title' | 'project' | 'status' | 'size' | 'priority' | 'target' | 'pull' | 'updated'
 export const COLUMNS: { id: ColumnId; label: string }[] = [
@@ -15,7 +17,7 @@ export const COLUMNS: { id: ColumnId; label: string }[] = [
   { id: 'size', label: 'Size' },
   { id: 'priority', label: 'Priority' },
   { id: 'target', label: 'Target date' },
-  { id: 'pull', label: 'Pull request' },
+  { id: 'pull', label: 'PR' },
   { id: 'updated', label: 'Updated' },
 ]
 
@@ -27,7 +29,6 @@ const REVIEW_STATUS: Record<Lane, string> = { next: 'Review requested', progress
 const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
 const PRIORITY_ORDER = ['urgent', 'critical', 'highest', 'high', 'medium', 'low', 'lowest']
 /** Project priority options read as high when they lead the usual scales. */
-const HIGH_PRIORITY = /^(urgent|critical|highest|high|p0)\b/i
 
 /** "Fri 19 Dec" */
 function dayLabel(d: Date): string {
@@ -177,7 +178,7 @@ function Cell({ column, row, today }: { column: Exclude<ColumnId, 'title'>; row:
     case 'size': return sizeText(v) ?? DASH
     case 'priority': {
       if (!v?.priority) return DASH
-      return <span className={HIGH_PRIORITY.test(v.priority) ? 'pri hi' : 'pri'}>{v.priority}</span>
+      return <span className={isHighPriority(v.priority) ? 'pri hi' : 'pri'}>{v.priority}</span>
     }
     case 'target': return <TargetCell row={row} today={today} />
     case 'pull': return <PullCell row={row} />
@@ -274,6 +275,11 @@ export interface TableViewProps {
 
 export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDays = 7, menuHost }: TableViewProps) {
   const wrap = useRef<HTMLDivElement>(null)
+  const fade = useScrollFade<HTMLDivElement>('x')
+  const wrapRef = useCallback((el: HTMLDivElement | null) => {
+    wrap.current = el
+    return fade(el)
+  }, [fade])
   const [folded, setFolded] = useState<Set<Lane>>(() => new Set(['done']))
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [allKids, setAllKids] = useState<Set<string>>(() => new Set())
@@ -382,7 +388,7 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
   return (
     <>
       {menuHost ? createPortal(menu, menuHost) : <div className="table-tools">{menu}</div>}
-      <div className="tw-wrap" ref={wrap}>
+      <div className="tw-wrap" ref={wrapRef}>
         <table className={pastDay ? 'tbl past-day' : 'tbl'}>
           <thead>
             <tr>

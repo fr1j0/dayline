@@ -89,34 +89,58 @@ describe('Card', () => {
     expect(screen.getByText('No project')).toBeInTheDocument()
   })
 
-  it('notes the other projects the item is in', () => {
-    const { rerender } = render(<Card card={card({ alsoIn: 1 })} onOpen={() => {}} />)
-    expect(screen.getByText('Also in 1 more project')).toBeInTheDocument()
+  it('notes the other projects the item is in as a short badge, saying it in full in its tooltip', () => {
+    const { container, rerender } = render(<Card card={card({ alsoIn: 1 })} onOpen={() => {}} />)
+    expect(container.querySelector('.also')).toHaveTextContent('+1 project')
+    expect(container.querySelector('.also')).toHaveAttribute('title', 'Also in 1 more project')
     rerender(<Card card={card({ alsoIn: 2 })} onOpen={() => {}} />)
-    expect(screen.getByText('Also in 2 more projects')).toBeInTheDocument()
+    expect(container.querySelector('.also')).toHaveTextContent('+2 projects')
+    expect(container.querySelector('.also')).toHaveAttribute('title', 'Also in 2 more projects')
   })
 
-  it('carries a pill in its lane colour, named by the project status, else by the lane', () => {
-    const withStatus = card({
-      lane: 'progress',
-      item: item({
-        projectValues: [{
-          projectId: 'P1', updatedAt: '2026-12-15T10:00:00Z', status: { fieldName: 'Status', option: 'In review' },
-          iterationId: null, size: null, estimate: null, targetDate: null, priority: null,
-        }],
-      }),
-    })
-    const { container, rerender } = render(<Card card={withStatus} laneLabel="In progress" onOpen={() => {}} />)
-    const pill = container.querySelector('.spill')!
-    expect(pill).toHaveTextContent('In review')
-    expect(pill).toHaveClass('doing')
+  it('puts the project colour mark before the project name', () => {
+    const { container } = render(<Card card={card({ project: { id: 'P1', title: 'Acme App', colorIndex: 8 } })} onOpen={() => {}} />)
+    const tag = container.querySelector('.pj')!
+    expect(tag.firstElementChild).toHaveClass('pm', 'c2')
+  })
 
-    rerender(<Card card={card({ lane: 'done' })} laneLabel="Done this week" onOpen={() => {}} />)
-    expect(container.querySelector('.spill')).toHaveTextContent('Done this week')
-    expect(container.querySelector('.spill')).toHaveClass('done')
-    rerender(<Card card={card({ lane: 'next' })} onOpen={() => {}} />)
-    expect(container.querySelector('.spill')).toHaveTextContent('Next')
+  it('shows a status pill only when the project status says more than the column', () => {
+    const status = (option: string) => item({
+      projectValues: [{
+        projectId: 'P1', updatedAt: '2026-12-15T10:00:00Z', status: { fieldName: 'Status', option },
+        iterationId: null, size: null, estimate: null, targetDate: null, priority: null,
+      }],
+    })
+    const { container, rerender } = render(<Card card={card({ lane: 'progress', item: status('In review') })} onOpen={() => {}} />)
+    expect(container.querySelector('.spill')).toHaveTextContent('In review')
+    expect(container.querySelector('.spill')).toHaveClass('doing')
+    rerender(<Card card={card({ lane: 'next', item: status('Ready') })} onOpen={() => {}} />)
+    expect(container.querySelector('.spill')).toHaveTextContent('Ready')
     expect(container.querySelector('.spill')).toHaveClass('next')
+    // Never the column's own name again, and never a made-up one.
+    rerender(<Card card={card({ lane: 'progress', item: status('In progress') })} onOpen={() => {}} />)
+    expect(container.querySelector('.spill')).toBeNull()
+    rerender(<Card card={card({ lane: 'done', item: status('Done') })} onOpen={() => {}} />)
+    expect(container.querySelector('.spill')).toBeNull()
+    rerender(<Card card={card({ lane: 'next' })} onOpen={() => {}} />)
+    expect(container.querySelector('.spill')).toBeNull()
+  })
+
+  it('puts the people on the meta row, after the signal, right-aligned', () => {
+    const people = [{ login: 'ana-r', avatarUrl: 'data:image/svg+xml,a' }]
+    const { container } = render(
+      <Card card={card({ item: item({ people }), signal: { kind: 'due_soon', text: 'Due Friday', tone: 'warn' } })} onOpen={() => {}} />,
+    )
+    const end = container.querySelector('.ft .ft-r')!
+    expect([...end.children].map((c) => c.className)).toEqual(['st due', 'avs'])
+    expect(container.querySelector('.cf')).toBeNull()
+  })
+
+  it('shows an open-on-GitHub mark for hover, hidden from screen readers', () => {
+    const { container } = render(<Card card={card()} onOpen={() => {}} />)
+    const go = container.querySelector('.cd-go')!
+    expect(go.tagName.toLowerCase()).toBe('svg')
+    expect(go).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('shows up to three avatars, each named by its login, then how many more', () => {
@@ -139,14 +163,18 @@ describe('Card', () => {
     expect(container.querySelector('.avs')).toBeNull()
   })
 
-  it('shows the initial in place of an avatar that fails to load', () => {
+  it('shows readable initials, on a tint of one hue, in place of an avatar that fails to load', () => {
     const people = [{ login: 'ana-r', avatarUrl: 'https://avatars.githubusercontent.com/u/1?s=40' }]
-    const { container } = render(<Card card={card({ item: item({ people }) })} onOpen={() => {}} />)
+    const { container, rerender } = render(<Card card={card({ item: item({ people }) })} onOpen={() => {}} />)
     fireEvent.error(container.querySelector('.avs img')!)
     expect(container.querySelector('.avs img')).toBeNull()
     const stand = screen.getByRole('img', { name: 'ana-r' })
-    expect(stand).toHaveTextContent('A')
+    expect(stand).toHaveTextContent(/^AR$/)
     expect(stand).toHaveAttribute('title', 'ana-r')
+    expect(stand.className).toMatch(/^av av-x h[0-4]$/)
+    rerender(<Card card={card({ key: 'other', item: item({ people: [{ login: 'sam', avatarUrl: 'x' }] }) })} onOpen={() => {}} />)
+    fireEvent.error(container.querySelector('.avs img')!)
+    expect(screen.getByRole('img', { name: 'sam' })).toHaveTextContent(/^S$/)
   })
 
   it('shows who asked for a review', () => {
@@ -160,6 +188,34 @@ describe('Card', () => {
   })
 })
 
+describe('Card, compact', () => {
+  it('is the same card, smaller: mark, bug icon and number in the title, and one note line', () => {
+    const bug = card({
+      isBug: true, row: 'bugs', signal: { kind: 'due_soon', text: 'Due tomorrow', tone: 'warn' },
+      item: item({ people: [{ login: 'ana-r', avatarUrl: 'x' }] }),
+    })
+    const { container } = render(<Card card={bug} size="compact" onOpen={() => {}} />)
+    expect(container.querySelector('article')).toHaveClass('cd', 'compact')
+    const title = screen.getByRole('button', { name: '#101 Retry button on the export dialog' })
+    expect(title).toHaveAttribute('title', '#101 Retry button on the export dialog')
+    const [mark, icon, number] = [...title.children]
+    expect(mark).toHaveClass('pm', 'c0')
+    expect(icon).toHaveClass('i-bad')
+    expect(number).toHaveTextContent('#101')
+    expect(container.querySelector('.cd-note')).toHaveTextContent(/^Due tomorrow$/)
+    // No meta row, pill or people at this size.
+    expect(container.querySelector('.ft')).toBeNull()
+    expect(container.querySelector('.avs')).toBeNull()
+  })
+
+  it('lets the title run to three lines when there is no note, two with one', () => {
+    const { container, rerender } = render(<Card card={card()} size="compact" onOpen={() => {}} />)
+    expect(container.querySelector('.tt')).toHaveClass('l3')
+    rerender(<Card card={card({ signal: { kind: 'overdue', text: 'Overdue 1 day', tone: 'bad' } })} size="compact" onOpen={() => {}} />)
+    expect(container.querySelector('.tt')).toHaveClass('l2')
+  })
+})
+
 describe('theme.css', () => {
   it('draws no coloured left-edge stripe or border on any card or row', () => {
     expect(css).not.toMatch(/inset\s+[1-9]\d*px\s+0\s+0/)
@@ -168,7 +224,7 @@ describe('theme.css', () => {
   })
 
   it('draws the project mark as a square, not a bar', () => {
-    const rule = /\.yd-pm\s*\{([^}]*)\}/.exec(css)![1]
+    const rule = /\.pm\s*\{([^}]*)\}/.exec(css)![1]
     const width = /width:\s*(\d+)px/.exec(rule)?.[1]
     const height = /height:\s*(\d+)px/.exec(rule)?.[1]
     expect(width).toBeDefined()

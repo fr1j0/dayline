@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { board } from '../preview/fixtures'
 import type { ViewState } from '../state/viewState'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
@@ -35,6 +35,11 @@ const EXPANDED: Settings = { ...DEFAULT_SETTINGS, expanded: true }
 const key = (k: string, init: KeyboardEventInit = {}, target: Element = document.body) =>
   fireEvent.keyDown(target, { key: k, ...init })
 const calls = (cmd: string) => invokeMock.mock.calls.filter(([c]) => c === cmd)
+/** Expanded, Settings sits in the gear's menu. */
+const openSettings = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+}
 
 beforeEach(() => {
   invokeMock.mockClear()
@@ -155,17 +160,19 @@ describe('the expanded dropdown', () => {
     }
   })
 
-  it('saves a folded board row in settings and shows it folded', () => {
+  it('saves a folded card group in settings and shows it folded in every column', () => {
     const { rerender } = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your reviews/ }))
-    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, collapsedRows: ['reviews'] })
+    fireEvent.click(screen.getAllByRole('button', { name: /^Your reviews \d+$/ })[0])
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, foldedGroups: ['reviews'] })
     rerender(<App />)
-    expect(screen.getByRole('button', { name: /^Your reviews/ })).toHaveAttribute('aria-expanded', 'false')
+    for (const head of screen.getAllByRole('button', { name: /^Your reviews \d+$/ })) {
+      expect(head).toHaveAttribute('aria-expanded', 'false')
+    }
   })
 
   it('opens settings from the header gear and goes back to the board', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    openSettings()
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
     expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
@@ -173,7 +180,7 @@ describe('the expanded dropdown', () => {
 
   it('leaves settings with Esc instead of closing the dropdown', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    openSettings()
     key('Escape')
     expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
     expect(hideMock).not.toHaveBeenCalled()
@@ -181,14 +188,14 @@ describe('the expanded dropdown', () => {
 
   it('signs out from settings', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    openSettings()
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(signOutMock).toHaveBeenCalledTimes(1)
   })
 
   it('shows the board after signing in again from settings', () => {
     const { rerender } = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    openSettings()
     state = { kind: 'signed_out' }
     rerender(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Signed in' }))
@@ -213,10 +220,20 @@ describe('the expanded dropdown', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.'))
   })
 
-  it('has Quit Dayline in its footer', () => {
+  it('has no footer strip: Quit Dayline is in the settings menu, and Cmd+Q', () => {
     render(<App />)
-    fireEvent.click(within(screen.getByRole('contentinfo')).getByRole('button', { name: /Quit Dayline/ }))
+    expect(screen.queryByRole('contentinfo')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
     expect(calls('app_quit')).toHaveLength(1)
+  })
+
+  it('leaves the open settings menu to Esc, without closing the dropdown', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
+    key('Escape', {}, document.activeElement!)
+    expect(hideMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Settings menu' })).toHaveAttribute('aria-expanded', 'false')
   })
 })
 

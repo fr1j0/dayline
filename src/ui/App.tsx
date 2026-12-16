@@ -13,6 +13,7 @@ import { YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
 import { TableView } from './table/TableView'
 import { nextTheme, useEffectiveTheme } from './theme'
+import { useScrollFade } from './useScrollFade'
 import { WindowControls } from './WindowControls'
 import './theme.css'
 
@@ -73,6 +74,9 @@ export default function App() {
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  // Scroll bars are hidden; the edge with more content fades instead.
+  const outerFade = useScrollFade<HTMLDivElement>()
+  const bodyFade = useScrollFade<HTMLDivElement>()
   const signedOut = state.kind === 'signed_out'
   // Sign-in fits the collapsed width, whatever size was last used.
   const expanded = settings.expanded && !signedOut
@@ -174,7 +178,7 @@ export default function App() {
   const onFilter = useCallback((id: string | null) => update({ filterProjectId: id }), [update])
   const onCycleTheme = useCallback(() => update({ theme: nextTheme(settings.theme) }), [settings.theme, update])
   const onView = useCallback((v: 'board' | 'table') => update({ view: v }), [update])
-  const onCollapsedRowsChange = useCallback((rows: RowKind[]) => update({ collapsedRows: rows }), [update])
+  const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
   const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
 
   const controls = (className: string) => (
@@ -232,9 +236,9 @@ export default function App() {
         <Header
           mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId} onFilter={onFilter}
           doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
-          onOpenSettings={openSettings} lastUpdated={lastUpdated} onRefresh={refresh}
+          onOpenSettings={openSettings} onQuit={quit} lastUpdated={lastUpdated} onRefresh={refresh}
           notice={state.notice} onSignIn={signInAgain}
-          view={settings.view} onView={onView} toolsSlot={setToolsSlot} controls={controls('bt sq')}
+          view={settings.view} onView={onView} toolsSlot={setToolsSlot} controls={controls('ib')}
           browse={browseProps}
         />
         {signOutFailed && <div className="notice bad" role="alert"><Icon name="alert" /><span className="msg">{SIGN_OUT_FAILED}</span></div>}
@@ -248,7 +252,7 @@ export default function App() {
           : (
             <BoardView
               board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
-              collapsedRows={settings.collapsedRows} onCollapsedRowsChange={onCollapsedRowsChange}
+              foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
             />
           )}
       </main>
@@ -257,17 +261,14 @@ export default function App() {
 
   return (
     // The outer box scrolls when the window was shrunk to fit; the inner one is measured.
-    <div className="dd">
+    <div className="dd" ref={outerFade}>
       <div ref={root}>
         {signedOut
           ? <div className="dd-sheet"><SignIn onSignedIn={onSignedIn} /></div>
           : expanded
             ? (
               <div className="dd-x">
-                <div className="dd-body">{full()}</div>
-                <footer className="dd-ft">
-                  <button type="button" className="dd-quit" onClick={quit}>Quit Dayline<kbd>⌘Q</kbd></button>
-                </footer>
+                <div className="dd-body" ref={bodyFade}>{full()}</div>
               </div>
             )
             : collapsed()}

@@ -64,6 +64,81 @@ describe('Header', () => {
     expect(onCycleTheme).toHaveBeenCalledTimes(1)
   })
 
+  it('lays the header out on one row: brand, greeting and date, week bar, then the window controls', () => {
+    const { container } = render(<Header {...props({ controls: <button type="button" aria-label="Collapse" title="Collapse (E)">x</button> })} />)
+    const row = container.querySelector('.hd-row')!
+    const parts = [...row.children].map((c) => c.className || c.tagName.toLowerCase())
+    expect(parts).toEqual(['brand', 'brand-rule', 'h1', 'hdate', 'vh', 'week', 'wc'])
+    const controls = row.querySelector('.wc')!
+    expect(within(controls as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Theme: System', 'Settings menu', 'Collapse'])
+    // The view switch, the project filter and the update time sit on the bar under it.
+    const bar = container.querySelector('.hd-bar') as HTMLElement
+    expect(within(bar).getByRole('group', { name: 'View' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: /All projects/ })).toBeInTheDocument()
+  })
+
+  it('says what Done covers in the week bar tooltip and to screen readers, not in a line of its own', () => {
+    const { container } = render(<Header {...props()} />)
+    expect(container.querySelector('.sub')).toBeNull()
+    const text = 'This week across 3 projects. No sprints on these boards, so Done covers the last 7 days.'
+    expect(screen.getByRole('group', { name: 'Days' })).toHaveAttribute('title', text)
+    expect(container.querySelector('.hd-row > .vh')).toHaveTextContent(text)
+  })
+
+  it('names the sprint and the days left beside its dates', () => {
+    const mode = { kind: 'sprint' as const, title: 'Sprint 12', start: '2026-12-10', end: '2026-12-17', daysLeft: 1 }
+    const { container } = render(<Header {...props({ mode })} />)
+    expect(container.querySelector('.sprint-dates')).toHaveTextContent('10 DecSprint 12, 1 day left17 Dec')
+  })
+
+  it('gives every icon button a tooltip and a name', () => {
+    const { container } = render(<Header {...props({ lastUpdated: '2026-12-16T03:34:00Z' })} />)
+    for (const button of container.querySelectorAll('button.ib')) {
+      expect(button).toHaveAttribute('aria-label')
+      expect(button).toHaveAttribute('title')
+    }
+    expect(container.querySelectorAll('button.ib')).toHaveLength(2)
+  })
+
+  it('opens settings, quits, and lists the keys from the settings menu', () => {
+    const onOpenSettings = vi.fn()
+    const onQuit = vi.fn()
+    render(<Header {...props({ onOpenSettings, onQuit })} />)
+    const gear = screen.getByRole('button', { name: 'Settings menu' })
+    expect(gear).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(gear)
+    expect(gear).toHaveAttribute('aria-expanded', 'true')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Settings' }))
+    const keys = screen.getByRole('list', { name: 'Keyboard shortcuts' })
+    expect(within(keys).getAllByRole('listitem').map((k) => k.textContent)).toEqual([
+      'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '/Find a project', 'EscBack to today, then close',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
+    expect(onQuit).toHaveBeenCalledTimes(1)
+    fireEvent.click(gear)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(onOpenSettings).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('list', { name: 'Keyboard shortcuts' })).toBeNull()
+  })
+
+  it('closes the settings menu with Esc, back on the gear, without letting Esc go further', () => {
+    render(<Header {...props()} />)
+    const gear = screen.getByRole('button', { name: 'Settings menu' })
+    fireEvent.click(gear)
+    const esc = fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(esc).toBe(false)
+    expect(gear).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(gear)
+  })
+
+  it('marks past, today and future days for the week bar', () => {
+    const { container } = render(<Header {...props()} />)
+    expect([...container.querySelectorAll('.week .day')].map((d) => d.className)).toEqual([
+      'day past', 'day past', 'day today', 'day future', 'day future',
+    ])
+  })
+
   it('offers Sign in on the auth notice', () => {
     const onSignIn = vi.fn()
     render(<Header {...props({ notice: { kind: 'auth' }, onSignIn })} />)

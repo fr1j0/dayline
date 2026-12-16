@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Card as CardModel, Lane, Person, Signal } from '../../domain/types'
+import { cardNote } from '../../rules/note'
+import { extraStatus } from '../../rules/statusPill'
 import { Icon, type OcticonName } from '../Icon'
 
 const SIGNAL_ICON: Partial<Record<Signal['kind'], OcticonName>> = {
@@ -22,23 +24,40 @@ export function SignalText({ signal }: { signal: Signal }) {
 
 /** The lane's colour on pills, tints and legend marks. */
 export const LANE_TONE: Record<Lane, 'next' | 'doing' | 'done'> = { next: 'next', progress: 'doing', done: 'done' }
-const LANE_LABEL: Record<Lane, string> = { next: 'Next', progress: 'In progress', done: 'Done' }
 
-/** The card's status in its project, else the lane's name, in the lane's colour. */
-export function StatusPill({ card, laneLabel }: { card: CardModel; laneLabel?: string }) {
+/** The card's project status, as a pill in the lane's colour, only when it says more than the column does. */
+export function StatusPill({ card }: { card: CardModel }) {
   const status = card.project
     ? card.item.projectValues.find((v) => v.projectId === card.project!.id)?.status?.option
     : undefined
-  return <span className={`spill ${LANE_TONE[card.lane]}`}>{status ?? laneLabel ?? LANE_LABEL[card.lane]}</span>
+  const shown = extraStatus(card.lane, status)
+  return shown ? <span className={`spill ${LANE_TONE[card.lane]}`}>{shown}</span> : null
 }
 
 const SHOWN_PEOPLE = 3
+const HUES = 5
 
-/** A GitHub avatar; offline or refused, the login's initial stands in. */
+/** "ana-r" is AR, "sam" is S: one letter per part of the login, two at most. */
+function initials(login: string): string {
+  return login.split(/[-_.]+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('')
+}
+
+/** The same login always gets the same tint. */
+function hue(login: string): number {
+  let h = 0
+  for (const ch of login) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return h % HUES
+}
+
+/** A GitHub avatar; offline or refused, the login's initials stand in, on a tint of one hue. */
 function Avatar({ person }: { person: Person }) {
   const [failed, setFailed] = useState(false)
   if (failed) {
-    return <span className="av av-x" role="img" aria-label={person.login} title={person.login}>{person.login[0]?.toUpperCase()}</span>
+    return (
+      <span className={`av av-x h${hue(person.login)}`} role="img" aria-label={person.login} title={person.login}>
+        {initials(person.login)}
+      </span>
+    )
   }
   return (
     <img
@@ -60,26 +79,38 @@ export function People({ people }: { people: Person[] }) {
   )
 }
 
-/** The card's last line: its status pill, and the people on it. */
-export function CardFooter({ card, laneLabel }: { card: CardModel; laneLabel?: string }) {
+/** The project's square colour mark, the same on cards and in legends. */
+export const markClass = (project: CardModel['project']) => `pm ${project ? `c${project.colorIndex % 6}` : 'none'}`
+
+export function ProjectTag({ card }: { card: CardModel }) {
+  const others = `${card.alsoIn} ${card.alsoIn === 1 ? 'project' : 'projects'}`
   return (
-    <div className="cf">
-      <StatusPill card={card} laneLabel={laneLabel} />
-      <People people={card.item.people} />
+    <span className="pj">
+      <span className={markClass(card.project)} aria-hidden="true" />
+      <span className="pj-n">{card.project?.title ?? 'No project'}</span>
+      {card.alsoIn > 0 && <span className="also" title={`Also in ${others.replace(' ', ' more ')}`}>+{others}</span>}
+    </span>
+  )
+}
+
+/**
+ * The card's meta row: the project (with any status worth a pill) on the left; on the right its signal,
+ * or `signals` when the card has several, then the people on it.
+ */
+export function CardMeta({ card, signals }: { card: CardModel; signals?: ReactNode }) {
+  return (
+    <div className="ft">
+      <span className="ft-l"><ProjectTag card={card} /><StatusPill card={card} /></span>
+      <span className="ft-r">
+        {signals ?? (card.signal && <SignalText signal={card.signal} />)}
+        <People people={card.item.people} />
+      </span>
     </div>
   )
 }
 
-export function ProjectTag({ card }: { card: CardModel }) {
-  return (
-    <span className="pj">
-      {card.project?.title ?? 'No project'}
-      {card.alsoIn > 0 && (
-        <span className="also">Also in {card.alsoIn} more {card.alsoIn === 1 ? 'project' : 'projects'}</span>
-      )}
-    </span>
-  )
-}
+/** Shown on hover: a click opens the item on GitHub. */
+export const OpenMark = () => <Icon name="link-external" size={12} className="cd-go" />
 
 /** What a screen reader hears after a dimmed card's name, saying why it is dimmed. */
 export const DIM_NOTE: Record<NonNullable<CardModel['dim']>, string> = { not_due: 'not due this day', now: 'as it is now' }
@@ -95,14 +126,21 @@ export function DimNote({ dim }: { dim: CardModel['dim'] }) {
 /**
  * The title is the card's button: J and K focus it, Enter and Space press it,
  * and its text (number and title) is its name. A click anywhere on the card
- * reaches the same handler. A bug shows the bug icon right before its number.
+ * reaches the same handler. A bug shows the bug icon right before its number;
+ * a compact card puts its project mark first and clamps to `lines`, with the
+ * whole title in the tooltip.
  */
-export function CardTitle({ number, title, bug = false, dim }: {
+export function CardTitle({ number, title, bug = false, dim, project, lines }: {
   number: number; title: string; bug?: boolean; dim?: CardModel['dim']
+  /** Compact cards only: the project mark before the number. */
+  project?: CardModel['project']
+  /** Compact cards only: the most lines the title may take. */
+  lines?: 2 | 3
 }) {
   return (
-    <div className="tt">
-      <button type="button" className="tl" data-card="">
+    <div className={lines ? `tt l${lines}` : 'tt'}>
+      <button type="button" className="tl" data-card="" title={lines ? `#${number} ${title}` : undefined}>
+        {project !== undefined && <span className={markClass(project)} aria-hidden="true" />}
         {bug && <Icon name="bug" size={12} className="i-bad nb" />}
         <span className="nm">#{number}</span>{' '}{title}<DimNote dim={dim} />
       </button>
@@ -110,20 +148,33 @@ export function CardTitle({ number, title, bug = false, dim }: {
   )
 }
 
-export function Card({ card, onOpen, laneLabel }: {
-  card: CardModel; onOpen: (url: string) => void
-  /** The lane's name as the board shows it, for a card with no project status. */
-  laneLabel?: string
+/**
+ * One card, in two sizes. The board's full card has the title, then the meta row (project, pill, signal,
+ * people). "Your day" uses the compact one: the title with the project mark, and one line for the most
+ * urgent fact.
+ */
+export function Card({ card, onOpen, size = 'full' }: {
+  card: CardModel; onOpen: (url: string) => void; size?: 'full' | 'compact'
 }) {
   const { item } = card
+  const base = `cd${size === 'compact' ? ' compact' : ''}${card.lane === 'done' ? ' done' : ''}`
+  if (size === 'compact') {
+    const note = cardNote(card)
+    return (
+      <article className={cardClass(base, card)} onClick={() => onOpen(item.url)}>
+        <CardTitle
+          number={item.number} title={item.title} bug={card.isBug} dim={card.dim} project={card.project}
+          lines={note ? 2 : 3}
+        />
+        {note && <span className={`cd-note ${note.tone}`}>{note.text}</span>}
+      </article>
+    )
+  }
   return (
-    <article className={cardClass(card.lane === 'done' ? 'cd done' : 'cd', card)} onClick={() => onOpen(item.url)}>
+    <article className={cardClass(base, card)} onClick={() => onOpen(item.url)}>
+      <OpenMark />
       <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} />
-      <div className="ft">
-        <ProjectTag card={card} />
-        {card.signal && <SignalText signal={card.signal} />}
-      </div>
-      <CardFooter card={card} laneLabel={laneLabel} />
+      <CardMeta card={card} />
     </article>
   )
 }

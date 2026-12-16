@@ -3,6 +3,7 @@ import arrowLeft from '@primer/octicons/build/svg/arrow-left-16.svg?raw'
 import bug from '@primer/octicons/build/svg/bug-16.svg?raw'
 import calendar from '@primer/octicons/build/svg/calendar-16.svg?raw'
 import check from '@primer/octicons/build/svg/check-16.svg?raw'
+import checkCircleFill from '@primer/octicons/build/svg/check-circle-fill-16.svg?raw'
 import chevronDown from '@primer/octicons/build/svg/chevron-down-16.svg?raw'
 import chevronRight from '@primer/octicons/build/svg/chevron-right-16.svg?raw'
 import circle from '@primer/octicons/build/svg/circle-16.svg?raw'
@@ -21,6 +22,7 @@ import issueClosed from '@primer/octicons/build/svg/issue-closed-16.svg?raw'
 import issueOpened from '@primer/octicons/build/svg/issue-opened-16.svg?raw'
 import issueTracks from '@primer/octicons/build/svg/issue-tracks-16.svg?raw'
 import key from '@primer/octicons/build/svg/key-16.svg?raw'
+import linkExternal from '@primer/octicons/build/svg/link-external-16.svg?raw'
 import markGithub from '@primer/octicons/build/svg/mark-github-16.svg?raw'
 import moon from '@primer/octicons/build/svg/moon-16.svg?raw'
 import pin from '@primer/octicons/build/svg/pin-16.svg?raw'
@@ -36,16 +38,17 @@ import table from '@primer/octicons/build/svg/table-16.svg?raw'
 import triangleDown from '@primer/octicons/build/svg/triangle-down-16.svg?raw'
 import triangleRight from '@primer/octicons/build/svg/triangle-right-16.svg?raw'
 import triangleUp from '@primer/octicons/build/svg/triangle-up-16.svg?raw'
+import x from '@primer/octicons/build/svg/x-16.svg?raw'
 import xCircle from '@primer/octicons/build/svg/x-circle-16.svg?raw'
 
 // Only the Octicons the app uses are bundled, as their 16 px drawings.
 const SOURCES = {
-  alert, 'arrow-left': arrowLeft, bug, calendar, check, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
+  alert, 'arrow-left': arrowLeft, bug, calendar, check, 'check-circle-fill': checkCircleFill, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
   circle, clock, 'cloud-offline': cloudOffline, columns, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye, filter,
   gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
-  'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'mark-github': markGithub,
+  'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, 'screen-full': screenFull, 'screen-normal': screenNormal, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
-  'triangle-up': triangleUp, 'x-circle': xCircle,
+  'triangle-up': triangleUp, x, 'x-circle': xCircle,
 }
 
 export type OcticonName = keyof typeof SOURCES

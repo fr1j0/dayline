@@ -21,7 +21,8 @@ describe('DEFAULT_SETTINGS', () => {
     expect(DEFAULT_SETTINGS.doneWindowDays).toBe(7)
     expect(DEFAULT_SETTINGS.tableHiddenColumns).toEqual(['updated'])
     expect(DEFAULT_SETTINGS.theme).toBe('system')
-    expect(DEFAULT_SETTINGS.collapsedRows).toEqual([])
+    expect(DEFAULT_SETTINGS.foldedGroups).toEqual([])
+    expect(DEFAULT_SETTINGS).not.toHaveProperty('collapsedRows')
     expect(DEFAULT_SETTINGS.pinned).toBe(false)
     expect(DEFAULT_SETTINGS.expanded).toBe(false)
   })
@@ -39,11 +40,20 @@ describe('loadSettings', () => {
     expect(s.doneWindowDays).toBe(7)
     expect(s.notifications).toEqual(DEFAULT_SETTINGS.notifications)
   })
-  it('keeps folded board rows, and gives older stored settings none', async () => {
+  it('keeps folded card groups, and gives older stored settings none', async () => {
     data.set('settings', { theme: 'dark' })
-    expect((await loadSettings()).collapsedRows).toEqual([])
-    data.set('settings', { collapsedRows: ['reviews'] })
-    expect((await loadSettings()).collapsedRows).toEqual(['reviews'])
+    expect((await loadSettings()).foldedGroups).toEqual([])
+    data.set('settings', { foldedGroups: ['reviews'] })
+    expect((await loadSettings()).foldedGroups).toEqual(['reviews'])
+  })
+  it('turns folded board rows into folded groups, so a folded Bugs row folds Bugs in every column', async () => {
+    data.set('settings', { collapsedRows: ['bugs', 'reviews'] })
+    const s = await loadSettings()
+    expect(s.foldedGroups).toEqual(['bugs', 'reviews'])
+    expect(s).not.toHaveProperty('collapsedRows')
+    // Once groups are stored, they win over a leftover row list.
+    data.set('settings', { collapsedRows: ['bugs'], foldedGroups: ['work'] })
+    expect((await loadSettings()).foldedGroups).toEqual(['work'])
   })
   it('round-trips through saveSettings', async () => {
     await saveSettings({ ...DEFAULT_SETTINGS, view: 'table' })

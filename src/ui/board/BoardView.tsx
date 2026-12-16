@@ -5,7 +5,7 @@ import { Card, LANE_TONE } from './Card'
 import { ParentCard } from './ParentCard'
 
 const LANES: Lane[] = ['next', 'progress', 'done']
-const ROWS: { kind: RowKind; label: string; icon: OcticonName }[] = [
+const GROUPS: { kind: RowKind; label: string; icon: OcticonName }[] = [
   { kind: 'bugs', label: 'Bugs', icon: 'bug' },
   { kind: 'work', label: 'Features and tasks', icon: 'issue-opened' },
   { kind: 'reviews', label: 'Your reviews', icon: 'eye' },
@@ -28,7 +28,9 @@ const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
 /**
- * J and K step through the `[data-card]` title buttons inside `root`. They stay
+ * J and K step through the `[data-card]` title buttons inside `root`, in the
+ * order they appear: down each column, then on to the next. The up and down
+ * arrows do the same once a card has focus; before that they scroll. Keys stay
  * quiet while typing, with a modifier held, or while a menu in the app header
  * (project filter, Columns) is open. Expand buttons elsewhere carry
  * aria-expanded too, so the check is scoped to the header.
@@ -37,100 +39,90 @@ export function stepFocus(e: KeyboardEvent, root: HTMLElement | null): void {
   if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
   if (document.querySelector('header.hd [aria-expanded="true"]')) return
   const key = e.key.toLowerCase()
-  if (key !== 'j' && key !== 'k') return
+  const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp'
+  if (key !== 'j' && key !== 'k' && !arrow) return
   const targets = [...(root?.querySelectorAll<HTMLElement>('[data-card]') ?? [])]
-  if (targets.length === 0) return
-  e.preventDefault()
   const at = targets.findIndex((c) => c.contains(document.activeElement))
-  const next = at < 0 ? (key === 'j' ? 0 : targets.length - 1)
-    : Math.min(Math.max(at + (key === 'j' ? 1 : -1), 0), targets.length - 1)
+  if (targets.length === 0 || (arrow && at < 0)) return
+  e.preventDefault()
+  const forward = key === 'j' || e.key === 'ArrowDown'
+  const next = at < 0 ? (forward ? 0 : targets.length - 1)
+    : Math.min(Math.max(at + (forward ? 1 : -1), 0), targets.length - 1)
   targets[next].focus() // focus() also scrolls the target into view
 }
 
-const itemCount = (n: number) => (n === 0 ? 'None' : `${n} ${n === 1 ? 'item' : 'items'}`)
+const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
 
 /**
- * Every grid item is placed by hand: the column tints span all four grid rows,
- * and auto-placement would route the rows around them. Grid row 1 holds the
- * column headers; the swimlane rows follow.
+ * The board: three tinted columns (Next, In progress, Done), each listing its cards in groups (Bugs,
+ * Features and tasks, Your reviews) under a small heading. Empty groups are left out. A group folds
+ * from any of its headings, in every column at once, down to the heading line.
  */
-const at = (row: number, column: number | string) => ({ gridRow: row, gridColumn: column })
-
-export function BoardView({ board, onOpen, doneWindowDays = 7, collapsedRows = [], onCollapsedRowsChange }: {
+export function BoardView({ board, onOpen, doneWindowDays = 7, foldedGroups = [], onFoldedGroupsChange }: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
-  /** Rows folded to a slim line; their cards are not rendered, so J and K pass over them. */
-  collapsedRows?: RowKind[]
-  onCollapsedRowsChange?: (rows: RowKind[]) => void
+  /** Groups folded to their heading; their cards are not rendered, so J and K pass over them. */
+  foldedGroups?: RowKind[]
+  onFoldedGroupsChange?: (groups: RowKind[]) => void
 }) {
-  const grid = useRef<HTMLDivElement>(null)
-  const heads = useRef(new Map<RowKind, HTMLButtonElement>())
+  const root = useRef<HTMLDivElement>(null)
 
-  // J and K move focus through the cards in reading order; Enter on a card opens it.
+  // J and K (and the arrows, from a card) move focus through the cards in reading order; Enter opens one.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => stepFocus(e, grid.current)
+    const onKey = (e: KeyboardEvent) => stepFocus(e, root.current)
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
   const name = (lane: Lane) => laneName(lane, board, doneWindowDays)
-  const laneCount = (lane: Lane) => ROWS.reduce((n, r) => n + board.cells[r.kind][lane].length, 0)
   const toggle = (kind: RowKind) => {
-    const folding = !collapsedRows.includes(kind)
-    // A focused card is about to go; its row's button keeps the focus in place.
-    const cells = grid.current?.querySelectorAll(`[data-row="${kind}"]`) ?? []
-    if (folding && [...cells].some((c) => c.contains(document.activeElement))) heads.current.get(kind)?.focus()
-    onCollapsedRowsChange?.(folding ? [...collapsedRows, kind] : collapsedRows.filter((k) => k !== kind))
+    const folding = !foldedGroups.includes(kind)
+    // A focused card is about to go; the heading of its own group, in its column, keeps the focus there.
+    if (folding) {
+      const focused = document.activeElement
+      const holder = [...(root.current?.querySelectorAll<HTMLElement>(`[data-group="${kind}"]`) ?? [])]
+        .find((g) => g.contains(focused) && !g.querySelector('.cgh')?.contains(focused))
+      holder?.querySelector<HTMLButtonElement>('.cgh')?.focus()
+    }
+    onFoldedGroupsChange?.(folding ? [...foldedGroups, kind] : foldedGroups.filter((k) => k !== kind))
   }
 
   return (
     <>
-      <div className={board.day?.kind === 'past' ? 'grid past-day' : 'grid'} ref={grid}>
-        {LANES.map((lane, i) => (
-          <div key={`${lane}-tint`} className={`lane-col ${LANE_TONE[lane]}`} style={{ gridRow: '1 / -1', gridColumn: i + 2 }} />
-        ))}
-        {LANES.map((lane, i) => (
-          <div key={lane} className={`ch ${LANE_TONE[lane]}`} style={at(1, i + 2)}>
-            <span className="cn">{name(lane)}</span>
-            <span className="cc">{itemCount(laneCount(lane))}</span>
-          </div>
-        ))}
-        {ROWS.map((row, r) => {
-          const lanes = board.cells[row.kind]
-          const count = LANES.reduce((n, l) => n + lanes[l].length, 0)
-          const folded = collapsedRows.includes(row.kind)
-          const head = (
-            <button
-              key={`${row.kind}-head`} type="button" className={`rh ${row.kind}${folded ? ' folded' : ''}`}
-              style={at(r + 2, 1)} aria-expanded={!folded} onClick={() => toggle(row.kind)}
-              ref={(el) => { if (el) heads.current.set(row.kind, el); else heads.current.delete(row.kind) }}
-            >
-              <Icon name={row.icon} /><span>{row.label}</span><span className="rc">{count}</span>
-              <Icon name={folded ? 'chevron-right' : 'chevron-down'} size={12} className="rf" />
-            </button>
+      <div className={board.day?.kind === 'past' ? 'board past-day' : 'board'} ref={root}>
+        {LANES.map((lane) => {
+          const groups = GROUPS.filter((g) => board.cells[g.kind][lane].length > 0)
+          const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)
+          return (
+            <section key={lane} className={`col ${LANE_TONE[lane]}`} aria-label={name(lane)}>
+              <div className="ch">
+                <span className="cn">{name(lane)}</span>
+                <span className="cc">{itemCount(count)}</span>
+              </div>
+              {groups.length === 0 && <p className="col-empty">Nothing here</p>}
+              {groups.map((group) => {
+                const cards = board.cells[group.kind][lane]
+                const folded = foldedGroups.includes(group.kind)
+                return (
+                  <section
+                    key={group.kind} className={folded ? 'cg folded' : 'cg'} data-group={group.kind}
+                    aria-label={`${group.label}, ${name(lane)}`}
+                  >
+                    <button
+                      type="button" className={`cgh ${group.kind}`} aria-expanded={!folded}
+                      onClick={() => toggle(group.kind)}
+                    >
+                      <Icon name={group.icon} size={12} className="gi" />
+                      <span className="gl"><span className="gn">{group.label}</span>{' '}<span className="gc">{cards.length}</span></span>
+                      <Icon name={folded ? 'chevron-right' : 'chevron-down'} size={12} className="gf" />
+                    </button>
+                    {!folded && cards.map((card) => card.parent
+                      ? <ParentCard key={card.key} card={card} onOpen={onOpen} />
+                      : <Card key={card.key} card={card} onOpen={onOpen} />)}
+                  </section>
+                )
+              })}
+            </section>
           )
-          if (folded) {
-            return [
-              head,
-              <ul key={`${row.kind}-line`} className={`fold-line ${row.kind}`} style={at(r + 2, '2 / -1')} aria-label={`${row.label}, folded`}>
-                {LANES.map((lane) => (
-                  <li key={lane}><span className="vh">{name(lane)}: </span>{itemCount(lanes[lane].length)}</li>
-                ))}
-              </ul>,
-            ]
-          }
-          return [
-            head,
-            ...LANES.map((lane, i) => (
-              <section
-                key={`${row.kind}-${lane}`} className={`cell ${row.kind}`} style={at(r + 2, i + 2)} data-row={row.kind}
-                aria-label={`${row.label}, ${name(lane)}`}
-              >
-                {lanes[lane].map((card) => card.parent
-                  ? <ParentCard key={card.key} card={card} onOpen={onOpen} laneLabel={name(lane)} />
-                  : <Card key={card.key} card={card} onOpen={onOpen} laneLabel={name(lane)} />)}
-              </section>
-            )),
-          ]
         })}
       </div>
       <ul className="legend" aria-label="Status legend">

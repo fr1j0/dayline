@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import octicons from '@primer/octicons'
 import type { Board, Card, Lane, RowKind, Signal, WorkItem } from '../../domain/types'
 import { browseBounds } from '../../rules/browse'
 import { YourDay, YourDayMessage } from './YourDay'
@@ -73,18 +74,22 @@ const props = (over: Partial<Parameters<typeof YourDay>[0]> = {}) => ({
 })
 
 const lane = (name: string) => screen.getByRole('region', { name })
-const titles = (name: string) =>
-  within(lane(name)).queryAllByRole('button').map((b) => b.querySelector('.yd-tt')!.textContent)
+const titles = (name: string) => within(lane(name)).queryAllByRole('button').map((b) => b.textContent)
 
 describe('YourDay', () => {
   it('shows the heading and the weekdays, with today marked', () => {
     render(<YourDay {...props()} />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your day')
     const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('button')
-    expect(days.map((d) => d.textContent)).toEqual(['M', 'T', 'W', 'T', 'F'])
+    expect(days.map((d) => d.textContent)).toEqual(['Mo', 'Tu', 'We', 'Th', 'Fr'])
+    expect(days.map((d) => d.getAttribute('title'))).toEqual([
+      'Monday 14 December', 'Tuesday 15 December', 'Wednesday 16 December', 'Thursday 17 December', 'Friday 18 December',
+    ])
     expect(days[2]).toHaveAttribute('aria-current', 'date')
     expect(days.filter((d) => d.hasAttribute('aria-current'))).toHaveLength(1)
     expect(days[0]).toHaveClass('past')
+    expect(days[3]).toHaveClass('future')
+    expect(days[2]).toHaveClass('now')
   })
 
   it('marks the local weekday during a sprint', () => {
@@ -119,16 +124,24 @@ describe('YourDay', () => {
       cells: { ...board.cells, work: { ...board.cells.work, next: board.cells.work.next.map((c) => ({ ...c, dim: 'not_due' as const })) } },
     }
     const { container } = render(<YourDay {...props({ board: dimmed })} />)
-    expect(container.querySelectorAll('.yd-card.dim').length).toBeGreaterThan(0)
+    expect(container.querySelectorAll('.yd-lane .cd.dim').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: /^#398 Onboarding copy.*, not due this day$/ })).toBeInTheDocument()
   })
 
-  it('names the lanes Next, Doing and Done, each on its lane tint with its name in the lane pill', () => {
-    render(<YourDay {...props()} />)
+  it('names the lanes Next, In progress and Done, as the board does, each on its tint with a count', () => {
+    const { container } = render(<YourDay {...props()} />)
     const headings = screen.getAllByRole('heading', { level: 2 })
-    expect(headings.map((h) => h.textContent)).toEqual(['Next', 'Doing', 'Done'])
-    expect(headings.map((h) => h.querySelector('.spill')?.className)).toEqual(['spill next', 'spill doing', 'spill done'])
-    expect(['Next', 'Doing', 'Done'].map((n) => lane(n).className)).toEqual(['yd-lane next', 'yd-lane doing', 'yd-lane done'])
+    expect(headings.map((h) => h.textContent)).toEqual(['Next', 'In progress', 'Done'])
+    expect(headings.map((h) => h.className)).toEqual(['cn', 'cn', 'cn'])
+    expect(container.querySelector('.yd-lane .spill')).toBeNull()
+    expect(['Next', 'In progress', 'Done'].map((n) => lane(n).className)).toEqual(['yd-lane next', 'yd-lane doing', 'yd-lane done'])
+    expect(['Next', 'In progress', 'Done'].map((n) => lane(n).querySelector('.cc')!.textContent)).toEqual(['5', '3', '4'])
+  })
+
+  it("uses the board's own card, compact", () => {
+    const { container } = render(<YourDay {...props()} />)
+    expect(container.querySelectorAll('.yd-lane article.cd.compact')).toHaveLength(9)
+    expect(container.querySelector('.yd-card')).toBeNull()
   })
 
   it('picks at most three cards per lane by urgency and counts the rest', () => {
@@ -137,8 +150,8 @@ describe('YourDay', () => {
     expect(titles('Next')).toEqual(['#398 Onboarding copy', '#412 Export button stays disabled', '#405 Invite screen'])
     expect(within(lane('Next')).getByText('+2 more')).toBeInTheDocument()
     // Checks failing first, then the bug, then the rest.
-    expect(titles('Doing')).toEqual(['#310 TextField', '#418 Date picker month', '#318 Page layouts'])
-    expect(within(lane('Doing')).queryByText(/more$/)).toBeNull()
+    expect(titles('In progress')).toEqual(['#310 TextField', '#418 Date picker month', '#318 Page layouts'])
+    expect(within(lane('In progress')).queryByText(/more$/)).toBeNull()
     expect(titles('Done')).toHaveLength(3)
     expect(within(lane('Done')).getByText('+1 more')).toBeInTheDocument()
   })
@@ -153,36 +166,34 @@ describe('YourDay', () => {
     expect(within(lane('Next')).getByText('+1 more')).toBeInTheDocument()
   })
 
-  it('says why a card is urgent', () => {
+  it('says why a card is urgent, never repeating that a bug is a bug', () => {
     render(<YourDay {...props()} />)
     expect(within(lane('Next')).getByText('Overdue 1 day')).toBeInTheDocument()
-    expect(within(lane('Next')).getByText('Bug, high')).toBeInTheDocument()
+    expect(within(lane('Next')).getByText('High priority')).toBeInTheDocument()
     expect(within(lane('Next')).getByText('Due Friday')).toBeInTheDocument()
-    expect(within(lane('Doing')).getByText('Checks failing')).toBeInTheDocument()
-    expect(within(lane('Doing')).getByText('Bug')).toBeInTheDocument()
+    expect(within(lane('In progress')).getByText('Checks failing')).toBeInTheDocument()
+    expect(screen.queryByText(/^Bug/)).toBeNull()
   })
 
   it('lists each project shown, with its colour mark', () => {
     render(<YourDay {...props()} />)
     const items = within(screen.getByRole('list', { name: 'Projects' })).getAllByRole('listitem')
     expect(items.map((i) => i.textContent)).toEqual(['Acme App', 'Design system'])
-    expect(items[0].querySelector('.yd-pm')).toHaveClass('c0')
-    expect(items[1].querySelector('.yd-pm')).toHaveClass('c1')
+    expect(items[0].querySelector('.pm')).toHaveClass('c0')
+    expect(items[1].querySelector('.pm')).toHaveClass('c1')
   })
 
   it('puts a square project mark, and for a bug the bug icon, before the number', () => {
     render(<YourDay {...props()} />)
     const bug = within(lane('Next')).getByRole('button', { name: /#412/ })
-    const title = bug.querySelector('.yd-tt')!
-    const [mark, icon, number] = [...title.children]
-    expect(mark).toHaveClass('yd-pm', 'c0')
+    const [mark, icon, number] = [...bug.children]
+    expect(mark).toHaveClass('pm', 'c0')
     expect(icon.tagName.toLowerCase()).toBe('svg')
     expect(icon).toHaveClass('i-bad')
     expect(number).toHaveTextContent('#412')
-    expect(bug).not.toHaveClass('bug')
-    const plain = within(lane('Doing')).getByRole('button', { name: /#318/ })
-    expect(plain.querySelector('.yd-tt > .yd-pm')).toHaveClass('c1')
-    expect(plain.querySelector('.yd-tt svg')).toBeNull()
+    const plain = within(lane('In progress')).getByRole('button', { name: /#318/ })
+    expect(plain.firstElementChild).toHaveClass('pm', 'c1')
+    expect(plain.querySelector('svg')).toBeNull()
   })
 
   it('shows no lane totals as count tiles', () => {
@@ -194,11 +205,21 @@ describe('YourDay', () => {
     const onOpen = vi.fn()
     const onQuit = vi.fn()
     render(<YourDay {...props({ onOpen, onQuit })} />)
-    fireEvent.click(within(lane('Doing')).getAllByRole('button')[0])
+    fireEvent.click(within(lane('In progress')).getAllByRole('button')[0])
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/310')
     expect(screen.queryByRole('button', { name: /Open Dayline/ })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline' }))
+    const quit = screen.getByRole('button', { name: 'Quit Dayline' })
+    expect(quit).toHaveAttribute('title', 'Quit Dayline (⌘Q)')
+    fireEvent.click(quit)
     expect(onQuit).toHaveBeenCalled()
+  })
+
+  it('marks Quit with a cross, not the sign-out arrow', () => {
+    render(<YourDay {...props()} />)
+    const d = (name: 'x' | 'sign-out') => /d="([^"]+)"/.exec(octicons[name].heights[16]!.path)![1]
+    const path = screen.getByRole('button', { name: 'Quit Dayline' }).querySelector('path')!.getAttribute('d')
+    expect(path).toBe(d('x'))
+    expect(path).not.toBe(d('sign-out'))
   })
 
   it('shows the window controls it is given in its header', () => {

@@ -95,12 +95,15 @@ export function noticeText(notice: ReadyNotice): string {
   }
 }
 
+function daysLeft(mode: Extract<TimeMode, { kind: 'sprint' }>): string {
+  return mode.daysLeft === 0 ? 'last day' : `${mode.daysLeft} ${mode.daysLeft === 1 ? 'day' : 'days'} left`
+}
+
 function subtitle(mode: TimeMode, projects: ProjectMeta[], filterProjectId: string | null, doneWindowDays: number) {
   const window = `the last ${doneWindowDays} ${doneWindowDays === 1 ? 'day' : 'days'}`
   const chosen = projects.find((p) => p.id === filterProjectId)
   if (mode.kind === 'sprint') {
-    const left = mode.daysLeft === 0 ? 'last day' : `${mode.daysLeft} ${mode.daysLeft === 1 ? 'day' : 'days'} left`
-    return `${mode.title}${chosen ? ` in ${chosen.title}` : ''}, ${left}. Done covers this sprint.`
+    return `${mode.title}${chosen ? ` in ${chosen.title}` : ''}, ${daysLeft(mode)}. Done covers this sprint.`
   }
   if (chosen) return `This week in ${chosen.title}. No sprint on this board, so Done covers ${window}.`
   if (projects.length === 0) return `This week. Done covers ${window}.`
@@ -128,7 +131,7 @@ function DayButton({ day, label, browse }: { day: string; label: string; browse:
   const kind = dayKind(day, today)
   return (
     <button
-      type="button" className={kind === 'past' ? 'day past' : kind === 'today' ? 'day today' : 'day'}
+      type="button" className={`day ${kind}`}
       aria-pressed={(browse.day ?? today) === day} aria-label={`Show ${dayName(day)}`} disabled={!canBrowse(day, browse.bounds)}
       onClick={() => browse.onSelect(day === today ? null : day)}
     >
@@ -139,22 +142,26 @@ function DayButton({ day, label, browse }: { day: string; label: string; browse:
 
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-function TimeBar({ mode, browse }: { mode: TimeMode; browse: BrowseProps }) {
+/** The week (or sprint) as browsable days; `about` says what Done covers, as its tooltip. */
+function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps; about: string }) {
   if (mode.kind === 'sprint') {
     return (
       <div className="sprint">
-        <div className="week" role="group" aria-label="Days">
+        <div className="week" role="group" aria-label="Days" title={about}>
           {sprintDays(mode.start, mode.end, browse.bounds.weekends).map((day) => (
             <DayButton key={day} day={day} label={String(dateOf(day).getDate())} browse={browse} />
           ))}
         </div>
-        <div className="sprint-dates"><span>{shortDate(mode.start)}</span><span>{shortDate(mode.end)}</span></div>
+        <div className="sprint-dates">
+          <span>{shortDate(mode.start)}</span><span className="sprint-name">{mode.title}, {daysLeft(mode)}</span>
+          <span>{shortDate(mode.end)}</span>
+        </div>
       </div>
     )
   }
   // The browsed day's week; on a weekend, today's is behind on Saturday and the coming one on Sunday.
   return (
-    <div className="week" role="group" aria-label="Days">
+    <div className="week" role="group" aria-label="Days" title={about}>
       {browseWeek(browse.day, browse.bounds).map((day) => {
         const d = dateOf(day)
         return <DayButton key={day} day={day} label={`${SHORT_DAYS[d.getDay()]} ${d.getDate()}`} browse={browse} />
@@ -248,6 +255,66 @@ function ProjectFilter({ projects, value, onChange }: {
   )
 }
 
+const KEYS: { keys: string[]; what: string }[] = [
+  { keys: ['J', 'K'], what: 'Next and previous card' },
+  { keys: ['[', ']'], what: 'Another day, or the arrow keys' },
+  { keys: ['E'], what: 'Expand or collapse' },
+  { keys: ['/'], what: 'Find a project' },
+  { keys: ['Esc'], what: 'Back to today, then close' },
+]
+
+/** The gear: Settings, the keys worth knowing, and Quit. */
+function SettingsMenu({ onOpenSettings, onQuit }: { onOpenSettings(): void; onQuit?(): void }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const gear = useRef<HTMLButtonElement>(null)
+  const first = useRef<HTMLButtonElement>(null)
+  const close = (refocus: boolean) => { setOpen(false); if (refocus) gear.current?.focus() }
+
+  useEffect(() => {
+    if (!open) return
+    first.current?.focus()
+    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(true) }
+  }
+
+  return (
+    <div className="filter" ref={root}>
+      <button
+        ref={gear} type="button" className="ib" aria-label="Settings menu" title="Settings and shortcuts"
+        aria-expanded={open} onClick={() => setOpen(!open)}
+      >
+        <Icon name="gear" />
+      </button>
+      {open && (
+        <div className="menu" onKeyDown={onKey}>
+          <button ref={first} type="button" className="menu-item" onClick={() => { setOpen(false); onOpenSettings() }}>
+            <span className="grow">Settings</span>
+          </button>
+          <ul className="menu-keys" aria-label="Keyboard shortcuts">
+            {KEYS.map((k) => (
+              <li key={k.what}>
+                <span className="keys">{k.keys.map((key, i) => <span key={key}>{i > 0 && ' '}<kbd>{key}</kbd></span>)}</span>
+                <span>{k.what}</span>
+              </li>
+            ))}
+          </ul>
+          {onQuit && (
+            <button type="button" className="menu-item" onClick={() => { setOpen(false); onQuit() }}>
+              <span className="grow">Quit Dayline</span>{' '}<kbd>⌘Q</kbd>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export interface HeaderProps {
   mode: TimeMode
   today?: Date
@@ -259,6 +326,8 @@ export interface HeaderProps {
   theme: ThemeSetting
   onCycleTheme(): void
   onOpenSettings(): void
+  /** Quit Dayline, offered in the settings menu. */
+  onQuit?(): void
   lastUpdated: string | null
   onRefresh(): void
   notice: ReadyNotice | null
@@ -302,35 +371,34 @@ export function Header(props: HeaderProps) {
   const today = props.today ?? now
   const browse = props.browse ?? { day: null, bounds: browseBounds(mode, today), loading: false, onSelect: () => {} }
 
+  const about = subtitle(mode, projects, filterProjectId, props.doneWindowDays)
+
   return (
     <>
       <header className="hd">
-        <div>
-          <div className="hrow">
-            <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
-            <span className="brand-rule" aria-hidden="true" />
-            <h1 className="h1">{greeting(today)}</h1>
-            <span className="hdate">{longDate(today)}</span>
-          </div>
-          <div className="sub">{subtitle(mode, projects, filterProjectId, props.doneWindowDays)}</div>
-          <TimeBar mode={mode} browse={browse} />
-        </div>
-        <div className="side">
-          <div className="tools">
-            <ViewSwitch view={props.view} onView={props.onView} />
-            <ProjectFilter projects={projects} value={filterProjectId} onChange={props.onFilter} />
-            <span className="slot" ref={props.toolsSlot} />
+        <div className="hd-row">
+          <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
+          <span className="brand-rule" aria-hidden="true" />
+          <h1 className="h1">{greeting(today)}</h1>
+          <span className="hdate">{longDate(today)}</span>
+          <p className="vh">{about}</p>
+          <TimeBar mode={mode} browse={browse} about={about} />
+          <div className="wc">
             <button
-              type="button" className="bt sq" onClick={props.onCycleTheme}
+              type="button" className="ib" onClick={props.onCycleTheme}
               aria-label={`Theme: ${THEME_MODE[props.theme].name}`} title={`Theme: ${THEME_MODE[props.theme].name}`}
             >
               <Icon name={THEME_MODE[props.theme].icon} />
             </button>
-            <button type="button" className="bt sq" onClick={props.onOpenSettings} aria-label="Settings">
-              <Icon name="gear" />
-            </button>
+            <SettingsMenu onOpenSettings={props.onOpenSettings} onQuit={props.onQuit} />
+            {props.controls && <span className="wc-rule" aria-hidden="true" />}
             {props.controls}
           </div>
+        </div>
+        <div className="hd-bar">
+          <ViewSwitch view={props.view} onView={props.onView} />
+          <ProjectFilter projects={projects} value={filterProjectId} onChange={props.onFilter} />
+          <span className="slot" ref={props.toolsSlot} />
           {lastUpdated && (
             <button type="button" className="upd" onClick={props.onRefresh} title="Refresh now">
               <Icon name="sync" size={12} />{updatedText(lastUpdated, now)}

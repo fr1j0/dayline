@@ -226,6 +226,22 @@ describe('TableView', () => {
     })
   })
 
+  it('names the pull request column PR, so the last column fits', () => {
+    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    expect(screen.getByRole('columnheader', { name: /^PR$/ })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /Pull request/ })).toBeNull()
+  })
+
+  it('fades the table sideways when it scrolls, instead of a scroll bar', () => {
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const wrap = container.querySelector('.tw-wrap') as HTMLElement
+    for (const [k, v] of Object.entries({ scrollWidth: 1400, clientWidth: 1000, scrollLeft: 0 })) {
+      Object.defineProperty(wrap, k, { configurable: true, value: v, writable: true })
+    }
+    fireEvent.scroll(wrap)
+    expect(wrap).toHaveClass('more-right')
+  })
+
   it('puts scope="col" on the column headers', () => {
     render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
     for (const th of screen.getAllByRole('columnheader')) expect(th).toHaveAttribute('scope', 'col')
