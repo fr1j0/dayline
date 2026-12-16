@@ -52,7 +52,7 @@ function ratio(a: RGBA, b: RGBA): number {
 const TEXT = ['mt', 'fa', 'bad', 'due', 'mrg', 'ok', 'ac', 'rv', 'done-tx', 'done-mt']
 const LANES = ['next', 'doing', 'done']
 const SURFACES = [
-  'bg', 'lane', 'card', 'card-hover', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'btn', 'seg-on',
+  'bg', 'lane', 'card', 'card-hover', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'pop-hover', 'btn', 'seg-on',
   ...LANES.map((l) => `lane-${l}`),
 ]
 

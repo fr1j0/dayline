@@ -10,6 +10,8 @@
   --tx: #1B2230; --mt: #4F5B6E; --fa: #556075; --btn: #fff; --btnb: #DCE2EB; --ac: #4255CB;
   --bad: #B42D41; --mrg: #6449C2; --ok: #1A6A3F; --track: #D5DBE5; --due: #7F5600; --sep: #EEF1F6; --pcb: #F8F9FC;
   --pop: #fff; --pop-shadow: 0 8px 24px rgba(27,34,48,.14), 0 0 0 1px rgba(27,34,48,.06); --hover: #F2F4F8;
+  /* The active row in a popover: --hover is too close to --pop in Night shift. */
+  --pop-hover: #EEF1F6;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
   --rv: #6F40B8; --rvbg: #F1EAFB; --seg-on: #fff;
@@ -32,7 +34,7 @@
   --edge: 0 0 0 1px #404A5E; --edge-hover: 0 0 0 1px #56627A;
   --tx: #F3F5F9; --mt: #B7BFCF; --fa: #A9B1C2; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
-  --pop: #2A3242; --pop-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343;
+  --pop: #2A3242; --pop-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357;
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
   --rv: #CDB6FF; --rvbg: #33294F; --seg-on: #3A4357;
   /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
@@ -186,7 +188,7 @@ kbd {
   display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 7px; font-size: 13px; line-height: 18px;
   color: var(--tx); cursor: default;
 }
-.sg-o.active { background: var(--hover); }
+.sg-o.active { background: var(--pop-hover); }
 .sg-o .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sg-o mark { background: none; color: var(--ac); font-weight: 600; }
 .sg-i { color: var(--mt); }
@@ -249,7 +251,7 @@ kbd {
   display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left;
   font-size: 13px; padding: 7px 8px; border-radius: 6px; cursor: default;
 }
-.menu-item:hover, .menu-item.active { background: var(--hover); }
+.menu-item:hover, .menu-item.active { background: var(--pop-hover); }
 .menu-item .tick { width: 14px; color: var(--ac); display: inline-flex; }
 .menu-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -640,6 +642,7 @@ html.dropdown-page body { overflow: hidden; }
    in the system font its lang picks. */
 .h1, .yd-h h1 { white-space: nowrap; }
 .h1 { height: 28px; }
+.yd-h h1 { height: 26px; }
 .greet { display: inline; }
 .hello {
   position: relative; font-style: normal; font-weight: 400; color: var(--ac); letter-spacing: -.01em;
