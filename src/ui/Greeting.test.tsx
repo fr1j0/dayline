@@ -146,7 +146,8 @@ describe('Greeting', () => {
     focusBy(hello())
     expect(card).not.toBeVisible()
     blurOf(hello())
-    // A click focuses it too: the hover is what opens the card then.
+    // A click focuses it too, even right after a Tab elsewhere: the hover is what opens the card then.
+    fireEvent.keyDown(document, { key: 'Tab' })
     fireEvent.pointerDown(hello())
     focusBy(hello())
     expect(card).not.toBeVisible()
