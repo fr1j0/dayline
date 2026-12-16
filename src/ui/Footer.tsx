@@ -120,23 +120,26 @@ export function RefreshButton({ control, className = 'ft-refresh' }: { control: 
   }, [refused, paused])
 
   return (
-    <button
-      ref={button} type="button" className={done ? `${className} done` : className}
-      aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? undefined}
-      title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
-    >
-      <span className="vh" aria-live="polite">{said}</span>
-      <span className="rf-icon" aria-hidden="true">
-        <span className="sync-i" ref={spin}><span className="sync-h" ref={sync}><Icon name="sync" size={12} /></span></span>
-        <span className="rf-check" ref={check}><Icon name="check" size={12} /></span>
-      </span>
-      <StableText values={LABELS}>
-        <span className="rf-l">
-          {leaving && <span className="rf-out" ref={out} aria-hidden="true">{leaving}</span>}
-          <span className="rf-in" ref={into} key={label}>{label}</span>
+    <>
+      <button
+        ref={button} type="button" className={done ? `${className} done` : className}
+        aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? undefined}
+        title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
+      >
+        <span className="rf-icon" aria-hidden="true">
+          <span className="sync-i" ref={spin}><span className="sync-h" ref={sync}><Icon name="sync" size={12} /></span></span>
+          <span className="rf-check" ref={check}><Icon name="check" size={12} /></span>
         </span>
-      </StableText>
-    </button>
+        <StableText values={LABELS}>
+          <span className="rf-l">
+            {leaving && <span className="rf-out" ref={out} aria-hidden="true">{leaving}</span>}
+            <span className="rf-in" ref={into} key={label}>{label}</span>
+          </span>
+        </StableText>
+      </button>
+      {/* Beside the button, not in it: a button's children are presentational, so a region there is not read. */}
+      <span className="vh" aria-live="polite">{said}</span>
+    </>
   )
 }
 

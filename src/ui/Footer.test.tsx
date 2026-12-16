@@ -87,6 +87,9 @@ describe('RefreshButton', () => {
     const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
     const { rerender, container } = render(<RefreshButton control={control({ paused })} />)
     const live = container.querySelector('[aria-live="polite"]')!
+    // A button's children are presentational: the region sits beside it, so it is announced.
+    expect(live.closest('button')).toBeNull()
+    expect(live.parentElement).toBe(screen.getByRole('button').parentElement)
     expect(live).toHaveTextContent('')
     rerender(<RefreshButton control={control({ paused, refused: 1 })} />)
     expect(live).toHaveTextContent(paused)
