@@ -732,6 +732,8 @@ html.dropdown-page body { overflow: hidden; }
 html, body, * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .dd { max-height: 100vh; overflow: auto; }
+/* The measured content box; the view a size change leaves fades out over it (useWindowMotion). */
+.dd-root { position: relative; }
 .more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .more-above { -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
 .more-above.more-below {

@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render } from '@testing-library/react'
+import { useRef } from 'react'
+import { useWindowMotion } from './useWindowMotion'
+
+const events = vi.hoisted(() => ({ handlers: new Map<string, Set<() => void>>() }))
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: async (name: string, handler: () => void) => {
+    if (!events.handlers.has(name)) events.handlers.set(name, new Set())
+    events.handlers.get(name)!.add(handler)
+    return () => { events.handlers.get(name)?.delete(handler) }
+  },
+}))
+const emit = (name: string) => { for (const h of events.handlers.get(name) ?? []) h() }
+
+const animate = vi.fn()
+let reduced = false
+beforeEach(() => {
+  reduced = false
+  animate.mockReset()
+  animate.mockImplementation(() => ({ onfinish: null, oncancel: null, cancel: vi.fn() }))
+  Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate })
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: reduced && q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+})
+afterEach(() => {
+  Reflect.deleteProperty(HTMLElement.prototype, 'animate')
+  vi.unstubAllGlobals()
+  events.handlers.clear()
+})
+
+function Window({ expanded }: { expanded: boolean }) {
+  const root = useRef<HTMLDivElement>(null)
+  useWindowMotion(root, expanded)
+  return <div ref={root}>{expanded ? <div className="dd-x">Board</div> : <div className="yd">Your day</div>}</div>
+}
+
+const framesOn = (cls: string) => animate.mock.calls
+  .filter((_, i) => (animate.mock.contexts[i] as HTMLElement).classList.contains(cls)).map((c) => c[0] as Keyframe[])
+
+describe('useWindowMotion', () => {
+  it('grows the page from the menu bar each time the dropdown shows: scale .97 to 1 and a fade, about 180ms', async () => {
+    const { container } = render(<Window expanded={false} />)
+    await act(async () => {})
+    expect(animate).not.toHaveBeenCalled()
+    act(() => emit('dropdown-shown'))
+    const root = container.firstElementChild as HTMLElement
+    expect(animate.mock.contexts[0]).toBe(root)
+    expect(animate.mock.calls[0][0]).toEqual([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }])
+    expect(animate.mock.calls[0][1]).toMatchObject({ duration: 180 })
+    expect(root.style.transformOrigin).toMatch(/^50% 0(px)?$/)
+  })
+
+  it('crossfades between Your day and the full app, so the window never shows empty', () => {
+    const { container, rerender } = render(<Window expanded={false} />)
+    rerender(<Window expanded />)
+    const ghost = container.querySelector('[data-flip-ghost]') as HTMLElement
+    expect(ghost).toHaveTextContent('Your day')
+    expect(ghost).toHaveAttribute('aria-hidden', 'true')
+    expect(framesOn('yd')[0]).toEqual([{ opacity: 1 }, { opacity: 0 }])
+    expect(framesOn('dd-x')[0]).toEqual([{ opacity: 0 }, { opacity: 1 }])
+  })
+
+  it('stays still under reduced motion', async () => {
+    reduced = true
+    const { container, rerender } = render(<Window expanded={false} />)
+    await act(async () => {})
+    act(() => emit('dropdown-shown'))
+    rerender(<Window expanded />)
+    expect(animate).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-flip-ghost]')).toBeNull()
+  })
+})

@@ -38,7 +38,7 @@ export function ghostOf(el: HTMLElement, box: Box, clip: Box | null, host: HTMLE
   const bottom = clip ? Math.max(box.top + box.height - (clip.top + clip.height), 0) : 0
   const left = clip ? Math.max(clip.left - box.left, 0) : 0
   const right = clip ? Math.max(box.left + box.width - (clip.left + clip.width), 0) : 0
-  if (top + bottom >= box.height || left + right >= box.width) return null
+  if (clip && (top + bottom >= box.height || left + right >= box.width)) return null
   const ghost = el.cloneNode(true) as HTMLElement
   for (const node of [ghost, ...ghost.querySelectorAll<HTMLElement>('[id], [data-flip]')]) {
     node.removeAttribute('id')

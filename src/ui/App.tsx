@@ -22,6 +22,7 @@ import { TableView } from './table/TableView'
 import { nextTheme, useEffectiveTheme } from './theme'
 import { useDaySlide } from './useDaySlide'
 import { useScrollFade } from './useScrollFade'
+import { useWindowMotion } from './useWindowMotion'
 import { WindowControls } from './WindowControls'
 import './theme.css'
 
@@ -99,6 +100,8 @@ export default function App() {
   // Sign-in fits the collapsed width, whatever size was last used.
   const expanded = settings.expanded && !signedOut
   useWindowSize(root, expanded)
+  // It grows from the menu bar on each show, and crossfades between Your day and the full app.
+  useWindowMotion(root, expanded)
 
   // The menu-bar icon shows a dot while something needs the user.
   const needsYou = state.kind === 'ready' && state.board.needsYou > 0
@@ -361,7 +364,7 @@ export default function App() {
   return (
     // The outer box scrolls when the window was shrunk to fit; the inner one is measured.
     <div className="dd" ref={outerFade}>
-      <div ref={root}>
+      <div className="dd-root" ref={root}>
         {signedOut
           ? <div className="dd-sheet"><SignIn onSignedIn={onSignedIn} /></div>
           : expanded
