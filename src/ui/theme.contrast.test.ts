@@ -163,6 +163,9 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('ac'), panelBg)).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('brief-dim'), panelBg)).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('brief-dim'), panelBg)).toBeLessThan(ratio(c('tx'), panelBg))
+    // The references' underline is their cue beyond colour: solid, and 3:1 on the tint like any boundary.
+    expect(main['brief-line']).toMatch(/^#[0-9a-f]{6}$/i)
+    expect(ratio(c('brief-line'), panelBg)).toBeGreaterThanOrEqual(3)
   })
 
   it("the week bar's day plate shows on the header at 1.5:1, its label at 4.5:1 and today's bar at 3:1 on it", () => {

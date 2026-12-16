@@ -57,8 +57,8 @@
   /* Done work's titles and numbers: quieter than the rest, still 4.5:1 everywhere. */
   --done-tx: #4F5B6E; --done-mt: #556075;
   /* The brief: its text recedes to --brief-dim while an item is open (4.5:1 on Your day's tint), and its
-     references carry a soft accent underline. */
-  --brief-dim: #5E6A7D; --brief-line: rgba(66,85,203,.35);
+     references carry a solid accent underline, 3:1 on that tint, as a cue beyond colour. */
+  --brief-dim: #5E6A7D; --brief-line: #7584D4;
   /* Project colour marks: small squares, never text. */
   --p0: #E0884A; --p1: #4C5FD5; --p2: #2FA39A; --p3: #7A4BC4; --p4: #2C8A57; --p5: #C2508A;
   color-scheme: light;
@@ -84,7 +84,7 @@
   --lane-done: #17251F; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
   --dim-tx: #959EAF; --dim-mt: #868FA1;
   --done-tx: #B7BFCF; --done-mt: #A9B1C2;
-  --brief-dim: #8F98AA; --brief-line: rgba(140,203,255,.4);
+  --brief-dim: #8F98AA; --brief-line: #4F7AA6;
   --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
   color-scheme: dark;
 }
