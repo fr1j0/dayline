@@ -85,7 +85,13 @@ pub fn run() {
     // LSUIElement in Info.plist keeps the Dock icon from flashing at launch.
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-    app.run(|_, _| {});
+    app.run(|app, event| {
+        // Opening Dayline while it runs (Finder, Spotlight, `open`) shows the dropdown.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = event {
+            tray::open(app);
+        }
+    });
 }
 
 #[cfg(test)]

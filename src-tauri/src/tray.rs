@@ -193,6 +193,15 @@ fn show_dropdown<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
     let _ = window.set_focus();
 }
 
+/// Opens the dropdown (never closes it): for launching Dayline again from Finder or Spotlight,
+/// which is the way in when macOS hides the menu-bar icon (behind the notch, or switched off
+/// under System Settings > Menu Bar).
+pub fn open<R: Runtime>(app: &AppHandle<R>) {
+    let Some(window) = app.get_webview_window(DROPDOWN) else { return };
+    remember_tray(app, None);
+    show_dropdown(app, &window);
+}
+
 /// Opens or closes the dropdown. `clicked` is the tray icon's rect on a click, `None` from the shortcut.
 pub fn toggle<R: Runtime>(app: &AppHandle<R>, clicked: Option<Rect>) {
     let Some(window) = app.get_webview_window(DROPDOWN) else { return };
