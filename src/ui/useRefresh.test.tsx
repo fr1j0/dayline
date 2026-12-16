@@ -50,6 +50,16 @@ describe('useRefresh', () => {
     expect(result.current.failures).toBe(0)
   })
 
+  it('never sticks busy: a refresh that throws counts as a failure, and the next ask goes through', async () => {
+    const fn = vi.fn(() => Promise.reject(new Error('boom')))
+    const { result } = renderHook(() => useRefresh(fn, false))
+    await act(async () => { result.current.run() })
+    expect(result.current.phase).toBe('idle')
+    expect(result.current.failures).toBe(1)
+    await act(async () => { result.current.run() })
+    expect(fn).toHaveBeenCalledTimes(2)
+  })
+
   it('asks for nothing while paused', () => {
     const r = pending()
     const { result } = renderHook(() => useRefresh(r.fn, true))

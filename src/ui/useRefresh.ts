@@ -32,7 +32,8 @@ export function useRefresh(refreshNow: () => Promise<RefreshOutcome>, paused: bo
     busy.current = true
     if (timer.current) clearTimeout(timer.current)
     setPhase('busy')
-    void refreshNow().then((outcome) => {
+    // A refresh that throws is a failure like any other, so the button never sticks busy.
+    void refreshNow().catch((): RefreshOutcome => 'failed').then((outcome) => {
       busy.current = false
       if (!alive.current) return
       if (outcome !== 'ok') {
