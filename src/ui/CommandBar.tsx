@@ -1,10 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CARD_SIZES, knownSize, type CardSize } from '../rules/cardSize'
 import {
   FILTER_KEYS, FILTER_LABEL, type FilterKey, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import type { GoToItem } from '../state/useMyWork'
 import { Icon, type OcticonName } from './Icon'
+import { MOTION } from './motion'
+import { useFlip } from './useFlip'
 
 export const FILTER_ICON: Record<FilterKey, OcticonName> = {
   assigned: 'person', created: 'pencil', review: 'eye', needsMe: 'bell', bugs: 'bug', dueThisWeek: 'calendar',
@@ -106,6 +108,7 @@ export function CommandBar(props: CommandBarProps) {
   const [naming, setNaming] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
+  const highlight = useRef<HTMLDivElement>(null)
   const listId = useId()
   const optionId = (i: number) => `${listId}-o${i}`
   // aria-labelledby is a space-separated id list, so a group name like "Go to" is slugged.
@@ -113,6 +116,10 @@ export function CommandBar(props: CommandBarProps) {
 
   const applied = views.find((v) => v.id === appliedViewId) ?? null
   const project = projects.find((p) => p.id === tokens.project) ?? null
+  // Tokens pop in and shrink away; the ones that stay slide over.
+  useFlip(root, `${applied?.id ?? ''}|${project?.id ?? ''}|${tokens.filters.join(',')}`, {
+    moveMs: MOTION.med, enterFrom: { opacity: 0, transform: 'scale(.9)' }, leaveTo: { opacity: 0, transform: 'scale(.9)' },
+  })
 
   const set = (patch: Partial<ViewTokens>) => onTokens({ ...tokens, ...patch })
   const toggleFilter = (f: FilterKey) =>
@@ -218,6 +225,24 @@ export function CommandBar(props: CommandBarProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, current])
 
+  // One highlight slides to the active option by transform. It lands without sliding when the list opens.
+  const placed = useRef(false)
+  useLayoutEffect(() => {
+    const hl = highlight.current
+    if (!open || !hl) { placed.current = false; return }
+    const option = document.getElementById(optionId(current))
+    hl.hidden = !option
+    if (!option) return
+    if (!placed.current) hl.style.transition = 'none'
+    hl.style.transform = `translateY(${option.offsetTop}px)`
+    hl.style.height = `${option.offsetHeight}px`
+    if (!placed.current) {
+      void hl.offsetWidth // commit the first place before transitions come back
+      hl.style.transition = ''
+      placed.current = true
+    }
+  })
+
   const startNaming = () => {
     close()
     setNaming(true)
@@ -281,15 +306,15 @@ export function CommandBar(props: CommandBarProps) {
     >
       <div className="cmd" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); focusInput() } }}>
         <Icon name={naming ? 'star' : 'search'} className="cmd-i" />
-        <span className="toks" role="group" aria-label="Current view">
+        <span className="toks" role="group" aria-label="Current view" data-flip-clip="">
           {applied && (
-            <span className="tok saved"><Icon name="bookmark" size={12} />{applied.name}{tokenX(`view ${applied.name}`, () => props.onApplyView(null))}</span>
+            <span className="tok saved" data-flip="saved"><Icon name="bookmark" size={12} />{applied.name}{tokenX(`view ${applied.name}`, () => props.onApplyView(null))}</span>
           )}
           {project && (
-            <span className="tok"><span className={`pm c${project.colorIndex % 6}`} aria-hidden="true" />{project.title}{tokenX(project.title, () => set({ project: null }))}</span>
+            <span className="tok" data-flip="project"><span className={`pm c${project.colorIndex % 6}`} aria-hidden="true" />{project.title}{tokenX(project.title, () => set({ project: null }))}</span>
           )}
           {tokens.filters.map((f) => (
-            <span key={f} className="tok"><Icon name={FILTER_ICON[f]} size={12} />{FILTER_LABEL[f]}{tokenX(FILTER_LABEL[f], () => toggleFilter(f))}</span>
+            <span key={f} className="tok" data-flip={f}><Icon name={FILTER_ICON[f]} size={12} />{FILTER_LABEL[f]}{tokenX(FILTER_LABEL[f], () => toggleFilter(f))}</span>
           ))}
         </span>
         <input
@@ -330,6 +355,7 @@ export function CommandBar(props: CommandBarProps) {
       {open && !naming && (
         <div className="cmd-pop">
           <div className="cmd-list" role="listbox" id={listId} aria-label="Suggestions">
+            <div className="sg-hl" ref={highlight} aria-hidden="true" />
             {suggestions.map((g) => (
               <div key={g.name} role="group" aria-labelledby={groupId(g.name)} className="sg">
                 <div className="sg-h" id={groupId(g.name)} role="presentation">{g.name}</div>

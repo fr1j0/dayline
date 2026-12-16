@@ -253,3 +253,30 @@ describe('CommandBar', () => {
     expect(options().find((o) => o.textContent === 'Size: Medium')).toHaveAttribute('aria-checked', 'true')
   })
 })
+
+describe('CommandBar motion', () => {
+  it('marks each token for the pop-in and shrink-away, clipped by the token row', () => {
+    const { container } = render(<Harness start={{ view: 'board', project: 'P_app', filters: ['bugs', 'needsMe'] }} />)
+    expect([...container.querySelectorAll('.tok')].map((t) => t.getAttribute('data-flip'))).toEqual(['project', 'bugs', 'needsMe'])
+    expect(container.querySelector('.toks')).toHaveAttribute('data-flip-clip')
+  })
+
+  it('slides one highlight to the active option, by transform, instead of painting each row', () => {
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      const i = /-o(\d+)$/.exec(this.id)?.[1]
+      return i === undefined ? 0 : 6 + Number(i) * 30
+    })
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => 30)
+    const { container } = render(<Harness />)
+    fireEvent.click(box())
+    const hl = container.querySelector('.sg-hl') as HTMLElement
+    expect(hl).toHaveAttribute('aria-hidden', 'true')
+    expect(hl.style.transform).toBe('translateY(6px)')
+    expect(hl.style.height).toBe('30px')
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    expect(hl.style.transform).toBe('translateY(66px)')
+    top.mockRestore()
+    height.mockRestore()
+  })
+})
