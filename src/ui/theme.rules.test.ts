@@ -110,6 +110,14 @@ describe('theme.css fixed frame', () => {
     expect(ft).toMatch(/border-top:\s*1px solid var\(--line\)/)
   })
 
+  it("keeps inline room in the dropdown's scroller for the rows' edges and their 2px focus ring", () => {
+    // A scroller clips both axes once one scrolls: without room, the rings would be cut at the sides.
+    const pad = /padding-inline:\s*(\d+)px/.exec(bodyOf('.yd-scroll'))
+    expect(pad).not.toBeNull()
+    expect(Number(pad![1])).toBeGreaterThanOrEqual(2)
+    expect(bodyOf('.yd .yd-row:focus-visible')).toMatch(/0 0 0 2px/)
+  })
+
   it('scrolls only the rows in the collapsed dropdown', () => {
     expect(bodyOf('.yd-scroll')).toMatch(/overflow-y:\s*auto/)
     for (const selector of ['.yd', '.yd-h', '.yd-ft']) expect(scrolls(bodyOf(selector)), selector).toBe(false)

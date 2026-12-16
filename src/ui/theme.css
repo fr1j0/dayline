@@ -888,7 +888,7 @@ html, body, * { scrollbar-width: none; }
   --yd-pn: rgba(248,249,252,.9); --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
   /* A row under the pointer. */
   --yd-row-hov: #F4F6FA;
-  background: var(--yd-pn); border-radius: var(--r-window); padding: 4px; box-shadow: inset 0 0 0 1px var(--yd-line);
+  background: var(--yd-pn); border-radius: var(--r-window); padding: 4px 0; box-shadow: inset 0 0 0 1px var(--yd-line);
   display: flex; flex-direction: column; max-height: 100vh;
   line-height: 1.5; cursor: default; user-select: none; -webkit-user-select: none;
 }
@@ -901,18 +901,20 @@ html, body, * { scrollbar-width: none; }
 .yd button:focus-visible { outline: none; box-shadow: var(--focus); }
 .yd-h, .yd-notice, .yd-ft, .yd-msg, .yd-act { flex: none; }
 /* The miniature: the brand alone on top, then "Needs you" and "Up next" as small cards, then the footer. */
-.yd-h { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 0 12px; }
+.yd-h { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 0 16px; }
 .yd .yd-expand { width: 24px; height: 24px; border-radius: var(--r-ctl); color: var(--fa); }
 .yd-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; line-height: 20px; letter-spacing: -.005em; }
 .yd-brand .ic { color: var(--ac); }
 .yd-notice {
-  display: flex; align-items: center; gap: 4px; margin: 4px 0 0; padding: 4px 12px; border-radius: var(--r-chip);
+  display: flex; align-items: center; gap: 4px; margin: 4px 4px 0; padding: 4px 12px; border-radius: var(--r-chip);
   font-size: 11.5px; line-height: 16px; color: var(--mt); background: var(--yd-hov); white-space: nowrap;
 }
 .yd-notice .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* On a screen too short for it all, the rows scroll between the fixed header and footer. */
-.yd-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-.yd-sec { padding: 4px 0 2px; }
+/* The panel's inline padding lives here, inside the scroller, so the rows' edges and their 2px focus ring are not
+   clipped by the scroller's overflow. */
+.yd-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-inline: 4px; }
+.yd-sec { padding: 4px 0; }
 .yd-sec h2 {
   display: flex; align-items: center; gap: 4px; margin: 0; padding: 8px 12px 4px; font-size: 10.5px; font-weight: 600;
   line-height: 14px; color: var(--fa);
@@ -962,9 +964,9 @@ html, body, * { scrollbar-width: none; }
 .yd-pill.rv { background: var(--rvbg); color: var(--rv); }
 .yd-pill.due { background: var(--duebg); color: var(--due); }
 .yd-empty { margin: 0; padding: 16px 12px; font-size: 12px; color: var(--mt); }
-/* The footer under a hairline: Refresh and the gear on the left, the count and Open board on the right. */
+/* The footer under a hairline: Refresh and the gear on the left, the "N more" count on the right. */
 .yd-ft {
-  display: flex; align-items: center; gap: 2px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--yd-line);
+  display: flex; align-items: center; gap: 2px; margin-top: 4px; padding: 4px 4px 0; border-top: 1px solid var(--yd-line);
   font-size: 11.5px; color: var(--fa);
 }
 .yd .yd-refresh { padding: 4px 8px; border-radius: var(--r-ctl); font-size: 11.5px; color: var(--fa); }
@@ -977,9 +979,9 @@ html, body, * { scrollbar-width: none; }
   font-variant-numeric: tabular-nums;
 }
 .yd .yd-more:hover { background: var(--yd-hov); color: var(--tx); }
-.yd-msg { font-size: 12px; color: var(--mt); margin: 8px 12px 0; }
+.yd-msg { font-size: 12px; color: var(--mt); margin: 8px 16px 0; }
 .yd-err { display: block; color: var(--bad); margin-top: 4px; }
-.yd-act { margin: 8px 12px 4px; }
+.yd-act { margin: 8px 16px 4px; }
 /* Loading: two or three bones shaped like rows. */
 .sk-rows { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 0; }
 .sk-row {
