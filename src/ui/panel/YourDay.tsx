@@ -1,0 +1,162 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import type { Board, Card, Lane, RowKind } from '../../domain/types'
+import { updatedText } from '../Header'
+import { Icon, type OcticonName } from '../Icon'
+
+const PER_LANE = 3
+const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
+const LANES: { lane: Lane; name: string; icon: OcticonName }[] = [
+  { lane: 'next', name: 'Next', icon: 'circle' },
+  { lane: 'progress', name: 'Doing', icon: 'dot-fill' },
+  { lane: 'done', name: 'Done', icon: 'check' },
+]
+const DAYS = [['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday']]
+
+/** Lower is more urgent: checks failing, overdue, bug, due soon, review, then the rest. */
+function urgency(card: Card): number {
+  if (card.signal?.kind === 'checks_failing') return 0
+  if (card.signal?.kind === 'overdue') return 1
+  if (card.isBug) return 2
+  if (card.signal?.kind === 'due_soon') return 3
+  if (card.row === 'reviews') return 4
+  return 5
+}
+
+/** The most urgent cards of a lane across all rows, and how many are left out. Ties keep row and board order. */
+export function pickLane(board: Board, lane: Lane, limit = PER_LANE): { cards: Card[]; more: number } {
+  const all = ROWS.flatMap((row) => board.cells[row][lane])
+  const ranked = all.map((card, i) => ({ card, i })).sort((a, b) => urgency(a.card) - urgency(b.card) || a.i - b.i)
+  return { cards: ranked.slice(0, limit).map((r) => r.card), more: Math.max(all.length - limit, 0) }
+}
+
+/** The one line under a card title, only when there is something to act on. */
+function note(card: Card): { text: string; tone: 'bad' | 'bug' | 'due' | 'rv' } | null {
+  if (card.lane === 'done') return null
+  const { signal } = card
+  if (signal?.kind === 'checks_failing' || signal?.kind === 'overdue') return { text: signal.text, tone: 'bad' }
+  if (card.isBug) {
+    const priority = card.item.projectValues.find((v) => v.projectId === card.project?.id)?.priority
+    return { text: priority ? `Bug, ${priority.toLowerCase()}` : 'Bug', tone: 'bug' }
+  }
+  if (signal?.kind === 'due_soon') return { text: signal.text, tone: 'due' }
+  if (card.row === 'reviews' && signal) return { text: signal.text, tone: 'rv' }
+  return null
+}
+
+const markClass = (project: Card['project']) => `yd-pm ${project ? `c${project.colorIndex % 6}` : 'none'}`
+
+function PanelCard({ card, onOpen }: { card: Card; onOpen: (url: string) => void }) {
+  const n = note(card)
+  const classes = ['yd-card', card.isBug && card.lane !== 'done' && 'bug', card.lane === 'done' && 'dn']
+    .filter(Boolean).join(' ')
+  return (
+    <button type="button" className={classes} title={`#${card.item.number} ${card.item.title}`} onClick={() => onOpen(card.item.url)}>
+      <span className={markClass(card.project)} aria-hidden="true" />
+      <span className="yd-cb">
+        <span className="yd-tt"><span className="yd-nm">#{card.item.number}</span>{' '}{card.item.title}</span>
+        {n && <span className={`yd-note ${n.tone}`}>{n.text}</span>}
+      </span>
+    </button>
+  )
+}
+
+/** Re-renders every half minute, so "Updated 2 min ago" and today's chip stay true while the panel is open. */
+function useNow(fixed?: Date): Date {
+  const [now, setNow] = useState(() => fixed ?? new Date())
+  useEffect(() => {
+    if (fixed) return
+    const tick = () => setNow(new Date())
+    const timer = setInterval(tick, 30_000)
+    window.addEventListener('focus', tick)
+    return () => { clearInterval(timer); window.removeEventListener('focus', tick) }
+  }, [fixed])
+  return fixed ?? now
+}
+
+function Footer({ lastUpdated, now, onOpenMain, onQuit }: {
+  lastUpdated: string | null; now: Date; onOpenMain: () => void; onQuit: () => void
+}) {
+  return (
+    <footer className="yd-ft">
+      <span className="yd-upd">
+        <Icon name="sync" size={12} />
+        {lastUpdated ? updatedText(lastUpdated, now) : 'Not updated yet'}
+      </span>
+      <button type="button" className="yd-open" onClick={onOpenMain}>
+        Open Dayline<kbd>⌘⇧M</kbd>
+      </button>
+      <button type="button" className="yd-icon" aria-label="Quit Dayline" title="Quit Dayline" onClick={onQuit}>
+        <Icon name="sign-out" size={12} />
+      </button>
+    </footer>
+  )
+}
+
+export interface YourDayProps {
+  board: Board
+  lastUpdated: string | null
+  onOpen: (url: string) => void
+  onOpenMain: () => void
+  onQuit: () => void
+  now?: Date
+}
+
+/** The menu-bar panel: the board in miniature, three cards per lane at most. */
+export function YourDay({ board, lastUpdated, onOpen, onOpenMain, onQuit, now: fixedNow }: YourDayProps) {
+  const now = useNow(fixedNow)
+  const today = now.getDay() - 1 // Monday is 0; weekends match no chip
+  const lanes = LANES.map((l) => ({ ...l, ...pickLane(board, l.lane) }))
+
+  const legend = new Map<string, Card['project']>()
+  for (const card of lanes.flatMap((l) => l.cards)) legend.set(card.project?.id ?? '', card.project)
+
+  return (
+    <div className="yd">
+      <header className="yd-h">
+        <h1>Your day</h1>
+        <ul className="yd-days" aria-label="This week">
+          {DAYS.map(([letter, name], i) => (
+            <li
+              key={name} title={name} aria-current={i === today ? 'date' : undefined}
+              className={i === today ? 'now' : i < today ? 'past' : undefined}
+            >
+              {letter}
+            </li>
+          ))}
+        </ul>
+      </header>
+      <div className="yd-lanes">
+        {lanes.map(({ lane, name, icon, cards, more }) => (
+          <section key={lane} className={lane === 'progress' ? 'yd-lane cur' : 'yd-lane'} aria-labelledby={`yd-${lane}`}>
+            <h2 id={`yd-${lane}`}><Icon name={icon} size={12} />{name}</h2>
+            {cards.map((card) => <PanelCard key={card.key} card={card} onOpen={onOpen} />)}
+            {cards.length === 0 && <span className="yd-more">Nothing here</span>}
+            {more > 0 && <span className="yd-more">+{more} more</span>}
+          </section>
+        ))}
+      </div>
+      {legend.size > 0 && (
+        <ul className="yd-legend" aria-label="Projects">
+          {[...legend.values()].map((p) => (
+            <li key={p?.id ?? ''}><span className={markClass(p)} />{p?.title ?? 'No project'}</li>
+          ))}
+        </ul>
+      )}
+      <Footer lastUpdated={lastUpdated} now={now} onOpenMain={onOpenMain} onQuit={onQuit} />
+    </div>
+  )
+}
+
+/** The panel before the board is ready: signed out, loading or failed. */
+export function YourDayMessage({ children, lastUpdated, onOpenMain, onQuit }: {
+  children: ReactNode; lastUpdated: string | null; onOpenMain: () => void; onQuit: () => void
+}) {
+  const now = useNow()
+  return (
+    <div className="yd">
+      <header className="yd-h"><h1>Your day</h1></header>
+      <p className="yd-msg">{children}</p>
+      <Footer lastUpdated={lastUpdated} now={now} onOpenMain={onOpenMain} onQuit={onQuit} />
+    </div>
+  )
+}

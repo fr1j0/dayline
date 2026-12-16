@@ -1,0 +1,158 @@
+import { describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { Board, Card, Lane, RowKind, Signal, WorkItem } from '../../domain/types'
+import { YourDay } from './YourDay'
+
+// Invented data. Wednesday 16 December 2026, 11:36 in the test zone (+07:00).
+const now = new Date('2026-12-16T04:36:00Z')
+const twoMinAgo = new Date(now.getTime() - 2 * 60_000).toISOString()
+
+const PROJECTS = [
+  { id: 'P_app', title: 'Acme App', colorIndex: 0 },
+  { id: 'P_ds', title: 'Design system', colorIndex: 1 },
+  { id: 'P_plat', title: 'Platform', colorIndex: 2 },
+]
+
+let seq = 0
+function card(
+  row: RowKind, lane: Lane, number: number, title: string, project: number | null,
+  over: { signal?: Signal | null; isBug?: boolean; priority?: string } = {},
+): Card {
+  const p = project === null ? null : PROJECTS[project]
+  const item: WorkItem = {
+    id: `I_${number}_${seq++}`, kind: 'issue', number, repo: 'acme/app', title,
+    url: `https://github.com/acme/app/issues/${number}`, state: lane === 'done' ? 'closed' : 'open',
+    closedReason: null, closedAt: null, updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [],
+    reasons: ['assigned'],
+    projectValues: p ? [{
+      projectId: p.id, updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null,
+      targetDate: null, priority: over.priority ?? null,
+    }] : [],
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [],
+  }
+  return {
+    key: item.id, item, row, lane, isBug: over.isBug ?? row === 'bugs', project: p, alsoIn: 0,
+    signal: over.signal ?? null, parent: null,
+  }
+}
+
+const sig = (kind: Signal['kind'], text: string, tone: Signal['tone']): Signal => ({ kind, text, tone })
+const empty = (): Record<Lane, Card[]> => ({ next: [], progress: [], done: [] })
+
+function makeBoard(cards: Card[]): Board {
+  const cells: Board['cells'] = { bugs: empty(), work: empty(), reviews: empty() }
+  for (const c of cards) cells[c.row][c.lane].push(c)
+  return {
+    mode: { kind: 'week', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], todayIndex: 2, doneSince: '2026-12-09' },
+    cells, needsYou: 2, generatedAt: now.toISOString(),
+  }
+}
+
+const board = makeBoard([
+  // Next: five cards, listed out of urgency order on purpose.
+  card('work', 'next', 401, 'Plain task', 0),
+  card('reviews', 'next', 383, 'Review the seed script', 2, { signal: sig('from', 'From sam-lee', 'review') }),
+  card('bugs', 'next', 412, 'Export button stays disabled', 0, { priority: 'High' }),
+  card('work', 'next', 398, 'Onboarding copy', 0, { signal: sig('overdue', 'Overdue 1 day', 'bad') }),
+  card('work', 'next', 405, 'Invite screen', 1, { signal: sig('due_soon', 'Due Friday', 'warn') }),
+  // Doing: three cards.
+  card('work', 'progress', 310, 'TextField', 1, { signal: sig('checks_failing', 'Checks failing', 'bad') }),
+  card('work', 'progress', 318, 'Page layouts', 1),
+  card('bugs', 'progress', 418, 'Date picker month', 0),
+  // Done: four cards.
+  card('work', 'done', 350, 'Empty state copy', 0),
+  card('work', 'done', 359, 'Top bar spec', 1),
+  card('bugs', 'done', 340, 'Swipe gets stuck', 0),
+  card('reviews', 'done', 362, 'Pricing copy', 0),
+])
+
+const props = (over: Partial<Parameters<typeof YourDay>[0]> = {}) => ({
+  board, lastUpdated: twoMinAgo, onOpen: () => {}, onOpenMain: () => {}, onQuit: () => {}, now, ...over,
+})
+
+const lane = (name: string) => screen.getByRole('region', { name })
+const titles = (name: string) =>
+  within(lane(name)).queryAllByRole('button').map((b) => b.querySelector('.yd-tt')!.textContent)
+
+describe('YourDay', () => {
+  it('shows the heading and the weekdays, with today marked', () => {
+    render(<YourDay {...props()} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your day')
+    const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('listitem')
+    expect(days.map((d) => d.textContent)).toEqual(['M', 'T', 'W', 'T', 'F'])
+    expect(days[2]).toHaveAttribute('aria-current', 'date')
+    expect(days.filter((d) => d.hasAttribute('aria-current'))).toHaveLength(1)
+  })
+
+  it('names the lanes Next, Doing and Done, with Doing as the current lane', () => {
+    render(<YourDay {...props()} />)
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(headings).toEqual(['Next', 'Doing', 'Done'])
+    expect(lane('Doing')).toHaveClass('cur')
+    expect(lane('Next')).not.toHaveClass('cur')
+  })
+
+  it('picks at most three cards per lane by urgency and counts the rest', () => {
+    render(<YourDay {...props()} />)
+    // Overdue, then the bug, then due soon; the review and the plain task are left over.
+    expect(titles('Next')).toEqual(['#398 Onboarding copy', '#412 Export button stays disabled', '#405 Invite screen'])
+    expect(within(lane('Next')).getByText('+2 more')).toBeInTheDocument()
+    // Checks failing first, then the bug, then the rest.
+    expect(titles('Doing')).toEqual(['#310 TextField', '#418 Date picker month', '#318 Page layouts'])
+    expect(within(lane('Doing')).queryByText(/more$/)).toBeNull()
+    expect(titles('Done')).toHaveLength(3)
+    expect(within(lane('Done')).getByText('+1 more')).toBeInTheDocument()
+  })
+
+  it('ranks a review above a plain task', () => {
+    const b = makeBoard([
+      card('work', 'next', 1, 'One', 0), card('work', 'next', 2, 'Two', 0), card('work', 'next', 3, 'Three', 0),
+      card('reviews', 'next', 4, 'Review', 2, { signal: sig('from', 'From sam-lee', 'review') }),
+    ])
+    render(<YourDay {...props({ board: b })} />)
+    expect(titles('Next')).toEqual(['#4 Review', '#1 One', '#2 Two'])
+    expect(within(lane('Next')).getByText('+1 more')).toBeInTheDocument()
+  })
+
+  it('says why a card is urgent', () => {
+    render(<YourDay {...props()} />)
+    expect(within(lane('Next')).getByText('Overdue 1 day')).toBeInTheDocument()
+    expect(within(lane('Next')).getByText('Bug, high')).toBeInTheDocument()
+    expect(within(lane('Next')).getByText('Due Friday')).toBeInTheDocument()
+    expect(within(lane('Doing')).getByText('Checks failing')).toBeInTheDocument()
+    expect(within(lane('Doing')).getByText('Bug')).toBeInTheDocument()
+  })
+
+  it('lists each project shown, with its colour mark', () => {
+    render(<YourDay {...props()} />)
+    const items = within(screen.getByRole('list', { name: 'Projects' })).getAllByRole('listitem')
+    expect(items.map((i) => i.textContent)).toEqual(['Acme App', 'Design system'])
+    expect(items[0].querySelector('.yd-pm')).toHaveClass('c0')
+    expect(items[1].querySelector('.yd-pm')).toHaveClass('c1')
+  })
+
+  it('shows no lane totals as count tiles', () => {
+    const { container } = render(<YourDay {...props()} />)
+    expect(container.querySelector('.count-tile')).toBeNull()
+  })
+
+  it('opens a card, the main window and quits', () => {
+    const onOpen = vi.fn()
+    const onOpenMain = vi.fn()
+    const onQuit = vi.fn()
+    render(<YourDay {...props({ onOpen, onOpenMain, onQuit })} />)
+    fireEvent.click(within(lane('Doing')).getAllByRole('button')[0])
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/310')
+    const open = screen.getByRole('button', { name: /Open Dayline/ })
+    expect(open).toHaveTextContent('⌘⇧M')
+    fireEvent.click(open)
+    expect(onOpenMain).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline' }))
+    expect(onQuit).toHaveBeenCalled()
+  })
+
+  it('says when the data was updated', () => {
+    render(<YourDay {...props()} />)
+    expect(screen.getByText('Updated 2 min ago')).toBeInTheDocument()
+  })
+})

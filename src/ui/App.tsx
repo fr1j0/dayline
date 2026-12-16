@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
@@ -10,7 +11,7 @@ import './theme.css'
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
 
 /** The theme in effect: the setting, or the Mac's appearance when it is "system". */
-function useEffectiveTheme(setting: 'system' | 'light' | 'dark'): 'light' | 'dark' {
+export function useEffectiveTheme(setting: 'system' | 'light' | 'dark'): 'light' | 'dark' {
   const [systemDark, setSystemDark] = useState(() => darkQuery().matches)
   useEffect(() => {
     const q = darkQuery()
@@ -33,6 +34,12 @@ export default function App() {
   // Task 11 replaces the settings stub with the settings view.
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
+
+  // The menu-bar icon shows a dot while something needs the user.
+  const needsYou = state.kind === 'ready' && state.board.needsYou > 0
+  useEffect(() => {
+    invoke('tray_set_attention', { on: needsYou }).catch(() => console.warn('Could not update the menu-bar icon'))
+  }, [needsYou])
 
   const onFilter = useCallback((id: string | null) => setSettings({ ...settings, filterProjectId: id }), [settings, setSettings])
   const onToggleTheme = useCallback(

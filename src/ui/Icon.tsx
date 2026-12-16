@@ -21,6 +21,7 @@ import markGithub from '@primer/octicons/build/svg/mark-github-16.svg?raw'
 import moon from '@primer/octicons/build/svg/moon-16.svg?raw'
 import project from '@primer/octicons/build/svg/project-16.svg?raw'
 import search from '@primer/octicons/build/svg/search-16.svg?raw'
+import signOut from '@primer/octicons/build/svg/sign-out-16.svg?raw'
 import sun from '@primer/octicons/build/svg/sun-16.svg?raw'
 import sync from '@primer/octicons/build/svg/sync-16.svg?raw'
 import table from '@primer/octicons/build/svg/table-16.svg?raw'
@@ -34,7 +35,7 @@ const SOURCES = {
   alert, bug, calendar, check, 'chevron-down': chevronDown, circle, clock, 'cloud-offline': cloudOffline, columns,
   'dot-fill': dotFill, eye, filter, gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'mark-github': markGithub,
-  moon, project, search, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
+  moon, project, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle,
 }
 

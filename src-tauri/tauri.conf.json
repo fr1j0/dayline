@@ -12,14 +12,30 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Dayline",
         "width": 800,
         "height": 600
+      },
+      {
+        "label": "panel",
+        "title": "Your day",
+        "url": "panel.html",
+        "width": 560,
+        "height": 470,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": true
       }
     ],
     "security": {
       "csp": null
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,

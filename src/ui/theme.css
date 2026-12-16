@@ -281,3 +281,78 @@ button { font: inherit; color: inherit; }
 .panel .err { display: flex; gap: 8px; align-items: flex-start; color: var(--bad); font-size: 13px; margin-top: 14px; }
 .panel .err .ic { margin-top: 2px; }
 .quiet { color: var(--mt); font-size: 14px; }
+
+/* Menu-bar panel ("Your day"). The page is transparent so the window's vibrancy shows through the tint. */
+html.panel-page, html.panel-page body { background: transparent; }
+html.panel-page body { overflow: hidden; }
+.yd {
+  --yd-pn: rgba(248,249,252,.9); --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
+  --yd-edge: 0 0 0 1px rgba(27,34,48,.07), 0 1px 2px rgba(27,34,48,.05);
+  --p0: #E0884A; --p1: #4C5FD5; --p2: #2FA39A; --p3: #7A4BC4; --p4: #2C8A57; --p5: #C2508A;
+  background: var(--yd-pn); border-radius: 16px; padding: 16px; box-shadow: inset 0 0 0 1px var(--yd-line);
+  line-height: 1.5; cursor: default; user-select: none; -webkit-user-select: none;
+}
+[data-theme=dark] .yd {
+  --yd-pn: rgba(24,29,43,.9); --yd-hov: rgba(255,255,255,.04); --yd-line: #2B3345; --yd-edge: 0 0 0 1px #2B3345;
+  --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
+}
+.yd ul { list-style: none; margin: 0; padding: 0; }
+.yd button { border: 0; background: none; padding: 0; text-align: left; cursor: default; }
+.yd button:focus-visible { outline: none; box-shadow: var(--focus); }
+.yd-h { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 12px; }
+.yd-h h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; line-height: 1.5; margin: 0; }
+.yd-days { display: flex; gap: 4px; }
+.yd-days li {
+  width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; color: var(--fa); background: var(--yd-hov);
+}
+.yd-days li.past { color: var(--mt); }
+.yd-days li.now { background: var(--ac); color: var(--card); }
+.yd-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.yd-lane { background: var(--yd-hov); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.yd-lane.cur { background: var(--acbg); }
+.yd-lane h2 {
+  display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 600; line-height: 1.5; color: var(--mt);
+  padding: 2px 4px 4px; margin: 0;
+}
+.yd-lane.cur h2 { color: var(--ac); }
+.yd .yd-card {
+  display: flex; gap: 8px; width: 100%; background: var(--card); box-shadow: var(--yd-edge); border-radius: 9px;
+  padding: 8px 9px; color: var(--tx);
+}
+.yd .yd-card.bug { box-shadow: inset 0 0 0 1px var(--bad); }
+.yd .yd-card.bug:focus-visible { box-shadow: inset 0 0 0 1px var(--bad), var(--focus); }
+.yd-pm { width: 3px; border-radius: 2px; flex-shrink: 0; align-self: stretch; background: var(--track); }
+.yd-pm.c0 { background: var(--p0); } .yd-pm.c1 { background: var(--p1); } .yd-pm.c2 { background: var(--p2); }
+.yd-pm.c3 { background: var(--p3); } .yd-pm.c4 { background: var(--p4); } .yd-pm.c5 { background: var(--p5); }
+.yd-cb { display: flex; flex-direction: column; min-width: 0; }
+/* Two lines at most keep the pocket board short; the button's title holds the whole name. */
+.yd-tt {
+  font-size: 12.5px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+/* The real space after the number plus this margin keep the 4px gap. */
+.yd-nm { color: var(--fa); font-weight: 400; margin-right: calc(4px - .197em); }
+.yd-card.dn .yd-tt { opacity: .55; }
+.yd-note { font-size: 11.5px; line-height: 1.5; color: var(--mt); margin-top: 3px; }
+.yd-note.bad { color: var(--bad); font-weight: 500; }
+.yd-note.bug { color: var(--bad); }
+.yd-note.due { color: var(--due); font-weight: 500; }
+.yd-note.rv { color: var(--rv); }
+.yd-more { font-size: 12px; color: var(--fa); padding: 2px 4px; }
+.yd .yd-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--mt); margin: 12px 4px 0; }
+.yd-legend li { display: inline-flex; gap: 6px; align-items: center; }
+.yd-legend .yd-pm { width: 10px; height: 10px; border-radius: 3px; align-self: center; }
+.yd-ft {
+  display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--yd-line); margin-top: 14px; padding-top: 12px;
+  font-size: 12.5px; color: var(--mt);
+}
+.yd-upd { display: inline-flex; gap: 5px; align-items: center; color: var(--fa); flex: 1; padding-left: 6px; }
+.yd .yd-open {
+  display: inline-flex; gap: 8px; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--tx);
+  padding: 4px 6px; border-radius: 7px;
+}
+.yd-open kbd { font-family: inherit; font-weight: 400; font-size: 11px; color: var(--fa); }
+.yd .yd-icon { display: inline-flex; padding: 6px; border-radius: 7px; color: var(--mt); }
+.yd .yd-open:hover, .yd .yd-icon:hover { background: var(--yd-hov); }
+.yd-msg { font-size: 13px; color: var(--mt); margin: 0 2px; }

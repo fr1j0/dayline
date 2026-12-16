@@ -2,17 +2,53 @@ import React, { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BoardView } from '../ui/board/BoardView'
 import { Header } from '../ui/Header'
+import { Icon } from '../ui/Icon'
+import { YourDay } from '../ui/panel/YourDay'
 import { TableView } from '../ui/table/TableView'
 import type { ReadyNotice } from '../state/viewState'
 import { board, projects, today } from './fixtures'
 import '../ui/theme.css'
 
-// Dev-only preview with invented data: /preview.html, ?view=table, ?theme=dark, ?notice=offline|scope|auth.
+// The menu-bar panel on a stand-in for the desktop: the wall, the menu bar, and a CSS blur in place of vibrancy.
+const PANEL_SCENE = `
+  html, body { background: #fff; }
+  .scene { width: 600px; padding-bottom: 20px; background: linear-gradient(160deg, #B7C4EE, #E5E9F7 55%, #F1E9F2); }
+  [data-theme=dark] .scene { background: linear-gradient(160deg, #10162A, #1D2440 55%, #2A2140); }
+  .scene .bar {
+    height: 30px; display: flex; justify-content: flex-end; align-items: center; gap: 16px; padding: 0 16px;
+    font-size: 13px; font-weight: 500; background: rgba(255,255,255,.5); color: #1B2230;
+  }
+  [data-theme=dark] .scene .bar { background: rgba(16,20,32,.55); color: #E6E9F0; }
+  .scene .tray { display: inline-flex; padding: 3px 7px; border-radius: 6px; background: rgba(127,127,127,.25); position: relative; }
+  .scene .tray i { position: absolute; top: 2px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #E5484D; }
+  .scene .yd {
+    width: 560px; margin: 8px 20px 0; backdrop-filter: blur(30px) saturate(1.5);
+    box-shadow: 0 24px 60px rgba(10,14,30,.28), inset 0 0 0 1px var(--yd-line);
+  }
+`
+
+function PanelPreview() {
+  const now = today
+  const updated = new Date(now.getTime() - 2 * 60_000).toISOString()
+  return (
+    <div className="scene">
+      <style>{PANEL_SCENE}</style>
+      <div className="bar"><span className="tray"><Icon name="issue-tracks" /><i /></span><span>Wed 16 Dec 11:36</span></div>
+      <YourDay
+        board={board} lastUpdated={updated} now={now} onOpen={(url) => console.info('open', url)}
+        onOpenMain={() => console.info('open main')} onQuit={() => console.info('quit')}
+      />
+    </div>
+  )
+}
+
+// Dev-only preview with invented data: /preview.html, ?view=table|panel, ?theme=dark, ?notice=offline|scope|auth.
 function Preview() {
   const params = new URLSearchParams(location.search)
   const [theme, setTheme] = useState<'light' | 'dark'>(params.get('theme') === 'dark' ? 'dark' : 'light')
   const [filter, setFilter] = useState<string | null>(null)
   const [view, setView] = useState<'board' | 'table'>(params.get('view') === 'table' ? 'table' : 'board')
+  const panel = params.get('view') === 'panel'
   const [hidden, setHidden] = useState<string[]>(['updated'])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
@@ -20,6 +56,7 @@ function Preview() {
   const kind = params.get('notice')
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind } : null
+  if (panel) return <PanelPreview />
 
   return (
     <main className="app">
