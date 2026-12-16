@@ -234,4 +234,22 @@ describe('CommandBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove view My reviews' }))
     expect(onApplyView).toHaveBeenCalledWith(null)
   })
+
+  it('offers the card sizes under View, the current one checked, and applies one without a token', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} start={{ view: 'board', project: null, filters: [], size: 'medium' }} />)
+    fireEvent.change(box(), { target: { value: 'size' } })
+    expect(groupNames()).toEqual(['View'])
+    expect(options().map((o) => o.textContent)).toEqual(['Size: Small', 'Size: Medium', 'Size: Large'])
+    expect(options().map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
+    fireEvent.click(options()[2])
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: null, filters: [], size: 'large' })
+    expect(within(screen.getByRole('group', { name: 'Current view' })).queryByText(/Large/)).toBeNull()
+  })
+
+  it('reads tokens without a size as medium', () => {
+    render(<Harness />)
+    fireEvent.change(box(), { target: { value: 'size: m' } })
+    expect(options().find((o) => o.textContent === 'Size: Medium')).toHaveAttribute('aria-checked', 'true')
+  })
 })

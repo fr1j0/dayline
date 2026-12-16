@@ -26,6 +26,7 @@ import markGithub from '@primer/octicons/build/svg/mark-github-16.svg?raw'
 import moon from '@primer/octicons/build/svg/moon-16.svg?raw'
 import pin from '@primer/octicons/build/svg/pin-16.svg?raw'
 import pinFill from '@primer/octicons/build/svg/pin-fill-16.svg?raw'
+import rows from '@primer/octicons/build/svg/rows-16.svg?raw'
 import project from '@primer/octicons/build/svg/project-16.svg?raw'
 import screenFull from '@primer/octicons/build/svg/screen-full-16.svg?raw'
 import screenNormal from '@primer/octicons/build/svg/screen-normal-16.svg?raw'
@@ -53,7 +54,7 @@ const SOURCES = {
   circle, clock, 'cloud-offline': cloudOffline, columns, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye,
   gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
-  moon, pin, 'pin-fill': pinFill, project, 'screen-full': screenFull, 'screen-normal': screenNormal, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
+  moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, star,
   'star-fill': starFill, x,
 }

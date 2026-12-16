@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { CARD_SIZES, knownSize, type CardSize } from '../rules/cardSize'
 import {
   FILTER_KEYS, FILTER_LABEL, type FilterKey, type SavedView, type ViewTokens,
 } from '../rules/filters'
@@ -11,6 +12,7 @@ export const FILTER_ICON: Record<FilterKey, OcticonName> = {
 }
 const VIEW_LABEL = { board: 'Board', table: 'Table' } as const
 const VIEW_ICON = { board: 'project', table: 'table' } as const
+const SIZE_LABEL: Record<CardSize, string> = { small: 'Size: Small', medium: 'Size: Medium', large: 'Size: Large' }
 /** At most this many suggestions per group. */
 const PER_GROUP = 6
 
@@ -126,6 +128,10 @@ export function CommandBar(props: CommandBarProps) {
     }
     for (const v of ['board', 'table'] as const) {
       add({ key: `view:${v}`, group: 'View', label: VIEW_LABEL[v], icon: VIEW_ICON[v], checked: tokens.view === v, run: () => set({ view: v }) })
+    }
+    // The card size is a view setting but never a token in the bar.
+    for (const size of CARD_SIZES) {
+      add({ key: `size:${size}`, group: 'View', label: SIZE_LABEL[size], icon: 'rows', checked: knownSize(tokens.size) === size, run: () => set({ size }) })
     }
     add({ key: 'project:all', group: 'Projects', label: 'All projects', mark: null, checked: tokens.project === null, run: () => set({ project: null }) })
     for (const p of projects) {
