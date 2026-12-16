@@ -63,6 +63,8 @@ pub struct Dropdown {
     placed: Mutex<Option<(f64, f64)>>,
     /// Expanded: the user may resize it by its edges.
     resizable: AtomicBool,
+    /// The resize state last applied to the window, so an unchanged one is not applied again.
+    applied: Mutex<Option<Applied>>,
     /// Pinned: stays open when it loses focus.
     pinned: AtomicBool,
 }
@@ -75,6 +77,7 @@ impl Default for Dropdown {
             size: Mutex::new(COLLAPSED),
             placed: Mutex::new(None),
             resizable: AtomicBool::new(false),
+            applied: Mutex::new(None),
             pinned: AtomicBool::new(false),
         }
     }
@@ -194,6 +197,75 @@ pub fn user_resized(placed: Option<(f64, f64)>, now: (f64, f64)) -> bool {
     placed.is_none_or(|(w, h)| (w - now.0).abs() > SAME_SIZE || (h - now.1).abs() > SAME_SIZE)
 }
 
+/// The largest expanded size kept without a known display, in points: no screen is this big.
+pub const MAX_EXPANDED: f64 = 10_000.0;
+
+/// Whether two frames are the same, to within the rounding macOS applies to a window's frame.
+pub fn same_frame(a: Area, b: Area) -> bool {
+    [(a.x, b.x), (a.y, b.y), (a.width, b.width), (a.height, b.height)].iter().all(|(p, q)| (p - q).abs() <= SAME_SIZE)
+}
+
+/// Where a window the user resized to `now` goes: settled under the icon on the display that holds it, or,
+/// with no known icon, left in place at a size raised to the minimum and capped at MAX_EXPANDED. None when
+/// `now` is the size Dayline placed it at, so its own resizes are never taken for the user's.
+pub fn resolve_resize(placed: Option<(f64, f64)>, now: Area, spot: Option<(Display, Area)>) -> Option<Area> {
+    if !user_resized(placed, (now.width, now.height)) {
+        return None;
+    }
+    Some(match spot {
+        Some((d, icon)) => settle(now, icon, d.work),
+        None => {
+            let (width, height) = expanded_size(now.width.min(MAX_EXPANDED), now.height.min(MAX_EXPANDED));
+            Area { width, height, ..now }
+        }
+    })
+}
+
+/// The window's resize state as last applied: whether its edges resize, and its min and max sizes in points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Applied {
+    pub resizable: bool,
+    pub min: Option<(f64, f64)>,
+    pub max: Option<(f64, f64)>,
+}
+
+/// One change to the window's resize state.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Step {
+    Resizable(bool),
+    Min(Option<(f64, f64)>),
+    Max(Option<(f64, f64)>),
+}
+
+/// The resize state wanted: expanded, resizable within the limits under the icon (with no known icon, only
+/// the minimum); collapsed, not resizable and unconstrained.
+pub fn wanted(resizable: bool, spot: Option<(Display, Area)>) -> Applied {
+    if !resizable {
+        return Applied { resizable: false, min: None, max: None };
+    }
+    let limits = spot.and_then(|(d, icon)| limits(true, icon, d.work));
+    Applied { resizable: true, min: Some(limits.map_or(MIN_EXPANDED, |l| l.min)), max: limits.map(|l| l.max) }
+}
+
+/// The changes from `was` to `next`, split around setting the window's frame, and only those that change
+/// something: changing whether the window resizes resets macOS's first responder (tao re-makes its own view
+/// first responder, taking keyboard focus from the page), so an unchanged state is never applied again.
+/// Collapsing loosens before the frame shrinks; expanding tightens after the frame grows, so a minimum never
+/// stretches the old, smaller frame on its way (tao resizes a window below a new minimum up to it).
+pub fn plan(was: Option<Applied>, next: Applied) -> (Vec<Step>, Vec<Step>) {
+    let mut steps = Vec::new();
+    if was.is_none_or(|w| w.max != next.max) {
+        steps.push(Step::Max(next.max));
+    }
+    if was.is_none_or(|w| w.min != next.min) {
+        steps.push(Step::Min(next.min));
+    }
+    if was.is_none_or(|w| w.resizable != next.resizable) {
+        steps.push(Step::Resizable(next.resizable));
+    }
+    if next.resizable { (Vec::new(), steps) } else { (steps, Vec::new()) }
+}
+
 fn icon(attention: bool) -> Image<'static> {
     if attention { ICON_ATTENTION } else { ICON }
 }
@@ -240,20 +312,22 @@ fn tray_spot<R: Runtime>(app: &AppHandle<R>) -> Option<(Display, Area)> {
     tray_display(tray, &displays(app))
 }
 
-/// Lets the user resize the expanded dropdown by its edges, within the limits under the icon; collapsed, not
-/// at all. Limits are in points, which macOS uses for every display, so mixed scales need no conversion.
-fn apply_limits<R: Runtime>(window: &WebviewWindow<R>, resizable: bool, spot: Option<(Display, Area)>) {
-    if !resizable {
-        let _ = window.set_resizable(false);
-        let _ = window.set_min_size(None::<LogicalSize<f64>>);
-        let _ = window.set_max_size(None::<LogicalSize<f64>>);
-        return;
+/// Applies resize-state changes. A change to whether the window resizes takes keyboard focus from the page
+/// (see `plan`), so the page's webview is focused again after one: `Webview::set_focus`, which wry turns into
+/// `makeFirstResponder` on the WKWebView. `WebviewWindow::set_focus` only makes the window key.
+fn apply<R: Runtime>(window: &WebviewWindow<R>, steps: &[Step]) {
+    let size = |s: Option<(f64, f64)>| s.map(|(w, h)| LogicalSize::new(w, h));
+    for step in steps {
+        let _ = match *step {
+            Step::Max(max) => window.set_max_size(size(max)),
+            Step::Min(min) => window.set_min_size(size(min)),
+            Step::Resizable(on) => window.set_resizable(on),
+        };
     }
-    let limits = spot.and_then(|(d, icon)| limits(true, icon, d.work));
-    let min = limits.map_or(MIN_EXPANDED, |l| l.min);
-    let _ = window.set_max_size(limits.map(|l| LogicalSize::new(l.max.0, l.max.1)));
-    let _ = window.set_min_size(Some(LogicalSize::new(min.0, min.1)));
-    let _ = window.set_resizable(true);
+    if steps.iter().any(|s| matches!(s, Step::Resizable(_))) {
+        let webview: &tauri::Webview<R> = window.as_ref();
+        let _ = webview.set_focus();
+    }
 }
 
 /// Sets the window to `at` and remembers that size as Dayline's own, not a user's resize.
@@ -265,13 +339,18 @@ fn put<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, at: Area) {
     }
 }
 
-/// Sizes the dropdown and anchors it under the tray icon. Without a known icon, it only resizes.
-/// Tauri has no animated resize, so the change snaps.
+/// Sizes the dropdown and anchors it under the tray icon, resizable by its edges when expanded. Without a
+/// known icon, it only resizes. Tauri has no animated resize, so the change snaps.
 fn place_window<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
     let state = app.state::<Dropdown>();
     let (width, height) = state.size.lock().map(|s| *s).unwrap_or(COLLAPSED);
     let spot = tray_spot(app);
-    apply_limits(window, state.resizable.load(Ordering::Relaxed), spot);
+    let next = wanted(state.resizable.load(Ordering::Relaxed), spot);
+    let Ok(mut applied) = state.applied.lock() else { return };
+    let (before, after) = plan(*applied, next);
+    *applied = Some(next);
+    drop(applied);
+    apply(window, &before);
     match spot.map(|(d, icon)| place(icon, width, height, d.work)) {
         Some(a) => put(app, window, a),
         None => {
@@ -281,6 +360,7 @@ fn place_window<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
             }
         }
     }
+    apply(window, &after);
 }
 
 /// Shows the dropdown. Only a show of a hidden dropdown is announced: reopening the app or the
@@ -398,49 +478,64 @@ pub fn dropdown_set_size<R: Runtime>(app: AppHandle<R>, width: f64, height: f64,
     Ok(())
 }
 
-/// A size in points, sent to the page.
+/// What the page learns once a resize has gone still, as `{ kind: "held" }` or
+/// `{ kind: "settled", width, height }`.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
-pub struct Size {
-    pub width: f64,
-    pub height: f64,
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Resized {
+    /// The mouse button is still down: the user paused mid-drag. The page asks again later.
+    Held,
+    /// The user's resize, settled; the page saves this size.
+    Settled { width: f64, height: f64 },
 }
 
-/// The page calls this once a resize has settled. A size the user dragged to is kept within the limits, put
-/// back under the icon (top fixed, x clamped to the work area) and remembered for the next show; the page
-/// gets it back to save. Dayline's own resizes, and any resize while collapsed, give nothing.
+/// Whether a mouse button is down anywhere, read from AppKit's global state (any thread may ask).
+fn mouse_held() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        objc2_app_kit::NSEvent::pressedMouseButtons() != 0
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
+/// The page calls this once a resize has been still for a moment. While the mouse button is held the drag
+/// has only paused, so nothing moves and the page asks again. Otherwise a size the user dragged to is kept
+/// within the limits, put back under the icon (top fixed, x clamped to the work area) and remembered for the
+/// next show; the page gets it back to save. Dayline's own resizes, and any while collapsed, give nothing.
 #[tauri::command]
-pub fn dropdown_resized<R: Runtime>(app: AppHandle<R>) -> Result<Option<Size>, String> {
+pub fn dropdown_resized<R: Runtime>(app: AppHandle<R>) -> Result<Option<Resized>, String> {
+    resized(&app, mouse_held())
+}
+
+fn resized<R: Runtime>(app: &AppHandle<R>, held: bool) -> Result<Option<Resized>, String> {
     let state = app.state::<Dropdown>();
     if !state.resizable.load(Ordering::Relaxed) {
         return Ok(None);
+    }
+    if held {
+        return Ok(Some(Resized::Held));
     }
     let window = app.get_webview_window(DROPDOWN).ok_or("The dropdown is missing")?;
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let at = window.outer_position().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
     let size = window.inner_size().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
-    let placed = state.placed.lock().ok().and_then(|p| *p);
-    if !user_resized(placed, (size.width, size.height)) {
-        return Ok(None);
-    }
     let now = Area { x: at.x, y: at.y, width: size.width, height: size.height };
-    let settled = match tray_spot(&app) {
-        Some((d, icon)) => settle(now, icon, d.work),
-        None => {
-            let (width, height) = expanded_size(now.width, now.height);
-            Area { width, height, ..now }
-        }
-    };
-    if settled == now {
+    let placed = state.placed.lock().ok().and_then(|p| *p);
+    let Some(settled) = resolve_resize(placed, now, tray_spot(app)) else { return Ok(None) };
+    if same_frame(settled, now) {
         if let Ok(mut placed) = state.placed.lock() {
             *placed = Some((now.width, now.height));
         }
     } else {
-        put(&app, &window, settled);
+        put(app, &window, settled);
     }
     if let Ok(mut size) = state.size.lock() {
         *size = (settled.width, settled.height);
     }
-    Ok(Some(Size { width: settled.width, height: settled.height }))
+    Ok(Some(Resized::Settled { width: settled.width, height: settled.height }))
 }
 
 /// Pinned, the dropdown stays open when it loses focus. Esc still closes it.
@@ -514,7 +609,87 @@ mod tests {
         app.manage(Dropdown::default());
         tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
         dropdown_set_size(app.handle().clone(), 560.0, 470.0, false).unwrap();
-        assert_eq!(dropdown_resized(app.handle().clone()), Ok(None));
+        assert_eq!(resized(app.handle(), false), Ok(None));
+    }
+
+    #[test]
+    fn a_users_resize_is_settled_remembered_and_returned() {
+        let app = tauri::test::mock_app();
+        app.manage(Dropdown::default());
+        tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
+        dropdown_set_size(app.handle().clone(), 1100.0, 720.0, true).unwrap();
+        // The mock window reports 0x0 at the origin, a size Dayline never placed: the user's. With no known
+        // icon it is kept where it is, raised to the minimum.
+        assert_eq!(resized(app.handle(), false), Ok(Some(Resized::Settled { width: 820.0, height: 520.0 })));
+        let state = app.state::<Dropdown>();
+        assert_eq!(*state.size.lock().unwrap(), (820.0, 520.0));
+        assert_eq!(*state.placed.lock().unwrap(), Some((820.0, 520.0)));
+    }
+
+    #[test]
+    fn a_resize_paused_with_the_mouse_held_is_left_alone() {
+        let app = tauri::test::mock_app();
+        app.manage(Dropdown::default());
+        tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
+        dropdown_set_size(app.handle().clone(), 1100.0, 720.0, true).unwrap();
+        assert_eq!(resized(app.handle(), true), Ok(Some(Resized::Held)));
+        assert_eq!(*app.state::<Dropdown>().size.lock().unwrap(), (1100.0, 720.0));
+    }
+
+    #[test]
+    fn it_tells_the_page_held_or_settled_by_kind() {
+        assert_eq!(serde_json::to_value(Resized::Held).unwrap(), serde_json::json!({ "kind": "held" }));
+        assert_eq!(
+            serde_json::to_value(Resized::Settled { width: 900.0, height: 600.0 }).unwrap(),
+            serde_json::json!({ "kind": "settled", "width": 900.0, "height": 600.0 })
+        );
+    }
+
+    #[test]
+    fn a_users_resize_settles_under_the_icon_and_dayline_own_size_gives_nothing() {
+        let spot = Some((laptop(), area(1000.0, 0.0, 30.0, 24.0)));
+        let dragged = area(400.0, 10.0, 1000.0, 700.0);
+        assert_eq!(resolve_resize(Some((1100.0, 720.0)), dragged, spot), Some(area(400.0, 30.0, 1000.0, 700.0)));
+        assert_eq!(resolve_resize(Some((1000.0, 700.0)), dragged, spot), None);
+    }
+
+    #[test]
+    fn with_no_known_icon_a_resize_is_capped_at_ten_thousand_points() {
+        let huge = area(0.0, 0.0, 50_000.0, 30_000.0);
+        assert_eq!(resolve_resize(None, huge, None), Some(area(0.0, 0.0, 10_000.0, 10_000.0)));
+    }
+
+    #[test]
+    fn frames_within_a_point_are_the_same() {
+        assert!(same_frame(area(10.0, 30.0, 900.0, 600.0), area(10.6, 29.5, 900.9, 600.4)));
+        assert!(!same_frame(area(10.0, 30.0, 900.0, 600.0), area(12.0, 30.0, 900.0, 600.0)));
+    }
+
+    #[test]
+    fn the_resize_state_is_applied_only_when_it_changes() {
+        let spot = Some((laptop(), area(1000.0, 0.0, 30.0, 24.0)));
+        let open = wanted(true, spot);
+        assert_eq!(open, Applied { resizable: true, min: Some((820.0, 520.0)), max: Some((1496.0, 944.0)) });
+        assert_eq!(plan(Some(open), open), (vec![], vec![]));
+        let shut = wanted(false, spot);
+        assert_eq!(plan(Some(shut), shut), (vec![], vec![]));
+        // On another display only the max changes; whether it resizes, and so the focus, is left alone.
+        let other = wanted(true, Some((monitor(), area(3800.0, 0.0, 30.0, 25.0))));
+        assert_eq!(plan(Some(open), other), (vec![], vec![Step::Max(other.max)]));
+    }
+
+    #[test]
+    fn expanding_sets_the_minimum_only_after_the_frame_and_collapsing_clears_it_before() {
+        let spot = Some((laptop(), area(1000.0, 0.0, 30.0, 24.0)));
+        let (open, shut) = (wanted(true, spot), wanted(false, spot));
+        let (before, after) = plan(Some(shut), open);
+        assert!(before.is_empty());
+        assert_eq!(after, vec![Step::Max(open.max), Step::Min(open.min), Step::Resizable(true)]);
+        let (before, after) = plan(Some(open), shut);
+        assert_eq!(before, vec![Step::Max(None), Step::Min(None), Step::Resizable(false)]);
+        assert!(after.is_empty());
+        // The first placement applies everything once.
+        assert_eq!(plan(None, shut).0.len(), 3);
     }
 
     #[test]

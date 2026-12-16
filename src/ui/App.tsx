@@ -85,6 +85,9 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
     observer.observe(el)
     watch()
     return () => observer.disconnect()
+    // Keyed on the asked size, not on `expanded` alone: saving a size the user dragged to asks for it again on
+    // purpose, so the window and the setting never disagree. Rust ignores a request for the expanded size the
+    // window already has (`already_there`), so the re-ask does not move it.
   }, [root, width, height])
 }
 

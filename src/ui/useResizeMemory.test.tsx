@@ -32,7 +32,7 @@ afterEach(() => vi.useRealTimers())
 
 describe('remembering the expanded size', () => {
   it('saves once a burst of resizes has been still for 300ms, with the size the window settled at', async () => {
-    invokeMock.mockResolvedValue({ width: 1240, height: 800 })
+    invokeMock.mockResolvedValue({ kind: 'settled', width: 1240, height: 800 })
     mount(true)
     await flush()
     expect(RESIZE_SETTLE_MS).toBe(300)
@@ -58,8 +58,23 @@ describe('remembering the expanded size', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('asks again after another 300ms while the mouse is still held mid-drag, then saves', async () => {
+    invokeMock.mockResolvedValueOnce({ kind: 'held' }).mockResolvedValueOnce({ kind: 'settled', width: 1000, height: 640 })
+    mount(true)
+    await flush()
+    resized!()
+    vi.advanceTimersByTime(RESIZE_SETTLE_MS)
+    await flush()
+    expect(invokeMock).toHaveBeenCalledTimes(1)
+    expect(save).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(RESIZE_SETTLE_MS)
+    await flush()
+    expect(invokeMock).toHaveBeenCalledTimes(2)
+    expect(save).toHaveBeenCalledWith({ w: 1000, h: 640 })
+  })
+
   it('saves nothing when the settled size is the one already stored', async () => {
-    invokeMock.mockResolvedValue({ width: 1240, height: 800 })
+    invokeMock.mockResolvedValue({ kind: 'settled', width: 1240, height: 800 })
     mount(true, { w: 1240, h: 800 })
     await flush()
     resized!()
@@ -69,7 +84,7 @@ describe('remembering the expanded size', () => {
   })
 
   it('does not listen while collapsed, so collapsing never overwrites the stored size', async () => {
-    invokeMock.mockResolvedValue({ width: 560, height: 470 })
+    invokeMock.mockResolvedValue({ kind: 'settled', width: 560, height: 470 })
     const { rerender } = mount(true, { w: 1240, h: 800 })
     await flush()
     resized!()
