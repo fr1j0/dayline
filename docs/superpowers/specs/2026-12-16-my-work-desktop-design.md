@@ -127,7 +127,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Collapsed to expanded:** the content crossfades while the window resizes, so it never flashes empty.
   - **Cards:**
     - hover lifts by 1px with a soft shadow, and press settles back;
-    - when filters, the view or the day change, cards slide to their new places (FLIP), leaving cards fade out and arriving cards fade in;
+    - when filters, the project, the size or the applied view change, cards slide to their new places (FLIP); a day change gets the week-bar slide instead (one moment per action), leaving cards fade out and arriving cards fade in;
     - a card whose state changed since the last refresh glows briefly once.
   - **Command bar:** tokens pop in and shrink away, the suggestion list unfolds from the bar, and the active row slides between options.
   - **Week bar:** moving to another day slides the board slightly in that direction, and the day marker glides.
