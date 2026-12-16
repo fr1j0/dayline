@@ -8,6 +8,8 @@ const css = readFileSync(join(__dirname, 'theme.css'), 'utf8').replace(/\/\*[\s\
 
 /** Every rule as [selector, body], comments gone; rules inside @media come out with their own selectors. */
 const rules = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]] as const)
+/** A theme block's body; :root sits after the @imports, which the rule list above cannot split from it. */
+const themeBody = (selector: string) => css.slice(css.indexOf(`${selector} {`)).split('}')[0]
 const bodyOf = (selector: string) => rules.filter(([s]) => s.split(',').map((x) => x.trim()).includes(selector)).map(([, b]) => b).join(';')
 
 describe('theme.css type scale', () => {
@@ -93,18 +95,43 @@ describe('theme.css surfaces', () => {
     expect(css).not.toMatch(/--lane-bug/)
   })
 
-  it('nests the radii: window 14, columns 10, cards 8, pills 6', () => {
-    expect(bodyOf('.dd-x')).toMatch(/border-radius:\s*14px/)
-    expect(bodyOf('.yd')).toMatch(/border-radius:\s*14px/)
-    expect(bodyOf('.col')).toMatch(/border-radius:\s*10px/)
-    expect(bodyOf('.yd-lane')).toMatch(/border-radius:\s*10px/)
-    expect(bodyOf('.cd')).toMatch(/border-radius:\s*8px/)
-    expect(bodyOf('.spill')).toMatch(/border-radius:\s*6px/)
+  it('nests the radii from one scale: window 16, column 14, card 10, chip 8, pill 999', () => {
+    const root = themeBody(':root')
+    for (const [name, px] of [['window', 16], ['col', 14], ['card', 10], ['chip', 8], ['ctl', 6], ['xs', 4]] as const) {
+      expect(root, name).toMatch(new RegExp(`--r-${name}:\\s*${px}px`))
+    }
+    expect(root).toMatch(/--r-pill:\s*999px/)
+    expect(bodyOf('.dd-x')).toMatch(/border-radius:\s*var\(--r-window\)/)
+    expect(bodyOf('.yd')).toMatch(/border-radius:\s*var\(--r-window\)/)
+    expect(bodyOf('.col')).toMatch(/border-radius:\s*var\(--r-col\)/)
+    expect(bodyOf('.yd-lane')).toMatch(/border-radius:\s*var\(--r-col\)/)
+    expect(bodyOf('.cd')).toMatch(/border-radius:\s*var\(--r-card\)/)
+    expect(bodyOf('.tok')).toMatch(/border-radius:\s*var\(--r-chip\)/)
+    expect(bodyOf('.spill')).toMatch(/border-radius:\s*var\(--r-pill\)/)
   })
 
-  it('gives cards a hover, a pressed and a focus state', () => {
-    expect(bodyOf('.cd:hover')).toMatch(/box-shadow/)
-    expect(bodyOf('.cd:active')).toMatch(/transform:\s*translateY\(\.5px\)/)
+  it('uses the radius tokens everywhere, bar a 50% circle and the 2-3px corners of tiny marks', () => {
+    const literal = [...css.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim())
+      .filter((v) => !/^var\(--r-[\w-]+\)$/.test(v) && v !== '50%' && !/^[23]px$/.test(v))
+    expect(literal).toEqual([])
+  })
+
+  it('has one shadow scale, card, hover, popover and window, in both themes', () => {
+    for (const theme of [':root', '[data-theme=dark]']) {
+      for (const name of ['sh-card', 'sh-card-hover', 'sh-pop', 'sh-window']) {
+        expect(themeBody(theme), `${theme} ${name}`).toMatch(new RegExp(`--${name}:`))
+      }
+    }
+    expect(css).not.toMatch(/--edge\b|--edge-hover|--pop-shadow/)
+    for (const pop of ['.menu', '.cmd-pop', '.dict']) expect(bodyOf(pop), pop).toMatch(/box-shadow:\s*var\(--sh-pop\)/)
+  })
+
+  it('gives cards a hover lift, a press that settles back, and a focus state', () => {
+    expect(bodyOf('.cd:hover')).toMatch(/box-shadow:\s*var\(--sh-card-hover\)/)
+    expect(bodyOf('.cd:hover')).toMatch(/transform:\s*translateY\(-1px\)/)
+    expect(bodyOf('.cd:active')).toMatch(/transform:\s*translateY\(0\)/)
+    expect(bodyOf('.cd:active')).toMatch(/box-shadow:\s*var\(--sh-card\)/)
+    expect(bodyOf('.cd')).toMatch(/transition:[^;]*transform var\(--t-fast\)/)
     expect(bodyOf('.cd:has(.tl:focus-visible)')).toMatch(/box-shadow:\s*var\(--focus\)/)
     expect(bodyOf('.cd:hover .cd-go')).toMatch(/visibility:\s*visible/)
   })
@@ -118,7 +145,7 @@ describe('theme.css surfaces', () => {
 
   it("keeps the table's ring outside the faded scroller", () => {
     expect(bodyOf('.tw')).toMatch(/box-shadow:\s*0 0 0 1px var\(--line\)/)
-    expect(bodyOf('.tw')).toMatch(/border-radius:\s*10px/)
+    expect(bodyOf('.tw')).toMatch(/border-radius:\s*var\(--r-col\)/)
     expect(bodyOf('.tw-wrap')).not.toMatch(/box-shadow/)
   })
 
@@ -158,5 +185,27 @@ describe('theme.css medium meta', () => {
 describe('theme.css chips row', () => {
   it('takes no room when it holds only the empty tools slot', () => {
     expect(bodyOf('.hd-bar:has(> .slot:only-child:empty)')).toMatch(/display:\s*none/)
+  })
+})
+
+describe('theme.css consistency', () => {
+  it('draws one focus ring: every focus state is var(--focus), or none where a parent draws it', () => {
+    const focusRules = rules.filter(([sel]) => /:focus(-visible|-within)?\b/.test(sel))
+    expect(focusRules.length).toBeGreaterThan(10)
+    for (const [sel, body] of focusRules) {
+      const shadow = /box-shadow:\s*([^;]+)/.exec(body)?.[1].trim()
+      if (shadow) expect(shadow, sel).toMatch(/^(var\(--focus\)|none)$/)
+      expect(body, sel).not.toMatch(/border-color/)
+    }
+  })
+
+  it('sets every count, time and number in tabular figures', () => {
+    const tabular = rules.filter(([, b]) => /font-variant-numeric:\s*tabular-nums/.test(b))
+      .flatMap(([s]) => s.split(',').map((x) => x.trim()))
+    const counted = [
+      '.cc', '.gc', '.nm', '.ft-upd', '.yd-upd', '.day span', '.sprint-dates', '.av-more', '.cd-upd', '.mbc', '.pb-t',
+      '.dt', '.also', '.yd-more', '.hdate', '.lbl-more',
+    ]
+    for (const sel of counted) expect(tabular, sel).toContain(sel)
   })
 })

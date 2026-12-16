@@ -44,11 +44,9 @@ const SCENE = `
   .scene .dd { position: absolute; top: 36px; right: 8px; max-height: none; overflow: visible; }
   .scene .yd {
     width: 560px; backdrop-filter: blur(30px) saturate(1.5);
-    box-shadow: 0 10px 30px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.18), inset 0 0 0 1px var(--yd-line);
+    box-shadow: var(--sh-window), inset 0 0 0 1px var(--yd-line);
   }
-  [data-theme=dark] .scene .yd { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10), inset 0 0 0 1px var(--yd-line); }
-  .scene .dd-x { width: 1100px; height: 720px; box-shadow: 0 10px 30px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.18); }
-  [data-theme=dark] .scene .dd-x { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10); }
+  .scene .dd-x { width: 1100px; height: 720px; box-shadow: var(--sh-window); }
 `
 
 // Invented saved views for ?views=1.

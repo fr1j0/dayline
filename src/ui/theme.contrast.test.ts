@@ -113,7 +113,7 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
 
   it('cards stand clear of their lanes, and carry a 1px edge', () => {
     expect(ratio(c('card'), c('lane'))).toBeGreaterThanOrEqual(1.2)
-    expect(main.edge).toMatch(/0 0 0 1px/)
+    expect(main['sh-card']).toMatch(/0 0 0 1px/)
   })
 
   it.each(LANES)('the %s lane names itself and its pills readably, and its mark shows on the window', (lane) => {
