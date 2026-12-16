@@ -98,8 +98,13 @@ export function goToItems(snap: Pick<Snapshot, 'items' | 'reviews'> | null): GoT
   return [...byUrl.values()].sort((a, b) => b.number - a.number)
 }
 
+/** How a refresh went: fetched, failed (the offline notice says so), or held back by GitHub's rate limit. */
+export type RefreshOutcome = 'ok' | 'failed' | 'paused'
+
 export function useMyWork(): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
+  /** A refresh the user asked for (the button, ⌘R): in full, and how it went. */
+  refreshNow(): Promise<RefreshOutcome>
   signOut(): Promise<void>; projects: ProjectMeta[]; browse: Browse; goTo: GoToItem[]
   /** The name the greeting uses; null before the first fetch. */
   name: string | null
@@ -231,36 +236,52 @@ export function useMyWork(): {
     }
   }, [backOff])
 
-  // Every refresh: manual, the timer, a show, a settings change. None fetches while rate-limited.
-  const refresh = useCallback(() => {
-    if (ready.current && limited()) return
-    if (inFlight.current) {
+  // Every refresh: manual, the timer, a show, a settings change. None fetches while rate-limited. One asked for
+  // while another runs joins it: the running one fetches once more, and both learn how that went.
+  const running = useRef<Promise<RefreshOutcome> | null>(null)
+  const run = useCallback((): Promise<RefreshOutcome> => {
+    if (ready.current && limited()) return Promise.resolve('paused')
+    if (inFlight.current && running.current) {
       dirty.current = true
-      return
+      return running.current
     }
     inFlight.current = true
     setLoading(true)
-    void (async () => {
+    const going = (async (): Promise<RefreshOutcome> => {
+      let outcome: RefreshOutcome = 'failed'
       try {
-        if (!ready.current && !(await init())) return
+        if (!ready.current && !(await init())) return outcome
         while (!limited()) {
           dirty.current = false
           const started = session.current
           try {
             await fetchOnce()
             limitedUntil.current = null
+            outcome = 'ok'
           } catch (e) {
+            outcome = e instanceof RateLimitError ? 'paused' : 'failed'
             if (session.current === started) await recordError(e)
           }
           lastFinished.current = Date.now()
           if (!dirty.current) break
         }
+        return outcome
       } finally {
         inFlight.current = false
+        running.current = null
         setLoading(false)
       }
     })()
+    running.current = going
+    return going
   }, [init, fetchOnce, recordError, limited])
+  const refresh = useCallback(() => { void run() }, [run])
+  // The user asked: a full refresh, project fields included (past their 30-minute cache), never held back by the
+  // focus floor. It says how it went, for the button.
+  const refreshNow = useCallback(() => {
+    clearProjectCache()
+    return run()
+  }, [run])
   refreshRef.current = refresh
 
   useEffect(() => { refresh() }, [refresh])
@@ -390,7 +411,7 @@ export function useMyWork(): {
   const goTo = useMemo(() => goToItems(snapshot), [snapshot])
 
   return {
-    state, refresh, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
+    state, refresh, refreshNow, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
     projects: snapshot?.projects ?? [], browse, goTo,
     name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay,
   }

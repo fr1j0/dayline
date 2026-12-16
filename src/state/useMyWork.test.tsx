@@ -154,6 +154,44 @@ describe('useMyWork', () => {
     }
   })
 
+  it('runs a manual refresh in full: within the focus floor, past the cached project fields, and says how it went', async () => {
+    const hook = await loaded()
+    clearProjectCacheMock.mockClear()
+    // Just fetched: a show would use the board as it is, but the button fetches, with fresh project fields.
+    let outcome: string | undefined
+    await act(async () => { outcome = await hook.current.refreshNow() })
+    expect(fetchMineMock).toHaveBeenCalledTimes(2)
+    expect(clearProjectCacheMock).toHaveBeenCalledTimes(1)
+    expect(outcome).toBe('ok')
+    fetchMineMock.mockRejectedValueOnce(new Error('offline'))
+    await act(async () => { outcome = await hook.current.refreshNow() })
+    expect(outcome).toBe('failed')
+  })
+
+  it('joins a refresh already running, then fetches once more for the manual one', async () => {
+    const hook = await loaded()
+    let finish = () => {}
+    fetchMineMock.mockImplementationOnce(() => new Promise((r) => { finish = () => r(result) }))
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    let outcome: string | undefined
+    const done = hook.current.refreshNow().then((o) => { outcome = o })
+    await act(async () => { finish(); await done })
+    expect(fetchMineMock).toHaveBeenCalledTimes(3)
+    expect(outcome).toBe('ok')
+  })
+
+  it('reports a manual refresh as paused while rate-limited, fetching nothing', async () => {
+    const hook = await loaded()
+    fetchMineMock.mockRejectedValueOnce(new RateLimitError(new Date(Date.now() + 60_000).toISOString()))
+    let outcome: string | undefined
+    await act(async () => { outcome = await hook.current.refreshNow() })
+    expect(outcome).toBe('paused')
+    await act(async () => { outcome = await hook.current.refreshNow() })
+    expect(outcome).toBe('paused')
+    expect(fetchMineMock).toHaveBeenCalledTimes(2)
+  })
+
   it('backs off until the rate limit resets: no fetch before then, a manual refresh included, then retries by itself', async () => {
     const hook = await loaded()
     fetchMineMock.mockRejectedValueOnce(new RateLimitError(new Date(Date.now() + 200).toISOString()))
