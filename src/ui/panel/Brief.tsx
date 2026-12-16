@@ -19,6 +19,8 @@ export function useBrief(board: Board | null, clock: () => Date = () => new Date
   brief: Brief | null; opened: () => void
   /** A refresh the user asked for is on its way: the board it brings rewrites the brief, unless an item is open. */
   manual: () => void
+  /** That refresh failed or was held back: no board of its own comes, so a later one must not rewrite the brief. */
+  manualMissed: () => void
 } {
   const latest = useRef(board)
   latest.current = board
@@ -61,7 +63,8 @@ export function useBrief(board: Board | null, clock: () => Date = () => new Date
   }, [board])
   const opened = useCallback(() => { shownAt.current = null }, [])
   const manual = useCallback(() => { asked.current = true }, [])
-  return { brief, opened, manual }
+  const manualMissed = useCallback(() => { asked.current = false }, [])
+  return { brief, opened, manual, manualMissed }
 }
 
 /** Whether the brief has an item open inline; its Esc closes that before anything else. */

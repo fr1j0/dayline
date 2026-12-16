@@ -116,10 +116,16 @@ export default function App() {
   // "Your day" and its brief cover every project, whatever the full app's quick filters and project.
   const dayBoard = state.kind === 'ready' ? yourDay ?? state.board : null
   // The brief at the top of "Your day": written on the first board and on each show (or the refresh just after).
-  const { brief, opened: onBriefOpened, manual: briefOnManual } = useBrief(dayBoard)
+  const { brief, opened: onBriefOpened, manual: briefOnManual, manualMissed: briefManualMissed } = useBrief(dayBoard)
   // Refresh, from either footer or ⌘R: a full refresh, which also rewrites the brief unless an item is open in it.
   const paused = state.kind === 'ready' ? pausedLabel(state.notice) : null
-  const refreshAsked = useCallback(() => { briefOnManual(); return refreshNow() }, [briefOnManual, refreshNow])
+  const refreshAsked = useCallback(async () => {
+    briefOnManual()
+    const outcome = await refreshNow()
+    // Only a refresh that landed brought a board; after a failed or paused one, the next timer board is not it.
+    if (outcome !== 'ok') briefManualMissed()
+    return outcome
+  }, [briefOnManual, briefManualMissed, refreshNow])
   const { phase: refreshPhase, failures: refreshFailures, run: runRefresh } = useRefresh(refreshAsked, paused !== null)
   const refreshControl = useMemo<RefreshControl>(
     () => ({ phase: refreshPhase, failures: refreshFailures, run: runRefresh, paused }),

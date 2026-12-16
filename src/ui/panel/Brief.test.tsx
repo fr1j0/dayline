@@ -270,6 +270,16 @@ describe('useBrief', () => {
     }
   })
 
+  it('disarms when the manual refresh fails or is paused: the next timer board leaves the brief alone', async () => {
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: first() } })
+    await act(async () => {})
+    time += 60_000
+    act(() => result.current.manual())
+    act(() => result.current.manualMissed())
+    rerender({ b: refreshed() })
+    expect(briefText(result.current.brief!)).toEqual(['Nothing is on fire. Next up is #398.'])
+  })
+
   it('still takes the refresh landing within 5 seconds of a show when a manual one is asked too', async () => {
     const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: first() } })
     await act(async () => {})
