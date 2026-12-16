@@ -250,6 +250,17 @@ kbd {
 .menu-item .tick { width: 14px; color: var(--ac); display: inline-flex; }
 .menu-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Folding: one motion for everything that folds. The row's height eases from nothing to its content while
+   the wrapper fades; at rest it is fully opaque. The chevron turns with it. */
+.collapse {
+  display: grid; grid-template-rows: 0fr; opacity: 0; min-width: 0;
+  transition: grid-template-rows 200ms cubic-bezier(.2, .8, .2, 1), opacity 200ms cubic-bezier(.2, .8, .2, 1);
+}
+.collapse.open { grid-template-rows: 1fr; opacity: 1; }
+.collapse-in { min-height: 0; overflow: hidden; min-width: 0; }
+.chev { transition: transform 200ms cubic-bezier(.2, .8, .2, 1); }
+[aria-expanded=false] .chev { transform: rotate(-90deg); }
+
 /* Notices */
 .notice {
   display: flex; align-items: center; gap: 10px; margin: -4px 0 14px; padding: 9px 12px; border-radius: 10px;
@@ -283,7 +294,13 @@ kbd {
 .col-empty .lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ac); border-radius: 4px; cursor: default; }
 .col-empty .lnk:hover { text-decoration: underline; }
 /* A group: its heading line (the fold control), then its cards. Folded, it is just the heading. */
-.cg { display: flex; flex-direction: column; gap: 8px; }
+.cg { display: flex; flex-direction: column; }
+/* The cards sit under the heading in their own box, so the fold animates them as one; the gap above them
+   lives inside it and closes with it. */
+.cg-cards { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+/* Room for the cards' shadow and focus ring inside the fold's clipping box. */
+.cg .collapse-in { margin: 0 -6px; padding: 0 6px 4px; }
+.cg .collapse { margin-bottom: -4px; }
 .cgh {
   display: flex; align-items: center; gap: 6px; width: 100%; margin: 2px 0 -2px; padding: 4px 6px; border: 0;
   border-radius: 6px; background: none; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--mt);
@@ -315,6 +332,8 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .cd { transition: none; }
   .cd:active { transform: none; }
+  /* Folds snap. */
+  .collapse, .chev { transition: none; }
 }
 /* Done titles step down to the done pair, in colour, never by opacity. */
 .cd.done .tt, .tbl tr.done .tl { color: var(--done-tx); }
@@ -425,8 +444,9 @@ kbd {
 .lbl-more { color: var(--mt); }
 .cd-upd { margin-left: auto; color: var(--mt); white-space: nowrap; }
 /* The space between cards follows the size. */
-.board.size-small .cg { gap: 4px; }
-.board.size-medium .cg, .board.size-medium .col-list { gap: 6px; }
+.board.size-small .cg-cards { gap: 4px; padding-top: 4px; }
+.board.size-medium .cg-cards, .board.size-medium .col-list { gap: 6px; }
+.board.size-medium .cg-cards { padding-top: 6px; }
 .cd-note { display: block; margin-top: 3px; font-size: 12px; line-height: 16px; color: var(--mt); }
 .cd-note.bad { color: var(--bad); font-weight: 500; }
 .cd-note.due { color: var(--due); font-weight: 500; }
@@ -488,9 +508,9 @@ kbd {
 /* The head stays put while the rows scroll under it (a separate border model, so its line sticks too). */
 .tbl thead th { position: sticky; top: 0; z-index: 1; }
 /* Row heights follow the card size. */
-.tbl.size-small tr.row td { height: 28px; padding-top: 0; padding-bottom: 0; }
-.tbl.size-medium tr.row td { height: 36px; padding-top: 0; padding-bottom: 0; }
-.tbl.size-large tr.row td { height: 44px; padding-top: 0; padding-bottom: 0; }
+.tbl.size-small { --row-h: 28px; }
+.tbl.size-medium { --row-h: 36px; }
+.tbl.size-large { --row-h: 44px; }
 .tbl th {
   background: var(--head); text-align: left; font-weight: 500; font-size: 12px; color: var(--mt); padding: 0;
   border-bottom: 1px solid var(--line); white-space: nowrap;
@@ -502,10 +522,21 @@ kbd {
 }
 .tbl .sort:hover { color: var(--tx); }
 .tbl td { padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; color: var(--mt); }
+/* Each body cell's content sits in its own fold (.cell), which carries the padding and the row height (less
+   the 1px line), so a folding row shrinks to nothing. A shut row drops its line too. */
+.tbl tr.row td, .tbl tr.sub-more td { padding: 0; }
+.tbl tr.row .cell { display: flex; align-items: center; min-height: calc(var(--row-h, 36px) - 1px); padding: 0 12px; }
+.tbl tr.shut td { border-bottom-color: transparent; }
+/* The fold clips sideways too; outside the title, cells still take their content's width. */
+.tbl td:not(.c-t) .collapse { grid-template-columns: max-content; }
+/* A row a fold adds grows in from nothing. */
+@starting-style {
+  .collapse.open.enter { grid-template-rows: 0fr; opacity: 0; }
+}
 .tbl tbody tr:last-child td { border-bottom: 0; }
 /* The title cell stays a table cell; its contents lay out in the inner .ct flex box. */
 .tbl td.c-t { color: var(--tx); font-weight: 500; width: 100%; max-width: 0; }
-.ct { display: flex; align-items: center; gap: 7px; }
+.ct { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .ct .tl { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
 .tbl .tl .nm { margin-right: calc(7px - .197em); }
 .tbl .tl:focus-visible { box-shadow: var(--focus); border-radius: 4px; }
@@ -523,8 +554,9 @@ kbd {
 .tbl tr.row:hover td { background: var(--hover); }
 /* Parent rows look like any other row; their open sub-issues sit in a subtle, indented tinted block. */
 .tbl tr.child td, .tbl tr.sub-more td { background: var(--grp); }
-.tbl tr.child td.c-t { padding-left: 34px; font-weight: 400; }
-.tbl tr.sub-more td { padding: 7px 12px 9px 55px; }
+.tbl tr.child td.c-t { font-weight: 400; }
+.tbl tr.child .c-t .cell { padding-left: 34px; }
+.tbl tr.sub-more .cell { padding: 7px 12px 9px 55px; }
 .tbl .more { margin-top: 0; font-size: 12px; }
 /* Group headings are section headings: no band, a larger label, a muted count, a hairline below, space above. */
 .tbl tr.gr td { background: none; padding: 26px 0 0; }

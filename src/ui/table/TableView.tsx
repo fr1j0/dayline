@@ -7,6 +7,7 @@ import { chooseValues } from '../../rules/projectChoice'
 import { dueSignal } from '../../rules/time'
 import { laneName, stepFocus } from '../board/BoardView'
 import { DimNote } from '../board/Card'
+import { Collapse, FoldRows } from '../Collapse'
 import { Icon, type OcticonName } from '../Icon'
 import { useScrollFade } from '../useScrollFade'
 
@@ -323,61 +324,84 @@ export function TableView({
     for (const cards of Object.values(lanes)) for (const c of cards) if (c.project) titles.set(c.project.id, c.project.title)
   }
 
-  const renderRow = (row: RowData, opts: { parent?: Card; kid?: boolean } = {}) => {
+  /** A cell's content inside its own fold, so a row opens and shuts with motion. */
+  const cell = (open: boolean, enter: boolean, content: ReactNode, className = 'cell') => (
+    <Collapse open={open} className={enter ? 'enter' : undefined}><div className={className}>{content}</div></Collapse>
+  )
+
+  const renderRow = (row: RowData, open: boolean, enter: boolean, opts: { parent?: Card; kid?: boolean } = {}) => {
     const s = opts.parent?.parent ?? null
-    const open = opts.parent ? expanded.has(opts.parent.key) : false
+    const kidsOpen = opts.parent ? expanded.has(opts.parent.key) : false
     const icon = rowIcon(row, s !== null)
     const classes = ['row', s && 'parent', opts.kid && 'child',
-      row.lane === 'done' && 'done', row.dim && 'dim'].filter(Boolean).join(' ')
+      row.lane === 'done' && 'done', row.dim && 'dim', !open && 'shut'].filter(Boolean).join(' ')
     return (
       <tr key={row.key} className={classes} onClick={() => { if (!window.getSelection()?.toString()) onOpen(row.item.url) }}>
         <td className="c-t">
-          <div className="ct">
-            <Icon name={icon.name} className={icon.tone} />
-            <button type="button" className="tl" data-card="">
-              <span className="nm">#{row.item.number}</span>{' '}{row.item.title}<DimNote dim={row.dim} />
-            </button>
-            {s && s.total > 0 && <ProgressBar s={s} />}
-            {/* A chevron beside the progress, so it never reads like a group heading's triangle. */}
-            {s && s.children.length > 0 && (
-              <button
-                type="button" className="fold" aria-expanded={open}
-                aria-label={`${open ? 'Hide' : 'Show'} sub-issues of #${row.item.number}`}
-                onClick={(e) => { e.stopPropagation(); setExpanded(flip(expanded, opts.parent!.key)) }}
-              >
-                <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
+          {cell(open, enter, (
+            <>
+              <Icon name={icon.name} className={icon.tone} />
+              <button type="button" className="tl" data-card="">
+                <span className="nm">#{row.item.number}</span>{' '}{row.item.title}<DimNote dim={row.dim} />
               </button>
-            )}
-          </div>
+              {s && s.total > 0 && <ProgressBar s={s} />}
+              {/* A chevron beside the progress, so it never reads like a group heading's triangle. */}
+              {s && s.children.length > 0 && (
+                <button
+                  type="button" className="fold" aria-expanded={kidsOpen}
+                  aria-label={`${kidsOpen ? 'Hide' : 'Show'} sub-issues of #${row.item.number}`}
+                  onClick={(e) => { e.stopPropagation(); setExpanded(flip(expanded, opts.parent!.key)) }}
+                >
+                  <Icon name="chevron-down" size={12} className="chev" />
+                </button>
+              )}
+            </>
+          ), 'cell ct')}
         </td>
         {columns.filter((c) => c.id !== 'title').map((c) => (
-          <td key={c.id}><Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} /></td>
+          <td key={c.id}>{cell(open, enter, <Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} />)}</td>
         ))}
       </tr>
     )
   }
 
-  const renderCard = (card: Card) => {
-    const rows = [renderRow(cardRow(card), { parent: card.parent ? card : undefined })]
+  /** A card's row, then its sub-issue rows, which fold open under it; past the first few, "Show N more". */
+  const renderCard = (card: Card, open: boolean, enter: boolean) => {
     const s = card.parent
-    if (s && expanded.has(card.key)) {
-      const all = allKids.has(card.key)
-      const kids = all ? s.children : s.children.slice(0, FOLDED_KIDS)
-      rows.push(...kids.map((k) => renderRow(childRow(card, k, titles), { kid: true })))
-      if (s.children.length > FOLDED_KIDS) {
-        const more = s.children.length - FOLDED_KIDS
-        rows.push(
-          <tr key={`${card.key}/more`} className="sub-more">
-            <td colSpan={columns.length}>
-              <button type="button" className="more" onClick={() => setAllKids(flip(allKids, card.key))}>
-                {all ? 'Show fewer sub-issues' : `Show ${more} more ${more === 1 ? 'sub-issue' : 'sub-issues'}`}
-              </button>
-            </td>
-          </tr>,
-        )
-      }
-    }
-    return rows
+    const row = renderRow(cardRow(card), open, enter, { parent: s ? card : undefined })
+    if (!s || s.children.length === 0) return [row]
+    const all = allKids.has(card.key)
+    const kidRow = (k: ParentSummary['children'][number], o: boolean, e: boolean) =>
+      renderRow(childRow(card, k, titles), o, e, { kid: true })
+    const more = s.children.length - FOLDED_KIDS
+    return [
+      row,
+      <FoldRows
+        key={`${card.key}/kids`} open={open && expanded.has(card.key)}
+        render={(o, e) => [
+          ...s.children.slice(0, FOLDED_KIDS).map((k) => kidRow(k, o, e)),
+          <FoldRows
+            key={`${card.key}/rest`} open={o && all}
+            render={(o2, e2) => s.children.slice(FOLDED_KIDS).map((k) => kidRow(k, o2, e2))}
+          />,
+          ...(more > 0
+            ? [
+              <tr key={`${card.key}/more`} className={o ? 'sub-more' : 'sub-more shut'}>
+                <td colSpan={columns.length}>
+                  {cell(o, e, (
+                    <button
+                      type="button" className="more" aria-expanded={all} onClick={() => setAllKids(flip(allKids, card.key))}
+                    >
+                      {all ? 'Show fewer sub-issues' : `Show ${more} more ${more === 1 ? 'sub-issue' : 'sub-issues'}`}
+                    </button>
+                  ))}
+                </td>
+              </tr>,
+            ]
+            : []),
+        ]}
+      />,
+    ]
   }
 
   const groupCards = (lane: Lane): Card[] => {
@@ -422,19 +446,20 @@ export function TableView({
               {GROUPS.map((lane) => {
                 const cards = groupCards(lane)
                 const isFolded = folded.has(lane)
+                const open = !isFolded
                 return [
                   <tr key={`group-${lane}`} className="gr">
                     <td colSpan={columns.length}>
                       <h2 className="gh">
                         <button type="button" className="gt" aria-expanded={!isFolded} onClick={() => setFolded(flip(folded, lane))}>
-                          <Icon name={isFolded ? 'triangle-right' : 'triangle-down'} size={12} />
+                          <Icon name="triangle-down" size={12} className="chev" />
                           <span className="gn">{laneName(lane, board, doneWindowDays)}</span>
                           <span className="gc">{cards.length}</span>
                         </button>
                       </h2>
                     </td>
                   </tr>,
-                  ...(isFolded ? [] : cards.flatMap(renderCard)),
+                  <FoldRows key={`rows-${lane}`} open={open} render={(o, e) => cards.flatMap((c) => renderCard(c, o, e))} />,
                 ]
               })}
             </tbody>

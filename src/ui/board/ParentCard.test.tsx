@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import type { Card as CardModel, Lane, ParentSummary, WorkItem } from '../../domain/types'
 import octicons from '@primer/octicons'
 import { ParentCard } from './ParentCard'
@@ -111,7 +111,7 @@ describe('ParentCard', () => {
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/1')
   })
 
-  it('medium (the default): folds the list to its bar and "2 of 14 done"; the bar opens it', () => {
+  it('medium (the default): folds the list to its bar and "2 of 14 done"; the bar opens it', async () => {
     const onOpen = vi.fn()
     const { container } = render(<ParentCard card={card(summary())} onOpen={onOpen} />)
     expect(container.firstElementChild).toHaveClass('md')
@@ -125,7 +125,8 @@ describe('ParentCard', () => {
     expect(bar).toHaveAttribute('aria-expanded', 'true')
     expect(container.querySelectorAll('.kid')).toHaveLength(8)
     fireEvent.click(bar)
-    expect(container.querySelector('.kids')).toBeNull()
+    expect(container.querySelector('.kids')!.closest('.collapse')).toHaveAttribute('inert')
+    await waitFor(() => expect(container.querySelector('.kids')).toBeNull())
   })
 
   it('medium: keeps one meta line, without repeating "2 of 14 done" there', () => {
@@ -138,5 +139,18 @@ describe('ParentCard', () => {
     const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="small" />)
     expect(container.firstElementChild).toHaveClass('sm')
     for (const gone of ['.pb', '.kids', '.ft']) expect(container.querySelector(gone)).toBeNull()
+  })
+
+  it('unfolds the rest under "Show all N" with motion, keeping them out of reach until then', () => {
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
+    const more = screen.getByRole('button', { name: 'Show all 14' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    const rest = more.previousElementSibling!
+    expect(rest).toHaveClass('collapse')
+    expect(rest).toHaveAttribute('inert')
+    fireEvent.click(more)
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+    expect(rest).not.toHaveAttribute('inert')
+    expect(container.querySelectorAll('.kids .kid')).toHaveLength(14)
   })
 })

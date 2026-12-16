@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { board } from '../../preview/fixtures'
 import type { Board, ProjectMeta, RowKind, WorkItem } from '../../domain/types'
 import { buildBoard } from '../../rules/board'
@@ -59,18 +59,18 @@ describe('BoardView columns and groups', () => {
     expect(groupButton('Next', 'Bugs')).toHaveClass('cgh', 'bugs')
   })
 
-  it('folds a group in every column from any of its headings, and unfolds it again', () => {
+  it('folds a group in every column from any of its headings, and unfolds it again', async () => {
     const onChange = vi.fn()
     const { rerender } = render(<BoardView board={board} onOpen={() => {}} foldedGroups={[]} onFoldedGroupsChange={onChange} />)
     fireEvent.click(groupButton('Done this week', 'Bugs'))
     expect(onChange).toHaveBeenLastCalledWith(['bugs'])
 
     rerender(<BoardView board={board} onOpen={() => {}} foldedGroups={['bugs']} onFoldedGroupsChange={onChange} />)
-    // A folded group is only its heading line, in every column.
+    // A folded group is only its heading line, in every column, once its cards have closed.
     for (const head of groupButtons('Bugs')) expect(head).toHaveAttribute('aria-expanded', 'false')
     expect(groupButtons('Bugs')).toHaveLength(3)
+    await waitFor(() => expect(screen.queryByRole('button', { name: /#412/ })).toBeNull())
     for (const name of NAMES) expect(within(screen.getByRole('region', { name: `Bugs, ${name}` })).queryAllByRole('article')).toHaveLength(0)
-    expect(screen.queryByRole('button', { name: /#412/ })).toBeNull()
     fireEvent.click(groupButton('Next', 'Bugs'))
     expect(onChange).toHaveBeenLastCalledWith([])
   })
@@ -277,5 +277,23 @@ describe('BoardView scrolling', () => {
   it('has no status legend: the column titles and group headings carry the meaning', () => {
     render(<BoardView board={board} onOpen={() => {}} />)
     expect(screen.queryByRole('list', { name: 'Status legend' })).toBeNull()
+  })
+})
+
+describe('BoardView folding motion', () => {
+  it('folds a group into an inert wrapper, its chevron turning, and J skips the closing cards', () => {
+    const { container } = render(<Folding />)
+    const head = groupButton('Next', 'Bugs')
+    const wrap = head.nextElementSibling!
+    expect(wrap).toHaveClass('collapse', 'open')
+    expect(head.querySelector('.chev')).not.toBeNull()
+    fireEvent.click(head)
+    expect(head).toHaveAttribute('aria-expanded', 'false')
+    expect(wrap).toHaveAttribute('inert')
+    // Mid-animation the bug cards are still in the DOM, but J passes over them.
+    expect(wrap.querySelector('[data-card]')).not.toBeNull()
+    fireEvent.keyDown(document.body, { key: 'j' })
+    expect(document.activeElement).toHaveTextContent(`#${board.cells.work.next[0].item.number}`)
+    expect(container.querySelector('[inert] [data-card]:focus')).toBeNull()
   })
 })

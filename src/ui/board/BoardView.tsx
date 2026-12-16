@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Board, Lane, RowKind } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
+import { Collapse } from '../Collapse'
 import { inCommandBar } from '../CommandBar'
 import { Icon, type OcticonName } from '../Icon'
 import { useScrollFade } from '../useScrollFade'
@@ -44,7 +45,8 @@ export function stepFocus(e: KeyboardEvent, root: HTMLElement | null): void {
   const key = e.key.toLowerCase()
   const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp'
   if (key !== 'j' && key !== 'k' && !arrow) return
-  const targets = [...(root?.querySelectorAll<HTMLElement>('[data-card]') ?? [])]
+  // A folding group's cards stay in the DOM while they close, inert: they are passed over.
+  const targets = [...(root?.querySelectorAll<HTMLElement>('[data-card]') ?? [])].filter((c) => !c.closest('[inert]'))
   const at = targets.findIndex((c) => c.contains(document.activeElement))
   if (targets.length === 0 || (arrow && at < 0)) return
   e.preventDefault()
@@ -74,7 +76,7 @@ export function BoardView({
   /** Quick filters are on: an empty column says so, with a way to clear them. */
   filtersActive?: boolean
   onClearFilters?: () => void
-  /** Groups folded to their heading; their cards are not rendered, so J and K pass over them. */
+  /** Groups folded to their heading; their cards fold away (inert while closing), so J and K pass over them. */
   foldedGroups?: RowKind[]
   onFoldedGroupsChange?: (groups: RowKind[]) => void
 }) {
@@ -137,11 +139,15 @@ export function BoardView({
                     >
                       <Icon name={group.icon} size={12} className="gi" />
                       <span className="gl"><span className="gn">{group.label}</span>{' '}<span className="gc">{cards.length}</span></span>
-                      <Icon name={folded ? 'chevron-right' : 'chevron-down'} size={12} className="gf" />
+                      <Icon name="chevron-down" size={12} className="gf chev" />
                     </button>
-                    {!folded && cards.map((card) => card.parent
-                      ? <ParentCard key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} />
-                      : <Card key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} />)}
+                    <Collapse open={!folded}>
+                      <div className="cg-cards">
+                        {cards.map((card) => card.parent
+                          ? <ParentCard key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} />
+                          : <Card key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} />)}
+                      </div>
+                    </Collapse>
                   </section>
                 )
               })}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import octicons from '@primer/octicons'
 import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, RowKind, WorkItem } from '../../domain/types'
 import { TableView } from './TableView'
@@ -100,13 +100,14 @@ describe('TableView', () => {
     expect(expand).toHaveAttribute('aria-expanded', 'false')
     // The control is a chevron beside the "0 of 2" progress, not at the start of the row.
     expect(expand.previousElementSibling).toHaveClass('mbc')
-    const path = (name: 'chevron-right' | 'chevron-down') => /d="([^"]+)"/.exec(octicons[name].heights[16]!.path)![1]
-    expect(expand.querySelector('path')!.getAttribute('d')).toBe(path('chevron-right'))
+    // One chevron that turns with the fold (CSS rotates it a quarter left while folded).
+    const chevron = /d="([^"]+)"/.exec(octicons['chevron-down'].heights[16]!.path)![1]
+    expect(expand.querySelector('svg')).toHaveClass('chev')
+    expect(expand.querySelector('path')!.getAttribute('d')).toBe(chevron)
     const parentRow = expand.closest('tr')!
-    expect(parentRow.querySelector('td')!.firstElementChild!.firstElementChild!.tagName.toLowerCase()).toBe('svg')
+    expect(parentRow.querySelector('.ct')!.firstElementChild!.tagName.toLowerCase()).toBe('svg')
     fireEvent.click(expand)
     expect(expand).toHaveAttribute('aria-expanded', 'true')
-    expect(expand.querySelector('path')!.getAttribute('d')).toBe(path('chevron-down'))
     expect(titles()).toEqual(['#10 Parent', '#11 Child one', '#12 Child two'])
     const child = screen.getByRole('button', { name: '#11 Child one' }).closest('tr')!
     expect(child).toHaveClass('child')
@@ -323,5 +324,23 @@ describe('TableView on a browsed day', () => {
   it('follows the card size with its row height class', () => {
     const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} cardSize="small" />)
     expect(container.querySelector('table')).toHaveClass('tbl', 'size-small')
+  })
+
+  it('folds a group\'s rows with motion: their cells go inert at once, J passes over them, then they go', async () => {
+    const b = board({
+      work: { next: [card(item(1, 'Next work'), 'work', 'next')], progress: [card(item(2, 'Progress work'), 'work', 'progress')] },
+    })
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const group = screen.getByRole('button', { name: /^In progress/ })
+    expect(group.querySelector('svg')).toHaveClass('chev')
+    fireEvent.click(group)
+    expect(group).toHaveAttribute('aria-expanded', 'false')
+    const row = screen.getByRole('button', { name: '#2 Progress work' }).closest('tr')!
+    expect(row).toHaveClass('shut')
+    for (const fold of row.querySelectorAll('.collapse')) expect(fold).toHaveAttribute('inert')
+    fireEvent.keyDown(document.body, { key: 'j' })
+    expect(document.activeElement).toHaveTextContent('#1 Next work')
+    await waitFor(() => expect(container.querySelector('tr.shut')).toBeNull())
+    expect(titles()).toEqual(['#1 Next work'])
   })
 })

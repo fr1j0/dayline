@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
+import { Collapse } from '../Collapse'
 import { Icon } from '../Icon'
 import { Card, CardMeta, CardTitle, LargeFooter, OpenMark, PullLines, SIZE_CLASS, SignalText, cardClass } from './Card'
 
@@ -64,7 +65,9 @@ export function ParentCard({ card, onOpen, size = 'medium', today }: {
   // Stable sort: in progress, then next, then done; the summary's own order holds within each.
   const children = [...s.children].sort((a, b) => ORDER[a.lane] - ORDER[b.lane])
   const listed = large || listOpen
-  const shown = !listed ? [] : all ? children : children.slice(0, FOLDED)
+  const first = children.slice(0, FOLDED)
+  const rest = children.slice(FOLDED)
+  const shown = !listed ? [] : all ? children : first
   // A failing child that is folded away still shows on the card.
   const hiddenFailure = card.signal?.kind === 'checks_failing' && !shown.some((c) => c.checksFailing)
   const classes = cardClass(`cd pc ${SIZE_CLASS[size]}${card.lane === 'done' ? ' done' : ''}`, card)
@@ -84,7 +87,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today }: {
             type="button" className="pb-b" aria-expanded={listOpen} aria-label={`Sub-issues: ${progress}`}
             onClick={(e) => { e.stopPropagation(); setListOpen(!listOpen) }}
           >
-            <Bar s={s} /><span className="pb-t">{progress}</span>
+            <Bar s={s} /><span className="pb-t">{progress}</span><Icon name="chevron-down" size={12} className="chev" />
           </button>
         )}
       <CardMeta
@@ -100,15 +103,25 @@ export function ParentCard({ card, onOpen, size = 'medium', today }: {
           </span>
         )}
       />
-      {shown.length > 0 && (
-        <div className="kids">
-          {shown.map((c) => <ChildRow key={c.item.id} child={c} onOpen={onOpen} />)}
-          {children.length > FOLDED && (
-            <button type="button" className="more" onClick={(e) => { e.stopPropagation(); setAll(!all) }}>
-              {all ? 'Show fewer' : `Show all ${children.length}`}
-            </button>
-          )}
-        </div>
+      {children.length > 0 && (
+        <Collapse open={listed}>
+          <div className="kids">
+            {first.map((c) => <ChildRow key={c.item.id} child={c} onOpen={onOpen} />)}
+            {rest.length > 0 && (
+              <>
+                <Collapse open={all}>
+                  {rest.map((c) => <ChildRow key={c.item.id} child={c} onOpen={onOpen} />)}
+                </Collapse>
+                <button
+                  type="button" className="more" aria-expanded={all}
+                  onClick={(e) => { e.stopPropagation(); setAll(!all) }}
+                >
+                  {all ? 'Show fewer' : `Show all ${children.length}`}
+                </button>
+              </>
+            )}
+          </div>
+        </Collapse>
       )}
       {large && <PullLines pulls={item.pulls} onOpen={onOpen} />}
       {large && <LargeFooter card={card} today={today ?? new Date()} />}

@@ -80,9 +80,11 @@ describe('theme.css fixed frame', () => {
   })
 
   it('sets the table rows to 28, 36 and 44px for small, medium and large', () => {
-    expect(bodyOf('.tbl.size-small tr.row td')).toMatch(/height:\s*28px/)
-    expect(bodyOf('.tbl.size-medium tr.row td')).toMatch(/height:\s*36px/)
-    expect(bodyOf('.tbl.size-large tr.row td')).toMatch(/height:\s*44px/)
+    expect(bodyOf('.tbl.size-small')).toMatch(/--row-h:\s*28px/)
+    expect(bodyOf('.tbl.size-medium')).toMatch(/--row-h:\s*36px/)
+    expect(bodyOf('.tbl.size-large')).toMatch(/--row-h:\s*44px/)
+    // The line under each row is part of its height.
+    expect(bodyOf('.tbl tr.row .cell')).toMatch(/min-height:\s*calc\(var\(--row-h, 36px\) - 1px\)/)
   })
 })
 
