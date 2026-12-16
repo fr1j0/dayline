@@ -18,9 +18,12 @@ Checks:
 
 ```sh
 npm test              # Vitest
-npm run typecheck     # the app, plus the Vite and Vitest configs
+npm run typecheck     # the app, plus the Vite and Vitest configs and the layout guard
+npm run test:layout   # nothing moves unless the user moved it: anchor rects in headless Chromium, no screenshots
 cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 ```
+
+`test:layout` builds the dev preview (invented data, no network) and drives it in Chromium's headless shell. Install that once with `npx playwright-core install chromium-headless-shell`, or point `LAYOUT_BROWSER` at a Chromium binary.
 
 ## The token
 
