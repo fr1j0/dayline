@@ -90,7 +90,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Project colours:** each project has a small square colour mark on its cards, with a legend below the lanes. There are no per-project sections.
   - **Lane length:** each lane shows its most urgent three items, then "+N more".
   - **Numbers stay quiet.** The user rejected big count tiles and metric bars.
-  - **Footer:** settings, "Updated 2 min ago", "Open Dayline ⌘⇧M", and Quit.
+  - **Footer:** Refresh, settings, "Open Dayline ⌘⇧M", and Quit.
   - **Appearance:** it follows the Mac's light or dark appearance (Daylight or Night shift) with native vibrancy.
   - The user first said "iOS widget"; they meant this kind of quick look, not an iPhone widget.
 - **Menu-bar app, not an always-present app** (decided 2026-12-16): Dayline is a glance-and-act tool, not one kept open all day like a terminal or chat app.
@@ -106,7 +106,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Board:** each column scrolls on its own, below its fixed title, so a long Next never pushes In progress or Done out of view.
   - **Table:** the column headings stay put and the rows scroll.
   - **Collapsed Your day:** the header and footer stay fixed and only the list scrolls.
-  - **Footer** (expanded, one quiet line): on the left, "Updated 2 min ago" with a refresh button (and the offline note when offline); on the right, key hints (⌘K Filter, J/K Move, ⌘Q Quit), which the settings menu also lists.
+  - **Footer** (expanded, one quiet line): on the left, the Refresh button (and the offline note when offline and no banner says it); on the right, key hints (⌘K Filter, J/K Move, ⌘Q Quit), which the settings menu also lists. There is no update time.
   - Scroll bars stay hidden, with the edge fade on each scrolling area.
 - **Card size: Small, Medium, Large** (decided 2026-12-16). A size selector sets how much each card shows in the expanded view. It is a three-way segmented control (S, M, L) in the footer, with ⌘− and ⌘= to step. It is remembered between launches and stored in saved views.
   - **Small:** one line per card. Bug icon if a bug, #number, the title on one line, and on the right the single most urgent signal: overdue or due, failing checks, or waiting on you. No project name (its colour mark stays), no pills, no avatars, no sub-issue list.
@@ -131,7 +131,7 @@ The person this is for wants one place that answers four things at a glance: wha
     - a card whose state changed since the last refresh glows briefly once.
   - **Command bar:** tokens pop in and shrink away, the suggestion list unfolds from the bar, and the active row slides between options.
   - **Week bar:** moving to another day slides the board slightly in that direction, and the day marker glides.
-  - **Refresh:** the sync icon turns once per refresh, and "Updated" ticks over without a jump.
+  - **Refresh:** a refresh nobody asked for turns the sync icon once. The Refresh button presses to .96; while its refresh runs the icon spins steadily (900ms a turn, linear) and eases out to the end of its turn when it lands; the label crossfades with a 4px slide (Refresh, Refreshing…, Up to date) inside a box as wide as its widest label, so nothing beside it moves; success morphs the icon into a check in the success ink for 2s; a failure shakes it once (±3px, two cycles, over the slow time). Hover turns the icon 30°, except while it spins. Under reduced motion only the colour changes and labels swap at once.
   - **Loading:** skeleton cards shaped like the real ones, with a slow shimmer. Empty columns get a calm one-line message and no illustration.
   - **Settings, menus and the dictionary card** open with the same popover motion.
   - **Visual consistency:**
@@ -147,7 +147,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - Every reference in the brief is live: activating it (click, Enter or Space; focus alone opens nothing) opens the item inline below the brief with its actions (open on GitHub, open the pull request), and Tab carries focus from the reference into them. The rest of the brief dims while one is open; Esc closes it. While another day is browsed the brief is hidden, as it describes today.
   - The lanes (Next, Doing, Done) stay below the brief, and expanding the dropdown still gives the full board or table.
   - Version one writes the brief from rules and sentence templates, with no AI model, so nothing leaves the Mac except the GitHub calls. Every number and reference comes from the data.
-  - The brief is rewritten when the dropdown opens. The first refresh that lands within 5 seconds of that show rewrites it again, unless a reference has been opened since the show; after that it stays put until the next show, so it never changes while you're reading it. It says when it was written. It's capped at four sentences; the rest is "Everything else".
+  - The brief is rewritten when the dropdown opens. The first refresh that lands within 5 seconds of that show rewrites it again, unless a reference has been opened since the show. A manual refresh (the button or ⌘R) also rewrites it when its board lands, unless an item is open in the brief. Otherwise it stays put until the next show, so it never changes while you're reading it. It says when it was written. It's capped at four sentences; the rest is "Everything else".
   - Reviews waiting on you are named oldest first by the pull request's last update, because the time the review was requested isn't fetched.
 - **Night shift contrast** (decided 2026-12-16): primary text at least 7:1, every other text at least 4.5:1 on every surface it sits on, and cards visibly separated from lanes and background. A test checks the theme's colour pairs.
 - **Quick filters** (decided 2026-12-16), next to the project filter, on board and table, combinable, remembered between launches:
@@ -218,8 +218,8 @@ The person this is for wants one place that answers four things at a glance: wha
   - checks failed on your pull request
   - a review was requested from you
   - an item became overdue
-- **Refresh:** every 5 minutes, when the window gains focus, and with a manual refresh. A small "Updated 2 min ago" shows in the footer. There's no webhook server.
-  - A show (the window gaining focus) less than 60 seconds after the last fetch finished doesn't refresh, and the brief uses the board as it is. The timer and a manual refresh always run.
+- **Refresh:** every 5 minutes, when the window gains focus, and with a manual refresh: the Refresh button in either footer, or ⌘R. There's no webhook server, and no update time is shown.
+  - A show (the window gaining focus) less than 60 seconds after the last fetch finished doesn't refresh, and the brief uses the board as it is. The timer and a manual refresh always run. A manual refresh is a full refresh: it also refetches the project field definitions, past their 30-minute cache.
   - When GitHub's rate limit is spent (a GraphQL `RATE_LIMITED` error, or a 403 or 429 with `x-ratelimit-remaining: 0`), Dayline fetches nothing until `x-ratelimit-reset`, a manual refresh included, and then retries by itself. The notice reads "GitHub rate limit reached. Retrying at 14:05.", and the refresh button says it is paused until then.
 - **Sign-in:**
   - On first launch, offer to use the existing GitHub CLI login (`gh auth token`) or a pasted fine-grained token.
