@@ -2,6 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { helloFor, type Hello } from '../rules/greeting'
 import { Greeting, greetingCardOpen, useHello } from './Greeting'
+
+// The Tauri event API: listeners by event name, emitted by hand.
+const events = vi.hoisted(() => ({ handlers: new Map<string, Set<() => void>>(), unlistened: 0 }))
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: async (name: string, handler: () => void) => {
+    if (!events.handlers.has(name)) events.handlers.set(name, new Set())
+    events.handlers.get(name)!.add(handler)
+    return () => { events.handlers.get(name)!.delete(handler); events.unlistened += 1 }
+  },
+}))
+const emit = (name: string) => { for (const h of events.handlers.get(name) ?? []) h() }
 import { renderHook } from '@testing-library/react'
 
 const h = (lang: string) => helloFor(lang) as Hello
@@ -172,7 +183,7 @@ describe('Greeting', () => {
 
   it('still turns and arms the card where Intl.Segmenter is missing', () => {
     vi.useFakeTimers()
-    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+    vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }))
     render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
     const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
     fireEvent.mouseEnter(hello())
@@ -195,6 +206,52 @@ const visibility = (state: 'hidden' | 'visible') => {
 }
 
 describe('useHello', () => {
+  beforeEach(() => { events.handlers.clear(); events.unlistened = 0 })
+
+  it('picks a new hello on each dropdown-shown event, never the same twice in a row', async () => {
+    const { result } = renderHook(() => useHello('es'))
+    await act(async () => {})
+    const words = [result.current.lang]
+    for (let i = 0; i < 6; i++) {
+      act(() => emit('dropdown-shown'))
+      words.push(result.current.lang)
+    }
+    for (let i = 1; i < words.length; i++) expect(words[i]).not.toBe(words[i - 1])
+  })
+
+  it('picks once for a show that sends both the event and visibilitychange, in either order', async () => {
+    let renders = 0
+    const { result } = renderHook(() => { renders += 1; return useHello('es') })
+    await act(async () => {})
+    const picks = () => renders
+    // The event first, then the page turns visible.
+    act(() => { visibility('hidden') })
+    let before = picks()
+    let word = result.current
+    act(() => { emit('dropdown-shown'); visibility('visible') })
+    expect(picks() - before).toBe(1)
+    expect(result.current).not.toBe(word)
+    // The page turns visible first, then the event.
+    act(() => { visibility('hidden') })
+    before = picks()
+    word = result.current
+    act(() => { visibility('visible'); emit('dropdown-shown') })
+    expect(picks() - before).toBe(1)
+    expect(result.current).not.toBe(word)
+    // A later show picks again.
+    before = picks()
+    act(() => { emit('dropdown-shown') })
+    expect(picks() - before).toBe(1)
+  })
+
+  it('stops listening on unmount', async () => {
+    const { unmount } = renderHook(() => useHello('es'))
+    await act(async () => {})
+    unmount()
+    await act(async () => {})
+    expect(events.handlers.get('dropdown-shown')?.size ?? 0).toBe(0)
+  })
+
   afterEach(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }) })
 
   it('picks a new hello each time the dropdown shows again, never the same twice', () => {

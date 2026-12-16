@@ -5,6 +5,8 @@
   "windows": ["dropdown"],
   "permissions": [
     "core:window:allow-hide",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
     "opener:allow-open-url",
     "opener:allow-default-urls",
     "store:allow-load",

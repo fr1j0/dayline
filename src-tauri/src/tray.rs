@@ -10,10 +10,12 @@ use std::time::{Duration, Instant};
 
 use tauri::image::Image;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Runtime, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, Runtime, WebviewWindow, WindowEvent};
 
 const TRAY_ID: &str = "dayline";
 pub const DROPDOWN: &str = "dropdown";
+/// Sent to the dropdown each time it is shown; the page picks a new hello on it.
+pub const DROPDOWN_SHOWN: &str = "dropdown-shown";
 /// Space between the menu bar and the top of the dropdown, in points.
 const GAP: f64 = 6.0;
 /// Space kept clear between the dropdown and the sides and bottom of the work area, in points.
@@ -191,6 +193,13 @@ fn show_dropdown<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
     place_window(app, window);
     let _ = window.show();
     let _ = window.set_focus();
+    announce_shown(app);
+}
+
+/// Tells the dropdown's page it has just been shown. Every show goes through `show_dropdown`
+/// (tray click, the shortcut, reopening the app, sign-in), so each one sends this once.
+fn announce_shown<R: Runtime>(app: &AppHandle<R>) {
+    let _ = app.emit_to(DROPDOWN, DROPDOWN_SHOWN, ());
 }
 
 /// Opens the dropdown (never closes it): for launching Dayline again from Finder or Spotlight,
@@ -305,6 +314,28 @@ pub fn app_quit<R: Runtime>(app: AppHandle<R>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn showing_tells_the_dropdown_and_only_the_dropdown() {
+        use std::sync::atomic::AtomicUsize;
+        use std::sync::Arc;
+        use tauri::Listener;
+
+        let app = tauri::test::mock_app();
+        let dropdown = tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
+        let other = tauri::WebviewWindowBuilder::new(&app, "other", Default::default()).build().unwrap();
+        let heard = Arc::new(AtomicUsize::new(0));
+        let elsewhere = Arc::new(AtomicUsize::new(0));
+        let h = heard.clone();
+        dropdown.listen(DROPDOWN_SHOWN, move |_| { h.fetch_add(1, Ordering::SeqCst); });
+        let e = elsewhere.clone();
+        other.listen(DROPDOWN_SHOWN, move |_| { e.fetch_add(1, Ordering::SeqCst); });
+
+        announce_shown(app.handle());
+        announce_shown(app.handle());
+        assert_eq!(heard.load(Ordering::SeqCst), 2);
+        assert_eq!(elsewhere.load(Ordering::SeqCst), 0);
+    }
 
     fn area(x: f64, y: f64, width: f64, height: f64) -> Area {
         Area { x, y, width, height }

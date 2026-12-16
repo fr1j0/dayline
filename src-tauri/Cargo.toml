@@ -28,6 +28,10 @@ window-vibrancy = "0.8"
 tauri-plugin-notification = "2"
 tauri-plugin-global-shortcut = "2"
 
+[dev-dependencies]
+# The mock runtime, for testing what the dropdown is sent without opening a window.
+tauri = { version = "2", features = ["macos-private-api", "tray-icon", "test"] }
+
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
