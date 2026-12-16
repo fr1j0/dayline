@@ -12,6 +12,16 @@ function directives(csp: string): Record<string, string[]> {
 describe('production content security policy', () => {
   const csp = directives(conf.app.security.csp)
 
+  it('is exactly this policy: a new directive or source is a reviewed change to this map', () => {
+    expect(csp).toEqual({
+      'default-src': ["'self'"],
+      'connect-src': ["'self'", 'ipc:', 'http://ipc.localhost', 'https://api.github.com'],
+      'img-src': ["'self'", 'data:', 'https://avatars.githubusercontent.com'],
+      'style-src': ["'self'", "'unsafe-inline'"],
+      'font-src': ["'self'"],
+    })
+  })
+
   it('loads images only from the app, data URIs and GitHub avatars', () => {
     expect(csp['img-src']).toEqual(["'self'", 'data:', 'https://avatars.githubusercontent.com'])
   })
