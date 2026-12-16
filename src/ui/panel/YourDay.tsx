@@ -44,10 +44,10 @@ export function pickLane(board: Board, lane: Lane, limit = PER_LANE): { cards: C
 
 type FooterActions = { onOpenSettings: () => void; onQuit: () => void; refresh: RefreshControl }
 
-function Footer({ lastUpdated, onOpenSettings, onQuit, refresh }: { lastUpdated: string | null } & FooterActions) {
+function Footer({ onOpenSettings, onQuit, refresh }: FooterActions) {
   return (
     <footer className="yd-ft">
-      <RefreshButton control={refresh} lastUpdated={lastUpdated} className="ft-refresh yd-refresh" />
+      <RefreshButton control={refresh} className="ft-refresh yd-refresh" />
       <button type="button" className="yd-icon" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
         <Icon name="gear" size={12} />
       </button>
@@ -58,7 +58,6 @@ function Footer({ lastUpdated, onOpenSettings, onQuit, refresh }: { lastUpdated:
 
 export interface YourDayProps extends FooterActions {
   board: Board
-  lastUpdated: string | null
   onOpen: (url: string) => void
   now?: Date
   /** The dropdown's own controls (pin, expand), at the end of the header. */
@@ -75,7 +74,7 @@ export interface YourDayProps extends FooterActions {
 
 /** The collapsed dropdown: the board in miniature, three cards per lane at most. */
 export function YourDay({
-  board, lastUpdated, onOpen, now: fixedNow, controls, greeting, browse: given, brief, onBriefOpened, ...actions
+  board, onOpen, now: fixedNow, controls, greeting, browse: given, brief, onBriefOpened, ...actions
 }: YourDayProps) {
   const now = useNow(fixedNow)
   const fade = useScrollFade<HTMLDivElement>()
@@ -158,14 +157,14 @@ export function YourDay({
           </ul>
         )}
       </div>
-      <Footer lastUpdated={lastUpdated} {...actions} />
+      <Footer {...actions} />
     </div>
   )
 }
 
 /** The collapsed dropdown before the board is ready: failed, or (`children` a skeleton) loading. */
-export function YourDayMessage({ children, lastUpdated, controls, greeting, action, plain = false, ...actions }: {
-  children: ReactNode; lastUpdated: string | null; controls?: ReactNode; greeting?: ReactNode
+export function YourDayMessage({ children, controls, greeting, action, plain = false, ...actions }: {
+  children: ReactNode; controls?: ReactNode; greeting?: ReactNode
   /** `children` is laid out as it is, not as a line of text (the loading skeleton). */
   plain?: boolean
   /** What the user can do about it, under the message. */
@@ -179,7 +178,7 @@ export function YourDayMessage({ children, lastUpdated, controls, greeting, acti
       </header>
       {plain ? children : <p className="yd-msg">{children}</p>}
       {action && <div className="yd-act">{action}</div>}
-      <Footer lastUpdated={lastUpdated} {...actions} />
+      <Footer {...actions} />
     </div>
   )
 }

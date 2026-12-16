@@ -153,14 +153,13 @@ function usePreviewRefresh(): RefreshControl {
 
 function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting: React.ReactNode }) {
   const [pinned, setPinned] = useState(false)
-  const updated = new Date(today.getTime() - 2 * 60_000).toISOString()
   const shown = boardFor(browse.day)
   const { brief, opened } = useBrief(shown, () => today)
   const refresh = usePreviewRefresh()
   return (
     <Scene>
       <YourDay refresh={refresh}
-        board={shown} browse={browse} brief={brief} onBriefOpened={opened} lastUpdated={updated} now={today} onOpen={(url) => console.info('open', url)}
+        board={shown} browse={browse} brief={brief} onBriefOpened={opened} now={today} onOpen={(url) => console.info('open', url)}
         greeting={greeting}
         onOpenSettings={() => console.info('open settings')} onQuit={() => console.info('quit')}
         controls={(
@@ -269,7 +268,7 @@ function Preview() {
           )}
       </div>
       <AppFooter
-        lastUpdated={updated} refresh={refresh} notice={notice} cardSize={cardSize}
+        refresh={refresh} notice={notice} cardSize={cardSize}
         onCardSize={(size) => setTokens({ ...tokens, size })}
       />
     </main>

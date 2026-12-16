@@ -8,7 +8,6 @@ import type { RefreshControl } from '../Footer'
 
 // Invented data. Wednesday 16 December 2026, 11:36 in the test zone (+07:00).
 const now = new Date('2026-12-16T04:36:00Z')
-const twoMinAgo = new Date(now.getTime() - 2 * 60_000).toISOString()
 
 const PROJECTS = [
   { id: 'P_app', title: 'Acme App', colorIndex: 0 },
@@ -71,7 +70,7 @@ const board = makeBoard([
 
 const refresh: RefreshControl = { phase: 'idle', failures: 0, run: () => {}, paused: null }
 const props = (over: Partial<Parameters<typeof YourDay>[0]> = {}) => ({
-  board, lastUpdated: twoMinAgo, onOpen: () => {}, onOpenSettings: () => {}, onQuit: () => {}, now, refresh,
+  board, onOpen: () => {}, onOpenSettings: () => {}, onQuit: () => {}, now, refresh,
   ...over,
 })
 
@@ -235,7 +234,7 @@ describe('YourDay', () => {
 
   it('shows the window controls with a message too', () => {
     render(
-      <YourDayMessage lastUpdated={null} onOpenSettings={() => {}} onQuit={() => {}} refresh={refresh} controls={<button type="button">Expand</button>}>
+      <YourDayMessage onOpenSettings={() => {}} onQuit={() => {}} refresh={refresh} controls={<button type="button">Expand</button>}>
         Loading your work.
       </YourDayMessage>,
     )
@@ -259,7 +258,7 @@ describe('YourDay', () => {
   })
 
   it('has the same Refresh in the message footer', () => {
-    render(<YourDayMessage lastUpdated={null} onOpenSettings={() => {}} onQuit={() => {}} refresh={refresh}>Loading your work.</YourDayMessage>)
+    render(<YourDayMessage onOpenSettings={() => {}} onQuit={() => {}} refresh={refresh}>Loading your work.</YourDayMessage>)
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
     expect(screen.queryByText('Not updated yet')).toBeNull()
   })

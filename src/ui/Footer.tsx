@@ -50,12 +50,7 @@ const SLIDE = { duration: MOTION.med, easing: EASE }
  * with a 4px slide inside a box as wide as its widest label, so nothing beside it moves. Hovering turns the icon
  * 30° as a hint. Under reduced motion only the colour changes; labels swap at once.
  */
-export function RefreshButton({ control, lastUpdated, className = 'ft-refresh' }: {
-  control: RefreshControl
-  /** When the data last landed: a refresh nobody clicked for turns the icon once. */
-  lastUpdated: string | null
-  className?: string
-}) {
+export function RefreshButton({ control, className = 'ft-refresh' }: { control: RefreshControl; className?: string }) {
   const { phase, failures, run, paused } = control
   const button = useRef<HTMLButtonElement>(null)
   const spin = useRef<HTMLSpanElement>(null)
@@ -65,7 +60,7 @@ export function RefreshButton({ control, lastUpdated, className = 'ft-refresh' }
   const out = useRef<HTMLSpanElement>(null)
   const busy = phase === 'busy'
   const done = phase === 'done'
-  useSyncTurn(spin, lastUpdated, busy)
+  useSyncTurn(spin, busy)
 
   // The label: the old one leaves up 4px as the new one rises 4px into place.
   const label = LABEL[phase]
@@ -132,7 +127,6 @@ export function RefreshButton({ control, lastUpdated, className = 'ft-refresh' }
 }
 
 export interface AppFooterProps {
-  lastUpdated: string | null
   refresh: RefreshControl
   /** Offline, its note shows beside Refresh, unless the header's banner already says it. */
   notice: ReadyNotice | null
@@ -146,7 +140,7 @@ export interface AppFooterProps {
  * The expanded view's one quiet line: Refresh (and the offline note) on the left; the card size control and the
  * keys worth knowing on the right. ⌘− and ⌘= step the size.
  */
-export function AppFooter({ lastUpdated, refresh, notice, noticeInBanner = false, cardSize, onCardSize }: AppFooterProps) {
+export function AppFooter({ refresh, notice, noticeInBanner = false, cardSize, onCardSize }: AppFooterProps) {
   const latest = useRef({ cardSize, onCardSize })
   latest.current = { cardSize, onCardSize }
   useEffect(() => {
@@ -165,7 +159,7 @@ export function AppFooter({ lastUpdated, refresh, notice, noticeInBanner = false
   const offline = notice?.kind === 'offline' && !noticeInBanner
   return (
     <footer className="app-ft">
-      <RefreshButton control={refresh} lastUpdated={lastUpdated} />
+      <RefreshButton control={refresh} />
       {offline && <span className="ft-note">{noticeText(notice)}</span>}
       <div className="ft-size" role="group" aria-label="Card size">
         {CARD_SIZES.map((size) => (

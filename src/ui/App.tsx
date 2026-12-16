@@ -309,7 +309,7 @@ export default function App() {
   )
 
   const collapsed = () => {
-    const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon'), greeting, refresh: refreshControl }
+    const shared = { onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon'), greeting, refresh: refreshControl }
     if (dayBoard) return <YourDay board={dayBoard} onOpen={open} browse={browseProps} brief={brief} onBriefOpened={onBriefOpened} {...shared} />
     if (state.kind === 'error') {
       // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
@@ -407,7 +407,7 @@ export default function App() {
             )}
         </div>
         <AppFooter
-          lastUpdated={lastUpdated} refresh={refreshControl} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
+          refresh={refreshControl} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
           onCardSize={onCardSize}
         />
       </main>
