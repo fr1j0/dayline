@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ProjectValues, RowKind, Signal, TimeMode, WorkItem } from '../domain/types'
 import {
   BUILT_IN_DEFAULT, FILTER_KEYS, filterBoard, knownFilters, matchesFilter, moveView, moveViewTo, openingTokens,
-  sameTokens, suggestName, validViews, type FilterContext, type SavedView,
+  sameTokens, suggestName, validViews, withKnownProject, type FilterContext, type SavedView,
 } from './filters'
 
 // Wednesday 16 December 2026, local (the tests run at +07:00).
@@ -128,6 +128,20 @@ describe('view tokens', () => {
   it('keeps only known filter names, once each', () => {
     expect(knownFilters(['bugs', 'nope', 3, 'bugs', 'review'])).toEqual(['bugs', 'review'])
     expect(knownFilters('bugs')).toEqual([])
+  })
+})
+
+describe('withKnownProject', () => {
+  const t = { view: 'table' as const, project: 'P_gone', filters: ['bugs' as const] }
+
+  it('drops a project the fetch does not have, keeping the rest', () => {
+    expect(withKnownProject(t, ['P_app'])).toEqual({ view: 'table', project: null, filters: ['bugs'] })
+  })
+
+  it('keeps a known project, no project, and anything while no projects are known', () => {
+    expect(withKnownProject({ ...t, project: 'P_app' }, ['P_app'])).toEqual({ ...t, project: 'P_app' })
+    expect(withKnownProject({ ...t, project: null }, ['P_app'])).toEqual({ ...t, project: null })
+    expect(withKnownProject(t, [])).toBe(t)
   })
 })
 

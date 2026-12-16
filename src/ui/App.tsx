@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { RowKind } from '../domain/types'
-import { moveView, moveViewTo, suggestName, type SavedView, type ViewTokens } from '../rules/filters'
+import { moveView, moveViewTo, suggestName, withKnownProject, type SavedView, type ViewTokens } from '../rules/filters'
 import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
@@ -187,12 +187,18 @@ export default function App() {
   // The command bar's tokens live in settings, so the last-used ones are there at the next launch.
   const tokens: ViewTokens = { view: settings.view, project: settings.filterProjectId, filters: settings.filters }
   const onTokens = useCallback((t: ViewTokens) => update({ view: t.view, filterProjectId: t.project, filters: t.filters }), [update])
+  // Saved views as shown and applied: a project the fetch no longer has is left out (the stored view keeps
+  // it, in case it comes back), so applying one scopes nothing to an empty board and is not "edited".
+  const projectIds = useMemo(() => projects.map((p) => p.id), [projects])
+  const shownViews = useMemo(
+    () => settings.savedViews.map((v) => withKnownProject(v, projectIds)), [settings.savedViews, projectIds],
+  )
   const onApplyView = useCallback((id: string | null) => {
-    const v = settings.savedViews.find((x) => x.id === id)
+    const v = shownViews.find((x) => x.id === id)
     update(v
       ? { view: v.view, filterProjectId: v.project, filters: [...v.filters], appliedViewId: v.id }
       : { appliedViewId: null })
-  }, [settings.savedViews, update])
+  }, [shownViews, update])
   const views = settings.savedViews
   const onClearFilters = useCallback(() => update({ filters: [] }), [update])
   const onSaveView = useCallback((name: string) => {
@@ -279,14 +285,14 @@ export default function App() {
           toolsSlot={setToolsSlot} controls={controls('ib')} browse={browseProps} greeting={greeting}
           bar={(
             <CommandBar
-              tokens={tokens} onTokens={onTokens} projects={projects} views={settings.savedViews}
+              tokens={tokens} onTokens={onTokens} projects={projects} views={shownViews}
               appliedViewId={settings.appliedViewId} onApplyView={onApplyView} items={goTo} onOpen={open}
               onSaveView={onSaveView} suggestedName={suggestName(tokens, projects)}
             />
           )}
           chips={(
             <ViewChips
-              views={views} tokens={tokens} appliedViewId={settings.appliedViewId} defaultViewId={settings.defaultViewId}
+              views={shownViews} tokens={tokens} appliedViewId={settings.appliedViewId} defaultViewId={settings.defaultViewId}
               {...viewActions}
             />
           )}

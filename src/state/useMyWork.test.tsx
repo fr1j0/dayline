@@ -297,6 +297,21 @@ describe('useMyWork: quick filters and project scope', () => {
     expect(hook.current.state.kind === 'ready' && hook.current.state.board.needsYou).toBe(dot)
   })
 
+  it('drops a scoped project the fetch no longer has, keeping the filters, so nothing shows broken', async () => {
+    const meta = (id: string) => ({
+      id, number: 1, title: `Project ${id}`, owner: 'acme', url: `https://github.com/orgs/acme/projects/1`, colorIndex: 0,
+      statusFields: [], iteration: null, size: null, estimateFieldName: null, targetDateFieldName: null, priority: null,
+    })
+    fetchMineMock.mockResolvedValue({ ...result, items: [failing, plainOne], projects: [meta('P_b')] })
+    const { result: hook } = renderHook(() => useMyWork())
+    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    act(() => hook.current.setSettings({ ...hook.current.settings, filterProjectId: 'P_gone', filters: ['bugs'] }))
+    fetchMineMock.mockResolvedValue({ ...result, items: [failing, plainOne], projects: [meta('P_b')] })
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(hook.current.settings.filterProjectId).toBeNull())
+    expect(hook.current.settings.filters).toEqual(['bugs'])
+  })
+
   it('keeps the menu-bar dot on every project when one is chosen', async () => {
     const hook = await loaded([failing, plainOne])
     act(() => hook.current.setSettings({ ...hook.current.settings, filterProjectId: 'P_b' }))

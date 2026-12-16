@@ -7,7 +7,7 @@ import { GithubError, TokenScopeError } from '../data/graphql'
 import type { ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
-import { filterBoard } from '../rules/filters'
+import { filterBoard, withKnownProject } from '../rules/filters'
 import { firstName } from '../rules/greeting'
 import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
 import { searchSince } from '../rules/time'
@@ -247,6 +247,15 @@ export function useMyWork(): {
     void saveSettings(s).catch(() => console.warn('Could not save settings'))
     if (queryChanged) refresh()
   }, [refresh])
+
+  // A scoped project the fetch no longer has is dropped once the fetch lands, keeping the filters.
+  useEffect(() => {
+    if (!snapshot) return
+    const s = settingsRef.current
+    const tokens = { view: s.view, project: s.filterProjectId, filters: s.filters }
+    const known = withKnownProject(tokens, snapshot.projects.map((p) => p.id))
+    if (known !== tokens) setSettings({ ...s, filterProjectId: null })
+  }, [snapshot, setSettings])
 
   const todayBoard = useMemo(() => {
     if (!snapshot) return null

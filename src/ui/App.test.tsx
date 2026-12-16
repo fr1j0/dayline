@@ -19,13 +19,14 @@ const setSettingsMock = vi.fn((s: Settings) => { settings = s })
 const selectMock = vi.fn()
 const stepMock = vi.fn()
 let browse: Browse
+let projects: { id: string; title: string; colorIndex: number }[] = []
 vi.mock('./signin/SignIn', () => ({
   SignIn: ({ onSignedIn }: { onSignedIn(): void }) => <button type="button" onClick={onSignedIn}>Signed in</button>,
 }))
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, lastUpdated: null, settings, setSettings: setSettingsMock,
-    signOut: signOutMock, projects: [], browse, goTo: [], name: 'Rowan',
+    signOut: signOutMock, projects, browse, goTo: [], name: 'Rowan',
   }),
 }))
 
@@ -42,6 +43,7 @@ const openSettings = () => {
 }
 
 beforeEach(() => {
+  projects = []
   invokeMock.mockClear()
   hideMock.mockClear()
   signOutMock.mockClear()
@@ -261,6 +263,23 @@ describe('the command bar', () => {
     expect(setSettingsMock).toHaveBeenLastCalledWith({
       ...settings, view: 'table', filterProjectId: 'P_app', filters: ['needsMe'], appliedViewId: 'v1',
     })
+  })
+
+  it('applies a view whose project is gone without it, keeping the rest, and not as edited', () => {
+    projects = [{ id: 'P_app', title: 'Acme App', colorIndex: 0 }]
+    const v = { id: 'v1', name: 'Old project', view: 'table' as const, project: 'P_gone', filters: ['bugs' as const] }
+    settings = { ...EXPANDED, savedViews: [v] }
+    const { unmount } = render(<App />)
+    const bar = screen.getByRole('combobox', { name: 'Filter or jump to' })
+    fireEvent.change(bar, { target: { value: 'old project' } })
+    fireEvent.keyDown(bar, { key: 'Enter' })
+    expect(setSettingsMock).toHaveBeenLastCalledWith({
+      ...settings, view: 'table', filterProjectId: null, filters: ['bugs'], appliedViewId: 'v1',
+    })
+    unmount()
+    settings = setSettingsMock.mock.lastCall![0]
+    render(<App />)
+    expect(screen.queryByText('edited')).toBeNull()
   })
 
   it('saves the tokens as a view from the star and applies it', async () => {
