@@ -122,14 +122,22 @@ button { font: inherit; color: inherit; }
    the saved view chips with the table's tools and the update time. */
 .hd { margin-bottom: 16px; }
 .hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
-.brand { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; letter-spacing: -.01em; flex-shrink: 0; }
-.brand .ic { width: 14px; height: 14px; color: var(--ac); }
-.brand-rule { width: 1px; height: 18px; background: var(--btnb); flex-shrink: 0; }
+/* The brand word, the greeting and the date share one text baseline; the week bar and controls stay centred. */
+.hd-row > .brand, .hd-row > .h1, .hd-row > .hdate { align-self: baseline; }
+.brand { font-size: 14px; font-weight: 600; letter-spacing: -.01em; flex-shrink: 0; }
+/* The mark centred on the word's cap height: its bottom raised by half the cap height less half its own 14px. */
+.brand .ic { width: 14px; height: 14px; margin-inline-end: 4px; color: var(--ac); vertical-align: calc(.5cap - 7px); }
+/* The divider on the baseline too, then moved down so it centres on the greeting's cap band (half its 18px less
+   half the 22px cap height); a transform, so neither it nor the row grows. */
+.brand-rule {
+  width: 1px; height: 18px; background: var(--btnb); flex-shrink: 0; align-self: baseline; font-size: 22px;
+  transform: translateY(calc(9px - .5cap));
+}
 .h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }
 /* The date takes the room the line leaves, so on a narrow window it gives way first: it truncates, then, once
    too little of it would show, it hides. The greeting, week and controls keep their size. */
 .hdate {
-  flex: 1 1 0; container: hdate / inline-size; color: var(--mt); font-size: 14px; margin-top: 2px; min-width: 0;
+  flex: 1 1 0; container: hdate / inline-size; color: var(--mt); font-size: 14px; min-width: 0;
   overflow: hidden; text-overflow: ellipsis;
 }
 @container hdate (max-width: 80px) { .hdate-t { display: none; } }
@@ -983,12 +991,13 @@ html, body, * { scrollbar-width: none; }
 .hello:focus-visible { box-shadow: var(--focus); }
 .gname { font-weight: 700; color: var(--tx); }
 /* The word's box. Tall scripts get room for their marks. */
-.hw { display: inline-block; position: relative; white-space: nowrap; vertical-align: bottom; }
+.hw { display: inline-block; position: relative; white-space: nowrap; vertical-align: baseline; }
 .hw .tall { line-height: 1.25; }
-/* Latin and Cyrillic hellos in Caveat, a little larger so it matches the sans name optically, and nudged
-   down: Caveat sits high on its baseline. Same accent ink; its strokes are thin, so never lighter. */
+/* Latin and Cyrillic hellos in Caveat, a little larger so it matches the sans name optically. It shares the
+   name's baseline with no offset: measured, its letters already dip 1-2px below it, as handwriting does. Same
+   accent ink; its strokes are thin, so never lighter. */
 .hw .script {
-  font-family: 'Caveat', cursive; font-weight: 500; font-size: 1.15em; letter-spacing: 0; position: relative; top: .06em;
+  font-family: 'Caveat', cursive; font-weight: 500; font-size: 1.15em; letter-spacing: 0;
   /* Caveat's tight sidebearing would let "Hola" run into the name. Padding, not margin, so the gap sits inside
      the word's own box. */
   padding-inline-end: .15em;

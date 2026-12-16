@@ -352,3 +352,31 @@ describe('theme.css Board | Table switch', () => {
     expect(bodyOf('.seg:focus-visible')).toMatch(/box-shadow:\s*var\(--focus\)/)
   })
 })
+
+describe('theme.css header baseline', () => {
+  it('sets the brand word, the greeting and the date on one text baseline, the rest of the row centred', () => {
+    expect(bodyOf('.hd-row')).toMatch(/align-items:\s*center/)
+    const shared = rules.find(([sel]) => sel.includes('.hd-row > .brand') && sel.includes('.hd-row > .h1') && sel.includes('.hd-row > .hdate'))
+    expect(shared?.[1]).toMatch(/align-self:\s*baseline/)
+    // The hello sits on the line's baseline like the name: no bottom alignment, no offset of its own.
+    expect(bodyOf('.hw')).toMatch(/vertical-align:\s*baseline/)
+    expect(bodyOf('.hw .script')).not.toMatch(/\btop:/)
+    // No magic offsets on the other items.
+    expect(bodyOf('.hdate')).not.toMatch(/margin-top/)
+  })
+
+  it("keeps the brand's text on the baseline, its icon centred on the text's cap height", () => {
+    expect(bodyOf('.brand')).not.toMatch(/display:\s*inline-flex/)
+    expect(bodyOf('.brand .ic')).toMatch(/vertical-align:\s*calc\(\.5cap - 7px\)/)
+  })
+
+  it("centres the divider on the greeting's cap band, without stretching it or the row", () => {
+    const rule = bodyOf('.brand-rule')
+    expect(rule).toMatch(/height:\s*18px/)
+    expect(rule).toMatch(/align-self:\s*baseline/)
+    // On the baseline its bottom sits there; it moves down to centre on half the cap height, by transform, so
+    // the row's height is untouched.
+    expect(rule).toMatch(/transform:\s*translateY\(calc\(9px - \.5cap\)\)/)
+    expect(rule).toMatch(/font-size:\s*22px/)
+  })
+})
