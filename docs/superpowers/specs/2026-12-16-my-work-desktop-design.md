@@ -82,30 +82,29 @@ The person this is for wants one place that answers four things at a glance: wha
   - Typeface: Instrument Sans.
   - Icons: Octicons (MIT) as inline SVG. No emoji or Unicode symbols anywhere.
 - **Read-only first.** Dragging to change status comes later.
-- **A quick-look panel from the menu bar: "Your day"**, a pocket version of the board (`screenshots/panel-day-light.png` and `screenshots/panel-day-dark.png`). It's our own design; the user asked for something creative rather than a copy of another app.
-  - Clicking the menu-bar icon opens a translucent panel about 560 points wide. A small red dot on the icon means something needs you (failing checks, a new review request, overdue).
-  - **Header:** the greeting (see "Greeting" below), with the working days of the week in the corner and today highlighted.
-  - **Three lanes side by side:** Next, Doing and Done. Doing is tinted with the accent colour.
-  - **Cards:** each one shows its number, title and one signal line ("Overdue 1 day", "Checks failing", "From Avery"). Bugs show a red bug icon. Done cards are faded.
-  - **Project colours:** each project has a small square colour mark on its cards, with a legend below the lanes. There are no per-project sections.
-  - **Lane length:** each lane shows its most urgent three items, then "+N more".
+- **The dropdown is a miniature of the board** (decided 2026-12-16, replacing the earlier "Your day" panel and its brief): a compact, simplified board in the menu bar. It's our own design; the user asked for something creative rather than a copy of another app.
+  - Clicking the menu-bar icon opens a translucent panel 372 points wide whose height fits its content exactly; the footer is never cut off. A small red dot on the icon means something needs you (failing checks, a new review request, overdue).
+  - **Header:** the brand alone ("Dayline" with its mark) and, on the right, one expand icon ("Open the board (E)"). No greeting (it stays in the expanded header) and no pin: the collapsed dropdown always closes when you click elsewhere.
+  - **"Needs you":** failing checks, then reviews asked of you, then overdue work, then work due today. A parent shows its failing or overdue sub-issue's signal. Your own pull requests waiting on others need you only when their checks fail. A small heading carries a count; with nothing to do, the section is left out.
+  - **"Up next":** in-progress work first, then the top of Next, in quieter text.
+  - **Rows:** seven at most across both sections, "Needs you" first; Done never shows. Each row is a small card: type icon (bug, issue, review, open pull request), the title on one line, the number (swapped for an open-in-GitHub arrow on hover and keyboard focus, in the same slot, so nothing moves), and in "Needs you" a short pill ("Failing", "Review", "2d late", "Due today"). The first "Needs you" row is the place to start: taller, its title bold, tinted by its signal. Click or Enter opens the item on GitHub; Up and Down (or J and K) move between rows, with a 2px accent focus ring.
+  - **Footer:** under a hairline, Refresh and the settings gear on the left; on the right, "N more" (every other open item), which also opens the board. Quit is ⌘Q and the settings menu.
+  - **States:** skeleton rows on a first load with no cache; the sign-in sheet when signed out; a one-line notice above the rows when offline or rate-limited; "Nothing open. Enjoy the quiet." when nothing is open.
+  - **Appearance:** it follows the Mac's light or dark appearance (Daylight or Night shift) with native vibrancy. Its type is a compact scale of its own (10.5 to 12.5px).
   - **Numbers stay quiet.** The user rejected big count tiles and metric bars.
-  - **Footer:** Refresh, settings, "Open Dayline ⌘⇧M", and Quit.
-  - **Appearance:** it follows the Mac's light or dark appearance (Daylight or Night shift) with native vibrancy.
-  - The user first said "iOS widget"; they meant this kind of quick look, not an iPhone widget.
 - **Menu-bar app, not an always-present app** (decided 2026-12-16): Dayline is a glance-and-act tool, not one kept open all day like a terminal or chat app.
   - No Dock icon and no separate main window. Dayline lives in the menu bar.
   - Clicking the icon, or ⌘⇧M, toggles a dropdown under the icon. Clicking outside or Esc closes it.
-  - It opens on "Your day". An expand control (or E) grows the same dropdown in place to the full board or table (about 1100×720); collapsing returns to "Your day".
-  - A pin keeps the dropdown open while you work elsewhere (opening an issue in the browser would otherwise close it).
-  - Settings opens inside the dropdown. Quit is in the footer.
+  - It opens on the miniature. Its expand icon, "N more" or E grows the same dropdown in place to the full board or table (about 1100×720); collapsing returns to the miniature.
+  - In the expanded view, a pin keeps the dropdown open while you work elsewhere (opening an issue in the browser would otherwise close it). The miniature is never pinned.
+  - Settings opens inside the dropdown, from the miniature's gear or the expanded settings menu. Quit is ⌘Q and the settings menu.
   - Given up: full screen and ⌘Tab presence. A "Detach to window" control is a possible later addition.
-- **The expanded dropdown is resizable** (decided 2026-12-16): drag any edge or corner of the expanded view to resize it, from a minimum of about 820×520 up to the screen's work area. Dayline remembers the size and reopens at it, still anchored under the menu-bar icon. "Your day" (collapsed) keeps its fitted size.
+- **The expanded dropdown is resizable** (decided 2026-12-16): drag any edge or corner of the expanded view to resize it, from a minimum of about 820×520 up to the screen's work area. Dayline remembers the size and reopens at it, still anchored under the menu-bar icon. The collapsed miniature keeps its fitted size.
 - **Greeting: "hello" in a random language** (decided 2026-12-16, replacing "Good morning"). The header reads "<hello> <first name>", for example "Hola Alex", "こんにちは Alex", "สวัสดี Alex". The first name is the first word of the GitHub profile name, or the login when there is no name. The word comes from a fixed list of about 30 languages, with Asian ones well represented (Japanese, Korean, Mandarin, Cantonese, Thai, Vietnamese, Hindi, Bengali, Tamil, Indonesian, Malay, Filipino, Khmer, Lao, Burmese and Nepali), alongside European, African and Middle Eastern ones, each in its own script. A new one is picked each time the dropdown opens, never the same twice in a row, and it stays put while open. The tooltip (and the accessible name) gives the language and the meaning, for example "Thai: hello". Right-to-left words are isolated so the name stays in place. The words render in system fonts with the right `lang` attribute. The hello and the name are set apart: the hello is in Caveat, a handwritten script font, in the accent ink, wherever Caveat has the glyphs (Latin and Cyrillic hellos); hellos in other scripts (Japanese, Thai, Arabic and so on) stay upright in the system font for their script, in the same accent ink. The name is bold in primary text in the app's sans (decided with the user 2026-12-16, choosing Caveat from five options). The hello never changes while it shows: there is no hover reveal. Hovering it for 300ms, or tabbing to it with the keyboard, opens a dictionary-style card over the line (never a click's, a script's or the window's restored focus; the hello lets go of focus when the dropdown hides), which never moves the layout: the word and its language, the standard romanization and a simple respelling of how to say it, "interjection", and its meaning in the user's own language, the language name and their own hello ("Zulu, hello"; "Zulú, hola"). Esc closes the card first. The user's language comes from the system language, with English when unknown.
 - **Fixed frame, only cards scroll** (decided 2026-12-16). In the expanded view the header (greeting, week bar, controls), the command bar with its view chips, and a footer stay fixed; nothing but the cards scrolls.
   - **Board:** each column scrolls on its own, below its fixed title, so a long Next never pushes In progress or Done out of view.
   - **Table:** the column headings stay put and the rows scroll.
-  - **Collapsed Your day:** the header and footer stay fixed and only the list scrolls.
+  - **Collapsed miniature:** the header and footer stay fixed and only the rows scroll.
   - **Footer** (expanded, one quiet line): on the left, the Refresh button (and the offline note when offline and no banner says it); on the right, key hints (⌘K Filter, J/K Move, ⌘Q Quit), which the settings menu also lists. There is no update time.
   - Scroll bars stay hidden, with the edge fade on each scrolling area.
 - **Card size: Small, Medium, Large** (decided 2026-12-16). A size selector sets how much each card shows in the expanded view. It is a three-way segmented control (S, M, L) in the footer, with ⌘− and ⌘= to step. It is remembered between launches and stored in saved views.
@@ -113,11 +112,9 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Medium** (the default): tighter than the 2026-12-16 card, which the user found too large. Padding 8px 10px, title 13px with up to 2 lines, one meta line (project mark and name, the one status pill when it adds information, the urgent signal, and avatars at 18px), card gap 6px, and the sub-issue list folded to a "2 of 14 done" bar unless opened.
   - **Large:** roughly the 2026-12-16 card plus more: titles up to four lines, the full meta row with labels, the sub-issue list open (up to eight), each linked pull request with its checks and review state, and "updated 3h ago".
   - **Table:** row heights follow the size: 28, 36 and 44px.
-  - The collapsed Your day keeps its own compact card.
 - **Folding is animated** (decided 2026-12-16). Everything that folds opens and closes with motion instead of jumping:
   - group headings;
   - the sub-issue list (Medium's progress bar opening the list, "Show all N");
-  - the collapsed Your day sections;
   - expandable rows in the table.
 
   The content's height eases open or shut in about 200ms, ease-out, while it fades in or out, and the chevron rotates with it. Cards below slide rather than snap. Under reduced motion it snaps instantly.
@@ -142,14 +139,7 @@ The person this is for wants one place that answers four things at a glance: wha
     - tabular numbers for counts and times;
     - focus rings consistent everywhere.
 - **No swimlanes: groups inside each column** (decided 2026-12-16, replacing board rows; the user found the row labels detached from their rows and folded rows reading like content). As in the reference mockup's right-hand column, each column (Next, In progress, Done) lists its cards in groups with a small heading: Bugs, Features and tasks, Your reviews, each with its count and the same icon as before. A group folds from its heading; a folded group becomes a compact tile on the card surface, with one sheet edge peeking under it, its label in text ink (the icon keeps the meaning colour), its count in a small pill, and a second line summing up what its cards still need ("1 overdue, Due Friday"), or a single line when nothing does. Empty groups are left out. Folded groups are remembered between launches (per group, across all columns). The left row-label gutter is gone, so cards get the full column width.
-- **Weekdays are browsable** (decided 2026-12-16): clicking a day in the week bar (or a chip in "Your day") shows that day, with a "Showing Tuesday · Back to today" bar; Esc returns to today. A past day shows what you finished that day (closed, merged, reviews submitted); in-progress work shows as it is now, because GitHub keeps no per-day status history. Today or a future day shows what's due that day, with the rest dimmed. Arrows step day by day and back into earlier weeks, up to 30 days. Sprint mode browses the sprint's days.
-- **The dropdown opens on a brief** (paradigm chosen 2026-12-16; the user delegated the pick after seeing three concepts, mockups `screenshots/paradigm-*.png`):
-  - The top of "Your day" is a short written brief, two to four sentences in priority order ("Start with #412. It's a bug, and it was due yesterday. Checks failed overnight on PR #525…"). It is set in Newsreader; the rest of the UI stays in Instrument Sans.
-  - Every reference in the brief is live: activating it (click, Enter or Space; focus alone opens nothing) opens the item inline below the brief with its actions (open on GitHub, open the pull request), and Tab carries focus from the reference into them. The rest of the brief dims while one is open; Esc closes it. While another day is browsed the brief is hidden, as it describes today.
-  - The lanes (Next, Doing, Done) stay below the brief, and expanding the dropdown still gives the full board or table.
-  - Version one writes the brief from rules and sentence templates, with no AI model, so nothing leaves the Mac except the GitHub calls. Every number and reference comes from the data.
-  - The brief is rewritten when the dropdown opens. The first refresh that lands within 5 seconds of that show rewrites it again, unless a reference has been opened since the show. A manual refresh (the button or ⌘R) also rewrites it when its board lands, unless an item is open in the brief. Otherwise it stays put until the next show, so it never changes while you're reading it. It says when it was written. It's capped at four sentences; the rest is "Everything else".
-  - Reviews waiting on you are named oldest first by the pull request's last update, because the time the review was requested isn't fetched.
+- **Weekdays are browsable** (decided 2026-12-16): clicking a day in the expanded week bar shows that day, with a "Showing Tuesday · Back to today" bar; Esc returns to today. A past day shows what you finished that day (closed, merged, reviews submitted); in-progress work shows as it is now, because GitHub keeps no per-day status history. Today or a future day shows what's due that day, with the rest dimmed. Arrows step day by day and back into earlier weeks, up to 30 days. Sprint mode browses the sprint's days.
 - **Night shift contrast** (decided 2026-12-16): primary text at least 7:1, every other text at least 4.5:1 on every surface it sits on, and cards visibly separated from lanes and background. A test checks the theme's colour pairs.
 - **Quick filters** (decided 2026-12-16), next to the project filter, on board and table, combinable, remembered between launches:
   - Why it's mine: Assigned to me, Created by me, Review requested (from each item's reasons).
@@ -159,7 +149,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - Has an open pull request.
   - A text search over number and title (/ focuses it).
   - Active filters show as removable chips with a "Clear" control; counts in lane and row headers reflect the filtered set.
-  - The quick filters and the project shape the expanded board and table only. "Your day", its brief and the menu-bar dot always cover every project, unfiltered, so they never leave work out.
+  - The quick filters and the project shape the expanded board and table only. The collapsed miniature and the menu-bar dot always cover every project, today, unfiltered, so they never leave work out.
 - **Visual language from the user's reference mockup** (decided 2026-12-16; reference image kept untracked as `screenshots/ref-user-mockup.png`, as it shows real titles). Dayline stays menu-bar only; the expanded view takes this look, without the reference's sidebar:
   - **Tinted columns:** each lane has its own soft hue (Next blue, In progress amber, Done green), with matching status pills on cards. There is no status legend: the column titles and group headings carry the meaning. Both themes; contrast rules still apply.
   - **Greeting header:** the "hello" greeting (see "Greeting" above) with the date beside it, the week bar under it, and more air around cards.
@@ -205,7 +195,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - In Next, use sprint order where there is one, then priority, then target date.
   - Overdue items are marked in red but are not moved.
 - **Sub-issues you only partly own:** the parent card appears, shows your sub-issues first and greys out the rest. The progress bar covers all of them.
-- **A parent card speaks for your sub-issues:** failing checks on a sub-issue of yours show as "Checks failing on #N". After that come the parent's own failing checks or overdue date, then your most overdue open sub-issue as "#N overdue 2 days". The menu-bar dot, notifications, Needs me and the brief all count it.
+- **A parent card speaks for your sub-issues:** failing checks on a sub-issue of yours show as "Checks failing on #N". After that come the parent's own failing checks or overdue date, then your most overdue open sub-issue as "#N overdue 2 days". The menu-bar dot, notifications, Needs me and the miniature's "Needs you" all count it.
 - **Deeper nesting:** the card shows one level, and the side panel shows deeper levels.
 - **Card status line, one line, by importance:**
   1. Failing checks
@@ -220,7 +210,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - a review was requested from you
   - an item became overdue
 - **Refresh:** every 5 minutes, when the window gains focus, and with a manual refresh: the Refresh button in either footer, or ⌘R. There's no webhook server, and no update time is shown.
-  - A show (the window gaining focus) less than 60 seconds after the last fetch finished doesn't refresh, and the brief uses the board as it is. The timer and a manual refresh always run. A manual refresh is a full refresh: it also refetches the project field definitions, past their 30-minute cache.
+  - A show (the window gaining focus) less than 60 seconds after the last fetch finished doesn't refresh. The timer and a manual refresh always run. A manual refresh is a full refresh: it also refetches the project field definitions, past their 30-minute cache.
   - When GitHub's rate limit is spent (a GraphQL `RATE_LIMITED` error, or a 403 or 429 with `x-ratelimit-remaining: 0`), Dayline fetches nothing until `x-ratelimit-reset`, a manual refresh included, and then retries by itself. The notice reads "GitHub rate limit reached. Retrying at 14:05.", and the refresh button says it is paused until then.
 - **Sign-in:**
   - On first launch, offer to use the existing GitHub CLI login (`gh auth token`) or a pasted fine-grained token.
@@ -252,7 +242,7 @@ The person this is for wants one place that answers four things at a glance: wha
 ## Later (not in version one)
 
 - "Ask it" behind ⌘K: a question builds a view made for it (`screenshots/paradigm-2-ask-*.png`). Needs an AI model, opt-in with the user's own API key.
-- AI-written prose for the brief, the same opt-in.
+- A written brief at the top of the dropdown ("Start with #412. It's a bug, and it was due yesterday…"), first from rules and templates, later AI-written prose with the same opt-in. Version one had one, set in Newsreader; the user replaced it with the miniature (2026-12-16).
 - A focus moment for one item with live checks, and an end-of-day wrap-up with a standup draft (`screenshots/paradigm-3-moments-*.png`).
 
 - A saved view that shows a project as its own column, as in the reference mockup (deferred 2026-12-16).
