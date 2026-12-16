@@ -1,0 +1,184 @@
+# My Work: a desktop app for your own work across GitHub Projects
+
+Date: 2026-12-16. Status: approved by the user on 2026-12-16.
+
+## Why
+
+The company is moving from Jira to GitHub Projects. Finding your own work there is hard:
+
+- Each project is its own board, so your work is spread across several.
+- GitHub's global "assigned to me" list (github.com/issues) shows no project fields: no status, size or target date.
+- Parent issues keep their own status, which goes stale. #464 says "Backlog" while 2 of its 14 sub-issues are done and 3 are in progress.
+
+The person this is for wants one place that answers four things at a glance: what's done, what's next, what's in progress, and what's a bug. The tool must also be beautiful. Engineering tools shouldn't be a visual pain.
+
+## Goals
+
+1. One view of everything that's yours, across every GitHub project you have items in.
+2. Clear states: Next, In progress, Done. Bugs always stand out.
+3. Parent issues with sub-issues are handled well: one card per parent, never a flood of cards.
+4. It works for teams with sprints and for teams without them.
+5. It's polished enough that you enjoy opening it: Daylight theme with a Night shift dark mode, and real SVG icons only.
+
+## Non-goals (for the first version)
+
+- Editing anything. The app is read-only; clicking an item opens it on GitHub. Dragging a card to change its status comes later (see "Later").
+- Replacing GitHub Projects for planning, triage or project setup.
+- Team views ("everyone's work"). The app is personal.
+- Jira import or any non-GitHub tracker.
+- Windows or Linux builds. They aren't ruled out, just not tested or shipped in version one.
+
+## Anti-goals (it has failed even if it works)
+
+- It looks cheap: emoji or Unicode symbols as icons, default-looking UI, misaligned tables.
+- It shows a wrong state with confidence, such as an item in "Done" that isn't done, or a bug hidden inside a parent card.
+- It changes anything in the company's projects without an explicit action from the user.
+- It sends GitHub data anywhere other than GitHub and the user's own machine.
+
+## Constraints
+
+- **Data comes only from the GitHub GraphQL API**, using the user's own token. The token needs `repo` and `read:project`.
+- **Org projects have very different setups.** An example org board:
+  - It has no sprint (iteration) field.
+  - Status options are Backlog, Ready, In progress, In review and Done.
+  - Size is XS to XL, plus a separate Estimate number.
+  - Target date, Priority and Criticality fields exist.
+  - Bugs have their own "Bug Status" field.
+  - Other projects may use iterations and points.
+- **The user is on macOS.**
+- **Code signing:** the app is unsigned for personal use. Sharing it later needs an Apple Developer ID.
+
+## Approaches considered
+
+| Approach | Trade-off | Decision |
+|---|---|---|
+| Browser extension that restyles github.com | Fragile: the Projects UI is a React app with generated class names. It can't add cross-project views. | Rejected |
+| Local web app (React, opened in the browser) | Fastest to build, but it's just another browser tab. No menu-bar presence or notifications. | Rejected |
+| Hosted web app with "Sign in with GitHub" | Shareable by link, but needs an org-approved OAuth app, hosting and token storage before its value is proven. | Rejected for now |
+| **Desktop app** | Always a keystroke away, with native notifications and the token kept in the macOS Keychain. Adds packaging and updates. | **Chosen by the user** |
+
+## Decided with the user
+
+- **The core screen is "My work"**: a personal board across all projects (layout X).
+  - Columns: Next, In progress, Done.
+  - Rows: Bugs (always on top), Features and tasks, Your reviews.
+  - Mockups: `screenshots/final-light.png` and `screenshots/final-dark.png`.
+- **"What counts as mine" is a setting** with four checkboxes: assigned to me, pull requests waiting for my review, created by me, mentions me. Assigned and reviews are on by default.
+- **Parent issues are one card that opens up** (option B, `screenshots/sub-b-parent-card.png`).
+  - The card's column comes from its sub-issues: any in progress → In progress, all done → Done, none started → Next. The parent's own status is ignored.
+  - The card shows a progress bar split into done, in progress and next, plus "2 of 14 done".
+  - Opened, it lists sub-issues: in progress first, then next, then done, with "Show all".
+- **Sprints are optional.**
+  - With an iteration field: the header shows the sprint and days left, and Done means this sprint.
+  - Without one: the header shows the days of the current week, and Done means the last 7 days (adjustable).
+  - "Due …" and "Overdue …" come from the target date.
+  - With mixed projects under "All projects", the week mode is used.
+- **There's a table view** next to the board, switched with Board / Table (`screenshots/table-light.png` and `screenshots/table-dark.png`).
+  - Rows are grouped by state, with bugs pinned first in each group.
+  - Parent rows expand into sub-issues.
+  - Columns are sortable, and a Columns menu shows or hides them (Updated is hidden by default).
+- **Look:**
+  - Daylight is the light theme; Night shift is the dark mode.
+  - Typeface: Instrument Sans.
+  - Icons: Octicons (MIT) as inline SVG. No emoji or Unicode symbols anywhere.
+- **Read-only first.** Dragging to change status comes later.
+- **A quick-look panel from the menu bar: "Your day"**, a pocket version of the board (`screenshots/panel-day-light.png` and `screenshots/panel-day-dark.png`). It's our own design; the user asked for something creative rather than a copy of another app.
+  - Clicking the menu-bar icon opens a translucent panel about 560 points wide. A small red dot on the icon means something needs you (failing checks, a new review request, overdue).
+  - **Header:** "Your day", with the working days of the week in the corner and today highlighted.
+  - **Three lanes side by side:** Next, Doing and Done. Doing is tinted with the accent colour.
+  - **Cards:** each one shows its number, title and one signal line ("Overdue 1 day", "Checks failing", "From Avery"). Bugs get a red outline. Done cards are faded.
+  - **Project colours:** each project has a thin colour mark on its cards, with a legend below the lanes. There are no per-project sections.
+  - **Lane length:** each lane shows its most urgent three items, then "+N more".
+  - **Numbers stay quiet.** The user rejected big count tiles and metric bars.
+  - **Footer:** settings, "Updated 2 min ago", "Open My Work ⌘⇧M", and Quit.
+  - **Appearance:** it follows the Mac's light or dark appearance (Daylight or Night shift) with native vibrancy.
+  - The user first said "iOS widget"; they meant this kind of quick look, not an iPhone widget.
+
+## Proposed (builder's calls, made during brainstorming; the user may override)
+
+- **Bugs:**
+  - An issue counts as a bug if its GitHub issue type is "Bug", or, when it has no type, if it has a `bug` label.
+  - A bug that's a sub-issue shows as its own card in the Bugs row, and as a red bug count on its parent card.
+- **Status mapping:**
+  - Each project's status options are mapped to Next, In progress or Done.
+  - The app guesses from the option names: done/closed/shipped → Done; progress/review/doing → In progress; everything else → Next. The user corrects it once per project in settings.
+  - A project may use a different status field for bugs (like "Bug Status"), so the mapping is per field.
+  - A closed issue is always Done, whatever its status says.
+- **Parent placement, exact rule:** all sub-issues done → Done. Any sub-issue in progress, or some done and the rest not started → In progress (work has begun). None started and none done → Next.
+- **Sub-issues outside your projects:** they count toward the parent's progress by open or closed only. Closed counts as done; open counts as next unless a linked pull request is open, which makes it in progress.
+- **Closed as "not planned" or as a duplicate:** not Done. These are left out of the Done column, the counts and the parent progress, so "2 of 14 done" only counts real work.
+- **Pull requests and issues:**
+  - An issue and the pull request that closes it are one card. The pull request supplies the status line (checks, waiting on approval, merged).
+  - Your own open pull requests with no linked issue get their own card in Features and tasks, placed by state: draft → In progress, open → In progress, merged → Done.
+  - A merged pull request does not move a still-open issue to Done. The issue stays where its status puts it, with "Merged" on the status line, so a forgotten close is visible.
+  - Your reviews row: review requested → Next. You reviewed, and the author has pushed since or asked again → In progress. Reviews you submitted in the Done window → Done.
+  - This needs three searches: `assignee:@me` (plus the other "mine" options), `author:@me is:pr`, and `review-requested:@me` / `reviewed-by:@me`. Results are deduplicated by issue or pull request ID.
+- **Items in no project:** they appear, with a "No project" tag. State comes from open/closed and any linked pull request, as for sub-issues above. "Mentions me" is off by default, so mentions can't flood Next.
+- **An item in several projects:** it shows once. With one project filtered, that project's fields are used. Under "All projects", the most recently updated project item wins, and the card notes "Also in 1 more project".
+- **Sizes:** cards show points when the project has a number field used as points, otherwise the T-shirt size, otherwise the estimate.
+- **Order:**
+  - In Next, use sprint order where there is one, then priority, then target date.
+  - Overdue items are marked in red but are not moved.
+- **Sub-issues you only partly own:** the parent card appears, shows your sub-issues first and greys out the rest. The progress bar covers all of them.
+- **Deeper nesting:** the card shows one level, and the side panel shows deeper levels.
+- **Card status line, one line, by importance:**
+  1. Failing checks
+  2. Overdue
+  3. Due soon (within 3 days)
+  4. Waiting on approval
+  5. Sub-issue progress
+  6. Size
+- **Desktop shape:**
+  - A normal window holds the board and table.
+  - A menu-bar icon opens the quick-look panel (below). A global shortcut opens the main window.
+- **Notifications** (each can be switched off):
+  - checks failed on your pull request
+  - a review was requested from you
+  - an item became overdue
+- **Refresh:** every 5 minutes, when the window gains focus, and with a manual refresh. A small "Updated 2 min ago" shows in the header. There's no webhook server.
+- **Sign-in:**
+  - On first launch, offer to use the existing GitHub CLI login (`gh auth token`) or a pasted fine-grained token.
+  - The token is stored in the macOS Keychain and never written to disk in plain text.
+- **Offline:** the app shows the last data it fetched with an "Offline, showing data from 10:42" notice. It never shows an empty board as if you had no work.
+
+## Technical shape (builder's calls)
+
+- **Shell: Tauri 2.** It uses the system WebView, so the app is small. It has native menu-bar, notification, global-shortcut and Keychain plugins. Electron would also work but ships a whole browser.
+- **UI:** React, TypeScript and Vite.
+  - Plain CSS with custom properties for the two themes, as in the mockups.
+  - No component library, so the look stays our own.
+- **Data:**
+  - One GraphQL search query for "my" items, built from the settings. Each issue returns its `projectItems` with field values, `subIssues` and `subIssuesSummary`, `issueType`, labels, and linked pull requests with their check status.
+  - Review requests come from a second search (`is:pr is:open review-requested:@me`).
+  - Project field definitions (status options, iteration field, size field) are fetched per project and cached.
+  - All of this lives in one data module, separate from the UI, so a hosted web version could reuse it.
+- **Rules** (status mapping, parent placement, bug detection, sprint or week mode, card status line) are plain functions with unit tests. They decide what's true on screen, so they are tested first.
+- **Settings:** stored locally as JSON in the app's data folder.
+
+## Left to the builder
+
+- Exact GraphQL queries and paging (the search API caps at 1,000 results; a person's open work is far below that).
+- Rate-limit handling and backoff.
+- Keyboard shortcuts inside the app (J/K to move, Enter to open, / to search, P to switch project, as in the Night shift mockup).
+- Window size, minimum size, and the responsive rules for narrow windows.
+- Empty states and error wording, written in the app's plain voice.
+- App name and icon. "My Work" is a placeholder.
+
+## Later (not in version one)
+
+- Drag a card to change its status, with write access. Moving back to "Next" when a project has several matching statuses needs a rule.
+- A hosted version for teammates, reusing the data module.
+- A side panel for the full issue view (mockup C, `screenshots/c-issue-view.png`).
+- Signed builds for sharing.
+- An iPhone widget, if the menu-bar panel proves useful away from the Mac.
+
+## Mockups
+
+All in `~/Projects/gh-projects-frontend/screenshots/`:
+- `final-light.png` and `final-dark.png`: the decided board
+- `panel-day-light.png` and `panel-day-dark.png`: the menu-bar quick-look panel
+- `table-light.png` and `table-dark.png`: the decided table
+- `sub-b-parent-card.png`: the parent card
+- `style-1-daylight.png` and `style-2-night-shift.png`: the theme sources
+
+The HTML sources are in `.superpowers/brainstorm/`.
