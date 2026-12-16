@@ -9,6 +9,9 @@ const NONE: ReadonlySet<string> = new Set()
  * The cards to glow: those whose state changed with the latest refresh (a new `refreshId`), compared with
  * the board as it was shown just before it. The glow plays once, for MOTION.glow; the first board seen, a
  * filter, a size or another day (the same refreshId) glow nothing. Reduced motion is the CSS guard's job.
+ *
+ * After a launch from cache, the first refresh compares with the cached board, so the cards that changed while
+ * Dayline was closed glow: that is on purpose, it shows what changed since the user last looked.
  */
 export function useChangedCards(board: Board, refreshId: string | null | undefined): ReadonlySet<string> {
   const last = useRef<{ refreshId: string | null | undefined; states: CardStates } | null>(null)
