@@ -57,3 +57,20 @@ export function dueSignal(
   if (diff <= 3) return { kind: 'due_soon', days: diff }
   return null
 }
+
+/**
+ * Earliest date the searches must reach back to: the week's done window, or
+ * the start of any project's current iteration when that is earlier.
+ */
+export function searchSince(projects: ProjectMeta[], today: Date, doneWindowDays: number): string {
+  const todayStr = localDate(today)
+  const now = dayNumber(todayStr)
+  let since = addDays(todayStr, -doneWindowDays)
+  for (const p of projects) {
+    for (const it of p.iteration?.iterations ?? []) {
+      const start = dayNumber(it.startDate)
+      if (start <= now && now < start + it.durationDays && it.startDate < since) since = it.startDate
+    }
+  }
+  return since
+}

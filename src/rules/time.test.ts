@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { timeMode, inDoneWindow, dueSignal, localDate } from './time'
+import { timeMode, inDoneWindow, dueSignal, localDate, searchSince } from './time'
 import type { ProjectMeta } from '../domain/types'
 
 function project(id: string, withIteration: boolean): ProjectMeta {
@@ -69,5 +69,34 @@ describe('dueSignal', () => {
   it('uses the local calendar date, not UTC', () => {
     const today = new Date('2026-12-15T17:30:00Z') // 00:30 on 16 Dec in Asia/Bangkok
     expect(dueSignal('2026-12-16', today)).toEqual({ kind: 'due_soon', days: 0 })
+  })
+})
+
+describe('searchSince', () => {
+  it('is the week done-since when no project has a current iteration', () => {
+    expect(searchSince([], wed, 7)).toBe('2026-12-09')
+    expect(searchSince([project('a', false)], wed, 7)).toBe('2026-12-09')
+  })
+  it('is the iteration start when it is earlier than the week window', () => {
+    const early = project('a', true)
+    early.iteration!.iterations[0].startDate = '2026-12-04'
+    expect(searchSince([early], wed, 7)).toBe('2026-12-04')
+  })
+  it('keeps the week window when the iteration started later', () => {
+    const p = project('a', true)
+    p.iteration!.iterations[0].startDate = '2026-12-14'
+    expect(searchSince([p], wed, 7)).toBe('2026-12-09')
+  })
+  it('ignores iterations that are not current', () => {
+    const p = project('a', true)
+    p.iteration!.iterations[0].startDate = '2026-11-01'
+    expect(searchSince([p], wed, 7)).toBe('2026-12-09')
+  })
+  it('takes the earliest across projects', () => {
+    const a = project('a', true)
+    const b = project('b', true)
+    a.iteration!.iterations[0].startDate = '2026-12-05'
+    b.iteration!.iterations[0].startDate = '2026-12-03'
+    expect(searchSince([a, b], wed, 7)).toBe('2026-12-03')
   })
 })
