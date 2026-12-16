@@ -25,10 +25,27 @@ describe('DEFAULT_SETTINGS', () => {
     expect(DEFAULT_SETTINGS).not.toHaveProperty('collapsedRows')
     expect(DEFAULT_SETTINGS.pinned).toBe(false)
     expect(DEFAULT_SETTINGS.expanded).toBe(false)
+    expect(DEFAULT_SETTINGS.cardSize).toBe('medium')
   })
 })
 
 describe('loadSettings', () => {
+  it('keeps a stored card size and reads an unknown one as medium', async () => {
+    data.set('settings', { cardSize: 'small' })
+    expect((await loadSettings()).cardSize).toBe('small')
+    data.set('settings', { cardSize: 'jumbo' })
+    expect((await loadSettings()).cardSize).toBe('medium')
+  })
+  it('opens with the default view\'s card size', async () => {
+    data.set('settings', {
+      cardSize: 'small', defaultViewId: 'v', savedViews: [{ id: 'v', name: 'Big', view: 'board', project: null, filters: [], size: 'large' }],
+    })
+    expect((await loadSettings()).cardSize).toBe('large')
+  })
+  it('saves the card size', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, cardSize: 'large' })
+    expect((await loadSettings()).cardSize).toBe('large')
+  })
   it('returns defaults when nothing is stored', async () => {
     expect(await loadSettings()).toEqual(DEFAULT_SETTINGS)
   })
@@ -93,7 +110,7 @@ describe('loadSettings', () => {
     expect(s.filters).toEqual(['bugs'])
     expect(s.view).toBe('board')
     expect(s.filterProjectId).toBeNull()
-    expect(s.savedViews).toEqual([{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: ['bugs'] }])
+    expect(s.savedViews).toEqual([{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: ['bugs'], size: 'medium' }])
     expect(s.defaultViewId).toBeNull()
     expect(s.appliedViewId).toBe('v1')
   })

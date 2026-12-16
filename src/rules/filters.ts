@@ -1,4 +1,5 @@
 import type { Board, Card, Lane, RowKind, TimeMode } from '../domain/types'
+import { knownSize, type CardSize } from './cardSize'
 import { chooseValues } from './projectChoice'
 import { addDays, localDate } from './time'
 
@@ -16,8 +17,11 @@ export const FILTER_LABEL: Record<FilterKey, string> = {
   openPull: 'Has an open pull request',
 }
 
-/** What the expanded view shows: board or table, one project or all (null), and the active quick filters. */
-export interface ViewTokens { view: 'board' | 'table'; project: string | null; filters: FilterKey[] }
+/**
+ * What the expanded view shows: board or table, one project or all (null), the active quick filters, and
+ * the card size. The size is not a token in the bar; absent, it is medium (views saved before sizes).
+ */
+export interface ViewTokens { view: 'board' | 'table'; project: string | null; filters: FilterKey[]; size?: CardSize }
 /** A named set of tokens. The list's order is the chips' order. */
 export interface SavedView extends ViewTokens { id: string; name: string }
 
@@ -83,9 +87,10 @@ export function filterBoard(board: Board, filters: readonly FilterKey[], ctx: Fi
   return { ...board, cells }
 }
 
-/** Same view, project and filters; filter order does not matter. */
+/** Same view, project, filters and card size; filter order does not matter. */
 export function sameTokens(a: ViewTokens, b: ViewTokens): boolean {
-  return a.view === b.view && a.project === b.project && a.filters.length === b.filters.length
+  return a.view === b.view && a.project === b.project && knownSize(a.size) === knownSize(b.size)
+    && a.filters.length === b.filters.length
     && a.filters.every((f) => b.filters.includes(f))
 }
 
@@ -130,6 +135,7 @@ export function validViews(value: unknown): SavedView[] {
     out.push({
       id: v.id, name, view: v.view === 'table' ? 'table' : 'board',
       project: typeof v.project === 'string' ? v.project : null, filters: knownFilters(v.filters),
+      size: knownSize(v.size),
     })
   }
   return out
@@ -151,7 +157,8 @@ export function moveViewTo(views: SavedView[], id: string, to: number): SavedVie
   return [...rest.slice(0, target), views[at], ...rest.slice(target)]
 }
 
-const tokensOf = (v: ViewTokens): ViewTokens => ({ view: v.view, project: v.project, filters: [...v.filters] })
+const tokensOf = (v: ViewTokens): ViewTokens =>
+  ({ view: v.view, project: v.project, filters: [...v.filters], size: knownSize(v.size) })
 
 /** At launch: the default view when one is set and still saved, else the last-used tokens and applied view. */
 export function openingTokens(

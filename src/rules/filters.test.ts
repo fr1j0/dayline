@@ -118,6 +118,12 @@ describe('view tokens', () => {
     expect(sameTokens(BUILT_IN_DEFAULT, { ...BUILT_IN_DEFAULT, project: 'P_a' })).toBe(false)
   })
 
+  it('counts the card size, with no size meaning medium', () => {
+    expect(sameTokens({ ...BUILT_IN_DEFAULT, size: 'small' }, { ...BUILT_IN_DEFAULT, size: 'large' })).toBe(false)
+    expect(sameTokens({ ...BUILT_IN_DEFAULT, size: 'small' }, BUILT_IN_DEFAULT)).toBe(false)
+    expect(sameTokens({ ...BUILT_IN_DEFAULT, size: 'medium' }, BUILT_IN_DEFAULT)).toBe(true)
+  })
+
   it('suggests a name from the tokens', () => {
     const projects = [{ id: 'P_a', title: 'Acme App' }]
     expect(suggestName({ view: 'board', project: 'P_a', filters: ['needsMe'] }, projects)).toBe('Acme App, Needs me')
@@ -156,10 +162,15 @@ describe('saved views', () => {
       { id: 'a', name: 'Duplicate id', view: 'board', project: null, filters: [] },
       'junk', null,
       { id: 'd', name: '  Mine  ', project: 7 },
+      { id: 'e', name: 'Small', view: 'board', project: null, filters: [], size: 'small' },
+      { id: 'f', name: 'Odd size', view: 'board', project: null, filters: [], size: 'huge' },
     ]
+    // A view saved before sizes, or with an unknown one, is medium.
     expect(validViews(stored)).toEqual([
-      { id: 'a', name: 'Bugs', view: 'table', project: 'P_a', filters: ['bugs'] },
-      { id: 'd', name: 'Mine', view: 'board', project: null, filters: [] },
+      { id: 'a', name: 'Bugs', view: 'table', project: 'P_a', filters: ['bugs'], size: 'medium' },
+      { id: 'd', name: 'Mine', view: 'board', project: null, filters: [], size: 'medium' },
+      { id: 'e', name: 'Small', view: 'board', project: null, filters: [], size: 'small' },
+      { id: 'f', name: 'Odd size', view: 'board', project: null, filters: [], size: 'medium' },
     ])
     expect(validViews({ a: 1 })).toEqual([])
   })
@@ -175,8 +186,9 @@ describe('saved views', () => {
 
   it('opens on the default view, else on the last-used tokens', () => {
     const last = { view: 'table' as const, project: 'P_a', filters: ['bugs' as const] }
-    const views = [v('a', { filters: ['needsMe'] })]
-    expect(openingTokens(last, views, 'a', null)).toEqual({ tokens: { view: 'board', project: null, filters: ['needsMe'] }, applied: 'a' })
+    const views = [v('a', { filters: ['needsMe'], size: 'large' })]
+    expect(openingTokens(last, views, 'a', null))
+      .toEqual({ tokens: { view: 'board', project: null, filters: ['needsMe'], size: 'large' }, applied: 'a' })
     expect(openingTokens(last, views, null, 'a')).toEqual({ tokens: last, applied: 'a' })
     // A default that no longer exists falls back to the last-used tokens, and a stale applied view is dropped.
     expect(openingTokens(last, views, 'gone', 'gone')).toEqual({ tokens: last, applied: null })

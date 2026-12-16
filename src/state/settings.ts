@@ -1,5 +1,6 @@
 import { load } from '@tauri-apps/plugin-store'
 import type { MineSettings, RowKind, StatusMappings } from '../domain/types'
+import { knownSize, type CardSize } from '../rules/cardSize'
 import { knownFilters, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
 
 export interface Settings {
@@ -21,6 +22,8 @@ export interface Settings {
   defaultViewId: string | null
   /** The saved view the tokens came from, if any. */
   appliedViewId: string | null
+  /** How much each card shows in the expanded view; a view token, kept between launches and in saved views. */
+  cardSize: CardSize
   /** Card groups folded to their heading line, in every column of the board. */
   foldedGroups: RowKind[]
   /** The dropdown stays open when the user clicks elsewhere. */
@@ -46,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   savedViews: [],
   defaultViewId: null,
   appliedViewId: null,
+  cardSize: 'medium',
   foldedGroups: [],
   pinned: false,
   expanded: false,
@@ -93,6 +97,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     savedViews,
     defaultViewId: known(stored.defaultViewId),
     appliedViewId: known(stored.appliedViewId),
+    cardSize: knownSize(stored.cardSize),
     foldedGroups: knownGroups(stored.foldedGroups !== undefined ? stored.foldedGroups : stored.collapsedRows),
     mine: { ...DEFAULT_SETTINGS.mine, ...stored.mine },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...stored.notifications },
@@ -101,9 +106,12 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
 
 /** At launch the default view, if any, sets the tokens; otherwise the last-used ones stay. */
 export function withOpeningView(s: Settings): Settings {
-  const last = { view: s.view, project: s.filterProjectId, filters: s.filters }
+  const last = { view: s.view, project: s.filterProjectId, filters: s.filters, size: s.cardSize }
   const { tokens, applied } = openingTokens(last, s.savedViews, s.defaultViewId, s.appliedViewId)
-  return { ...s, view: tokens.view, filterProjectId: tokens.project, filters: tokens.filters, appliedViewId: applied }
+  return {
+    ...s, view: tokens.view, filterProjectId: tokens.project, filters: tokens.filters, cardSize: knownSize(tokens.size),
+    appliedViewId: applied,
+  }
 }
 
 const openStore = () => load(SETTINGS_FILE, { defaults: {}, autoSave: false })

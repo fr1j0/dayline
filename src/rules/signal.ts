@@ -15,7 +15,7 @@ export function sizeLabel(values: ProjectValues | null, meta: ProjectMeta | null
   return null
 }
 
-function dueText(kind: 'overdue' | 'due_soon', days: number, targetDate: string): string {
+export function dueText(kind: 'overdue' | 'due_soon', days: number, targetDate: string): string {
   if (kind === 'overdue') return `Overdue ${days} ${days === 1 ? 'day' : 'days'}`
   if (days === 0) return 'Due today'
   if (days === 1) return 'Due tomorrow'
