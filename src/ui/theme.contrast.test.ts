@@ -151,6 +151,12 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('ac'), panelBg)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it("the week bar's day plate shows on the header at 1.5:1, its label at 4.5:1 and today's bar at 3:1 on it", () => {
+    expect(ratio(c('day-pl'), c('bg'))).toBeGreaterThanOrEqual(1.5)
+    expect(ratio(c('day-ink'), c('day-pl'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('ac'), c('day-pl'))).toBeGreaterThanOrEqual(3)
+  })
+
   it("the day shown in Your day's chips reads on its accent fill", () => {
     expect(ratio(c('card'), c('ac'))).toBeGreaterThanOrEqual(4.5)
   })

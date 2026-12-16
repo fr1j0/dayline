@@ -38,6 +38,8 @@
   /* How long a fold takes: Collapse.tsx's FOLD_MS is MOTION.med. */
   --fold-ms: var(--t-med);
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
+  /* The day shown's plate in the week bar, 1.5:1 on the header's --bg, and its label's ink on it. */
+  --day-pl: #B8C1EF; --day-ink: #2F40AE;
   /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
   --key: #E2E7EF; --keyb: #B4BCC9;
   /* The same caps on a popover's surface. */
@@ -67,6 +69,7 @@
   --badbg: #43222A; --duebg: #3A2F15;
   --sk: #3A4357; --sk-hi: rgba(255,255,255,.06);
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
+  --day-pl: #1D3550; --day-ink: #8CCBFF;
   --key: #2A3244; --keyb: #4A556B; --key-pop: #3A4459; --keyb-pop: #64718A;
   --rv: #CDB6FF; --rvbg: #33294F;
   /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
@@ -116,7 +119,7 @@ button { font: inherit; color: inherit; }
 .week { position: relative; display: flex; gap: 2px; }
 /* The day shown's soft accent plate: one, under the days, gliding to the day chosen (Header.tsx). */
 .day-mark {
-  position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--r-chip); background: var(--acbg);
+  position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--r-chip); background: var(--day-pl);
   pointer-events: none; transition: transform var(--t-slow) var(--ease);
 }
 /* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. Past and future
@@ -133,7 +136,7 @@ button { font: inherit; color: inherit; }
 .day.today i { background: var(--ac); }
 .day.today span { color: var(--tx); font-weight: 600; }
 .day:not(:disabled):not([aria-pressed=true]):hover { background: var(--hover); }
-.day[aria-pressed=true] span { color: var(--ac); font-weight: 600; }
+.day[aria-pressed=true] span { color: var(--day-ink); font-weight: 600; }
 .day:disabled span { color: var(--fa); }
 .day:disabled i { opacity: .5; }
 .day:focus-visible { outline: none; box-shadow: var(--focus); }
