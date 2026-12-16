@@ -141,3 +141,15 @@ describe('theme.css hello in Caveat', () => {
     expect(body).not.toMatch(/margin/)
   })
 })
+
+describe('theme.css medium meta', () => {
+  it('drops the project name, never its mark, when the medium meta line runs short', () => {
+    expect(bodyOf('.cd.md .ft-l')).toMatch(/container:\s*meta\s*\/\s*inline-size/)
+    const queries = [...css.matchAll(/@container meta \(max-width: (\d+)px\) \{([^{}]+)\{([^{}]*)\}/g)]
+    expect(queries.map((q) => Number(q[1]))).toEqual([72, 150, 210])
+    for (const q of queries) {
+      expect(q[2]).toMatch(/\.pj-n\s*$/)
+      expect(q[3]).toMatch(/display:\s*none/)
+    }
+  })
+})

@@ -87,7 +87,8 @@ export const markClass = (project: CardModel['project']) => `pm ${project ? `c${
 export function ProjectTag({ card }: { card: CardModel }) {
   const noun = card.alsoIn === 1 ? 'project' : 'projects'
   return (
-    <span className="pj">
+    // The tooltip carries the name when a narrow medium card hides it beside the colour mark.
+    <span className="pj" title={card.project?.title ?? 'No project'}>
       <span className={markClass(card.project)} aria-hidden="true" />
       <span className="pj-n">{card.project?.title ?? 'No project'}</span>
       {card.alsoIn > 0 && <span className="also" title={`Also in ${card.alsoIn} more ${noun}`}>+{card.alsoIn} {noun}</span>}

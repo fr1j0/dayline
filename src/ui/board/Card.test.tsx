@@ -103,6 +103,8 @@ describe('Card', () => {
     const { container } = render(<Card card={card({ project: { id: 'P1', title: 'Acme App', colorIndex: 8 } })} onOpen={() => {}} />)
     const tag = container.querySelector('.pj')!
     expect(tag.firstElementChild).toHaveClass('pm', 'c2')
+    // Its tooltip names the project, for when a narrow medium card shows the mark alone.
+    expect(tag).toHaveAttribute('title', 'Acme App')
   })
 
   it('shows a status pill only when the project status says more than the column', () => {

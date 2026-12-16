@@ -437,6 +437,13 @@ kbd {
 .cd.md { padding: 8px 10px; }
 .cd.md .tt { font-size: 13px; line-height: 17px; padding-right: 14px; }
 .cd.md .ft { flex-wrap: nowrap; margin-top: 2px; min-height: 18px; }
+/* A narrow medium card keeps the project's colour mark and drops its name (it stays in the tooltip) rather
+   than show a lone "A…". The meta's left side is a size container, so it takes what the right side leaves;
+   the name goes once that space can't hold a readable piece of it beside the pill and "+N projects". */
+.cd.md .ft-l { container: meta / inline-size; }
+@container meta (max-width: 72px) { .pj-n { display: none; } }
+@container meta (max-width: 150px) { .ft-l:is(:has(.spill), :has(.also)) .pj-n { display: none; } }
+@container meta (max-width: 210px) { .ft-l:has(.spill):has(.also) .pj-n { display: none; } }
 .cd.md .av { width: 18px; height: 18px; }
 .cd.md .cd-go { top: 9px; right: 9px; }
 /* Large: the title on up to four lines, the pull requests, then labels and when it last changed. */
