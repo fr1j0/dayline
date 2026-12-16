@@ -59,6 +59,13 @@ export function ParentCard({ card, onOpen, size = 'medium', today }: {
   const large = size === 'large'
   const [listOpen, setListOpen] = useState(large)
   const [all, setAll] = useState(false)
+  // A new size starts from that size's own fold: large opens the list, medium folds it, "Show all" resets.
+  const [shownSize, setShownSize] = useState(size)
+  if (shownSize !== size) {
+    setShownSize(size)
+    setListOpen(large)
+    setAll(false)
+  }
   if (size === 'small') return <Card card={card} onOpen={onOpen} size="small" today={today} />
   const s = card.parent!
   const { item } = card

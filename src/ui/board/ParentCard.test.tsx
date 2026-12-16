@@ -111,6 +111,18 @@ describe('ParentCard', () => {
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/1')
   })
 
+  it('folds the list again when the size goes from large to medium, and drops "Show all"', async () => {
+    const { container, rerender } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
+    fireEvent.click(screen.getByRole('button', { name: /Show all/ }))
+    rerender(<ParentCard card={card(summary())} onOpen={() => {}} size="medium" />)
+    expect(screen.getByRole('button', { name: 'Sub-issues: 2 of 14 done' })).toHaveAttribute('aria-expanded', 'false')
+    // It folds away like any fold: inert at once, gone once the close has run.
+    expect(container.querySelector('.kids')!.closest('[inert]')).not.toBeNull()
+    await waitFor(() => expect(container.querySelector('.kids')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Sub-issues: 2 of 14 done' }))
+    expect(screen.getByRole('button', { name: /Show all/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('medium (the default): folds the list to its bar and "2 of 14 done"; the bar opens it', async () => {
     const onOpen = vi.fn()
     const { container } = render(<ParentCard card={card(summary())} onOpen={onOpen} />)
