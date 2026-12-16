@@ -60,6 +60,44 @@ describe('useWindowMotion', () => {
     expect(framesOn('dd-x')[0]).toEqual([{ opacity: 0 }, { opacity: 1 }])
   })
 
+  it('does not grow again on a show while the page stayed visible and focused', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    render(<Window expanded={false} />)
+    await act(async () => {})
+    act(() => emit('dropdown-shown'))
+    expect(animate).toHaveBeenCalledTimes(1)
+    act(() => emit('dropdown-shown'))
+    expect(animate).toHaveBeenCalledTimes(1)
+    act(() => { window.dispatchEvent(new Event('blur')) })
+    act(() => emit('dropdown-shown'))
+    expect(animate).toHaveBeenCalledTimes(2)
+    vi.mocked(document.hasFocus).mockRestore()
+  })
+
+  it('keeps the scrolled place of the old view in its ghost, so the crossfade does not jump', () => {
+    const scroll = new WeakMap<Element, number>()
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!
+    Object.defineProperty(Element.prototype, 'scrollTop', {
+      configurable: true, get() { return scroll.get(this) ?? 0 }, set(v: number) { scroll.set(this, v) },
+    })
+    try {
+      function Scrolled({ expanded }: { expanded: boolean }) {
+        const root = useRef<HTMLDivElement>(null)
+        useWindowMotion(root, expanded)
+        return <div ref={root}>{expanded
+          ? <div className="dd-x">Board</div>
+          : <div className="yd"><div className="lanes"><p>Row</p></div></div>}</div>
+      }
+      const { container, rerender } = render(<Scrolled expanded={false} />)
+      ;(container.querySelector('.lanes') as HTMLElement).scrollTop = 120
+      rerender(<Scrolled expanded />)
+      const ghostLanes = container.querySelector('[data-flip-ghost] .lanes') as HTMLElement
+      expect(ghostLanes.scrollTop).toBe(120)
+    } finally {
+      Object.defineProperty(Element.prototype, 'scrollTop', desc)
+    }
+  })
+
   it('stays still under reduced motion', async () => {
     reduced = true
     const { container, rerender } = render(<Window expanded={false} />)

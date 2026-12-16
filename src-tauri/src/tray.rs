@@ -189,15 +189,20 @@ fn place_window<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
     }
 }
 
+/// Shows the dropdown. Only a show of a hidden dropdown is announced: reopening the app or the
+/// sign-in show can reach an already open dropdown, and that must not replay the open motion.
 fn show_dropdown<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
+    let was_visible = window.is_visible().unwrap_or(false);
     place_window(app, window);
     let _ = window.show();
     let _ = window.set_focus();
-    announce_shown(app);
+    if !was_visible {
+        announce_shown(app);
+    }
 }
 
 /// Tells the dropdown's page it has just been shown. Every show goes through `show_dropdown`
-/// (tray click, the shortcut, reopening the app, sign-in), so each one sends this once.
+/// (tray click, the shortcut, reopening the app, sign-in), so each real show sends this once.
 fn announce_shown<R: Runtime>(app: &AppHandle<R>) {
     let _ = app.emit_to(DROPDOWN, DROPDOWN_SHOWN, ());
 }
@@ -335,6 +340,25 @@ mod tests {
         announce_shown(app.handle());
         assert_eq!(heard.load(Ordering::SeqCst), 2);
         assert_eq!(elsewhere.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn showing_an_already_visible_dropdown_announces_nothing() {
+        use std::sync::atomic::AtomicUsize;
+        use std::sync::Arc;
+        use tauri::Listener;
+
+        let app = tauri::test::mock_app();
+        app.manage(Dropdown::default());
+        let dropdown = tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
+        // The mock runtime reports every window as visible, which is the case under test.
+        assert!(dropdown.is_visible().unwrap());
+        let heard = Arc::new(AtomicUsize::new(0));
+        let h = heard.clone();
+        dropdown.listen(DROPDOWN_SHOWN, move |_| { h.fetch_add(1, Ordering::SeqCst); });
+
+        show_dropdown(app.handle(), &dropdown);
+        assert_eq!(heard.load(Ordering::SeqCst), 0);
     }
 
     fn area(x: f64, y: f64, width: f64, height: f64) -> Area {
