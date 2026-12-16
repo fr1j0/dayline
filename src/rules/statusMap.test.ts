@@ -30,7 +30,27 @@ describe('guessLane', () => {
   })
 })
 
+describe('guessLane whole words and negation', () => {
+  it.each([['Not done'], ['Incomplete'], ['Unclosed'], ['No progress'], ['Needs review'], ['Unreviewed']])(
+    '%s is next', (o) => { expect(guessLane(o)).toBe('next') })
+  it('matches whole words inside longer names', () => {
+    expect(guessLane('Done (shipped)')).toBe('done')
+    expect(guessLane('Code review')).toBe('progress')
+    expect(guessLane('In progress')).toBe('progress')
+  })
+})
+
 describe('laneFor', () => {
+  it('a closed issue with no reason is done', () => {
+    expect(laneFor(item({ state: 'closed', closedReason: null }), values('Ready'), none)).toBe('done')
+  })
+  it('status null with an open linked PR is progress', () => {
+    expect(laneFor(item({ pulls: [pr('open')] }), values(null), none)).toBe('progress')
+  })
+  it('ignores inherited object keys in the mapping lookup', () => {
+    expect(laneFor(item(), values('constructor'), none)).toBe('next')
+    expect(laneFor(item(), values('__proto__'), { p1: { Status: {} } })).toBe('next')
+  })
   it('closed as completed is done whatever the status', () => {
     expect(laneFor(item({ state: 'closed', closedReason: 'completed' }), values('Ready'), none)).toBe('done')
   })

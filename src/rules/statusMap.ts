@@ -1,10 +1,33 @@
 import type { Lane, ProjectValues, StatusMappings, WorkItem } from '../domain/types'
 
+const DONE = ['done', 'closed', 'shipped', 'complete', 'completed']
+const PROGRESS = ['progress', 'review', 'reviewing', 'doing', 'wip']
+const NEGATIONS = ['not', 'no', 'needs']
+
+// "unreviewed", "unclosed", "incomplete": a negating prefix on a stem. "in" is
+// limited to complete(d) so that "InProgress" is not read as a negation.
+function isNegated(word: string): boolean {
+  if (NEGATIONS.includes(word)) return true
+  if (word.startsWith('un') && [...DONE, ...PROGRESS].includes(word.slice(2))) return true
+  return word.startsWith('in') && ['complete', 'completed'].includes(word.slice(2))
+}
+
 export function guessLane(option: string): Lane {
-  const o = option.toLowerCase()
-  if (/done|closed|shipped|complete/.test(o)) return 'done'
-  if (/progress|review|doing|wip/.test(o)) return 'progress'
+  const words = option.toLowerCase().match(/[a-z]+/g) ?? []
+  if (words.some(isNegated)) return 'next'
+  if (words.some((w) => DONE.includes(w))) return 'done'
+  if (words.some((w) => PROGRESS.includes(w))) return 'progress'
   return 'next'
+}
+
+const own = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k)
+
+function savedLane(m: StatusMappings, projectId: string, field: string, option: string): Lane | undefined {
+  if (!own(m, projectId)) return undefined
+  const fields = m[projectId]
+  if (!own(fields, field)) return undefined
+  const options = fields[field]
+  return own(options, option) ? options[option] : undefined
 }
 
 export function laneFor(
@@ -21,7 +44,7 @@ export function laneFor(
   if (item.kind === 'pr') return 'progress'
   if (values?.status) {
     const { fieldName, option } = values.status
-    return mappings[values.projectId]?.[fieldName]?.[option] ?? guessLane(option)
+    return savedLane(mappings, values.projectId, fieldName, option) ?? guessLane(option)
   }
   return item.pulls.some((p) => p.state === 'open') ? 'progress' : 'next'
 }
