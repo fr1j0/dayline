@@ -78,6 +78,9 @@ function useBrowse(): BrowseProps {
   const [day, setDay] = useState<string | null>(asked ? DAY_PARAM[asked] ?? asked : null)
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const t = e.target
+      const typing = t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === 'Escape') setDay(null)
       const dir = e.key === 'ArrowLeft' || e.key === '[' ? -1 : e.key === 'ArrowRight' || e.key === ']' ? 1 : 0
       if (dir) setDay((d) => stepDay(d, dir, bounds))

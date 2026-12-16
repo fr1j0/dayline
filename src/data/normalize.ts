@@ -218,10 +218,13 @@ export function normalizeReviews(raw: unknown, viewer: string): ReviewItem[] {
     return times.length > 0 ? times[times.length - 1] : null
   }
 
+  // The requested search asks for my latest review only; the reviewed-by search has the full list.
+  const reviewedById = new Map(pulls(reviewed).map((pr) => [pr.id, pr]))
   for (const pr of pulls(requested)) {
     out.set(pr.id, {
       pr: reviewPr(pr), reviewState: 'requested',
-      requestedBy: pr.author?.login ?? null, submittedAt: latestReview(pr), submittedDates: myReviews(pr),
+      requestedBy: pr.author?.login ?? null, submittedAt: latestReview(pr),
+      submittedDates: myReviews(reviewedById.get(pr.id) ?? pr),
     })
   }
   for (const pr of pulls(reviewed)) {

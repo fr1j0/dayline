@@ -32,6 +32,17 @@ const quit = () => { invoke('app_quit').catch(() => console.warn('Could not quit
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
+/** Inside the table's scroller, or anything else that scrolls sideways: its arrows scroll it. */
+function scrollsSideways(t: EventTarget | null): boolean {
+  if (!(t instanceof Element)) return false
+  if (t.closest('.tw-wrap')) return true
+  for (let el: Element | null = t; el; el = el.parentElement) {
+    const overflow = getComputedStyle(el).overflowX
+    if ((overflow === 'auto' || overflow === 'scroll') && el.scrollWidth > el.clientWidth) return true
+  }
+  return false
+}
+
 /** Asks the window for the size the page needs: the full app when expanded, else the measured "Your day". */
 function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean) {
   useEffect(() => {
@@ -118,15 +129,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [expanded, view, signedOut, toggleExpanded])
 
-  // Browsing days. Esc goes back to today before anything else it does (leaving settings, closing the
-  // dropdown), so this listens first, on the window's capture phase. An open header menu keeps its own Esc
-  // and arrows. Left and right arrows, or [ and ], step a day while the board or "Your day" shows.
+  // Browsing days, while the board or "Your day" shows. Esc goes back to today before closing the dropdown,
+  // so this listens first, on the window's capture phase; settings, a text field and an open header menu
+  // keep their own Esc. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls
+  // sideways under them (the table).
   const { day: browsedDay, select: selectDay, step: stepDay } = browse
   const showingDays = !signedOut && !(expanded && view === 'settings')
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (signedOut || e.metaKey || e.ctrlKey || e.altKey) return
       if (document.querySelector('header.hd [aria-expanded="true"]')) return
+      if (!showingDays || isTyping(e.target)) return
       if (e.key === 'Escape') {
         if (browsedDay === null) return
         e.preventDefault()
@@ -134,9 +147,9 @@ export default function App() {
         selectDay(null)
         return
       }
-      if (!showingDays || isTyping(e.target)) return
+      const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
       const dir = e.key === 'ArrowLeft' || e.key === '[' ? -1 : e.key === 'ArrowRight' || e.key === ']' ? 1 : 0
-      if (dir === 0) return
+      if (dir === 0 || (arrow && scrollsSideways(e.target))) return
       e.preventDefault()
       stepDay(dir)
     }
@@ -144,7 +157,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [signedOut, showingDays, browsedDay, selectDay, stepDay])
   const browseProps = browse.bounds
-    ? { day: browse.day, bounds: browse.bounds, loading: browse.loading, onSelect: selectDay }
+    ? {
+      day: browse.day, bounds: browse.bounds, loading: browse.loading, failed: browse.failed, onRetry: browse.retry,
+      onSelect: selectDay,
+    }
     : undefined
 
   const closeSettings = useCallback(() => setView('board'), [])

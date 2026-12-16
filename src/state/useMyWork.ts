@@ -30,6 +30,9 @@ export interface Browse {
   day: string | null
   /** True while closed work older than the last fetch is on its way. */
   loading: boolean
+  /** True when that fetch failed; `retry` tries again. */
+  failed: boolean
+  retry(): void
   /** Null until the first board is ready. */
   bounds: BrowseBounds | null
   select(day: string | null): void
@@ -271,7 +274,9 @@ export function useMyWork(): {
     if (!b) return prev
     return stepDay(prev && canBrowse(prev, b) && prev !== b.today ? prev : null, dir, b)
   }), [])
-  const browse: Browse = { day, loading: reaching && loading, bounds, select, step }
+  const browse: Browse = {
+    day, loading: reaching && loading, failed: reaching && !loading && lastError !== null, retry: refresh, bounds, select, step,
+  }
 
   const state = deriveViewState({
     hasToken: hasToken !== false,

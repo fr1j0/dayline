@@ -49,7 +49,7 @@ function ratio(a: RGBA, b: RGBA): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-const TEXT = ['mt', 'fa', 'bad', 'due', 'mrg', 'ok', 'ac', 'rv']
+const TEXT = ['mt', 'fa', 'bad', 'due', 'mrg', 'ok', 'ac', 'rv', 'done-tx', 'done-mt']
 const LANES = ['next', 'doing', 'done']
 const SURFACES = [
   'bg', 'lane', 'lane-bug', 'card', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'btn', 'seg-on',
@@ -58,7 +58,7 @@ const SURFACES = [
 
 const DIM = ['dim-tx', 'dim-mt']
 const DIM_SURFACES = [
-  'card', 'pcb', 'panel', 'hover', 'grp', 'pill', 'acbg', 'rvbg', ...LANES.map((l) => `lane-${l}-pill`),
+  'bg', 'lane', 'card', 'pcb', 'panel', 'hover', 'grp', 'pill', 'acbg', 'rvbg', ...LANES.map((l) => `lane-${l}-pill`),
 ]
 
 const THEMES = [
@@ -88,11 +88,18 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
 
   // De-emphasised cards (a browsed day's other work) re-point their text tokens to these, never an opacity overlay.
   // They count as incidental text: 3:1 on everything a dimmed card, row or pill can put under them.
-  it.each(DIM.flatMap((t) => DIM_SURFACES.map((s): [string, string] => [t, s])))(
-    '--%s is at least 3:1 on %s', (text, surface) => {
-      expect(ratio(c(text), c(surface))).toBeGreaterThanOrEqual(3)
+  const dimSurfaces: [string, RGBA][] = [
+    ...DIM_SURFACES.map((s): [string, RGBA] => [s, c(s)]), ['panel tint', panelBg], ['panel lane', panelLane],
+  ]
+  it.each(DIM.flatMap((t) => dimSurfaces.map(([s, rgb]): [string, string, RGBA] => [t, s, rgb])))(
+    '--%s is at least 3:1 on %s', (text, _, surface) => {
+      expect(ratio(c(text), surface)).toBeGreaterThanOrEqual(3)
     },
   )
+
+  it('done titles read quieter than open ones', () => {
+    expect(ratio(c('done-tx'), c('card'))).toBeLessThan(ratio(c('tx'), c('card')))
+  })
 
   it.each(DIM)('--%s reads as dimmed beside full-strength text on a card', (text) => {
     expect(ratio(c(text), c('card'))).toBeLessThanOrEqual(5)
@@ -143,3 +150,17 @@ describe('Night shift layering', () => {
     expect(ratio(parse(dark.card), parse(dark[`lane-${lane}`]))).toBeGreaterThanOrEqual(1.3)
   })
 })
+
+describe('theme.css opacity', () => {
+  // Opacity hides a colour from the pairs above, so text is never faded with it. These are the only
+  // rules allowed to use it, and none of them paints text: bar segments, avatar photos, a native checkbox.
+  const ALLOWED = ['.day.past i', '.day:disabled i', '.dim .av', '.st-check input:disabled']
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+    .filter((m) => /(^|[;\s])opacity:\s*(0?\.\d+|0)\s*(;|$)/.test(m[2]))
+    .map((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim())
+
+  it('fades nothing but the allowed non-text things', () => {
+    expect(rules).toEqual(ALLOWED)
+  })
+})
+

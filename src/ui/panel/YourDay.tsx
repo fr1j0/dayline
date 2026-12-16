@@ -147,11 +147,10 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, b
           {controls && <div className="yd-ctl">{controls}</div>}
         </div>
       </header>
-      {browse.day && (
-        <DayBanner
-          day={browse.day} today={today} loading={browse.loading} onBack={() => browse.onSelect(null)} className="yd-bar"
-        />
-      )}
+      <DayBanner
+        day={browse.day} today={today} loading={browse.loading} failed={browse.failed} onRetry={browse.onRetry}
+        onBack={() => browse.onSelect(null)} className="yd-bar"
+      />
       <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'}>
         {lanes.map(({ lane, name, cards, more }) => (
           <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>

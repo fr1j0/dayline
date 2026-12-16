@@ -279,3 +279,42 @@ describe('useMyWork: browsing days', () => {
     expect(hook.current.state.kind === 'ready' && hook.current.state.board.needsYou).toBe(today)
   })
 })
+
+describe('useMyWork: reaching back', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  // Invented: a pull I reviewed on 30 November, pushed to on 1 December, untouched since.
+  const stale = {
+    pr: { ...failing, id: 'PR_31', kind: 'pr', number: 31, title: 'Old pull', url: 'https://github.com/acme/app/pull/31',
+      reasons: ['review'], updatedAt: '2026-12-01T03:00:00Z', pulls: [] },
+    reviewState: 'rereview', requestedBy: 'sam-lee', submittedAt: '2026-11-30T03:00:00Z', submittedDates: ['2026-11-30T03:00:00Z'],
+  }
+
+  it("keeps a stale re-review it brought back off today's In progress", async () => {
+    const hook = await loaded()
+    fetchMineMock.mockResolvedValue({ ...result, reviews: [stale] })
+    act(() => hook.current.browse.select('2026-11-30'))
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(hook.current.browse.loading).toBe(false))
+    const board = () => (hook.current.state.kind === 'ready' ? hook.current.state.board : null)
+    expect(board()?.cells.reviews.done.map((c) => c.item.id)).toEqual(['PR_31'])
+    act(() => hook.current.browse.select(null))
+    expect(board()?.cells.reviews.progress).toEqual([])
+  })
+
+  it('says when the older day could not be fetched, and tries again', async () => {
+    const hook = await loaded()
+    fetchMineMock.mockRejectedValueOnce(new Error('offline'))
+    act(() => hook.current.browse.select('2026-12-01'))
+    await waitFor(() => expect(hook.current.browse.failed).toBe(true))
+    expect(hook.current.browse.loading).toBe(false)
+    act(() => hook.current.browse.retry())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
+    expect(fetchMineMock.mock.calls[2][2]).toBe('2026-12-01')
+    await waitFor(() => expect(hook.current.browse.failed).toBe(false))
+  })
+})

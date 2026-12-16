@@ -2,7 +2,9 @@ import type { MineReason, MineSettings, ProjectMeta, ReviewItem, WorkItem } from
 import { dedupItems } from '../rules/board'
 import { gql } from './graphql'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
-import { PARENTS_QUERY, PROJECT_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY } from './queries'
+import {
+  PARENTS_QUERY, PROJECT_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
+} from './queries'
 
 type SearchKind = MineReason | 'requested' | 'reviewed'
 interface Search { q: string; kind: SearchKind }
@@ -40,12 +42,12 @@ export function buildSearchQueries(mine: MineSettings, doneSince: string): strin
 interface SearchPage { search: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: unknown[] } }
 
 async function searchAll(
-  token: string, q: string, viewer: string, fetchImpl: typeof fetch,
+  token: string, q: string, query: string, viewer: string, fetchImpl: typeof fetch,
 ): Promise<{ search: { nodes: unknown[] } }> {
   const nodes: unknown[] = []
   let cursor: string | null = null
   for (;;) {
-    const page: SearchPage = await gql<SearchPage>(token, SEARCH_QUERY, { q, cursor, viewer }, fetchImpl)
+    const page: SearchPage = await gql<SearchPage>(token, query, { q, cursor, viewer }, fetchImpl)
     nodes.push(...page.search.nodes)
     if (!page.search.pageInfo.hasNextPage || !page.search.pageInfo.endCursor) break
     cursor = page.search.pageInfo.endCursor
@@ -117,7 +119,8 @@ export async function fetchMine(
   const { viewer: { login: viewer } } = await gql<{ viewer: { login: string } }>(token, VIEWER_QUERY, {}, fetchImpl)
 
   const plan = searchPlan(mine, doneSince)
-  const results = await Promise.all(plan.map((s) => searchAll(token, s.q, viewer, fetchImpl)))
+  const results = await Promise.all(plan.map((s) =>
+    searchAll(token, s.q, s.kind === 'reviewed' ? REVIEWED_SEARCH_QUERY : SEARCH_QUERY, viewer, fetchImpl)))
   await hydrateParents(token, results, fetchImpl)
 
   const items: WorkItem[] = []

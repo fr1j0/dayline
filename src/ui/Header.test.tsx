@@ -188,3 +188,24 @@ describe('Header: browsing days', () => {
     ])
   })
 })
+
+describe('Header: the day banner', () => {
+  const bounds = browseBounds(board.mode, today)
+
+  it('keeps an empty live region on today, so the banner is announced when it appears', () => {
+    const { rerender } = render(<Header {...props({ browse: { day: null, bounds, loading: false, onSelect: () => {} } })} />)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    const region = screen.getByRole('status')
+    rerender(<Header {...props({ browse: { day: '2026-12-15', bounds, loading: false, onSelect: () => {} } })} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Showing Tuesday, 15 December')
+    expect(region.isConnected).toBe(true)
+  })
+
+  it('says an older day could not be loaded, and tries again', () => {
+    const onRetry = vi.fn()
+    render(<Header {...props({ browse: { day: '2026-12-01', bounds, loading: false, failed: true, onRetry, onSelect: () => {} } })} />)
+    expect(screen.getByRole('status')).toHaveTextContent("Couldn't load Tuesday.")
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+})

@@ -199,12 +199,16 @@ export function buildBoard(input: BoardInput): Board {
       requestedBy: review.requestedBy,
     })
     const key = `review:${review.pr.id}`
+    // A review not asked for now shows only while its pull changed inside the window, as the regular
+    // search finds it; one fetched further back for an older day stays off today's lanes.
+    const current = review.reviewState === 'requested' || inDoneWindow(review.pr.updatedAt, mode, today)
     if (pastDay) {
       // A past day's Done has the reviews submitted that day, whatever has been asked since.
-      if (lane !== 'done') push(lane, key)
+      if (lane !== 'done' && current) push(lane, key)
       if (reviewDates(review).some((d) => finishedOn(d, pastDay))) push('done', lane === 'done' ? key : `${key}:done`)
       continue
     }
+    if (!current) continue
     if (lane === 'done' && !(review.submittedAt && inDoneWindow(review.submittedAt, mode, today))) continue
     push(lane, key)
   }

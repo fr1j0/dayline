@@ -6,7 +6,7 @@ import scopeError from './__fixtures__/scope-error.json'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
 import { GithubError, TokenScopeError, gql } from './graphql'
 import { buildSearchQueries, fetchMine } from './fetchMine'
-import { SEARCH_QUERY } from './queries'
+import { REVIEWED_SEARCH_QUERY, SEARCH_QUERY } from './queries'
 
 const byId = (id: string) => normalizeIssues(searchIssues, 'assigned').find((i) => i.id === id)!
 
@@ -120,8 +120,21 @@ describe('normalizeReviews', () => {
     expect(r.submittedDates).toEqual(['2026-12-10T09:00:00Z', '2026-12-14T09:00:00Z'])
     expect(r.submittedAt).toBe('2026-12-14T09:00:00Z')
   })
-  it('asks the search for my recent reviews, not only the last one', () => {
-    expect(SEARCH_QUERY).toMatch(/reviews\(author: \$viewer, last: 10,/)
+  it("takes a re-requested pull's review times from the reviewed search, which has them all", () => {
+    const fromReviewed = JSON.parse(JSON.stringify(searchReviews.reviewed.search.nodes.find((n: { number?: number }) => n?.number === 62)))
+    fromReviewed.reviews.nodes = [
+      { submittedAt: '2026-12-10T09:00:00Z', author: { login: 'rowan-dev' } },
+      { submittedAt: '2026-12-14T09:00:00Z', author: { login: 'rowan-dev' } },
+    ]
+    const fromRequested = { ...fromReviewed, reviews: { nodes: [fromReviewed.reviews.nodes[1]] } }
+    const [r] = normalizeReviews(
+      { requested: { search: { nodes: [fromRequested] } }, reviewed: { search: { nodes: [fromReviewed] } } }, 'rowan-dev',
+    )
+    expect(r).toMatchObject({ reviewState: 'requested', submittedDates: ['2026-12-10T09:00:00Z', '2026-12-14T09:00:00Z'] })
+  })
+  it('asks only the reviewed search for my recent reviews; the others need just the last one', () => {
+    expect(REVIEWED_SEARCH_QUERY).toMatch(/reviews\(author: \$viewer, last: 10,/)
+    expect(SEARCH_QUERY).toMatch(/reviews\(author: \$viewer, last: 1,/)
   })
 })
 
@@ -254,12 +267,12 @@ describe('fetchMine', () => {
     ({ search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } })
 
   const run = async () => {
-    const calls: { kind: string; vars: Record<string, unknown> }[] = []
+    const calls: { kind: string; vars: Record<string, unknown>; query: string }[] = []
     const f = vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
       const kind = query.includes('search(') ? 'search' : query.includes('nodes(ids') ? 'parents'
         : query.includes('subIssues(') ? 'subpage' : query.includes('viewer') ? 'viewer' : 'project'
-      calls.push({ kind, vars: variables })
+      calls.push({ kind, vars: variables, query })
       let data: unknown
       if (kind === 'viewer') data = { viewer: { login: 'rowan-dev' } }
       else if (kind === 'project') data = { node: { ...projectMeta.node, id: variables.id } }
@@ -284,6 +297,14 @@ describe('fetchMine', () => {
     const projectCalls = calls.filter((c) => c.kind === 'project').map((c) => c.vars.id)
     expect(projectCalls.sort()).toEqual(['PVT_kite1', 'PVT_ops2'])
     expect(out.projects.map((p) => p.id).sort()).toEqual(['PVT_kite1', 'PVT_ops2'])
+  })
+
+  it('runs the reviewed-by search with the longer review list, and every other search without it', async () => {
+    const { calls } = await run()
+    const searches = calls.filter((c) => c.kind === 'search')
+    const reviewed = searches.filter((c) => (c.vars.q as string).includes('reviewed-by'))
+    expect(reviewed.map((c) => c.query)).toEqual([REVIEWED_SEARCH_QUERY])
+    expect(searches.filter((c) => !reviewed.includes(c)).every((c) => c.query === SEARCH_QUERY)).toBe(true)
   })
 
   it('fetches sub-issues in one batch, only for parents', async () => {

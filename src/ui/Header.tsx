@@ -41,13 +41,22 @@ export function dayName(day: string): string {
   return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
 }
 
-/** The banner while another day is shown: which day, what it holds, and the way back to today. */
-export function DayBanner({ day, today, loading, onBack, className = 'notice day-bar' }: {
-  day: string; today: string; loading: boolean; onBack(): void; className?: string
+/**
+ * The banner while another day is shown: which day, what it holds, and the way back to today. Its live
+ * region is always there, empty on today, so a screen reader announces the banner when it first appears.
+ */
+export function DayBanner({ day, today, loading, failed = false, onRetry, onBack, className = 'notice day-bar' }: {
+  day: string | null; today: string; loading: boolean; failed?: boolean; onRetry?(): void; onBack(): void
+  className?: string
 }) {
+  if (!day) return <div role="status" />
   const past = dayKind(day, today) === 'past'
   const date = dateOf(day)
-  const note = past ? (loading ? `Loading ${WEEKDAYS[date.getDay()]}…` : 'In progress shows how things are now.') : null
+  const weekday = WEEKDAYS[date.getDay()]
+  const note = !past ? null
+    : loading ? `Loading ${weekday}…`
+      : failed ? `Couldn't load ${weekday}.`
+        : 'In progress shows how things are now.'
   return (
     <div className={className} role="status">
       <Icon name={past ? 'history' : 'calendar'} />
@@ -55,6 +64,7 @@ export function DayBanner({ day, today, loading, onBack, className = 'notice day
         <span className="db-day">Showing {longDate(date)}</span>
         {note && <span className="db-note">{note}</span>}
       </span>
+      {past && failed && !loading && onRetry && <button type="button" className="bt" onClick={onRetry}>Try again</button>}
       <button type="button" className="bt" onClick={onBack}>Back to today</button>
     </div>
   )
@@ -106,6 +116,9 @@ export interface BrowseProps {
   day: string | null
   bounds: BrowseBounds
   loading: boolean
+  /** The older day's fetch failed; `onRetry` tries again. */
+  failed?: boolean
+  onRetry?(): void
   onSelect(day: string | null): void
 }
 
@@ -325,11 +338,10 @@ export function Header(props: HeaderProps) {
           )}
         </div>
       </header>
-      {browse.day && (
-        <DayBanner
-          day={browse.day} today={browse.bounds.today} loading={browse.loading} onBack={() => browse.onSelect(null)}
-        />
-      )}
+      <DayBanner
+        day={browse.day} today={browse.bounds.today} loading={browse.loading} failed={browse.failed}
+        onRetry={browse.onRetry} onBack={() => browse.onSelect(null)}
+      />
       {notice && (
         <div className={notice.kind === 'offline' ? 'notice' : 'notice bad'} role="status">
           <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} />

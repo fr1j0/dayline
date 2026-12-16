@@ -46,7 +46,10 @@ beforeEach(() => {
   state = { kind: 'ready', board, notice: null }
   selectMock.mockClear()
   stepMock.mockClear()
-  browse = { day: null, loading: false, bounds: browseBounds(board.mode, new Date(2026, 11, 16, 10)), select: selectMock, step: stepMock }
+  browse = {
+    day: null, loading: false, failed: false, retry: vi.fn(), bounds: browseBounds(board.mode, new Date(2026, 11, 16, 10)),
+    select: selectMock, step: stepMock,
+  }
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 
@@ -311,13 +314,26 @@ describe('browsing days', () => {
     expect(hideMock).not.toHaveBeenCalled()
   })
 
-  it('returns to today with Esc before leaving settings', () => {
+  it('leaves settings with Esc first, keeping the browsed day', () => {
     browse = { ...browse, day: '2026-12-15' }
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     key('Escape')
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
+    key('Escape')
     expect(selectMock).toHaveBeenCalledWith(null)
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+    expect(hideMock).not.toHaveBeenCalled()
+  })
+
+  it('leaves Esc to a text field first', () => {
+    browse = { ...browse, day: '2026-12-15' }
+    render(<App />)
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    key('Escape', {}, input)
+    expect(selectMock).not.toHaveBeenCalled()
+    input.remove()
   })
 
   it('closes the dropdown with Esc on today, as before', () => {
@@ -341,6 +357,19 @@ describe('browsing days', () => {
     key('ArrowLeft', { metaKey: true })
     expect(stepMock).toHaveBeenCalledTimes(4)
     input.remove()
+  })
+
+  it('leaves the arrows to the table when it scrolls sideways', () => {
+    settings = { ...EXPANDED, view: 'table' }
+    render(<App />)
+    const cell = document.querySelector('.tw-wrap .tl') as HTMLElement
+    const ev = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+    cell.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(stepMock).not.toHaveBeenCalled()
+    // [ and ] still step from there.
+    key(']', {}, cell)
+    expect(stepMock).toHaveBeenCalledWith(1)
   })
 
   it('leaves the arrows to an open project menu', () => {

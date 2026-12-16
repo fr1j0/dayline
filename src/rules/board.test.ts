@@ -344,3 +344,30 @@ describe('buildBoard: a browsed day', () => {
       .toEqual({ a: null, b: 'not_due', c: 'not_due' })
   })
 })
+
+describe('buildBoard: reviews outside the window', () => {
+  // A reach-back fetch for an older day brings reviews whose pull has not moved since; today's board
+  // shows only what the regular search would, pulls updated inside the Done window.
+  const stale = review('rereview', {
+    pr: prItem({ id: 'stale', number: 31, reasons: ['review'], updatedAt: '2026-12-01T00:00:00Z' }),
+    submittedAt: '2026-11-30T00:00:00Z', submittedDates: ['2026-11-30T00:00:00Z'],
+  })
+  const fresh = review('rereview', {
+    pr: prItem({ id: 'fresh', number: 32, reasons: ['review'], updatedAt: '2026-12-15T00:00:00Z' }),
+    submittedAt: '2026-12-12T00:00:00Z',
+  })
+  const asked = review('requested', { pr: prItem({ id: 'asked', number: 33, reasons: ['review'], updatedAt: '2026-11-01T00:00:00Z' }) })
+
+  it('leaves a re-review whose pull last changed before the window off today', () => {
+    const b = build({ reviews: [stale, fresh, asked] })
+    expect(ids(b.cells.reviews.progress)).toEqual(['fresh'])
+    expect(ids(b.cells.reviews.next)).toEqual(['asked'])
+  })
+
+  it('still shows it, dimmed as it is now, on the older day it was fetched for', () => {
+    const b = buildBoard({
+      items: [], reviews: [stale], projects: [meta()], mappings: {}, filterProjectId: null, doneWindowDays: 7, today, day: '2026-11-30',
+    })
+    expect(ids(b.cells.reviews.done)).toEqual(['stale'])
+  })
+})

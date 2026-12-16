@@ -51,7 +51,9 @@ const SUB_ISSUE = `
     nodes { number url state isDraft reviewDecision ${LAST_COMMIT} }
   }`
 
-export const SEARCH_QUERY = `
+// One search page. My reviews on a pull request: the latest is enough for its state, except in the
+// reviewed-by search, where a browsed past day's Done reads each review I submitted.
+const SEARCH = (myReviews: number) => `
 query Search($q: String!, $cursor: String, $viewer: String!) {
   search(type: ISSUE, query: $q, first: 50, after: $cursor) {
     pageInfo { hasNextPage endCursor }
@@ -70,13 +72,16 @@ query Search($q: String!, $cursor: String, $viewer: String!) {
         labels(first: 10) { nodes { name } }
         ${PROJECT_ITEMS(5, 20)}
         ${LAST_COMMIT}
-        reviews(author: $viewer, last: 10, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
+        reviews(author: $viewer, last: ${myReviews}, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
           nodes { submittedAt author { login } }
         }
       }
     }
   }
 }`
+
+export const SEARCH_QUERY = SEARCH(1)
+export const REVIEWED_SEARCH_QUERY = SEARCH(10)
 
 // Parents with their sub-issues, by id: issues of mine that have sub-issues,
 // and the parents of mine that the searches did not return.
