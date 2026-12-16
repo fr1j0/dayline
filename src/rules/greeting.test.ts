@@ -123,7 +123,7 @@ describe('glyphs', () => {
   })
 
   it('swaps the whole word where Intl.Segmenter is missing, never splitting a grapheme', () => {
-    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+    vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }))
     try {
       expect(glyphs('สวัสดี', 'th')).toEqual(['สวัสดี'])
       expect(glyphs('Hola', 'es')).toEqual(['Hola'])

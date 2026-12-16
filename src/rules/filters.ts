@@ -99,7 +99,6 @@ export function suggestName(tokens: ViewTokens, projects: { id: string; title: s
   return parts.length > 0 ? parts.join(', ') : 'All projects'
 }
 
-/** Known filter names from a stored value, once each, in their stored order. */
 /**
  * Tokens or a saved view without a project the fetch no longer has (the rest kept), so a stale id never
  * scopes the board to nothing. While no projects are known yet, nothing is dropped.
@@ -109,6 +108,7 @@ export function withKnownProject<T extends ViewTokens>(t: T, known: readonly str
   return { ...t, project: null }
 }
 
+/** Known filter names from a stored value, once each, in their stored order. */
 export function knownFilters(value: unknown): FilterKey[] {
   if (!Array.isArray(value)) return []
   return value.filter((f, i): f is FilterKey => FILTER_KEYS.includes(f as FilterKey) && value.indexOf(f) === i)
