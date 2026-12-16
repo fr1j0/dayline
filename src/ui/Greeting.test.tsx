@@ -25,6 +25,10 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 const hello = () => screen.getByRole('term')
+/** Focus arriving by Tab, as the keyboard brings it. */
+const tabTo = (el: HTMLElement) => { fireEvent.keyDown(document, { key: 'Tab' }); act(() => el.focus()) }
+const focusBy = (el: HTMLElement) => act(() => el.focus())
+const blurOf = (el: HTMLElement) => act(() => el.blur())
 const shown = () => hello().querySelector('.hw-w')!
 
 describe('Greeting', () => {
@@ -126,13 +130,47 @@ describe('Greeting', () => {
     expect(meaning('es', 'es-MX')).toBe('Español, hola')
   })
 
-  it('opens the card on focus, and closes it on blur', () => {
+  it('opens the card on keyboard focus (Tab), and closes it on blur', () => {
     render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
     const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
-    fireEvent.focus(hello())
+    tabTo(hello())
     expect(card).toBeVisible()
-    fireEvent.blur(hello())
+    blurOf(hello())
     expect(card).not.toBeVisible()
+  })
+
+  it('never opens the card without the user: not on programmatic focus, a click, or the window coming back', () => {
+    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
+    const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
+    // Focus moved by script.
+    focusBy(hello())
+    expect(card).not.toBeVisible()
+    blurOf(hello())
+    // A click focuses it too: the hover is what opens the card then.
+    fireEvent.pointerDown(hello())
+    focusBy(hello())
+    expect(card).not.toBeVisible()
+    blurOf(hello())
+    // Tabbed to, then the window hides and comes back: the restored focus opens nothing.
+    tabTo(hello())
+    expect(card).toBeVisible()
+    act(() => { window.dispatchEvent(new Event('blur')) })
+    expect(card).not.toBeVisible()
+    expect(hello()).not.toHaveFocus()
+    focusBy(hello()) // what the webview's activation restores
+    expect(card).not.toBeVisible()
+  })
+
+  it('lets go of focus when the dropdown hides', () => {
+    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
+    tabTo(hello())
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    try {
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect(hello()).not.toHaveFocus()
+    } finally {
+      Reflect.deleteProperty(document, 'visibilityState')
+    }
   })
 
   it('leaves the romanization out for a Latin-script word', () => {
@@ -184,7 +222,7 @@ describe('Greeting', () => {
     vi.useFakeTimers()
     render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
     const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
-    fireEvent.focus(hello())
+    tabTo(hello())
     fireEvent.mouseEnter(hello())
     fireEvent.mouseLeave(hello())
     expect(card).toBeVisible()

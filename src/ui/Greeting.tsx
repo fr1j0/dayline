@@ -17,6 +17,18 @@ export function useHello(userLanguage: string = systemLanguage()): Hello {
   return hello
 }
 
+/**
+ * Whether the focus about to arrive comes from the keyboard (Tab). A click, script, or the window coming back
+ * (which restores the last focus) never counts, so the card opens on focus only when the user tabbed to it.
+ */
+let tabbing = false
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (e) => { tabbing = e.key === 'Tab' }, true)
+  document.addEventListener('pointerdown', () => { tabbing = false }, true)
+  document.addEventListener('mousedown', () => { tabbing = false }, true)
+  window.addEventListener('blur', () => { tabbing = false })
+}
+
 /** Whether a greeting's dictionary card is open; its Esc closes the card before anything else. */
 export const greetingCardOpen = () => document.querySelector('.greet .dict:not([hidden])') !== null
 
@@ -28,7 +40,7 @@ function wordProps(h: Hello) {
 
 /**
  * "<hello> <name>": the hello in a random language, in accent ink; the name bold, in primary text. The word
- * stays put. Holding the hover for 300ms, or focusing it, opens a dictionary-style card over the line: the
+ * stays put. Holding the hover for 300ms, or tabbing to it, opens a dictionary-style card over the line: the
  * word, its language, how to say it, and what it means in the user's own language. The accessible name is
  * "<Language>: hello".
  */
@@ -60,6 +72,18 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
 
   // A new pick while hidden: nothing open.
   useEffect(() => { setCard(false) }, [hello.lang])
+  // Hidden or left, the hello lets go of focus, so the window coming back restores nothing onto it.
+  const term = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const letGo = () => { if (document.activeElement === term.current) term.current?.blur() }
+    const onVisibility = () => { if (document.visibilityState === 'hidden') letGo() }
+    window.addEventListener('blur', letGo)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('blur', letGo)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
   const release = () => {
@@ -76,7 +100,12 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
     if (timer.current) clearTimeout(timer.current)
     release()
   }
-  const focus = () => { focused.current = true; setCard(true) }
+  const focus = () => {
+    if (!tabbing) return
+    tabbing = false
+    focused.current = true
+    setCard(true)
+  }
   const blur = () => { focused.current = false; release() }
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'Enter') {
@@ -104,7 +133,7 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
   return (
     <span className="greet">
       <dfn
-        role="term" className="hello" tabIndex={0} aria-label={`${hello.language}: hello`} aria-describedby={cardId}
+        ref={term} role="term" className="hello" tabIndex={0} aria-label={`${hello.language}: hello`} aria-describedby={cardId}
         onMouseEnter={enter} onMouseLeave={leave} onFocus={focus} onBlur={blur} onKeyDown={onKey}
       >
         <span className="hw" aria-hidden="true">
