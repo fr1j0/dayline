@@ -3,6 +3,7 @@ import type { Board, Lane, RowKind } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
 import { inCommandBar } from '../CommandBar'
 import { Icon, type OcticonName } from '../Icon'
+import { useScrollFade } from '../useScrollFade'
 import { Card, LANE_TONE } from './Card'
 import { ParentCard } from './ParentCard'
 
@@ -50,7 +51,10 @@ export function stepFocus(e: KeyboardEvent, root: HTMLElement | null): void {
   const forward = key === 'j' || e.key === 'ArrowDown'
   const next = at < 0 ? (forward ? 0 : targets.length - 1)
     : Math.min(Math.max(at + (forward ? 1 : -1), 0), targets.length - 1)
-  targets[next].focus() // focus() also scrolls the target into view
+  const target = targets[next]
+  // Within its own scroller (a column, or the table's rows), only as far as it takes to show the whole card.
+  target.focus({ preventScroll: true })
+  ;(target.closest('article, tr') ?? target).scrollIntoView?.({ block: 'nearest' })
 }
 
 const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
@@ -75,6 +79,8 @@ export function BoardView({
   onFoldedGroupsChange?: (groups: RowKind[]) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
+  // Each column's list scrolls on its own, its scroll bar hidden; the edge with more cards fades.
+  const listFade = useScrollFade<HTMLDivElement>()
 
   // J and K (and the arrows, from a card) move focus through the cards in reading order; Enter opens one.
   useEffect(() => {
@@ -98,17 +104,17 @@ export function BoardView({
   }
 
   return (
-    <>
-      <div className={`board size-${cardSize}${board.day?.kind === 'past' ? ' past-day' : ''}`} ref={root}>
-        {LANES.map((lane) => {
-          const groups = GROUPS.filter((g) => board.cells[g.kind][lane].length > 0)
-          const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)
-          return (
-            <section key={lane} className={`col ${LANE_TONE[lane]}`} aria-label={name(lane)}>
-              <div className="ch">
-                <span className="cn">{name(lane)}</span>
-                <span className="cc">{itemCount(count)}</span>
-              </div>
+    <div className={`board size-${cardSize}${board.day?.kind === 'past' ? ' past-day' : ''}`} ref={root}>
+      {LANES.map((lane) => {
+        const groups = GROUPS.filter((g) => board.cells[g.kind][lane].length > 0)
+        const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)
+        return (
+          <section key={lane} className={`col ${LANE_TONE[lane]}`} aria-label={name(lane)}>
+            <div className="ch">
+              <span className="cn">{name(lane)}</span>
+              <span className="cc">{itemCount(count)}</span>
+            </div>
+            <div className="col-list" ref={listFade}>
               {groups.length === 0 && (filtersActive
                 ? (
                   <p className="col-empty">
@@ -139,15 +145,10 @@ export function BoardView({
                   </section>
                 )
               })}
-            </section>
-          )
-        })}
-      </div>
-      <ul className="legend" aria-label="Status legend">
-        {LANES.map((lane) => <li key={lane}><span className={`lg-mark ${LANE_TONE[lane]}`} aria-hidden="true" />{name(lane)}</li>)}
-        <li><span className="lg-mark bugs" aria-hidden="true" />Bugs</li>
-        <li><span className="lg-mark work" aria-hidden="true" />Features and tasks</li>
-      </ul>
-    </>
+            </div>
+          </section>
+        )
+      })}
+    </div>
   )
 }

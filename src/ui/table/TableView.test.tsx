@@ -240,6 +240,7 @@ describe('TableView', () => {
     }
     fireEvent.scroll(wrap)
     expect(wrap).toHaveClass('more-right')
+    expect(wrap).toHaveClass('fade-xy')
     // The ring sits on an outer box the fade does not mask.
     expect(wrap.parentElement).toHaveClass('tw')
   })
@@ -306,5 +307,21 @@ describe('TableView on a browsed day', () => {
     expect(screen.getByRole('button', { name: '#1 Due' })).toBeInTheDocument()
     const rows = [...container.querySelectorAll('tr.row')]
     expect(rows.map((r) => r.classList.contains('dim'))).toEqual([false, true, true, true])
+  })
+
+  it('scrolls its rows up and down in the same scroller, fading the bottom, the head staying put', () => {
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const wrap = container.querySelector('.tw-wrap') as HTMLElement
+    for (const [k, v] of Object.entries({ scrollHeight: 1200, clientHeight: 400, scrollTop: 0 })) {
+      Object.defineProperty(wrap, k, { configurable: true, value: v, writable: true })
+    }
+    fireEvent.scroll(wrap)
+    expect(wrap).toHaveClass('more-below')
+    expect(wrap.querySelector('thead')).not.toBeNull()
+  })
+
+  it('follows the card size with its row height class', () => {
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} cardSize="small" />)
+    expect(container.querySelector('table')).toHaveClass('tbl', 'size-small')
   })
 })

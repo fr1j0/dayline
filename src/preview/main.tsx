@@ -10,6 +10,8 @@ import {
   filterBoard, knownFilters, moveView, moveViewTo, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import { Icon } from '../ui/Icon'
+import { AppFooter } from '../ui/Footer'
+import { knownSize } from '../rules/cardSize'
 import { YourDay } from '../ui/panel/YourDay'
 import { SettingsView } from '../ui/settings/SettingsView'
 import { TableView } from '../ui/table/TableView'
@@ -157,7 +159,7 @@ function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting:
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
-// ?notice=offline|scope|auth, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// ?notice=offline|scope|auth, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table.
 function Preview() {
   const params = new URLSearchParams(location.search)
@@ -166,15 +168,16 @@ function Preview() {
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [tokens, setTokens] = useState<ViewTokens>(() => ({
     view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
-    filters: knownFilters(params.get('filters')?.split(',') ?? []),
+    filters: knownFilters(params.get('filters')?.split(',') ?? []), size: knownSize(params.get('size')),
   }))
   const { view, project: filter } = tokens
+  const cardSize = knownSize(tokens.size)
   const [views, setViews] = useState<SavedView[]>(params.get('views') ? SAMPLE_VIEWS : [])
   const [applied, setApplied] = useState<string | null>(params.get('applied'))
   const [defaultId, setDefaultId] = useState<string | null>(params.get('default'))
   const applyView = (id: string | null) => {
     const v = views.find((x) => x.id === id)
-    if (v) setTokens({ view: v.view, project: v.project, filters: [...v.filters] })
+    if (v) setTokens({ view: v.view, project: v.project, filters: [...v.filters], size: knownSize(v.size) })
     setApplied(v ? v.id : null)
   }
   const dropdown = params.get('dropdown')
@@ -201,7 +204,7 @@ function Preview() {
       <Header
         mode={board.mode} today={today} projects={projects} filterProjectId={filter}
         doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
-        onOpenSettings={() => {}} onQuit={() => console.info('quit')} lastUpdated={updated} onRefresh={() => {}} notice={notice} onSignIn={() => {}}
+        onOpenSettings={() => {}} onQuit={() => console.info('quit')} notice={notice} onSignIn={() => {}}
         toolsSlot={setSlot} browse={browse} greeting={greeting}
         bar={(
           <CommandBar
@@ -230,14 +233,26 @@ function Preview() {
           />
         )}
       />
-      {view === 'table'
-        ? <TableView board={shown} hidden={hidden} onHiddenChange={setHidden} onOpen={(url) => console.info('open', url)} menuHost={slot} />
-        : (
-          <BoardView
-            board={shown} onOpen={(url) => console.info('open', url)} foldedGroups={folded} onFoldedGroupsChange={setFolded}
-            filtersActive={tokens.filters.length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [] })}
-          />
-        )}
+      <div className="content">
+        {view === 'table'
+          ? (
+            <TableView
+              board={shown} hidden={hidden} onHiddenChange={setHidden} onOpen={(url) => console.info('open', url)} menuHost={slot}
+              cardSize={cardSize}
+            />
+          )
+          : (
+            <BoardView
+              board={shown} onOpen={(url) => console.info('open', url)} foldedGroups={folded} onFoldedGroupsChange={setFolded}
+              filtersActive={tokens.filters.length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [] })}
+              cardSize={cardSize}
+            />
+          )}
+      </div>
+      <AppFooter
+        lastUpdated={updated} onRefresh={() => console.info('refresh')} notice={notice} cardSize={cardSize}
+        onCardSize={(size) => setTokens({ ...tokens, size })}
+      />
     </main>
   )
   if (dropdown !== 'expanded') return app

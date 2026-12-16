@@ -4,10 +4,12 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { RowKind } from '../domain/types'
 import { moveView, moveViewTo, suggestName, withKnownProject, type SavedView, type ViewTokens } from '../rules/filters'
+import { knownSize, type CardSize } from '../rules/cardSize'
 import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
+import { AppFooter } from './Footer'
 import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { ViewChips } from './ViewChips'
 import { Header } from './Header'
@@ -58,14 +60,21 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
       ask(EXPANDED_SIZE.width, EXPANDED_SIZE.height)
       return
     }
-    // The content's own height: the scrolling box around it may have been shrunk to fit the screen.
+    // The content's own height. On a short screen "Your day" is capped at the window and its list scrolls,
+    // so what that list hides is added back: the window asks for the whole, and the screen clamps it.
     const el = root.current
     if (!el) return
-    const fit = () => ask(COLLAPSED_WIDTH, Math.ceil(el.getBoundingClientRect().height))
+    const hidden = () => [...el.querySelectorAll<HTMLElement>('[data-fit-scroll]')]
+      .reduce((n, s) => n + Math.max(s.scrollHeight - s.clientHeight, 0), 0)
+    const fit = () => ask(COLLAPSED_WIDTH, Math.ceil(el.getBoundingClientRect().height + hidden()))
     fit()
     if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(fit)
+    // The list's own content can grow while the list's box stays capped, so it is watched too, including a
+    // list that appears later (observing an element twice is harmless).
+    const observer: ResizeObserver = new ResizeObserver(() => { watch(); fit() })
+    const watch = () => { for (const s of el.querySelectorAll('[data-fit-scroll] > *')) observer.observe(s) }
     observer.observe(el)
+    watch()
     return () => observer.disconnect()
   }, [root, expanded])
 }
@@ -81,9 +90,9 @@ export default function App() {
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const root = useRef<HTMLDivElement>(null)
-  // Scroll bars are hidden; the edge with more content fades instead.
+  // Scroll bars are hidden; the edge with more content fades instead. Only the sign-in sheet can still
+  // overflow the window; the expanded frame and "Your day" scroll inside themselves.
   const outerFade = useScrollFade<HTMLDivElement>()
-  const bodyFade = useScrollFade<HTMLDivElement>()
   const signedOut = state.kind === 'signed_out'
   // Sign-in fits the collapsed width, whatever size was last used.
   const expanded = settings.expanded && !signedOut
@@ -185,8 +194,13 @@ export default function App() {
   const onSignedIn = useCallback(() => { setView('board'); refresh() }, [refresh])
 
   // The command bar's tokens live in settings, so the last-used ones are there at the next launch.
-  const tokens: ViewTokens = { view: settings.view, project: settings.filterProjectId, filters: settings.filters }
-  const onTokens = useCallback((t: ViewTokens) => update({ view: t.view, filterProjectId: t.project, filters: t.filters }), [update])
+  const tokens: ViewTokens = {
+    view: settings.view, project: settings.filterProjectId, filters: settings.filters, size: settings.cardSize,
+  }
+  const onTokens = useCallback((t: ViewTokens) => update({
+    view: t.view, filterProjectId: t.project, filters: t.filters, cardSize: knownSize(t.size),
+  }), [update])
+  const onCardSize = useCallback((cardSize: CardSize) => update({ cardSize }), [update])
   // Saved views as shown and applied: a project the fetch no longer has is left out (the stored view keeps
   // it, in case it comes back), so applying one scopes nothing to an empty board and is not "edited".
   const projectIds = useMemo(() => projects.map((p) => p.id), [projects])
@@ -196,7 +210,7 @@ export default function App() {
   const onApplyView = useCallback((id: string | null) => {
     const v = shownViews.find((x) => x.id === id)
     update(v
-      ? { view: v.view, filterProjectId: v.project, filters: [...v.filters], appliedViewId: v.id }
+      ? { view: v.view, filterProjectId: v.project, filters: [...v.filters], cardSize: knownSize(v.size), appliedViewId: v.id }
       : { appliedViewId: null })
   }, [shownViews, update])
   const views = settings.savedViews
@@ -205,7 +219,7 @@ export default function App() {
     const id = `v-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
     update({ savedViews: [...views, { id, name, ...tokens }], appliedViewId: id })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [views, settings.view, settings.filterProjectId, settings.filters, update])
+  }, [views, settings.view, settings.filterProjectId, settings.filters, settings.cardSize, update])
   const editView = (id: string, patch: (v: SavedView) => SavedView) =>
     update({ savedViews: views.map((v) => (v.id === id ? patch(v) : v)) })
   const viewActions = {
@@ -280,8 +294,7 @@ export default function App() {
         <Header
           mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId}
           doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
-          onOpenSettings={openSettings} onQuit={quit} lastUpdated={lastUpdated} onRefresh={refresh}
-          notice={state.notice} onSignIn={signInAgain}
+          onOpenSettings={openSettings} onQuit={quit} notice={state.notice} onSignIn={signInAgain}
           toolsSlot={setToolsSlot} controls={controls('ib')} browse={browseProps} greeting={greeting}
           bar={(
             <CommandBar
@@ -298,20 +311,27 @@ export default function App() {
           )}
         />
         {signOutFailed && <div className="notice bad" role="alert"><Icon name="alert" /><span className="msg">{SIGN_OUT_FAILED}</span></div>}
-        {settings.view === 'table'
-          ? (
-            <TableView
-              board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange} onOpen={open}
-              doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot}
-            />
-          )
-          : (
-            <BoardView
-              board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
-              foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
-              filtersActive={settings.filters.length > 0} onClearFilters={onClearFilters}
-            />
-          )}
+        {/* The only part that scrolls: the board's columns each on their own, or the table's rows. */}
+        <div className="content">
+          {settings.view === 'table'
+            ? (
+              <TableView
+                board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange} onOpen={open}
+                doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot} cardSize={settings.cardSize}
+              />
+            )
+            : (
+              <BoardView
+                board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
+                foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
+                filtersActive={settings.filters.length > 0} onClearFilters={onClearFilters} cardSize={settings.cardSize}
+              />
+            )}
+        </div>
+        <AppFooter
+          lastUpdated={lastUpdated} onRefresh={refresh} notice={state.notice} cardSize={settings.cardSize}
+          onCardSize={onCardSize}
+        />
       </main>
     )
   }
@@ -325,7 +345,7 @@ export default function App() {
           : expanded
             ? (
               <div className="dd-x">
-                <div className="dd-body" ref={bodyFade}>{full()}</div>
+                <div className="dd-body">{full()}</div>
               </div>
             )
             : collapsed()}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { board } from '../preview/fixtures'
 import type { ViewState } from '../state/viewState'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
@@ -223,9 +223,10 @@ describe('the expanded dropdown', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.'))
   })
 
-  it('has no footer strip: Quit Dayline is in the settings menu, and Cmd+Q', () => {
+  it('quits from the settings menu; the footer only hints at ⌘Q', () => {
     render(<App />)
-    expect(screen.queryByRole('contentinfo')).toBeNull()
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('⌘Q Quit')
+    expect(within(screen.getByRole('contentinfo')).queryByRole('button', { name: /Quit/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
     expect(calls('app_quit')).toHaveLength(1)
@@ -290,7 +291,7 @@ describe('the command bar', () => {
     expect(name).toHaveValue('Bugs only')
     fireEvent.keyDown(name, { key: 'Enter' })
     const saved = setSettingsMock.mock.lastCall![0]
-    expect(saved.savedViews).toEqual([{ id: expect.stringMatching(/^v-/), name: 'Bugs only', view: 'board', project: null, filters: ['bugs'] }])
+    expect(saved.savedViews).toEqual([{ id: expect.stringMatching(/^v-/), name: 'Bugs only', view: 'board', project: null, filters: ['bugs'], size: 'medium' }])
     expect(saved.appliedViewId).toBe(saved.savedViews[0].id)
   })
 
@@ -299,7 +300,7 @@ describe('the command bar', () => {
     settings = { ...EXPANDED, savedViews: [v], appliedViewId: 'v1', filters: ['bugs'] }
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Save changes to Release prep' }))
-    expect(setSettingsMock.mock.lastCall![0].savedViews).toEqual([{ ...v, filters: ['bugs'] }])
+    expect(setSettingsMock.mock.lastCall![0].savedViews).toEqual([{ ...v, filters: ['bugs'], size: 'medium' }])
   })
 
   it('makes a view the default, and deleting it clears the default and the applied view', () => {
@@ -318,6 +319,81 @@ describe('the command bar', () => {
   it('is not in "Your day"', () => {
     render(<App />)
     expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
+  it('applies a saved view\'s card size; a view saved before sizes is medium', () => {
+    const big = { id: 'v1', name: 'Big', view: 'board' as const, project: null, filters: [], size: 'large' as const }
+    const old = { id: 'v2', name: 'Old', view: 'board' as const, project: null, filters: [] }
+    settings = { ...EXPANDED, cardSize: 'small', savedViews: [big, old] }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /^Big/ }))
+    expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ cardSize: 'large', appliedViewId: 'v1' })
+    fireEvent.click(screen.getByRole('button', { name: /^Old/ }))
+    expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ cardSize: 'medium', appliedViewId: 'v2' })
+  })
+
+  it('marks the applied view edited when only the card size changed', () => {
+    const v = { id: 'v1', name: 'Release prep', view: 'board' as const, project: null, filters: [], size: 'medium' as const }
+    settings = { ...EXPANDED, savedViews: [v], appliedViewId: 'v1', cardSize: 'large' }
+    render(<App />)
+    expect(screen.getByText('edited')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes to Release prep' }))
+    expect(setSettingsMock.mock.lastCall![0].savedViews).toEqual([{ ...v, size: 'large' }])
+  })
+})
+
+describe('the expanded frame', () => {
+  it('stacks a fixed header, the content area and the footer; the board sits in the content area', () => {
+    settings = EXPANDED
+    const { container } = render(<App />)
+    const app = container.querySelector('main.app')!
+    const parts = [...app.children].map((c) => c.className)
+    expect(parts[0]).toBe('hd')
+    expect(parts[parts.length - 2]).toBe('content')
+    expect(parts[parts.length - 1]).toBe('app-ft')
+    expect(app.querySelector('.content .board')).not.toBeNull()
+    // "Updated" shows once, in the footer.
+    expect(app.querySelector('.hd .upd')).toBeNull()
+    expect(app.querySelectorAll('.app-ft .ft-upd')).toHaveLength(1)
+  })
+
+  it('puts the offline note in the fixed area above the content, and in the footer in place of the time', () => {
+    settings = EXPANDED
+    state = { kind: 'ready', board, notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' } }
+    const { container } = render(<App />)
+    const note = container.querySelector('main.app > .notice')!
+    expect(note).toHaveTextContent('Offline')
+    expect(note.compareDocumentPosition(container.querySelector('.content')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(container.querySelector('.ft-upd')).toHaveTextContent('Offline, showing data from 10:20')
+  })
+
+  it('refreshes from the footer', () => {
+    settings = EXPANDED
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh now' }))
+    expect(refreshMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('sets the card size from the footer and with ⌘− and ⌘=, remembering it', () => {
+    settings = EXPANDED
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Small cards' }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, cardSize: 'small' })
+    key('=', { code: 'Equal', metaKey: true })
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, cardSize: 'large' })
+    expect(document.querySelector('.board')).toHaveClass('size-medium')
+  })
+
+  it('gives the table the card size as its row height', () => {
+    settings = { ...EXPANDED, view: 'table', cardSize: 'large' }
+    const { container } = render(<App />)
+    expect(container.querySelector('table.tbl')).toHaveClass('size-large')
+  })
+
+  it('has no footer in "Your day" beyond its own', () => {
+    render(<App />)
+    expect(document.querySelector('.app-ft')).toBeNull()
+    expect(document.querySelector('.yd-ft')).not.toBeNull()
   })
 })
 

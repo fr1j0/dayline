@@ -142,16 +142,6 @@ describe('BoardView columns and groups', () => {
     expect(pills).not.toContain('Next')
   })
 
-  it('ends with a status legend of square marks', () => {
-    render(<BoardView board={board} onOpen={() => {}} />)
-    const legend = screen.getByRole('list', { name: 'Status legend' })
-    const entries = within(legend).getAllByRole('listitem')
-    expect(entries.map((e) => e.textContent)).toEqual([...NAMES, 'Bugs', 'Features and tasks'])
-    expect(entries.map((e) => e.querySelector('.lg-mark')?.className)).toEqual([
-      'lg-mark next', 'lg-mark doing', 'lg-mark done', 'lg-mark bugs', 'lg-mark work',
-    ])
-  })
-
   it('walks the cards in visual order with J and K, column by column, skipping folded groups', () => {
     render(<BoardView board={board} onOpen={() => {}} foldedGroups={['bugs']} onFoldedGroupsChange={() => {}} />)
     const order = [
@@ -244,5 +234,48 @@ describe('BoardView card sizes', () => {
       expect(cards().length).toBeGreaterThan(0)
       expect(cards().every((c) => c.classList.contains(cls))).toBe(true)
     }
+  })
+})
+
+describe('BoardView scrolling', () => {
+  it('gives each column its own scroller under a fixed title, with the groups inside it', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    const cols = [...container.querySelectorAll('section.col')]
+    expect(cols).toHaveLength(3)
+    for (const col of cols) {
+      expect([...col.children].map((c) => c.className)).toEqual(['ch', 'col-list'])
+      const list = col.querySelector('.col-list')!
+      // Group headings scroll with their cards.
+      expect(list.querySelectorAll('.cg').length + list.querySelectorAll('.col-empty').length).toBeGreaterThan(0)
+    }
+  })
+
+  it('fades a column list at the edge with more cards', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    const list = container.querySelector('.col-list') as HTMLElement
+    for (const [k, v] of Object.entries({ scrollHeight: 900, clientHeight: 300, scrollTop: 100 })) {
+      Object.defineProperty(list, k, { configurable: true, value: v, writable: true })
+    }
+    fireEvent.scroll(list)
+    expect(list).toHaveClass('more-above', 'more-below')
+  })
+
+  it('scrolls a card focused by J or K into view within its column', () => {
+    const scroll = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scroll
+    try {
+      render(<BoardView board={board} onOpen={() => {}} />)
+      fireEvent.keyDown(document.body, { key: 'j' })
+      expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+      expect(scroll.mock.contexts[0]).toBe(document.activeElement!.closest('article'))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
+  it('has no status legend: the column titles and group headings carry the meaning', () => {
+    render(<BoardView board={board} onOpen={() => {}} />)
+    expect(screen.queryByRole('list', { name: 'Status legend' })).toBeNull()
   })
 })

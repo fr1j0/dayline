@@ -11,7 +11,7 @@ import { Header, noticeText, type HeaderProps } from './Header'
 
 const props = (over: Partial<HeaderProps> = {}): HeaderProps => ({
   mode: board.mode, today, projects, filterProjectId: null, doneWindowDays: 7, theme: 'system',
-  onCycleTheme: () => {}, onOpenSettings: () => {}, lastUpdated: null, onRefresh: () => {}, notice: null,
+  onCycleTheme: () => {}, onOpenSettings: () => {}, notice: null,
   onSignIn: () => {}, ...over,
 })
 
@@ -86,7 +86,7 @@ describe('Header', () => {
   })
 
   it('gives every icon button a tooltip and a name', () => {
-    const { container } = render(<Header {...props({ lastUpdated: '2026-12-16T03:34:00Z' })} />)
+    const { container } = render(<Header {...props()} />)
     for (const button of container.querySelectorAll('button.ib')) {
       expect(button).toHaveAttribute('aria-label')
       expect(button).toHaveAttribute('title')
@@ -105,7 +105,7 @@ describe('Header', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Settings' }))
     const keys = screen.getByRole('list', { name: 'Keyboard shortcuts' })
     expect(within(keys).getAllByRole('listitem').map((k) => k.textContent)).toEqual([
-      'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘K /Filter or jump to', '⌘1 ⌘2Board or table', '⌥1–9Apply a saved view', 'EscBack to today, then close',
+      'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘K /Filter or jump to', '⌘1 ⌘2Board or table', '⌥1–9Apply a saved view', '⌘− ⌘=Size', 'EscBack to today, then close',
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
     expect(onQuit).toHaveBeenCalledTimes(1)

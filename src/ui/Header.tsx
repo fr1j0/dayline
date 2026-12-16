@@ -170,6 +170,7 @@ const KEYS: { keys: string[]; what: string }[] = [
   { keys: ['⌘K', '/'], what: 'Filter or jump to' },
   { keys: ['⌘1', '⌘2'], what: 'Board or table' },
   { keys: ['⌥1–9'], what: 'Apply a saved view' },
+  { keys: ['⌘−', '⌘='], what: 'Size' },
   { keys: ['Esc'], what: 'Back to today, then close' },
 ]
 
@@ -246,8 +247,6 @@ export interface HeaderProps {
   onOpenSettings(): void
   /** Quit Dayline, offered in the settings menu. */
   onQuit?(): void
-  lastUpdated: string | null
-  onRefresh(): void
   notice: ReadyNotice | null
   onSignIn(): void
   /** "<hello> <name>"; without it the header greets with a hello of its own and no name. */
@@ -271,7 +270,7 @@ const THEME_MODE: Record<ThemeSetting, { name: string; icon: OcticonName }> = {
 }
 
 export function Header(props: HeaderProps) {
-  const { mode, projects, filterProjectId, notice, lastUpdated } = props
+  const { mode, projects, filterProjectId, notice } = props
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30_000)
@@ -308,11 +307,6 @@ export function Header(props: HeaderProps) {
         <div className="hd-bar">
           {props.chips}
           <span className="slot" ref={props.toolsSlot} />
-          {lastUpdated && (
-            <button type="button" className="upd" onClick={props.onRefresh} title="Refresh now">
-              <Icon name="sync" size={12} />{updatedText(lastUpdated, now)}
-            </button>
-          )}
         </div>
       </header>
       <DayBanner

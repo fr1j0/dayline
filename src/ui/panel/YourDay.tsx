@@ -1,10 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Board, Card, Lane, RowKind } from '../../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind } from '../../rules/browse'
 import { DayBanner, dateOf, dayName, updatedText, type BrowseProps } from '../Header'
 import { Card as CardView, LANE_TONE, markClass } from '../board/Card'
 import { Greeting } from '../Greeting'
 import { Icon } from '../Icon'
+import { useNow } from '../useNow'
+import { useScrollFade } from '../useScrollFade'
 
 const PER_LANE = 3
 const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
@@ -32,19 +34,6 @@ export function pickLane(board: Board, lane: Lane, limit = PER_LANE): { cards: C
   const all = ROWS.flatMap((row) => board.cells[row][lane])
   const ranked = all.map((card, i) => ({ card, i })).sort((a, b) => urgency(a.card) - urgency(b.card) || a.i - b.i)
   return { cards: ranked.slice(0, limit).map((r) => r.card), more: Math.max(all.length - limit, 0), total: all.length }
-}
-
-/** Re-renders every half minute, so "Updated 2 min ago" and today's chip stay true while the dropdown is open. */
-function useNow(fixed?: Date): Date {
-  const [now, setNow] = useState(() => fixed ?? new Date())
-  useEffect(() => {
-    if (fixed) return
-    const tick = () => setNow(new Date())
-    const timer = setInterval(tick, 30_000)
-    window.addEventListener('focus', tick)
-    return () => { clearInterval(timer); window.removeEventListener('focus', tick) }
-  }, [fixed])
-  return fixed ?? now
 }
 
 type FooterActions = { onOpenSettings: () => void; onQuit: () => void }
@@ -82,6 +71,7 @@ export interface YourDayProps extends FooterActions {
 /** The collapsed dropdown: the board in miniature, three cards per lane at most. */
 export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, greeting, browse: given, ...actions }: YourDayProps) {
   const now = useNow(fixedNow)
+  const fade = useScrollFade<HTMLDivElement>()
   const browse = given ?? { day: null, bounds: browseBounds(board.mode, now), loading: false, onSelect: () => {} }
   const { today } = browse.bounds
   const lanes = LANES.map((l) => ({ ...l, ...pickLane(board, l.lane) }))
@@ -118,26 +108,29 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, g
         day={browse.day} today={today} loading={browse.loading} failed={browse.failed} onRetry={browse.onRetry}
         onBack={() => browse.onSelect(null)} className="yd-bar"
       />
-      <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'}>
-        {lanes.map(({ lane, name, cards, more, total }) => (
-          <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>
-            <div className="ch">
-              <h2 id={`yd-${lane}`} className="cn">{name}</h2>
-              <span className="cc">{total}</span>
-            </div>
-            {cards.map((card) => <CardView key={card.key} card={card} onOpen={onOpen} size="compact" />)}
-            {cards.length === 0 && <span className="yd-more">Nothing here</span>}
-            {more > 0 && <span className="yd-more">+{more} more</span>}
-          </section>
-        ))}
-      </div>
-      {legend.size > 0 && (
-        <ul className="yd-legend" aria-label="Projects">
-          {[...legend.values()].map((p) => (
-            <li key={p?.id ?? ''}><span className={markClass(p)} />{p?.title ?? 'No project'}</li>
+      {/* Header and footer stay put; when the screen is too short for it all, only this part scrolls. */}
+      <div className="yd-scroll" ref={fade} data-fit-scroll="">
+        <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'}>
+          {lanes.map(({ lane, name, cards, more, total }) => (
+            <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>
+              <div className="ch">
+                <h2 id={`yd-${lane}`} className="cn">{name}</h2>
+                <span className="cc">{total}</span>
+              </div>
+              {cards.map((card) => <CardView key={card.key} card={card} onOpen={onOpen} size="compact" />)}
+              {cards.length === 0 && <span className="yd-more">Nothing here</span>}
+              {more > 0 && <span className="yd-more">+{more} more</span>}
+            </section>
           ))}
-        </ul>
-      )}
+        </div>
+        {legend.size > 0 && (
+          <ul className="yd-legend" aria-label="Projects">
+            {[...legend.values()].map((p) => (
+              <li key={p?.id ?? ''}><span className={markClass(p)} />{p?.title ?? 'No project'}</li>
+            ))}
+          </ul>
+        )}
+      </div>
       <Footer lastUpdated={lastUpdated} now={now} {...actions} />
     </div>
   )

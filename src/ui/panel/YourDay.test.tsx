@@ -251,3 +251,16 @@ describe('YourDay', () => {
     expect(screen.getByText('Updated 2 min ago')).toBeInTheDocument()
   })
 })
+
+describe('YourDay scrolling', () => {
+  it('keeps the header and footer outside the one scroller, which holds the lanes', () => {
+    const { container } = render(<YourDay {...props()} />)
+    const yd = container.querySelector('.yd')!
+    const scroll = yd.querySelector('.yd-scroll')!
+    expect(scroll.parentElement).toBe(yd)
+    expect(scroll.querySelector('.yd-lanes')).not.toBeNull()
+    expect(scroll.querySelector('.yd-h, .yd-ft')).toBeNull()
+    expect(yd.firstElementChild).toHaveClass('yd-h')
+    expect(yd.lastElementChild).toHaveClass('yd-ft')
+  })
+})

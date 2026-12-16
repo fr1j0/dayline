@@ -33,6 +33,59 @@ describe('theme.css scrolling', () => {
   })
 })
 
+describe('theme.css fixed frame', () => {
+  const scrolls = (body: string) => /overflow(-[xy])?:\s*(auto|scroll)/.test(body)
+
+  it('never scrolls the frame: window, app, header, banners and footer have no overflow auto', () => {
+    for (const selector of ['.dd-x', '.dd-body', '.app', '.hd', '.notice', '.app-ft', '.content', '.board', '.col']) {
+      expect(scrolls(bodyOf(selector)), selector).toBe(false)
+    }
+    expect(bodyOf('.dd-x .app')).toMatch(/overflow:\s*hidden/)
+    expect(bodyOf('.dd-x .app')).toMatch(/height:\s*100%/)
+  })
+
+  it('lets the content area take the rest of the height', () => {
+    expect(bodyOf('.content')).toMatch(/flex:\s*1/)
+    expect(bodyOf('.content')).toMatch(/min-height:\s*0/)
+  })
+
+  it('scrolls each board column on its own, below its title', () => {
+    expect(bodyOf('.col-list')).toMatch(/overflow-y:\s*auto/)
+    expect(bodyOf('.col-list')).toMatch(/min-height:\s*0/)
+    expect(scrolls(bodyOf('.ch'))).toBe(false)
+  })
+
+  it('scrolls the table rows both ways under a sticky head', () => {
+    expect(bodyOf('.tw-wrap')).toMatch(/overflow:\s*auto/)
+    const head = bodyOf('.tbl thead th')
+    expect(head).toMatch(/position:\s*sticky/)
+    expect(head).toMatch(/top:\s*0/)
+  })
+
+  it('draws the footer as one quiet 32px line with a hairline top', () => {
+    const ft = bodyOf('.app-ft')
+    expect(ft).toMatch(/height:\s*32px/)
+    expect(ft).toMatch(/color:\s*var\(--mt\)/)
+    expect(ft).toMatch(/border-top:\s*1px solid var\(--line\)/)
+  })
+
+  it('scrolls only the lanes in "Your day"', () => {
+    expect(bodyOf('.yd-scroll')).toMatch(/overflow-y:\s*auto/)
+    for (const selector of ['.yd', '.yd-h', '.yd-ft']) expect(scrolls(bodyOf(selector)), selector).toBe(false)
+  })
+
+  it('scrolls only the settings content, under its fixed header', () => {
+    expect(bodyOf('.st-scroll')).toMatch(/overflow-y:\s*auto/)
+    expect(scrolls(bodyOf('.st-head'))).toBe(false)
+  })
+
+  it('sets the table rows to 28, 36 and 44px for small, medium and large', () => {
+    expect(bodyOf('.tbl.size-small tr.row td')).toMatch(/height:\s*28px/)
+    expect(bodyOf('.tbl.size-medium tr.row td')).toMatch(/height:\s*36px/)
+    expect(bodyOf('.tbl.size-large tr.row td')).toMatch(/height:\s*44px/)
+  })
+})
+
 describe('theme.css surfaces', () => {
   it('has no Bugs plate any more', () => {
     expect(css).not.toMatch(/--lane-bug/)

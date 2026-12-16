@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, WorkItem } from '../../domain/types'
+import type { CardSize } from '../../rules/cardSize'
 import { isHighPriority } from '../../rules/note'
 import { chooseValues } from '../../rules/projectChoice'
 import { dueSignal } from '../../rules/time'
@@ -271,15 +272,23 @@ export interface TableViewProps {
   doneWindowDays?: number
   /** Where the Columns menu goes, normally a slot in the app header. Without one it sits above the table. */
   menuHost?: HTMLElement | null
+  /** The card size sets the row height: 28, 36 or 44px. */
+  cardSize?: CardSize
 }
 
-export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDays = 7, menuHost }: TableViewProps) {
+export function TableView({
+  board, hidden, onHiddenChange, onOpen, doneWindowDays = 7, menuHost, cardSize = 'medium',
+}: TableViewProps) {
   const wrap = useRef<HTMLDivElement>(null)
-  const fade = useScrollFade<HTMLDivElement>('x')
+  // One scroller both ways, so the head can stick while the rows scroll: both axes fade (CSS .fade-xy).
+  const fadeX = useScrollFade<HTMLDivElement>('x')
+  const fadeY = useScrollFade<HTMLDivElement>('y')
   const wrapRef = useCallback((el: HTMLDivElement | null) => {
     wrap.current = el
-    return fade(el)
-  }, [fade])
+    const stopX = fadeX(el)
+    const stopY = fadeY(el)
+    return () => { stopX?.(); stopY?.() }
+  }, [fadeX, fadeY])
   const [folded, setFolded] = useState<Set<Lane>>(() => new Set(['done']))
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [allKids, setAllKids] = useState<Set<string>>(() => new Set())
@@ -389,8 +398,8 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
     <>
       {menuHost ? createPortal(menu, menuHost) : <div className="table-tools">{menu}</div>}
       <div className="tw">
-        <div className="tw-wrap" ref={wrapRef}>
-          <table className={pastDay ? 'tbl past-day' : 'tbl'}>
+        <div className="tw-wrap fade-xy" ref={wrapRef}>
+          <table className={`tbl size-${cardSize}${pastDay ? ' past-day' : ''}`}>
             <thead>
               <tr>
                 {columns.map((c) => {

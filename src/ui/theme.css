@@ -112,7 +112,6 @@ button { font: inherit; color: inherit; }
 .ib[aria-pressed=true] { background: var(--acbg); color: var(--ac); }
 .ib:focus-visible { outline: none; box-shadow: var(--focus); }
 .hd-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-.hd-bar .upd { margin-left: auto; }
 .tools { display: flex; gap: 8px; align-items: center; }
 .slot { display: contents; }
 /* The keys worth knowing, in the settings menu. */
@@ -131,13 +130,8 @@ kbd {
   cursor: default;
 }
 .bt:hover { background: var(--hover); }
-.bt:focus-visible, .kid:focus-visible, .more:focus-visible, .upd:focus-visible,
+.bt:focus-visible, .kid:focus-visible, .more:focus-visible,
 .menu-item:focus-visible, .lnk:focus-visible { outline: none; box-shadow: var(--focus); }
-.upd {
-  display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 2px 4px;
-  font-size: 12px; color: var(--fa); border-radius: 6px; cursor: default;
-}
-.upd:hover { color: var(--mt); }
 
 /* The command bar: the current tokens, then "Filter or jump to…", the view token, the star and ⌘K. */
 .cmd-wrap { position: relative; margin-top: 14px; }
@@ -271,12 +265,15 @@ kbd {
 .day-bar .db-day { color: var(--tx); font-weight: 600; }
 
 /* The board: three tinted columns, edge to edge, each listing its cards in groups. No row gutter. */
-.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.col { border-radius: 10px; padding: 2px 8px 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 16px; }
+/* A column is its fixed title over its own scrolling list, so a long Next never pushes the others away. */
+.col { border-radius: 10px; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .col.next, .yd-lane.next { background: var(--lane-next); }
 .col.doing, .yd-lane.doing { background: var(--lane-doing); }
 .col.done, .yd-lane.done { background: var(--lane-done); }
 .ch { display: flex; gap: 8px; align-items: baseline; padding: 10px 6px 0; }
+.col > .ch { flex: none; padding: 10px 14px 6px; }
+.col-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 10px; }
 .cn { font-weight: 600; font-size: 14px; line-height: 20px; margin: 0; }
 .next > .ch .cn { color: var(--lane-next-ink); }
 .doing > .ch .cn { color: var(--lane-doing-ink); }
@@ -298,18 +295,6 @@ kbd {
 .cgh .gc { font-weight: 500; }
 .cgh .gf { margin-left: auto; color: var(--fa); }
 .cgh:focus-visible { outline: none; box-shadow: var(--focus); }
-/* The status legend under the board: square marks, never stripes. */
-.legend {
-  display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; margin: 18px 0 0; padding: 0 2px;
-  font-size: 12px; color: var(--mt);
-}
-.legend li { display: inline-flex; align-items: center; gap: 7px; }
-.lg-mark { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
-.lg-mark.next { background: var(--lane-next-ink); }
-.lg-mark.doing { background: var(--lane-doing-ink); }
-.lg-mark.done { background: var(--lane-done-ink); }
-.lg-mark.bugs { background: var(--bad); }
-.lg-mark.work { background: var(--fa); }
 
 /* Cards: one card, two sizes. Hover lifts it and shows where a click goes, pressing nudges it, and the
    title button's focus rings the whole card. */
@@ -441,7 +426,7 @@ kbd {
 .cd-upd { margin-left: auto; color: var(--mt); white-space: nowrap; }
 /* The space between cards follows the size. */
 .board.size-small .cg { gap: 4px; }
-.board.size-medium .cg, .board.size-medium .col { gap: 6px; }
+.board.size-medium .cg, .board.size-medium .col-list { gap: 6px; }
 .cd-note { display: block; margin-top: 3px; font-size: 12px; line-height: 16px; color: var(--mt); }
 .cd-note.bad { color: var(--bad); font-weight: 500; }
 .cd-note.due { color: var(--due); font-weight: 500; }
@@ -496,10 +481,16 @@ kbd {
 .menu-item.off { color: var(--fa); }
 /* The ring and corners sit on the outer box, so the sideways fade on the scroller never masks them. */
 .tw { background: var(--panel); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
-.tw-wrap { overflow-x: auto; overflow-y: hidden; }
+.tw-wrap { overflow: auto; min-height: 0; }
 /* Size, Priority and PR take only what they need; the title takes the rest and ends in an ellipsis. */
 .tbl th.h-size, .tbl th.h-priority, .tbl th.h-pull { width: 1%; }
-.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+/* The head stays put while the rows scroll under it (a separate border model, so its line sticks too). */
+.tbl thead th { position: sticky; top: 0; z-index: 1; }
+/* Row heights follow the card size. */
+.tbl.size-small tr.row td { height: 28px; padding-top: 0; padding-bottom: 0; }
+.tbl.size-medium tr.row td { height: 36px; padding-top: 0; padding-bottom: 0; }
+.tbl.size-large tr.row td { height: 44px; padding-top: 0; padding-bottom: 0; }
 .tbl th {
   background: var(--head); text-align: left; font-weight: 500; font-size: 12px; color: var(--mt); padding: 0;
   border-bottom: 1px solid var(--line); white-space: nowrap;
@@ -614,13 +605,64 @@ html, body, * { scrollbar-width: none; }
 .dd-sheet .center { min-height: 0; }
 /* Radii nest: the window 14, columns 10, cards 8, pills 6. */
 .dd-x { height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: 14px; overflow: hidden; }
-.dd-body { flex: 1; min-height: 0; overflow: auto; }
+.dd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .dd-body .app, .dd-body .settings { min-height: 0; }
 .dd-body .center { min-height: 100%; }
+/* The expanded view is a fixed frame: header, command bar, chips, banners and footer stay put, and only
+   the content area's own scrollers move (each board column's list, or the table's rows). */
+.dd-x .app { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 18px 24px 0; }
+.dd-x .app > * { flex: none; }
+.dd-x .app > .content { flex: 1; min-height: 0; }
+.content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.content > .board { flex: 1; min-height: 0; }
+.content > .tw { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* Both axes fade on the table's one scroller: two mask layers, intersected. The top fade starts under the
+   sticky head, so the head never fades. */
+.tw > .tw-wrap.fade-xy {
+  --hh: 35px; --f-t: #000; --f-b: #000; --f-l: #000; --f-r: #000;
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 var(--hh), var(--f-t) var(--hh), #000 calc(var(--hh) + 24px), #000 calc(100% - 24px), var(--f-b)),
+    linear-gradient(to right, var(--f-l), #000 24px, #000 calc(100% - 24px), var(--f-r));
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 var(--hh), var(--f-t) var(--hh), #000 calc(var(--hh) + 24px), #000 calc(100% - 24px), var(--f-b)),
+    linear-gradient(to right, var(--f-l), #000 24px, #000 calc(100% - 24px), var(--f-r));
+  mask-composite: intersect;
+}
+.tw > .tw-wrap.more-above { --f-t: transparent; }
+.tw > .tw-wrap.more-below { --f-b: transparent; }
+.tw > .tw-wrap.more-left { --f-l: transparent; }
+.tw > .tw-wrap.more-right { --f-r: transparent; }
+/* The footer: one quiet line across the window's foot. */
+.app-ft {
+  display: flex; align-items: center; gap: 8px; height: 32px; margin: 12px -24px 0; padding: 0 14px 0 16px;
+  border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap;
+}
+.ft-sync {
+  display: inline-flex; padding: 4px; border: 0; border-radius: 6px; background: none; color: var(--mt); cursor: default;
+}
+.ft-sync:hover { background: var(--hover); color: var(--tx); }
+.ft-upd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.ft-size { display: inline-flex; padding: 2px; gap: 2px; border-radius: 7px; background: var(--pill); }
+.ft-size button {
+  min-width: 22px; height: 20px; padding: 0 5px; border: 0; border-radius: 5px; background: none; font-size: 11px;
+  font-weight: 600; line-height: 20px; color: var(--mt); cursor: default;
+}
+.ft-size button:hover { color: var(--tx); }
+.ft-size button[aria-pressed=true] { background: var(--btn); color: var(--tx); box-shadow: 0 0 0 1px var(--btnb); }
+.ft-sync:focus-visible, .ft-size button:focus-visible { outline: none; box-shadow: var(--focus); }
+.ft-keys { display: inline-flex; gap: 14px; margin-left: 10px; }
+.ft-keys > span { display: inline-flex; align-items: center; gap: 4px; }
+/* Settings: the header stays, the sections scroll. */
+.dd-body .settings { height: 100%; display: flex; flex-direction: column; padding: 0; }
+.dd-body .st-head { flex: none; padding: 28px 28px 10px; }
+.dd-body .st-scroll { flex: 1; min-height: 0; padding: 6px 28px 56px; }
+.st-scroll { overflow-y: auto; }
 .yd {
   --yd-pn: rgba(248,249,252,.9); --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
   --yd-edge: 0 0 0 1px rgba(27,34,48,.07), 0 1px 2px rgba(27,34,48,.05);
   background: var(--yd-pn); border-radius: 14px; padding: 16px; box-shadow: inset 0 0 0 1px var(--yd-line);
+  display: flex; flex-direction: column; max-height: 100vh;
   line-height: 1.5; cursor: default; user-select: none; -webkit-user-select: none;
 }
 [data-theme=dark] .yd {
@@ -662,6 +704,9 @@ html, body, * { scrollbar-width: none; }
 .yd-bar .db-day { color: var(--tx); font-weight: 600; }
 .yd .yd-bar .bt { padding: 3px 9px; font-size: 12px; background: var(--btn); border: 1px solid var(--btnb); }
 .yd .yd-bar .bt:hover { background: var(--hover); }
+.yd-h, .yd-bar, .yd-ft, .yd-msg, .yd-act { flex: none; }
+/* On a screen too short for it all, the lanes scroll between the fixed header and footer. */
+.yd-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .yd-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .yd-lane { border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .yd-lane .ch { padding: 0 2px 2px; }
