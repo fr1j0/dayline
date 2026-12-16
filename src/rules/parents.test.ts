@@ -60,6 +60,17 @@ describe('summarizeParent', () => {
     expect(s.children.filter((c) => c.checksFailing)).toHaveLength(1)
     expect(s.children.find((c) => c.item.id === failing.id)?.checksFailing).toBe(true)
   })
+  it('ignores failing checks on a merged pull', () => {
+    const merged = child('progress', { pulls: [pull({ state: 'merged', checks: 'fail' })] })
+    const s = summarizeParent(parentOf([merged]), new Set(), none)
+    expect(s.children[0].checksFailing).toBe(false)
+  })
+  it('counts only bug sub-issues that are not done', () => {
+    const openBug = child('next', { issueType: 'Bug' })
+    const doneBug = child('done', { issueType: 'Bug' })
+    const s = summarizeParent(parentOf([openBug, doneBug]), new Set(), none)
+    expect(s.bugCount).toBe(1)
+  })
   it('returns total 0 with no sub-issues', () => {
     const s = summarizeParent(parentOf([]), new Set(), none)
     expect(s).toMatchObject({ done: 0, progress: 0, next: 0, total: 0, bugCount: 0, children: [] })

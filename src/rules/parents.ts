@@ -18,10 +18,10 @@ export function summarizeParent(
     const lane = laneFor(item, chooseValues(item, filterProjectId).values, mappings)
     if (lane === 'excluded') continue
     counts[lane] += 1
-    if (isBug(item)) bugCount += 1
+    if (isBug(item) && lane !== 'done') bugCount += 1
     children.push({
       item, lane, mine: mineIds.has(item.id),
-      checksFailing: item.pulls.some((p) => p.checks === 'fail'),
+      checksFailing: item.pulls.some((p) => p.state === 'open' && p.checks === 'fail'),
     })
   }
   // Array.prototype.sort is stable, so source order holds within each group.
