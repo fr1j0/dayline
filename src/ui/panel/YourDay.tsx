@@ -76,11 +76,13 @@ export interface YourDayProps extends FooterActions {
   browse?: BrowseProps
   /** The written brief, above the lanes; none without it. */
   brief?: Brief | null
+  /** A reference in the brief was opened. */
+  onBriefOpened?: () => void
 }
 
 /** The collapsed dropdown: the board in miniature, three cards per lane at most. */
 export function YourDay({
-  board, lastUpdated, onOpen, now: fixedNow, controls, greeting, browse: given, brief, ...actions
+  board, lastUpdated, onOpen, now: fixedNow, controls, greeting, browse: given, brief, onBriefOpened, ...actions
 }: YourDayProps) {
   const now = useNow(fixedNow)
   const fade = useScrollFade<HTMLDivElement>()
@@ -138,7 +140,10 @@ export function YourDay({
       />
       {/* Header and footer stay put; when the screen is too short for it all, only this part scrolls. */}
       <div className="yd-scroll" ref={fade} data-fit-scroll="">
-        {brief && <BriefView brief={brief} onOpen={onOpen} onRest={toLanes} />}
+        {/* The brief describes today: another day browsed hides it. */}
+        {brief && !browse.day && !board.day && (
+          <BriefView brief={brief} onOpen={onOpen} onRest={toLanes} onOpened={onBriefOpened} />
+        )}
         <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'} ref={lanesBox}>
           {lanes.map(({ lane, name, cards, more, total }) => (
             <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>

@@ -278,6 +278,20 @@ describe('YourDay brief', () => {
     expect(container.querySelector('.bf')).toBeNull()
   })
 
+  it('hides the brief while another day is browsed: it describes today', () => {
+    const bounds = browseBounds(board.mode, now)
+    const browsed: Board = { ...board, day: { date: '2026-12-15', kind: 'past' } }
+    render(<YourDay {...props({ brief, board: browsed, browse: { day: '2026-12-15', bounds, loading: false, onSelect: () => {} } })} />)
+    expect(screen.queryByRole('region', { name: 'Brief' })).toBeNull()
+  })
+
+  it('tells the app when a reference opens', () => {
+    const onBriefOpened = vi.fn()
+    render(<YourDay {...props({ brief, onBriefOpened })} />)
+    fireEvent.click(within(document.querySelector<HTMLElement>('.bf-text')!).getAllByRole('button')[0])
+    expect(onBriefOpened).toHaveBeenCalledTimes(1)
+  })
+
   it('scrolls the list to the lanes from "Everything else"', () => {
     const { container } = render(<YourDay {...props({ brief })} />)
     const scroll = container.querySelector<HTMLElement>('.yd-scroll')!

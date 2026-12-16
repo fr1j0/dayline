@@ -1,8 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import type { Board, Card, Lane, PullSignal, RowKind, WorkItem } from '../../domain/types'
 import { briefText, writeBrief } from '../../rules/brief'
 import { BriefView, briefCardOpen, useBrief } from './Brief'
+
+const visibility = (state: 'hidden' | 'visible') => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
 
 const events = vi.hoisted(() => ({ handlers: new Map<string, Set<() => void>>() }))
 vi.mock('@tauri-apps/api/event', () => ({
@@ -57,20 +62,26 @@ const cards = [
 const brief = writeBrief(board(cards), now)
 
 describe('BriefView', () => {
+  beforeEach(() => { events.handlers.clear() })
+  afterEach(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }) })
   const setup = () => {
     const onOpen = vi.fn()
     const onRest = vi.fn()
-    render(<><BriefView brief={brief} onOpen={onOpen} onRest={onRest} /><button type="button">After</button></>)
-    return { onOpen, onRest }
+    const onOpened = vi.fn()
+    render(<><BriefView brief={brief} onOpen={onOpen} onRest={onRest} onOpened={onOpened} /><button type="button">After</button></>)
+    return { onOpen, onRest, onOpened }
   }
   // The references in the text; the inline card's own title button has the same name.
   const ref = (n: number) => within(document.querySelector<HTMLElement>('.bf-text')!).getByRole('button', { name: new RegExp(`^#${n} `) })
+  const cardControls = () => [...document.querySelectorAll<HTMLElement>('.bf-card button')]
+  const tab = (shift = false) => fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: shift })
 
   it('reads the sentences, each reference the number and a short title, focusable in order', () => {
     setup()
     const region = screen.getByRole('region', { name: 'Brief' })
+    // No full stop straight after a fragment cut with an ellipsis.
     expect(region.querySelector('.bf-text')).toHaveTextContent(
-      "Start with #412 Export button stays…. It's a bug, and it was due yesterday. Then fix the checks on #88 Invite screen.",
+      "Start with #412 Export button stays… It's a bug, and it was due yesterday. Then fix the checks on #88 Invite screen.",
     )
     expect(ref(412)).toHaveTextContent('#412 Export button stays…')
     expect(ref(412).tagName).toBe('BUTTON')
@@ -89,10 +100,22 @@ describe('BriefView', () => {
     expect(onRest).toHaveBeenCalledTimes(1)
   })
 
-  it('opens the item inline on focus, with its actions, and dims the rest of the brief', () => {
-    const { onOpen } = setup()
+  it('opens nothing on focus: tabbing through every reference leaves the brief as it is', () => {
+    const { onOpened } = setup()
+    for (const n of [412, 88]) {
+      act(() => ref(n).focus())
+      expect(ref(n)).toHaveAttribute('aria-expanded', 'false')
+    }
+    expect(screen.getByRole('region', { name: 'Brief' })).not.toHaveAttribute('data-open')
+    expect(onOpened).not.toHaveBeenCalled()
+  })
+
+  // A button turns Enter and Space into a click; jsdom does not, so the click stands for all three.
+  it('opens the item inline on activation, with its actions, and dims the rest of the brief', () => {
+    const { onOpen, onOpened } = setup()
     const region = screen.getByRole('region', { name: 'Brief' })
-    act(() => ref(88).focus())
+    fireEvent.click(ref(88))
+    expect(onOpened).toHaveBeenCalledTimes(1)
     expect(ref(88)).toHaveAttribute('aria-expanded', 'true')
     expect(region).toHaveAttribute('data-open')
     expect(briefCardOpen()).toBe(true)
@@ -104,9 +127,27 @@ describe('BriefView', () => {
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/pull/525')
   })
 
+  it.each([412, 88])('takes Tab from open reference #%i into its card, Shift-Tab back, and on to the next reference', (n) => {
+    setup()
+    act(() => ref(n).focus())
+    fireEvent.click(ref(n))
+    tab()
+    const controls = cardControls()
+    expect(controls.length).toBeGreaterThan(1)
+    expect(document.activeElement).toBe(controls[0])
+    tab(true)
+    expect(document.activeElement).toBe(ref(n))
+    tab()
+    act(() => controls[controls.length - 1].focus())
+    tab()
+    // After the card, the reference after the open one; after the last, Tab goes on as usual.
+    if (n === 412) expect(document.activeElement).toBe(ref(88))
+    else expect(document.activeElement).toBe(controls[controls.length - 1])
+  })
+
   it('keeps one open at a time, and offers no pull request when there is none', () => {
     setup()
-    act(() => ref(88).focus())
+    fireEvent.click(ref(88))
     fireEvent.click(ref(412))
     expect(ref(412)).toHaveAttribute('aria-expanded', 'true')
     expect(ref(88)).toHaveAttribute('aria-expanded', 'false')
@@ -118,17 +159,29 @@ describe('BriefView', () => {
     const later = vi.fn()
     document.addEventListener('keydown', later)
     act(() => ref(412).focus())
-    // Focus on the card's action, then Esc.
+    fireEvent.click(ref(412))
     act(() => screen.getByRole('button', { name: 'Open on GitHub' }).focus())
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(ref(412)).toHaveAttribute('aria-expanded', 'false')
     expect(document.activeElement).toBe(ref(412))
     expect(briefCardOpen()).toBe(false)
     expect(later).not.toHaveBeenCalled()
-    // With nothing open, Esc goes on to the rest of the app.
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(later).toHaveBeenCalledTimes(1)
     document.removeEventListener('keydown', later)
+  })
+
+  it('lets go of a focused reference when the window hides, and a show does not reopen a card', async () => {
+    setup()
+    await act(async () => {})
+    act(() => ref(412).focus())
+    fireEvent.click(ref(412))
+    act(() => { window.dispatchEvent(new Event('blur')) })
+    expect(document.activeElement).not.toBe(ref(412))
+    act(() => { visibility('hidden') })
+    act(() => { emit('dropdown-shown'); visibility('visible') })
+    expect(ref(412)).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('region', { name: 'Brief' })).not.toHaveAttribute('data-open')
   })
 
   it('leaves J and K alone', () => {
@@ -142,27 +195,62 @@ describe('BriefView', () => {
 
 describe('useBrief', () => {
   beforeEach(() => { events.handlers.clear() })
+  let time = now.getTime()
+  const clock = () => new Date(time)
+  beforeEach(() => { time = now.getTime() })
+
+  const first = () => board([card('work', 'next', 398, 'Onboarding copy')])
+  const refreshed = () => board([card('work', 'next', 401, 'Plain task', { due: '2026-12-16' })])
+  const later = () => board([card('work', 'next', 402, 'Another task', { due: '2026-12-16' })])
 
   it('writes on the first board, keeps the text when a refresh lands, and rewrites on a show', async () => {
-    const first = board([card('work', 'next', 398, 'Onboarding copy')])
-    const { result, rerender } = renderHook(({ b }) => useBrief(b, () => now), { initialProps: { b: null as Board | null } })
-    expect(result.current).toBeNull()
-    rerender({ b: first })
-    expect(briefText(result.current!)).toEqual(['Nothing is on fire. Next up is #398.'])
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: null as Board | null } })
+    expect(result.current.brief).toBeNull()
+    rerender({ b: first() })
+    expect(briefText(result.current.brief!)).toEqual(['Nothing is on fire. Next up is #398.'])
     await act(async () => {})
-    const refreshed = board([card('work', 'next', 401, 'Plain task', { due: '2026-12-16' })])
-    rerender({ b: refreshed })
-    expect(briefText(result.current!)).toEqual(['Nothing is on fire. Next up is #398.'])
+    rerender({ b: refreshed() })
+    expect(briefText(result.current.brief!)).toEqual(['Nothing is on fire. Next up is #398.'])
     act(() => emit('dropdown-shown'))
-    expect(briefText(result.current!)).toEqual(["Start with #401. It's due today."])
+    expect(briefText(result.current.brief!)).toEqual(["Start with #401. It's due today."])
+  })
+
+  it('takes the first refresh landing within 5 seconds of a show, and no later one', async () => {
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: first() } })
+    await act(async () => {})
+    act(() => emit('dropdown-shown'))
+    time += 4_000
+    rerender({ b: refreshed() })
+    expect(briefText(result.current.brief!)).toEqual(["Start with #401. It's due today."])
+    time += 500
+    rerender({ b: later() })
+    expect(briefText(result.current.brief!)).toEqual(["Start with #401. It's due today."])
+  })
+
+  it('keeps the brief when the refresh lands after 5 seconds', async () => {
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: first() } })
+    await act(async () => {})
+    act(() => emit('dropdown-shown'))
+    time += 6_000
+    rerender({ b: refreshed() })
+    expect(briefText(result.current.brief!)).toEqual(['Nothing is on fire. Next up is #398.'])
+  })
+
+  it('keeps the brief when a reference was opened since the show', async () => {
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: first() } })
+    await act(async () => {})
+    act(() => emit('dropdown-shown'))
+    act(() => result.current.opened())
+    time += 1_000
+    rerender({ b: refreshed() })
+    expect(briefText(result.current.brief!)).toEqual(['Nothing is on fire. Next up is #398.'])
   })
 
   it('writes only from today\'s board: a show while browsing another day keeps the last brief', async () => {
-    const today = board([card('work', 'next', 398, 'Onboarding copy')])
-    const { result, rerender } = renderHook(({ b }) => useBrief(b, () => now), { initialProps: { b: today } })
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: first() } })
     await act(async () => {})
     rerender({ b: board([card('work', 'next', 1, 'Other')], { date: '2026-12-15', kind: 'past' }) })
     act(() => emit('dropdown-shown'))
-    expect(briefText(result.current!)).toEqual(['Nothing is on fire. Next up is #398.'])
+    expect(briefText(result.current.brief!)).toEqual(['Nothing is on fire. Next up is #398.'])
   })
 })

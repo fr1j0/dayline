@@ -98,8 +98,8 @@ export default function App() {
   // One hello for both sizes, picked again each time the dropdown shows.
   const hello = useHello()
   const greeting = <Greeting hello={hello} name={name} />
-  // The brief at the top of "Your day": written on the first board and on each show, never while it is open.
-  const brief = useBrief(state.kind === 'ready' ? state.board : null)
+  // The brief at the top of "Your day": written on the first board and on each show (or the refresh just after).
+  const { brief, opened: onBriefOpened } = useBrief(state.kind === 'ready' ? state.board : null)
   useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
@@ -274,7 +274,7 @@ export default function App() {
 
   const collapsed = () => {
     const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon'), greeting }
-    if (state.kind === 'ready') return <YourDay board={state.board} onOpen={open} browse={browseProps} brief={brief} {...shared} />
+    if (state.kind === 'ready') return <YourDay board={state.board} onOpen={open} browse={browseProps} brief={brief} onBriefOpened={onBriefOpened} {...shared} />
     if (state.kind === 'error') {
       // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
       const action = state.canRetry

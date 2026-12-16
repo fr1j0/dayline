@@ -143,11 +143,11 @@ function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting:
   const [pinned, setPinned] = useState(false)
   const updated = new Date(today.getTime() - 2 * 60_000).toISOString()
   const shown = boardFor(browse.day)
-  const brief = useBrief(shown, () => today)
+  const { brief, opened } = useBrief(shown, () => today)
   return (
     <Scene>
       <YourDay
-        board={shown} browse={browse} brief={brief} lastUpdated={updated} now={today} onOpen={(url) => console.info('open', url)}
+        board={shown} browse={browse} brief={brief} onBriefOpened={opened} lastUpdated={updated} now={today} onOpen={(url) => console.info('open', url)}
         greeting={greeting}
         onOpenSettings={() => console.info('open settings')} onQuit={() => console.info('quit')}
         controls={(
