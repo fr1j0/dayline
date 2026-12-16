@@ -99,7 +99,12 @@ button { font: inherit; color: inherit; }
 .ic { flex-shrink: 0; fill: currentColor; }
 
 /* Window */
-.app { padding: 16px 24px 24px; min-height: 100vh; }
+/* --col-max: a board column at most, a 460px card plus its list's 8px sides. --frame-max: the board at most,
+   three such columns and their two 16px gaps; the header, banners and footer line up with it. */
+.app {
+  --col-max: 476px; --frame-max: calc(3 * var(--col-max) + 2 * 16px);
+  padding: 16px 24px 24px; min-height: 100vh;
+}
 /* Visually hidden, still read by screen readers. */
 .vh {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%);
@@ -353,7 +358,6 @@ kbd {
    rest goes to its sides, so a large window never stretches cards. */
 /* Relative: a card that leaves fades out where it was, from a stand-in laid over the board (useFlip). */
 .board {
-  --col-max: 476px;
   position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, var(--col-max)));
   grid-template-rows: minmax(0, 1fr); justify-content: center; gap: 16px;
 }
@@ -629,6 +633,8 @@ kbd {
 .tbl tbody tr:last-child td { border-bottom: 0; }
 /* The title cell stays a table cell; its contents lay out in the inner .ct flex box. */
 .tbl td.c-t { color: var(--tx); font-weight: 500; width: 100%; max-width: 0; }
+/* The title never narrows past 200px; on a narrow window the table scrolls sideways instead. */
+.tbl th.h-title { min-width: 200px; }
 .ct { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ct .tl { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
 .tbl .tl .nm { margin-right: calc(4px - .197em); }
@@ -771,6 +777,9 @@ html, body, * { scrollbar-width: none; }
 .dd-x .app { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 16px 24px 0; }
 .dd-x .app > * { flex: none; }
 .dd-x .app > .content { flex: 1; min-height: 0; }
+/* On a large window the header and banners keep to the board's width, centred, so the brand and the controls
+   sit over the board's edges rather than the window's. */
+.dd-x .app > .hd, .dd-x .app > .notice { width: 100%; max-width: var(--frame-max); margin-inline: auto; }
 /* Positioned: the Board/Table crossfade lays the old view over it as a ghost. */
 .content { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .content > .board { flex: 1; min-height: 0; }
@@ -797,6 +806,8 @@ html, body, * { scrollbar-width: none; }
   display: flex; align-items: center; gap: 8px; height: 32px; margin: 12px -24px 0; padding: 0 16px 0 16px;
   border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap;
 }
+/* Its hairline spans the window; its content moves in with the board, by the board's own inset past the frame. */
+.dd-x .app-ft { padding-inline: max(16px, calc(16px + (100% - var(--frame-max)) / 2)); }
 .ft-sync {
   display: inline-flex; padding: 4px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--mt); cursor: default;
 }

@@ -227,7 +227,7 @@ describe('theme.css at any window size', () => {
     expect(board).toMatch(/grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*var\(--col-max\)\)\)/)
     expect(board).toMatch(/justify-content:\s*center/)
     // The column's list pads its cards by 8px a side, so a 476px column holds a 460px card.
-    expect(board).toMatch(/--col-max:\s*476px/)
+    expect(bodyOf('.app')).toMatch(/--col-max:\s*476px/)
     expect(bodyOf('.col-list')).toMatch(/padding:\s*2px 8px 8px/)
   })
 
@@ -239,7 +239,21 @@ describe('theme.css at any window size', () => {
     expect(css).toMatch(/@container hdate \(max-width:\s*\d+px\)\s*\{\s*\.hdate-t\s*\{\s*display:\s*none;?\s*\}\s*\}/)
   })
 
-  it('gives the table title column the width the others do not take', () => {
+  it('gives the table title column the width the others do not take, and never less than 200px', () => {
     expect(bodyOf('.tbl td.c-t')).toMatch(/width:\s*100%/)
+    // On a narrow window the table scrolls sideways rather than squeeze the title.
+    expect(bodyOf('.tbl th.h-title')).toMatch(/min-width:\s*200px/)
+    expect(bodyOf('.tw-wrap')).toMatch(/overflow:\s*auto|overflow-x:\s*auto/)
+  })
+
+  it('lines the header, banners and footer up with the board on a large window, from one shared width', () => {
+    expect(bodyOf('.app')).toMatch(/--frame-max:\s*calc\(3 \* var\(--col-max\) \+ 2 \* 16px\)/)
+    expect(bodyOf('.board')).toMatch(/gap:\s*16px/)
+    const capped = bodyOf('.dd-x .app > .hd')
+    expect(capped).toMatch(/max-width:\s*var\(--frame-max\)/)
+    expect(capped).toMatch(/margin-inline:\s*auto/)
+    expect(bodyOf('.dd-x .app > .notice')).toBe(capped)
+    // The footer keeps its hairline across the window; only its content moves in, by the board's own inset.
+    expect(bodyOf('.dd-x .app-ft')).toMatch(/padding-inline:\s*max\(16px,\s*calc\(16px \+ \(100% - var\(--frame-max\)\) \/ 2\)\)/)
   })
 })
