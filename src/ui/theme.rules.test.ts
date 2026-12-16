@@ -24,9 +24,14 @@ describe('theme.css spacing', () => {
 })
 
 describe('theme.css type scale', () => {
-  it('uses six sizes only: 11, 12, 13, 14, 17 and 22', () => {
+  it('uses seven sizes only: 11, 12, 13, 14, 15, 17 and 22', () => {
     const sizes = new Set([...css.matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1])))
-    expect([...sizes].sort((a, b) => a - b)).toEqual([11, 12, 13, 14, 17, 22])
+    expect([...sizes].sort((a, b) => a - b)).toEqual([11, 12, 13, 14, 15, 17, 22])
+  })
+
+  it('keeps 15px for the brief\'s serif text alone', () => {
+    const at15 = rules.filter(([, b]) => /font-size:\s*15px/.test(b)).map(([sel]) => sel)
+    expect(at15).toEqual(['.bf-text'])
   })
 })
 
@@ -178,6 +183,29 @@ describe('theme.css hello in Caveat', () => {
     // Padding, not margin: the reveal measures the word's box, and margin would fall outside it.
     expect(body).toMatch(/padding-inline-end:\s*\.15em/)
     expect(body).not.toMatch(/margin/)
+  })
+})
+
+describe('theme.css brief in Newsreader', () => {
+  it('bundles Newsreader 400 in the latin and latin-ext subsets only, served by the app', () => {
+    const imports = [...css.matchAll(/@import '(@fontsource\/newsreader[^']*)'/g)].map((m) => m[1])
+    expect(imports).toEqual(['@fontsource/newsreader/latin-400.css', '@fontsource/newsreader/latin-ext-400.css'])
+  })
+
+  it('sets the brief in Newsreader at 15px, line-height 1.45, in primary text', () => {
+    const body = bodyOf('.bf-text')
+    expect(body).toMatch(/font-family:\s*'Newsreader'/)
+    expect(body).toMatch(/font-weight:\s*400/)
+    expect(body).toMatch(/font-size:\s*15px/)
+    expect(body).toMatch(/line-height:\s*1\.45/)
+    expect(body).toMatch(/color:\s*var\(--tx\)/)
+  })
+
+  it('inks references in the accent with a subtle underline, and recedes the rest through --brief-dim while one is open', () => {
+    expect(bodyOf('.yd .bf-ref')).toMatch(/color:\s*var\(--ac\)/)
+    expect(bodyOf('.yd .bf-ref')).toMatch(/text-decoration-color:\s*var\(--brief-line\)/)
+    expect(bodyOf('.bf[data-open] .bf-text')).toMatch(/color:\s*var\(--brief-dim\)/)
+    expect(bodyOf('.bf[data-open] .bf-ref:not([aria-expanded=true])')).toMatch(/color:\s*var\(--brief-dim\)/)
   })
 })
 

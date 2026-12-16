@@ -6,6 +6,9 @@
 @import '@fontsource/caveat/latin-500.css';
 @import '@fontsource/caveat/latin-ext-500.css';
 @import '@fontsource/caveat/cyrillic-500.css';
+/* Newsreader, for the brief at the top of Your day only, at 400, in the Latin subsets. */
+@import '@fontsource/newsreader/latin-400.css';
+@import '@fontsource/newsreader/latin-ext-400.css';
 
 /* Daylight */
 :root {
@@ -53,6 +56,9 @@
   --dim-tx: #6B7588; --dim-mt: #717B8D;
   /* Done work's titles and numbers: quieter than the rest, still 4.5:1 everywhere. */
   --done-tx: #4F5B6E; --done-mt: #556075;
+  /* The brief: its text recedes to --brief-dim while an item is open (4.5:1 on Your day's tint), and its
+     references carry a soft accent underline. */
+  --brief-dim: #5E6A7D; --brief-line: rgba(66,85,203,.35);
   /* Project colour marks: small squares, never text. */
   --p0: #E0884A; --p1: #4C5FD5; --p2: #2FA39A; --p3: #7A4BC4; --p4: #2C8A57; --p5: #C2508A;
   color-scheme: light;
@@ -78,6 +84,7 @@
   --lane-done: #17251F; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
   --dim-tx: #959EAF; --dim-mt: #868FA1;
   --done-tx: #B7BFCF; --done-mt: #A9B1C2;
+  --brief-dim: #8F98AA; --brief-line: rgba(140,203,255,.4);
   --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
   color-scheme: dark;
 }
@@ -888,6 +895,32 @@ html, body, * { scrollbar-width: none; }
 .yd-more { font-size: 12px; color: var(--fa); padding: 2px 4px; }
 .yd .yd-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 12px; color: var(--mt); margin: 12px 4px 0; }
 .yd-legend li { display: inline-flex; gap: 4px; align-items: center; }
+/* The brief: a few sentences in Newsreader above the lanes. A reference opens its item inline below. */
+.bf { margin: 0 4px 12px; }
+.bf-text {
+  font-family: 'Newsreader', Georgia, serif; font-weight: 400; font-size: 15px; line-height: 1.45; color: var(--tx);
+  margin: 0; transition: color var(--t-fast) var(--ease);
+}
+.yd .bf-ref {
+  font: inherit; color: var(--ac); text-decoration: underline; text-decoration-color: var(--brief-line);
+  text-decoration-thickness: 1px; text-underline-offset: 2px; border-radius: var(--r-xs);
+  transition: color var(--t-fast) var(--ease);
+}
+.yd .bf-ref:hover { text-decoration-color: currentColor; }
+.bf[data-open] .bf-text { color: var(--brief-dim); }
+.bf[data-open] .bf-ref:not([aria-expanded=true]) { color: var(--brief-dim); }
+.bf-pop .collapse-in { margin: 0 -4px; padding: 0 4px; }
+.bf-card { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.bf-acts { display: flex; gap: 8px; }
+.yd .bf-act {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--r-chip);
+  font-size: 12px; font-weight: 500; color: var(--mt); background: var(--yd-hov);
+}
+.yd .bf-act:hover { color: var(--tx); }
+.bf-ft { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.yd .bf-rest { display: inline-flex; gap: 4px; align-items: center; color: var(--ac); font-size: 12px; font-weight: 500; }
+.yd .bf-rest .cc { color: var(--mt); }
+.bf-at { margin-left: auto; color: var(--mt); }
 .yd-ft {
   display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--yd-line); margin-top: 12px; padding-top: 12px;
   font-size: 12px; color: var(--mt);

@@ -158,6 +158,13 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('ac'), panelBg)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it("the brief reads on Your day's tint: text 7:1, references and the receded text 4.5:1, the receded text quieter", () => {
+    expect(ratio(c('tx'), panelBg)).toBeGreaterThanOrEqual(7)
+    expect(ratio(c('ac'), panelBg)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('brief-dim'), panelBg)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('brief-dim'), panelBg)).toBeLessThan(ratio(c('tx'), panelBg))
+  })
+
   it("the week bar's day plate shows on the header at 1.5:1, its label at 4.5:1 and today's bar at 3:1 on it", () => {
     expect(ratio(c('day-pl'), c('bg'))).toBeGreaterThanOrEqual(1.5)
     expect(ratio(c('day-ink'), c('day-pl'))).toBeGreaterThanOrEqual(4.5)

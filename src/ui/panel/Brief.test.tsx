@@ -1,0 +1,168 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import type { Board, Card, Lane, PullSignal, RowKind, WorkItem } from '../../domain/types'
+import { briefText, writeBrief } from '../../rules/brief'
+import { BriefView, briefCardOpen, useBrief } from './Brief'
+
+const events = vi.hoisted(() => ({ handlers: new Map<string, Set<() => void>>() }))
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: async (name: string, handler: () => void) => {
+    if (!events.handlers.has(name)) events.handlers.set(name, new Set())
+    events.handlers.get(name)!.add(handler)
+    return () => { events.handlers.get(name)!.delete(handler) }
+  },
+}))
+const emit = (name: string) => { for (const h of events.handlers.get(name) ?? []) h() }
+
+// Invented data. Wednesday 16 December 2026, 09:41 local (+07:00).
+const now = new Date(2026, 11, 16, 9, 41)
+
+function card(row: RowKind, lane: Lane, number: number, title: string, over: {
+  due?: string; pulls?: PullSignal[]; kind?: 'issue' | 'pr'; requestedBy?: string
+} = {}): Card {
+  const item: WorkItem = {
+    id: `I_${number}`, kind: over.kind ?? 'issue', number, repo: 'acme/app', title,
+    url: `https://github.com/acme/app/${over.kind === 'pr' ? 'pull' : 'issues'}/${number}`, state: 'open',
+    closedReason: null, closedAt: null, updatedAt: '2026-12-15T10:00:00Z', issueType: row === 'bugs' ? 'Bug' : null,
+    labels: [], reasons: ['assigned'],
+    projectValues: [{
+      projectId: 'P_a', updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null,
+      targetDate: over.due ?? null, priority: null,
+    }],
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: over.pulls ?? [], people: [],
+  }
+  return {
+    key: item.id, item, row, lane, isBug: row === 'bugs', project: { id: 'P_a', title: 'Acme App', colorIndex: 0 },
+    alsoIn: 0, parent: null, signal: null, requestedBy: row === 'reviews' ? over.requestedBy ?? null : undefined,
+  }
+}
+const lanes = (): Record<Lane, Card[]> => ({ next: [], progress: [], done: [] })
+function board(cards: Card[], day: Board['day'] = null): Board {
+  const cells: Board['cells'] = { bugs: lanes(), work: lanes(), reviews: lanes() }
+  for (const c of cards) cells[c.row][c.lane].push(c)
+  return {
+    mode: { kind: 'week', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], todayIndex: 2, doneSince: '2026-12-09' },
+    cells, needsYou: 0, generatedAt: now.toISOString(), day,
+  }
+}
+
+const pull: PullSignal = {
+  number: 525, url: 'https://github.com/acme/app/pull/525', state: 'open', isDraft: false, checks: 'fail', reviewDecision: null,
+}
+const cards = [
+  card('bugs', 'next', 412, 'Export button stays disabled after save', { due: '2026-12-15' }),
+  card('work', 'progress', 88, 'Invite screen', { pulls: [pull] }),
+  card('work', 'next', 398, 'Onboarding copy'),
+]
+const brief = writeBrief(board(cards), now)
+
+describe('BriefView', () => {
+  const setup = () => {
+    const onOpen = vi.fn()
+    const onRest = vi.fn()
+    render(<><BriefView brief={brief} onOpen={onOpen} onRest={onRest} /><button type="button">After</button></>)
+    return { onOpen, onRest }
+  }
+  // The references in the text; the inline card's own title button has the same name.
+  const ref = (n: number) => within(document.querySelector<HTMLElement>('.bf-text')!).getByRole('button', { name: new RegExp(`^#${n} `) })
+
+  it('reads the sentences, each reference the number and a short title, focusable in order', () => {
+    setup()
+    const region = screen.getByRole('region', { name: 'Brief' })
+    expect(region.querySelector('.bf-text')).toHaveTextContent(
+      "Start with #412 Export button stays…. It's a bug, and it was due yesterday. Then fix the checks on #88 Invite screen.",
+    )
+    expect(ref(412)).toHaveTextContent('#412 Export button stays…')
+    expect(ref(412).tagName).toBe('BUTTON')
+    expect(ref(412)).toHaveAttribute('aria-expanded', 'false')
+    const refs = [...region.querySelectorAll('.bf-ref')]
+    expect(refs.map((r) => r.textContent)).toEqual(['#412 Export button stays…', '#88 Invite screen'])
+  })
+
+  it('says when it was written in the local time format, and counts everything else', () => {
+    const { onRest } = setup()
+    const at = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(now)
+    expect(screen.getByText(`Written at ${at}`)).toBeInTheDocument()
+    const rest = screen.getByRole('button', { name: /^Everything else/ })
+    expect(rest).toHaveTextContent('Everything else 1')
+    fireEvent.click(rest)
+    expect(onRest).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the item inline on focus, with its actions, and dims the rest of the brief', () => {
+    const { onOpen } = setup()
+    const region = screen.getByRole('region', { name: 'Brief' })
+    act(() => ref(88).focus())
+    expect(ref(88)).toHaveAttribute('aria-expanded', 'true')
+    expect(region).toHaveAttribute('data-open')
+    expect(briefCardOpen()).toBe(true)
+    const inline = document.getElementById(ref(88).getAttribute('aria-controls')!)!
+    expect(inline).toHaveTextContent('Invite screen')
+    fireEvent.click(screen.getByRole('button', { name: 'Open on GitHub' }))
+    expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/88')
+    fireEvent.click(screen.getByRole('button', { name: 'Open the pull request' }))
+    expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/pull/525')
+  })
+
+  it('keeps one open at a time, and offers no pull request when there is none', () => {
+    setup()
+    act(() => ref(88).focus())
+    fireEvent.click(ref(412))
+    expect(ref(412)).toHaveAttribute('aria-expanded', 'true')
+    expect(ref(88)).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: 'Open the pull request' })).toBeNull()
+  })
+
+  it('closes on Esc, before anything else hears it, and gives focus back to the reference', () => {
+    setup()
+    const later = vi.fn()
+    document.addEventListener('keydown', later)
+    act(() => ref(412).focus())
+    // Focus on the card's action, then Esc.
+    act(() => screen.getByRole('button', { name: 'Open on GitHub' }).focus())
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(ref(412)).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(ref(412))
+    expect(briefCardOpen()).toBe(false)
+    expect(later).not.toHaveBeenCalled()
+    // With nothing open, Esc goes on to the rest of the app.
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(later).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', later)
+  })
+
+  it('leaves J and K alone', () => {
+    setup()
+    act(() => ref(412).focus())
+    const e = new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true })
+    ref(412).dispatchEvent(e)
+    expect(e.defaultPrevented).toBe(false)
+  })
+})
+
+describe('useBrief', () => {
+  beforeEach(() => { events.handlers.clear() })
+
+  it('writes on the first board, keeps the text when a refresh lands, and rewrites on a show', async () => {
+    const first = board([card('work', 'next', 398, 'Onboarding copy')])
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, () => now), { initialProps: { b: null as Board | null } })
+    expect(result.current).toBeNull()
+    rerender({ b: first })
+    expect(briefText(result.current!)).toEqual(['Nothing is on fire. Next up is #398.'])
+    await act(async () => {})
+    const refreshed = board([card('work', 'next', 401, 'Plain task', { due: '2026-12-16' })])
+    rerender({ b: refreshed })
+    expect(briefText(result.current!)).toEqual(['Nothing is on fire. Next up is #398.'])
+    act(() => emit('dropdown-shown'))
+    expect(briefText(result.current!)).toEqual(["Start with #401. It's due today."])
+  })
+
+  it('writes only from today\'s board: a show while browsing another day keeps the last brief', async () => {
+    const today = board([card('work', 'next', 398, 'Onboarding copy')])
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, () => now), { initialProps: { b: today } })
+    await act(async () => {})
+    rerender({ b: board([card('work', 'next', 1, 'Other')], { date: '2026-12-15', kind: 'past' }) })
+    act(() => emit('dropdown-shown'))
+    expect(briefText(result.current!)).toEqual(['Nothing is on fire. Next up is #398.'])
+  })
+})

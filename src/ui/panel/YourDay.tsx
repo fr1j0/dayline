@@ -1,14 +1,18 @@
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { Board, Card, Lane, RowKind } from '../../domain/types'
+import type { Brief } from '../../rules/brief'
 import { browseBounds, browseWeek, canBrowse, dayKind } from '../../rules/browse'
 import { DayBanner, dateOf, dayName, updatedText, type BrowseProps } from '../Header'
+import { stepFocus } from '../board/BoardView'
 import { Card as CardView, LANE_TONE, markClass } from '../board/Card'
 import { Greeting } from '../Greeting'
 import { Icon } from '../Icon'
+import { reducedMotion } from '../motion'
 import { useNow } from '../useNow'
 import { useDaySlide } from '../useDaySlide'
 import { useScrollFade } from '../useScrollFade'
 import { useSyncTurn } from '../useSyncTurn'
+import { BriefView } from './Brief'
 
 const PER_LANE = 3
 const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
@@ -70,16 +74,34 @@ export interface YourDayProps extends FooterActions {
   greeting?: ReactNode
   /** The day shown and how to choose another; without it the chips show today's week and do nothing. */
   browse?: BrowseProps
+  /** The written brief, above the lanes; none without it. */
+  brief?: Brief | null
 }
 
 /** The collapsed dropdown: the board in miniature, three cards per lane at most. */
-export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, greeting, browse: given, ...actions }: YourDayProps) {
+export function YourDay({
+  board, lastUpdated, onOpen, now: fixedNow, controls, greeting, browse: given, brief, ...actions
+}: YourDayProps) {
   const now = useNow(fixedNow)
   const fade = useScrollFade<HTMLDivElement>()
   const browse = given ?? { day: null, bounds: browseBounds(board.mode, now), loading: false, onSelect: () => {} }
   const { today } = browse.bounds
   const lanesBox = useRef<HTMLDivElement>(null)
   useDaySlide(lanesBox, browse.day, today)
+  // J and K (and the arrows, from a card) move through the lanes' cards; the brief's references are passed over.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => stepFocus(e, lanesBox.current)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+  // "Everything else" brings the lanes to the top of the list.
+  const toLanes = () => {
+    const lanesEl = lanesBox.current
+    const list = lanesEl?.closest<HTMLElement>('.yd-scroll')
+    if (!lanesEl || !list) return
+    const top = list.scrollTop + lanesEl.getBoundingClientRect().top - list.getBoundingClientRect().top
+    list.scrollTo?.({ top, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }
   const lanes = LANES.map((l) => ({ ...l, ...pickLane(board, l.lane) }))
 
   const legend = new Map<string, Card['project']>()
@@ -116,6 +138,7 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, g
       />
       {/* Header and footer stay put; when the screen is too short for it all, only this part scrolls. */}
       <div className="yd-scroll" ref={fade} data-fit-scroll="">
+        {brief && <BriefView brief={brief} onOpen={onOpen} onRest={toLanes} />}
         <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'} ref={lanesBox}>
           {lanes.map(({ lane, name, cards, more, total }) => (
             <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>

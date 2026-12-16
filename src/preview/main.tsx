@@ -14,6 +14,7 @@ import { Icon } from '../ui/Icon'
 import { AppFooter } from '../ui/Footer'
 import { knownSize } from '../rules/cardSize'
 import { YourDay } from '../ui/panel/YourDay'
+import { useBrief } from '../ui/panel/Brief'
 import { SettingsView } from '../ui/settings/SettingsView'
 import { TableView } from '../ui/table/TableView'
 import { WindowControls } from '../ui/WindowControls'
@@ -141,10 +142,12 @@ function useBrowse(): BrowseProps {
 function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting: React.ReactNode }) {
   const [pinned, setPinned] = useState(false)
   const updated = new Date(today.getTime() - 2 * 60_000).toISOString()
+  const shown = boardFor(browse.day)
+  const brief = useBrief(shown, () => today)
   return (
     <Scene>
       <YourDay
-        board={boardFor(browse.day)} browse={browse} lastUpdated={updated} now={today} onOpen={(url) => console.info('open', url)}
+        board={shown} browse={browse} brief={brief} lastUpdated={updated} now={today} onOpen={(url) => console.info('open', url)}
         greeting={greeting}
         onOpenSettings={() => console.info('open settings')} onQuit={() => console.info('quit')}
         controls={(

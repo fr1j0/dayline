@@ -16,6 +16,7 @@ import { ViewChips } from './ViewChips'
 import { Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
+import { briefCardOpen, useBrief } from './panel/Brief'
 import { YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
 import { SkeletonBoard, SkeletonDay } from './Skeleton'
@@ -97,6 +98,8 @@ export default function App() {
   // One hello for both sizes, picked again each time the dropdown shows.
   const hello = useHello()
   const greeting = <Greeting hello={hello} name={name} />
+  // The brief at the top of "Your day": written on the first board and on each show, never while it is open.
+  const brief = useBrief(state.kind === 'ready' ? state.board : null)
   useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
@@ -168,7 +171,7 @@ export default function App() {
   }, [expanded, view, signedOut, toggleExpanded])
 
   // Browsing days, while the board or "Your day" shows. Esc goes back to today before closing the dropdown
-  // (an open greeting card takes Esc before both),
+  // (an item open in the brief, then an open greeting card, take Esc before both),
   // so this listens first, on the window's capture phase; settings, a text field and an open header menu
   // keep their own Esc. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls
   // sideways under them (the table).
@@ -182,7 +185,7 @@ export default function App() {
       if (e.key === 'Escape') {
         // An open sub-issue list folds on its own Esc first.
         const inSubIssues = e.target instanceof Element && e.target.closest('.kids') !== null
-        if (browsedDay === null || greetingCardOpen() || inSubIssues) return
+        if (browsedDay === null || briefCardOpen() || greetingCardOpen() || inSubIssues) return
         e.preventDefault()
         e.stopPropagation()
         selectDay(null)
@@ -271,7 +274,7 @@ export default function App() {
 
   const collapsed = () => {
     const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon'), greeting }
-    if (state.kind === 'ready') return <YourDay board={state.board} onOpen={open} browse={browseProps} {...shared} />
+    if (state.kind === 'ready') return <YourDay board={state.board} onOpen={open} browse={browseProps} brief={brief} {...shared} />
     if (state.kind === 'error') {
       // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
       const action = state.canRetry

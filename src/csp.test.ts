@@ -22,4 +22,8 @@ describe('production content security policy', () => {
     }
     expect(csp['connect-src']).toEqual(["'self'", 'ipc:', 'http://ipc.localhost', 'https://api.github.com'])
   })
+
+  it("loads fonts only from the app itself: every face, the brief's Newsreader included, is bundled", () => {
+    expect(csp['font-src']).toEqual(["'self'"])
+  })
 })

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Board, Card, Lane, RowKind, Signal, WorkItem } from '../../domain/types'
+import { writeBrief } from '../../rules/brief'
 import { browseBounds } from '../../rules/browse'
 import { YourDay, YourDayMessage } from './YourDay'
 
@@ -262,5 +263,40 @@ describe('YourDay scrolling', () => {
     expect(scroll.querySelector('.yd-h, .yd-ft')).toBeNull()
     expect(yd.firstElementChild).toHaveClass('yd-h')
     expect(yd.lastElementChild).toHaveClass('yd-ft')
+  })
+})
+
+describe('YourDay brief', () => {
+  const brief = writeBrief(board, now)
+
+  it('puts the brief at the top of the list, above the lanes, and only when it has one', () => {
+    const { container, rerender } = render(<YourDay {...props({ brief })} />)
+    const scroll = container.querySelector('.yd-scroll')!
+    expect(scroll.firstElementChild).toHaveClass('bf')
+    expect(screen.getByRole('region', { name: 'Brief' })).toHaveTextContent(/^Start with #310 TextField\. .* Then review #383 Review the seed script\./)
+    rerender(<YourDay {...props()} />)
+    expect(container.querySelector('.bf')).toBeNull()
+  })
+
+  it('scrolls the list to the lanes from "Everything else"', () => {
+    const { container } = render(<YourDay {...props({ brief })} />)
+    const scroll = container.querySelector<HTMLElement>('.yd-scroll')!
+    const lanes = container.querySelector<HTMLElement>('.yd-lanes')!
+    const scrollTo = vi.fn()
+    scroll.scrollTo = scrollTo
+    scroll.getBoundingClientRect = () => ({ top: 100 } as DOMRect)
+    lanes.getBoundingClientRect = () => ({ top: 260 } as DOMRect)
+    fireEvent.click(screen.getByRole('button', { name: /^Everything else/ }))
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 160 }))
+  })
+
+  it('lets J and K move through the cards below, from a reference, never through the references', () => {
+    render(<YourDay {...props({ brief })} />)
+    const first = within(document.querySelector<HTMLElement>('.bf-text')!).getAllByRole('button')[0]
+    act(() => first.focus())
+    fireEvent.keyDown(first, { key: 'j' })
+    expect(document.activeElement).toBe(within(lane('Next')).getAllByRole('button')[0])
+    fireEvent.keyDown(document.activeElement!, { key: 'k' })
+    expect(document.activeElement).toBe(within(lane('Next')).getAllByRole('button')[0])
   })
 })

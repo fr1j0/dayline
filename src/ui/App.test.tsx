@@ -562,6 +562,39 @@ describe('browsing days', () => {
     vi.useRealTimers()
   })
 
+  it('closes the brief\'s open item with Esc first, then the greeting card, then goes back to today', () => {
+    vi.useFakeTimers()
+    browse = { ...browse, day: '2026-12-15' }
+    render(<App />)
+    const ref = document.querySelector<HTMLElement>('.bf-text .bf-ref')!
+    act(() => ref.focus())
+    expect(ref).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.mouseEnter(screen.getAllByRole('term')[0])
+    act(() => { vi.advanceTimersByTime(900) })
+    expect(document.querySelector('.greet .dict:not([hidden])')).not.toBeNull()
+    key('Escape', {}, ref)
+    expect(ref).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(ref)
+    expect(document.querySelector('.greet .dict:not([hidden])')).not.toBeNull()
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(hideMock).not.toHaveBeenCalled()
+    key('Escape', {}, ref)
+    expect(document.querySelector('.greet .dict:not([hidden])')).toBeNull()
+    expect(selectMock).not.toHaveBeenCalled()
+    key('Escape', {}, ref)
+    expect(selectMock).toHaveBeenCalledWith(null)
+    expect(hideMock).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+
+  it('shows the brief only collapsed', () => {
+    const { rerender } = render(<App />)
+    expect(screen.getByRole('region', { name: 'Brief' })).toBeInTheDocument()
+    settings = EXPANDED
+    rerender(<App />)
+    expect(screen.queryByRole('region', { name: 'Brief' })).toBeNull()
+  })
+
   it('closes the dropdown with Esc on today, as before', () => {
     render(<App />)
     key('Escape')
