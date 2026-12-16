@@ -288,7 +288,18 @@ export function TableView({
     wrap.current = el
     const stopX = fadeX(el)
     const stopY = fadeY(el)
-    return () => { stopX?.(); stopY?.() }
+    // The top fade starts under the sticky head, so it never covers the head's hairline: measure the head.
+    const head = el?.querySelector('thead')
+    let observer: ResizeObserver | undefined
+    if (el && head) {
+      const sync = () => el.style.setProperty('--hh', `${head.offsetHeight}px`)
+      sync()
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(sync)
+        observer.observe(head)
+      }
+    }
+    return () => { stopX?.(); stopY?.(); observer?.disconnect() }
   }, [fadeX, fadeY])
   const [folded, setFolded] = useState<Set<Lane>>(() => new Set(['done']))
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())

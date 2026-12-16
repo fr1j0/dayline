@@ -302,9 +302,12 @@ kbd {
 /* The cards sit under the heading in their own box, so the fold animates them as one; the gap above them
    lives inside it and closes with it. */
 .cg-cards { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
-/* Room for the cards' shadow and focus ring inside the fold's clipping box. */
-.cg .collapse-in { margin: 0 -6px; padding: 0 6px 4px; }
-.cg .collapse { margin-bottom: -4px; }
+/* Room for the cards' shadow and the 4px focus ring inside the fold's clipping box; the same allowance in a
+   parent card's sub-issue list. The padding and negative margin cancel out in layout. */
+.cg .collapse-in, .pc .collapse-in { margin: 0 -6px; padding: 0 6px 4px; }
+.cg .collapse, .pc .collapse { margin-bottom: -4px; }
+/* A table cell's fold: room on every side, as a cell's control can sit against any of its edges. */
+.tbl .collapse-in { margin: -4px -6px; padding: 4px 6px; }
 .cgh {
   display: flex; align-items: center; gap: 6px; width: 100%; margin: 2px 0 -2px; padding: 4px 6px; border: 0;
   border-radius: 6px; background: none; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--mt);
@@ -655,7 +658,7 @@ html, body, * { scrollbar-width: none; }
 /* Both axes fade on the table's one scroller: two mask layers, intersected. The top fade starts under the
    sticky head, so the head never fades. */
 .tw > .tw-wrap.fade-xy {
-  --hh: 35px; --f-t: #000; --f-b: #000; --f-l: #000; --f-r: #000;
+  --hh: 0px; --f-t: #000; --f-b: #000; --f-l: #000; --f-r: #000;
   -webkit-mask-image:
     linear-gradient(to bottom, #000 var(--hh), var(--f-t) var(--hh), #000 calc(var(--hh) + 24px), #000 calc(100% - 24px), var(--f-b)),
     linear-gradient(to right, var(--f-l), #000 24px, #000 calc(100% - 24px), var(--f-r));

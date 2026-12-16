@@ -246,6 +246,15 @@ describe('TableView', () => {
     expect(wrap.parentElement).toHaveClass('tw')
   })
 
+  it('starts the top fade under the sticky head, at its measured height', () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'THEAD' ? 41 : 0
+    })
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    expect((container.querySelector('.tw-wrap') as HTMLElement).style.getPropertyValue('--hh')).toBe('41px')
+    spy.mockRestore()
+  })
+
   it('puts scope="col" on the column headers', () => {
     render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
     for (const th of screen.getAllByRole('columnheader')) expect(th).toHaveAttribute('scope', 'col')
