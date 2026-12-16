@@ -761,6 +761,8 @@ html, body, * { scrollbar-width: none; }
   display: inline-flex; padding: 4px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--mt); cursor: default;
 }
 .ft-sync:hover { background: var(--hover); color: var(--tx); }
+/* The sync icon's own box, so it turns about its centre (useSyncTurn). */
+.sync-i { display: inline-flex; }
 .ft-upd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ft-size { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-chip); background: var(--pill); }
 .ft-size button {

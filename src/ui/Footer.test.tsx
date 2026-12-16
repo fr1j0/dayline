@@ -88,3 +88,34 @@ describe('AppFooter', () => {
     expect(notCancelled).toBe(false)
   })
 })
+
+describe('AppFooter refresh motion', () => {
+  const animate = vi.fn()
+  const setup = () => {
+    animate.mockReset()
+    Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate })
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  }
+  const teardown = () => { Reflect.deleteProperty(HTMLElement.prototype, 'animate'); vi.unstubAllGlobals() }
+  const turns = () => animate.mock.calls.filter((c) => (c[0] as Keyframe[])[1]?.transform === 'rotate(360deg)').length
+
+  it('turns the sync icon once per refresh, not on first show', () => {
+    setup()
+    const { rerender } = render(<AppFooter {...props()} />)
+    expect(turns()).toBe(0)
+    rerender(<AppFooter {...props({ lastUpdated: '2026-12-16T03:39:00Z' })} />)
+    expect(turns()).toBe(1)
+    expect((animate.mock.lastCall![1] as KeyframeAnimationOptions).duration).toBe(600)
+    teardown()
+  })
+
+  it('turns at once on a click, and the refresh that click brings does not turn it again', () => {
+    setup()
+    const { rerender } = render(<AppFooter {...props()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh now' }))
+    expect(turns()).toBe(1)
+    rerender(<AppFooter {...props({ lastUpdated: '2026-12-16T03:39:00Z' })} />)
+    expect(turns()).toBe(1)
+    teardown()
+  })
+})

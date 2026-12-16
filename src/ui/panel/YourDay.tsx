@@ -8,6 +8,7 @@ import { Icon } from '../Icon'
 import { useNow } from '../useNow'
 import { useDaySlide } from '../useDaySlide'
 import { useScrollFade } from '../useScrollFade'
+import { useSyncTurn } from '../useSyncTurn'
 
 const PER_LANE = 3
 const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
@@ -42,10 +43,12 @@ type FooterActions = { onOpenSettings: () => void; onQuit: () => void }
 function Footer({ lastUpdated, now, onOpenSettings, onQuit }: {
   lastUpdated: string | null; now: Date
 } & FooterActions) {
+  const icon = useRef<HTMLSpanElement>(null)
+  useSyncTurn(icon, lastUpdated)
   return (
     <footer className="yd-ft">
       <span className="yd-upd">
-        <Icon name="sync" size={12} />
+        <span className="sync-i" ref={icon}><Icon name="sync" size={12} /></span>
         {lastUpdated ? updatedText(lastUpdated, now) : 'Not updated yet'}
       </span>
       <button type="button" className="yd-icon" aria-label="Settings" title="Settings" onClick={onOpenSettings}>

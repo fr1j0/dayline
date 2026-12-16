@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useSyncTurn } from './useSyncTurn'
 import { CARD_SIZES, stepSize, type CardSize } from '../rules/cardSize'
 import type { ReadyNotice } from '../state/viewState'
 import { isTyping } from './CommandBar'
@@ -53,11 +54,13 @@ export function AppFooter({ lastUpdated, onRefresh, notice, cardSize, onCardSize
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
+  const icon = useRef<HTMLSpanElement>(null)
+  const turnNow = useSyncTurn(icon, lastUpdated)
   const offline = notice?.kind === 'offline'
   return (
     <footer className="app-ft">
-      <button type="button" className="ft-sync" aria-label="Refresh now" title="Refresh now" onClick={onRefresh}>
-        <Icon name="sync" size={12} />
+      <button type="button" className="ft-sync" aria-label="Refresh now" title="Refresh now" onClick={() => { turnNow(); onRefresh() }}>
+        <span className="sync-i" ref={icon}><Icon name="sync" size={12} /></span>
       </button>
       <span className="ft-upd">
         {offline ? noticeText(notice) : lastUpdated ? updatedText(lastUpdated, now) : 'Not updated yet'}
