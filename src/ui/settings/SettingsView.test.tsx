@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ProjectMeta } from '../../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../../state/settings'
 import { SettingsView } from './SettingsView'
@@ -21,7 +21,7 @@ const projects = [
 
 function setup(settings: Settings = DEFAULT_SETTINGS) {
   const onChange = vi.fn()
-  const onSignOut = vi.fn()
+  const onSignOut = vi.fn(async () => {})
   const onClose = vi.fn()
   render(<SettingsView settings={settings} projects={projects} onChange={onChange} onSignOut={onSignOut} onClose={onClose} />)
   return { onChange, onSignOut, onClose, last: (): Settings => onChange.mock.calls[onChange.mock.calls.length - 1][0] }
@@ -67,18 +67,25 @@ describe('SettingsView', () => {
     expect(last().statusMappings).toEqual({ P_app: { Status: { Backlog: 'progress' }, 'Bug Status': { Fixed: 'done' } } })
   })
 
-  it('sets how many days Done covers, from 1 to 30', () => {
+  it('sets how many days Done covers, from 1 to 30, on blur or Enter', () => {
     const { onChange, last } = setup()
     const days = screen.getByRole('spinbutton', { name: 'Done covers the last N days' })
     expect(days).toHaveAttribute('min', '1')
     expect(days).toHaveAttribute('max', '30')
     expect(days).toHaveValue(7)
+    fireEvent.change(days, { target: { value: '1' } })
     fireEvent.change(days, { target: { value: '14' } })
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.blur(days)
     expect(last().doneWindowDays).toBe(14)
+    fireEvent.change(days, { target: { value: '21' } })
+    fireEvent.keyDown(days, { key: 'Enter' })
+    expect(last().doneWindowDays).toBe(21)
     onChange.mockClear()
     fireEvent.change(days, { target: { value: '45' } })
-    fireEvent.change(days, { target: { value: '0' } })
+    fireEvent.blur(days)
     expect(onChange).not.toHaveBeenCalled()
+    expect(days).toHaveValue(7)
   })
 
   it('has the three notification toggles', () => {
@@ -108,6 +115,20 @@ describe('SettingsView', () => {
     expect(onSignOut).toHaveBeenCalledTimes(1)
   })
 
+  it('says so when signing out fails', async () => {
+    const { onSignOut } = setup()
+    onSignOut.mockRejectedValueOnce(new Error('keychain'))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.'))
+  })
+
+  it('gives every lane select a valid, unique id', () => {
+    setup()
+    const ids = screen.getAllByRole('combobox').map((s) => s.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    ids.forEach((id) => expect(id).toMatch(/^[\w:-]+$/))
+  })
+
   it('goes back to the board with the button or Escape', () => {
     const { onClose } = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
@@ -117,7 +138,7 @@ describe('SettingsView', () => {
 
   it('says when no project has a status field yet', () => {
     const onChange = vi.fn()
-    render(<SettingsView settings={DEFAULT_SETTINGS} projects={[]} onChange={onChange} onSignOut={() => {}} onClose={() => {}} />)
+    render(<SettingsView settings={DEFAULT_SETTINGS} projects={[]} onChange={onChange} onSignOut={async () => {}} onClose={() => {}} />)
     expect(screen.getByText(/No projects yet/)).toBeInTheDocument()
   })
 })

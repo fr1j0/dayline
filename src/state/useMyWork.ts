@@ -4,7 +4,7 @@ import { isPermissionGranted, requestPermission, sendNotification } from '@tauri
 import { load } from '@tauri-apps/plugin-store'
 import { fetchMine } from '../data/fetchMine'
 import { GithubError, TokenScopeError } from '../data/graphql'
-import type { Board, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
+import type { ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
 import { searchSince } from '../rules/time'
@@ -25,8 +25,8 @@ export interface Snapshot {
 /** What the main window tells the panel about the last failed refresh. Never holds the token. */
 interface StoredError { message: string; missing: string[] | null; status: number | null }
 
-/** The board the last refresh notified against, and the query that fetched it. */
-interface NotifyBaseline { board: Board; query: string }
+/** What needs the user as of the last refresh (each sent at most once), and the query that fetched it. */
+interface NotifyBaseline { known: Set<string>; query: string }
 const queryKey = (s: Settings) => JSON.stringify([s.mine, s.doneWindowDays])
 
 const openCache = () => load(CACHE_FILE, { defaults: {}, autoSave: false })
@@ -85,10 +85,10 @@ export function useMyWork(role: 'main' | 'panel'): {
       filterProjectId: null, doneWindowDays: s.doneWindowDays, today: now,
     })
     const query = queryKey(s)
-    const prev = baseline.current?.query === query ? baseline.current.board : null
-    baseline.current = { board, query }
-    deliver(diffForNotifications(prev, board, s.notifications), askedPermission)
-      .catch(() => console.warn('Could not send notifications'))
+    const known = baseline.current?.query === query ? baseline.current.known : null
+    const diff = diffForNotifications(known, board, s.notifications)
+    baseline.current = { known: diff.known, query }
+    deliver(diff.notifications, askedPermission).catch(() => console.warn('Could not send notifications'))
   }, [])
 
   const fetchOnce = useCallback(async () => {

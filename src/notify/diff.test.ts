@@ -1,24 +1,33 @@
 import { describe, it, expect } from 'vitest'
-import type { Board, Card, Lane, RowKind, Signal, WorkItem } from '../domain/types'
+import type { Board, Card, Lane, PullSignal, RowKind, Signal, WorkItem } from '../domain/types'
 import { DEFAULT_SETTINGS } from '../state/settings'
 import { diffForNotifications } from './diff'
 
-// Invented data: repos, titles and logins are made up.
+// Invented data: repos, titles and logins are made up. Today is 16 December 2026.
 const ALL_ON = DEFAULT_SETTINGS.notifications
+const PROJECT = { id: 'P_app', title: 'Acme App', colorIndex: 0 }
 
-function item(number: number, title: string): WorkItem {
+function pull(checks: PullSignal['checks']): PullSignal[] {
+  return [{ number: 525, url: 'https://github.com/acme/app/pull/525', state: 'open', isDraft: false, checks, reviewDecision: null }]
+}
+
+function item(number: number, title: string, over: Partial<WorkItem> = {}): WorkItem {
   return {
     id: `I_${number}`, kind: 'issue', number, repo: 'acme/app', title,
     url: `https://github.com/acme/app/issues/${number}`, state: 'open', closedReason: null, closedAt: null,
     updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
-    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [],
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
   }
 }
 
-function card(row: RowKind, lane: Lane, number: number, title: string, signal: Signal | null, requestedBy?: string): Card {
-  const it = item(number, title)
+const due = (targetDate: string) => [{
+  projectId: PROJECT.id, updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null,
+  targetDate, priority: null,
+}]
+
+function card(row: RowKind, lane: Lane, it: WorkItem, signal: Signal | null = null, requestedBy?: string): Card {
   return {
-    key: row === 'reviews' ? `review:${it.id}` : it.id, item: it, row, lane, isBug: row === 'bugs', project: null,
+    key: row === 'reviews' ? `review:${it.id}` : it.id, item: it, row, lane, isBug: row === 'bugs', project: PROJECT,
     alsoIn: 0, signal, parent: null, ...(requestedBy !== undefined ? { requestedBy } : {}),
   }
 }
@@ -35,59 +44,82 @@ function board(cards: Card[]): Board {
 
 const failing: Signal = { kind: 'checks_failing', text: 'Checks failing', tone: 'bad' }
 const overdue: Signal = { kind: 'overdue', text: 'Overdue 1 day', tone: 'bad' }
-const size: Signal = { kind: 'size', text: 'Size M', tone: 'muted' }
-const from = (login: string): Signal => ({ kind: 'from', text: `From ${login}`, tone: 'review' })
 
-const field = card('work', 'progress', 310, 'TextField', size)
-const fieldFailing = card('work', 'progress', 310, 'TextField', failing)
-const review = card('reviews', 'next', 383, 'Seed data for the staging tests', from('sam-lee'), 'sam-lee')
-const copy = card('work', 'next', 398, 'Onboarding checklist copy', null)
-const copyOverdue = card('work', 'next', 398, 'Onboarding checklist copy', overdue)
+const field = card('work', 'progress', item(310, 'TextField', { pulls: pull('pass') }))
+const fieldFailing = card('work', 'progress', item(310, 'TextField', { pulls: pull('fail') }), failing)
+const review = card('reviews', 'next', item(383, 'Seed data for the staging tests'), null, 'sam-lee')
+const copy = card('work', 'next', item(398, 'Onboarding checklist copy', { projectValues: due('2026-12-20') }))
+const copyOverdue = card('work', 'next', item(398, 'Onboarding checklist copy', { projectValues: due('2026-12-15') }), overdue)
+
+/** The conditions known after a refresh that showed `cards`. */
+const after = (cards: Card[]) => diffForNotifications(null, board(cards), ALL_ON).known
+const sent = (before: Card[], now: Card[], prefs = ALL_ON) => diffForNotifications(after(before), board(now), prefs).notifications
 
 describe('diffForNotifications', () => {
   it('sends nothing for the first load, so there is no burst', () => {
-    expect(diffForNotifications(null, board([fieldFailing, review, copyOverdue]), ALL_ON)).toEqual([])
+    expect(diffForNotifications(null, board([fieldFailing, review, copyOverdue]), ALL_ON).notifications).toEqual([])
   })
 
   it('tells when checks start failing', () => {
-    expect(diffForNotifications(board([field]), board([fieldFailing]), ALL_ON)).toEqual([
+    expect(sent([field], [fieldFailing])).toEqual([
       { title: 'Checks failed', body: '#310 TextField', url: 'https://github.com/acme/app/issues/310' },
     ])
   })
 
   it('tells about a new review request and who made it', () => {
-    expect(diffForNotifications(board([]), board([review]), ALL_ON)).toEqual([
-      {
-        title: 'Review requested', body: '#383 Seed data for the staging tests, from sam-lee',
-        url: 'https://github.com/acme/app/issues/383',
-      },
-    ])
+    expect(sent([], [review])).toEqual([{
+      title: 'Review requested', body: '#383 Seed data for the staging tests, from sam-lee',
+      url: 'https://github.com/acme/app/issues/383',
+    }])
   })
 
   it('leaves out "from" when nobody is named', () => {
-    const anonymous = card('reviews', 'next', 383, 'Seed data for the staging tests', null, undefined)
-    expect(diffForNotifications(board([]), board([anonymous]), ALL_ON)[0].body).toBe('#383 Seed data for the staging tests')
+    const anonymous = card('reviews', 'next', item(383, 'Seed data for the staging tests'))
+    expect(sent([], [anonymous])[0].body).toBe('#383 Seed data for the staging tests')
   })
 
   it('tells when work becomes overdue', () => {
-    expect(diffForNotifications(board([copy]), board([copyOverdue]), ALL_ON)).toEqual([
+    expect(sent([copy], [copyOverdue])).toEqual([
       { title: 'Overdue', body: '#398 Onboarding checklist copy', url: 'https://github.com/acme/app/issues/398' },
     ])
   })
 
   it('suppresses each kind when its preference is off', () => {
-    const prev = board([field, copy])
-    const next = board([fieldFailing, review, copyOverdue])
-    expect(diffForNotifications(prev, next, { ...ALL_ON, checksFailed: false }).map((n) => n.title))
-      .toEqual(['Review requested', 'Overdue'])
-    expect(diffForNotifications(prev, next, { ...ALL_ON, reviewRequested: false }).map((n) => n.title))
-      .toEqual(['Checks failed', 'Overdue'])
-    expect(diffForNotifications(prev, next, { ...ALL_ON, overdue: false }).map((n) => n.title))
-      .toEqual(['Checks failed', 'Review requested'])
+    const before = [field, copy]
+    const now = [fieldFailing, review, copyOverdue]
+    expect(sent(before, now, { ...ALL_ON, checksFailed: false }).map((n) => n.title)).toEqual(['Review requested', 'Overdue'])
+    expect(sent(before, now, { ...ALL_ON, reviewRequested: false }).map((n) => n.title)).toEqual(['Checks failed', 'Overdue'])
+    expect(sent(before, now, { ...ALL_ON, overdue: false }).map((n) => n.title)).toEqual(['Checks failed', 'Review requested'])
   })
 
   it('sends nothing for an unchanged board', () => {
-    const b = board([fieldFailing, review, copyOverdue])
-    expect(diffForNotifications(b, board([fieldFailing, review, copyOverdue]), ALL_ON)).toEqual([])
+    expect(sent([fieldFailing, review, copyOverdue], [fieldFailing, review, copyOverdue])).toEqual([])
+  })
+
+  it('does not repeat "Overdue" when checks on an overdue item go from failing to passing', () => {
+    const both = card('work', 'next', item(398, 'Onboarding checklist copy', { projectValues: due('2026-12-15'), pulls: pull('fail') }), failing)
+    const passing = card('work', 'next', item(398, 'Onboarding checklist copy', { projectValues: due('2026-12-15'), pulls: pull('pass') }), overdue)
+    expect(sent([both], [passing])).toEqual([])
+  })
+
+  it('sends nothing when a card is remapped to Done and back', () => {
+    const inDone = { ...fieldFailing, lane: 'done' as const, signal: null }
+    const known = after([fieldFailing, copyOverdue])
+    const step = diffForNotifications(known, board([inDone, { ...copyOverdue, lane: 'done', signal: null }]), ALL_ON)
+    expect(step.notifications).toEqual([])
+    expect(diffForNotifications(step.known, board([fieldFailing, copyOverdue]), ALL_ON).notifications).toEqual([])
+  })
+
+  it('notifies again when a condition clears and comes back', () => {
+    const cleared = diffForNotifications(after([fieldFailing]), board([field]), ALL_ON)
+    expect(cleared.notifications).toEqual([])
+    expect(diffForNotifications(cleared.known, board([fieldFailing]), ALL_ON).notifications.map((n) => n.title))
+      .toEqual(['Checks failed'])
+  })
+
+  it('remembers conditions while their preference is off, so turning it on sends no backlog', () => {
+    const off = diffForNotifications(after([field]), board([fieldFailing]), { ...ALL_ON, checksFailed: false })
+    expect(off.notifications).toEqual([])
+    expect(diffForNotifications(off.known, board([fieldFailing]), ALL_ON).notifications).toEqual([])
   })
 })

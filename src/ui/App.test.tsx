@@ -13,6 +13,9 @@ vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(async (name: string, cb: () => void) => { listeners.set(name, cb); return () => listeners.delete(name) }),
 }))
 const signOutMock = vi.fn(async () => {})
+vi.mock('./signin/SignIn', () => ({
+  SignIn: ({ onSignedIn }: { onSignedIn(): void }) => <button type="button" onClick={onSignedIn}>Signed in</button>,
+}))
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: () => {}, lastUpdated: null, settings: DEFAULT_SETTINGS, setSettings: () => {},
@@ -65,5 +68,43 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(signOutMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores the panel asking for settings while signed out', async () => {
+    state = { kind: 'signed_out' }
+    const { rerender } = render(<App />)
+    await waitFor(() => expect(listeners.has('open-settings')).toBe(true))
+    act(() => listeners.get('open-settings')!())
+    state = { kind: 'ready', board, notice: null }
+    rerender(<App />)
+    expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
+  })
+
+  it('shows the board after signing in again from settings', () => {
+    state = { kind: 'ready', board, notice: null }
+    const { rerender } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    state = { kind: 'signed_out' }
+    rerender(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Signed in' }))
+    state = { kind: 'ready', board, notice: null }
+    rerender(<App />)
+    expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
+  })
+
+  it('says so when signing in again fails to sign out first', async () => {
+    signOutMock.mockRejectedValueOnce(new Error('keychain'))
+    state = { kind: 'error', message: 'GitHub refused the token.', canRetry: false }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.'))
+  })
+
+  it('says so when the notice sign-in fails to sign out first', async () => {
+    signOutMock.mockRejectedValueOnce(new Error('keychain'))
+    state = { kind: 'ready', board, notice: { kind: 'auth' } }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.'))
   })
 })

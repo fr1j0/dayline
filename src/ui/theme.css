@@ -393,3 +393,4 @@ html.panel-page body { overflow: hidden; }
 .st-select { min-width: 130px; }
 .st-num { width: 64px; text-align: right; }
 .st-days { display: inline-flex; align-items: center; gap: 8px; color: var(--mt); }
+.st-err { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; color: var(--bad); }

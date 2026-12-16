@@ -61,14 +61,26 @@ const failing = {
     reviewDecision: null }],
 }
 
-/** Loads once with an empty board, then refreshes into a board with failing checks. */
-async function loadThenFail(role: 'main' | 'panel' = 'main') {
-  const { result: hook } = renderHook(() => useMyWork(role))
-  await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
-  fetchMineMock.mockResolvedValue({ ...result, items: [failing] })
+const failing2 = { ...failing, id: 'I_311', number: 311, title: 'Select menu', url: 'https://github.com/acme/app/issues/311' }
+
+type Hook = { current: ReturnType<typeof useMyWork> }
+
+/** Refreshes into `items` and waits until that refresh has landed and its notifications have gone out. */
+async function refreshWith(hook: Hook, items: unknown[]) {
+  const calls = fetchMineMock.mock.calls.length
+  fetchMineMock.mockResolvedValue({ ...result, items })
   act(() => hook.current.refresh())
-  await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
-  await new Promise((r) => setTimeout(r, 20))
+  await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(calls + 1))
+  await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+  await act(async () => {})
+}
+
+/** The main window after its first load, with `items`. */
+async function loaded(items: unknown[] = []) {
+  fetchMineMock.mockResolvedValue({ ...result, items })
+  const { result: hook } = renderHook(() => useMyWork('main'))
+  await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+  await act(async () => {})
   return hook
 }
 
@@ -151,43 +163,59 @@ describe('useMyWork', () => {
   })
 
   it('notifies what changed since the last refresh, never on the first load', async () => {
-    fetchMineMock.mockResolvedValue({ ...result, items: [failing] })
-    const { result: hook } = renderHook(() => useMyWork('main'))
-    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
-    await new Promise((r) => setTimeout(r, 20))
+    const hook = await loaded([failing])
     expect(sendMock).not.toHaveBeenCalled()
-
-    fetchMineMock.mockResolvedValue(result)
-    act(() => hook.current.refresh())
-    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
-    fetchMineMock.mockResolvedValue({ ...result, items: [failing] })
-    act(() => hook.current.refresh())
+    await refreshWith(hook, [])
+    await refreshWith(hook, [failing])
     await waitFor(() => expect(sendMock).toHaveBeenCalledTimes(1))
     expect(sendMock).toHaveBeenCalledWith({ title: 'Checks failed', body: '#310 TextField' })
   })
 
-  it('asks for permission once when it is not granted, and stays quiet when denied', async () => {
+  it('asks for permission once per session, and stays quiet when denied', async () => {
     notify.granted = false
     notify.answer = 'denied'
-    await loadThenFail()
+    const hook = await loaded()
+    await refreshWith(hook, [failing])
+    await waitFor(() => expect(requestMock).toHaveBeenCalledTimes(1))
+    await refreshWith(hook, [failing, failing2])
     expect(requestMock).toHaveBeenCalledTimes(1)
     expect(sendMock).not.toHaveBeenCalled()
   })
 
   it('sends once permission is granted on request', async () => {
     notify.granted = false
-    await loadThenFail()
+    const hook = await loaded()
+    await refreshWith(hook, [failing])
+    await waitFor(() => expect(sendMock).toHaveBeenCalledTimes(1))
     expect(requestMock).toHaveBeenCalledTimes(1)
-    expect(sendMock).toHaveBeenCalledTimes(1)
   })
 
   it('does not notify when "what counts as mine" changed between the two loads', async () => {
-    const { result: hook } = renderHook(() => useMyWork('main'))
-    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    const hook = await loaded()
     fetchMineMock.mockResolvedValue({ ...result, items: [failing] })
     act(() => hook.current.setSettings({ ...DEFAULT_SETTINGS, mine: { ...DEFAULT_SETTINGS.mine, created: true } }))
     await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
-    await new Promise((r) => setTimeout(r, 20))
+    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    await act(async () => {})
+    expect(sendMock).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing when a notification preference is toggled', async () => {
+    const hook = await loaded()
+    const off = { ...DEFAULT_SETTINGS, notifications: { ...DEFAULT_SETTINGS.notifications, checksFailed: false } }
+    act(() => hook.current.setSettings(off))
+    await refreshWith(hook, [failing])
+    act(() => hook.current.setSettings(DEFAULT_SETTINGS))
+    await refreshWith(hook, [failing])
+    expect(sendMock).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing when the project filter changes', async () => {
+    const hook = await loaded([failing])
+    act(() => hook.current.setSettings({ ...DEFAULT_SETTINGS, filterProjectId: 'P_other' }))
+    await refreshWith(hook, [failing])
+    act(() => hook.current.setSettings(DEFAULT_SETTINGS))
+    await refreshWith(hook, [failing])
     expect(sendMock).not.toHaveBeenCalled()
   })
 
@@ -195,7 +223,7 @@ describe('useMyWork', () => {
     files.set('cache.json', new Map<string, unknown>([['snapshot', { ...result, items: [failing], fetchedAt: '2026-12-16T09:00:00Z' }]]))
     const { result: hook } = renderHook(() => useMyWork('panel'))
     await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
-    await new Promise((r) => setTimeout(r, 20))
+    await act(async () => {})
     expect(sendMock).not.toHaveBeenCalled()
   })
 })

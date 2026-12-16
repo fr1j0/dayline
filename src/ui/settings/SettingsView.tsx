@@ -31,20 +31,25 @@ function withLane(m: StatusMappings, projectId: string, field: string, option: s
   return { ...m, [projectId]: { ...fields, [field]: { ...fields[field], [option]: lane } } }
 }
 
-/** Keeps what the user is typing; only a whole number from 1 to 30 is saved. */
+/** Keeps what the user is typing; a whole number from 1 to 30 is saved on blur or Enter, anything else reverts. */
 function DaysInput({ value, onChange }: { value: number; onChange(days: number): void }) {
   const [draft, setDraft] = useState(String(value))
   useEffect(() => setDraft(String(value)), [value])
+  const commit = () => {
+    const n = Number(draft)
+    if (draft.trim() !== '' && Number.isInteger(n) && n >= MIN_DAYS && n <= MAX_DAYS) {
+      if (n !== value) onChange(n)
+    } else {
+      setDraft(String(value))
+    }
+  }
   return (
     <input
       id="done-days" className="st-num" type="number" min={MIN_DAYS} max={MAX_DAYS} step={1} value={draft}
       aria-label="Done covers the last N days"
-      onChange={(e) => {
-        setDraft(e.target.value)
-        const n = Number(e.target.value)
-        if (e.target.value !== '' && Number.isInteger(n) && n >= MIN_DAYS && n <= MAX_DAYS) onChange(n)
-      }}
-      onBlur={() => setDraft(String(value))}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
     />
   )
 }
@@ -53,7 +58,7 @@ export interface SettingsViewProps {
   settings: Settings
   projects: ProjectMeta[]
   onChange(s: Settings): void
-  onSignOut(): void
+  onSignOut(): Promise<void>
   onClose(): void
 }
 
@@ -63,6 +68,12 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose 
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  const [signOutError, setSignOutError] = useState(false)
+  const signOut = () => {
+    setSignOutError(false)
+    onSignOut().catch(() => setSignOutError(true))
+  }
 
   const mapped = projects.filter((p) => p.statusFields.length > 0)
   const setMine = (key: keyof MineSettings, on: boolean) => onChange({ ...settings, mine: { ...settings.mine, [key]: on } })
@@ -92,11 +103,12 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose 
           <h2 id="st-lanes">Lanes</h2>
           <p className="st-hint">Which lane each project status goes to. Dayline guesses until you choose.</p>
           {mapped.length === 0 && <p className="st-hint">No projects yet. They appear after the first refresh.</p>}
-          {mapped.map((p) => (
+          {mapped.map((p, pi) => (
             <fieldset key={p.id} className="st-project">
               <legend>{p.title}</legend>
-              {p.statusFields.map((f) => f.options.map((option) => {
-                const id = `lane-${p.id}-${f.id}-${option}`
+              {p.statusFields.map((f, fi) => f.options.map((option, oi) => {
+                // Option names can hold spaces and symbols; positions make a valid id.
+                const id = `lane-${pi}-${fi}-${oi}`
                 return (
                   <div key={id} className="st-map">
                     <label htmlFor={id}>
@@ -163,8 +175,9 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose 
           <h2 id="st-account">Account</h2>
           <div className="st-row">
             <span className="st-hint">Signing out removes the token from your Mac's Keychain.</span>
-            <button type="button" className="bt" onClick={onSignOut}><Icon name="sign-out" />Sign out</button>
+            <button type="button" className="bt" onClick={signOut}><Icon name="sign-out" />Sign out</button>
           </div>
+          {signOutError && <p className="st-err" role="alert"><Icon name="alert" />Could not sign out. Try again.</p>}
         </section>
       </div>
     </main>

@@ -44,7 +44,7 @@ function SettingsPreview() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   return (
     <SettingsView
-      settings={settings} projects={settingsProjects} onChange={setSettings} onSignOut={() => console.info('sign out')}
+      settings={settings} projects={settingsProjects} onChange={setSettings} onSignOut={async () => console.info('sign out')}
       onClose={() => console.info('back to board')}
     />
   )
