@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ProjectValues, RowKind, Signal, TimeMode, WorkItem } from '../domain/types'
 import {
-  BUILT_IN_DEFAULT, FILTER_KEYS, filterBoard, knownFilters, matchesFilter, moveView, moveViewTo, openingTokens,
+  BUILT_IN_DEFAULT, dueWeekMonday, FILTER_KEYS, filterBoard, knownFilters, matchesFilter, moveView, moveViewTo, openingTokens,
   sameTokens, suggestName, validViews, withKnownProject, type FilterContext, type SavedView,
 } from './filters'
 
@@ -72,13 +72,27 @@ describe('quick filters', () => {
     expect(matchesFilter(card(), 'dueThisWeek', ctx)).toBe(false)
   })
 
-  it('Due this week on a Sunday is the coming week, as the week bar shows it', () => {
+  it('Due this week on a Sunday is the coming week, while the week bar shows the one just ended', () => {
     const sunday = { ...ctx, today: new Date(2026, 11, 20, 9, 30) }
     const on = (d: string) => matchesFilter(card({}, { projectValues: due(d) }), 'dueThisWeek', sunday)
     expect(on('2026-12-21')).toBe(true)
     expect(on('2026-12-27')).toBe(true)
     expect(on('2026-12-20')).toBe(false)
     expect(on('2026-12-14')).toBe(false)
+  })
+
+  it('Due this week on a Saturday is the coming week too', () => {
+    const saturday = { ...ctx, today: new Date(2026, 11, 19, 9, 30) }
+    const on = (d: string) => matchesFilter(card({}, { projectValues: due(d) }), 'dueThisWeek', saturday)
+    expect(on('2026-12-21')).toBe(true)
+    expect(on('2026-12-18')).toBe(false)
+  })
+
+  it('dueWeekMonday looks ahead on a weekend, back to Monday on a weekday', () => {
+    expect(dueWeekMonday('2026-12-16')).toBe('2026-12-14')
+    expect(dueWeekMonday('2026-12-19')).toBe('2026-12-21')
+    expect(dueWeekMonday('2026-12-20')).toBe('2026-12-21')
+    expect(dueWeekMonday('2026-12-21')).toBe('2026-12-21')
   })
 
   it('Due this week follows the sprint when the board shows one, and the chosen project’s date', () => {

@@ -15,12 +15,13 @@ const weekday = (day: string) => new Date(dayNumber(day) * 86_400_000).getUTCDay
 const isWeekend = (day: string) => weekday(day) === 0 || weekday(day) === 6
 
 /**
- * The Monday of the week a day belongs to. Without weekends a Sunday looks at the
- * coming working week, as the week bar does; with them it ends its own week.
+ * The Monday of the week the week bar shows for a day: its own week, a Sunday ending it. Browsing stops at
+ * today, so on a weekend the bar looks back at the week just ended, every day of it browsable. "Due this week"
+ * looks ahead instead (filters.ts dueWeekMonday).
  */
-export function monday(day: string, weekends = false): string {
+export function weekBarMonday(day: string): string {
   const dow = weekday(day)
-  return addDays(day, dow === 0 ? (weekends ? -6 : 1) : 1 - dow)
+  return addDays(day, dow === 0 ? -6 : 1 - dow)
 }
 
 export function browseBounds(mode: TimeMode, now: Date): BrowseBounds {
@@ -54,7 +55,7 @@ export function stepDay(current: string | null, dir: -1 | 1, b: BrowseBounds): s
 
 /** The days of the browsed day's week, Monday first: five, or seven when weekends count. */
 export function browseWeek(day: string | null, b: BrowseBounds): string[] {
-  const start = monday(day ?? b.today, b.weekends)
+  const start = weekBarMonday(day ?? b.today)
   return Array.from({ length: b.weekends ? 7 : 5 }, (_, i) => addDays(start, i))
 }
 

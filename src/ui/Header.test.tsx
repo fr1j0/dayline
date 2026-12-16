@@ -323,6 +323,17 @@ describe('Header: browsing days', () => {
     }
   })
 
+  it('on a Sunday shows the week just ended, every day selectable, none pressed', () => {
+    const sunday = new Date(2026, 11, 20, 10)
+    render(<Header {...props({ today: sunday, browse: browse({ bounds: browseBounds(board.mode, sunday) }) })} />)
+    expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
+      'Show Monday 14 December', 'Show Tuesday 15 December', 'Show Wednesday 16 December', 'Show Thursday 17 December',
+      'Show Friday 18 December',
+    ])
+    expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false', 'false'])
+    expect(days().every((d) => !(d as HTMLButtonElement).disabled && !d.hasAttribute('aria-disabled'))).toBe(true)
+  })
+
   it('shows no banner for a day after today', () => {
     render(<Header {...props({ browse: browse({ day: '2026-12-18' }) })} />)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()

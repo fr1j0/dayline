@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Card, TimeMode } from '../domain/types'
 import {
-  browseBounds, browseWeek, canBrowse, dayKind, finishedOn, markDay, needsReachBack, sprintDays, stepDay,
+  browseBounds, browseWeek, canBrowse, dayKind, finishedOn, markDay, needsReachBack, sprintDays, stepDay, weekBarMonday,
 } from './browse'
 
 // Tests run in Asia/Bangkok (+07:00). Wednesday 16 December 2026.
@@ -79,6 +79,15 @@ describe('stepDay', () => {
   })
 })
 
+describe('weekBarMonday', () => {
+  it('is the Monday of the day\'s own week, a Sunday ending its week', () => {
+    expect(weekBarMonday('2026-12-16')).toBe('2026-12-14')
+    expect(weekBarMonday('2026-12-19')).toBe('2026-12-14')
+    expect(weekBarMonday('2026-12-20')).toBe('2026-12-14')
+    expect(weekBarMonday('2026-12-21')).toBe('2026-12-21')
+  })
+})
+
 describe('canBrowse', () => {
   const b = browseBounds(week, wed)
   it('allows weekdays within reach, and today always, but no day after today', () => {
@@ -99,8 +108,15 @@ describe('browseWeek and sprintDays', () => {
     expect(browseWeek('2026-12-09', b)[0]).toBe('2026-12-07')
   })
 
-  it('shows the coming week on a Sunday', () => {
-    expect(browseWeek(null, browseBounds(week, new Date(2026, 11, 20, 10)))[0]).toBe('2026-12-21')
+  it('shows the week that just ended on a Saturday and on a Sunday', () => {
+    const ended = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']
+    expect(browseWeek(null, browseBounds(week, new Date(2026, 11, 19, 10)))).toEqual(ended)
+    expect(browseWeek(null, browseBounds(week, new Date(2026, 11, 20, 10)))).toEqual(ended)
+  })
+
+  it("makes every day of the ended week browsable on a Sunday", () => {
+    const sun = browseBounds(week, new Date(2026, 11, 20, 10))
+    expect(browseWeek(null, sun).every((d) => canBrowse(d, sun))).toBe(true)
   })
 
   it('ends a seven-day week on its Sunday when weekends count', () => {

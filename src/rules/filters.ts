@@ -1,8 +1,7 @@
 import type { Board, Card, Lane, RowKind, TimeMode } from '../domain/types'
-import { monday } from './browse'
 import { knownSize, type CardSize } from './cardSize'
 import { chooseValues } from './projectChoice'
-import { addDays, localDate } from './time'
+import { addDays, dayNumber, localDate } from './time'
 
 /** The quick filters, in the order the command bar offers them. */
 export const FILTER_KEYS = ['assigned', 'created', 'review', 'needsMe', 'bugs', 'dueThisWeek', 'openPull'] as const
@@ -42,10 +41,20 @@ export interface FilterContext {
 /** A review asked of me now (Next), the same rule as the menu-bar dot; re-reviews and submitted ones are not. */
 const reviewWaiting = (card: Card) => card.row === 'reviews' && card.lane === 'next'
 
-/** Monday to Sunday of the week the week bar shows (on a Sunday, the coming one), or the sprint's first and last day. */
+/**
+ * The Monday "Due this week" counts from: the current week on a weekday, the coming one on a Saturday or Sunday,
+ * because due dates look forward. The week bar looks back instead (browse.ts weekBarMonday).
+ */
+export function dueWeekMonday(day: string): string {
+  // Day 0 (1970-01-01) was a Thursday: (n + 4) % 7 is 0 on Sunday.
+  const dow = (dayNumber(day) + 4) % 7
+  return addDays(day, dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow)
+}
+
+/** Monday to Sunday of the due week, or the sprint's first and last day. */
 function dueRange(mode: TimeMode, today: Date): [string, string] {
   if (mode.kind === 'sprint') return [mode.start, mode.end]
-  const start = monday(localDate(today))
+  const start = dueWeekMonday(localDate(today))
   return [start, addDays(start, 6)]
 }
 
