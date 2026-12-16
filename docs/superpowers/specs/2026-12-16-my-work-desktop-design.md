@@ -86,13 +86,21 @@ The person this is for wants one place that answers four things at a glance: wha
   - Clicking the menu-bar icon opens a translucent panel about 560 points wide. A small red dot on the icon means something needs you (failing checks, a new review request, overdue).
   - **Header:** "Your day", with the working days of the week in the corner and today highlighted.
   - **Three lanes side by side:** Next, Doing and Done. Doing is tinted with the accent colour.
-  - **Cards:** each one shows its number, title and one signal line ("Overdue 1 day", "Checks failing", "From Avery"). Bugs get a red outline. Done cards are faded.
-  - **Project colours:** each project has a thin colour mark on its cards, with a legend below the lanes. There are no per-project sections.
+  - **Cards:** each one shows its number, title and one signal line ("Overdue 1 day", "Checks failing", "From Avery"). Bugs show a red bug icon. Done cards are faded.
+  - **Project colours:** each project has a small square colour mark on its cards, with a legend below the lanes. There are no per-project sections.
   - **Lane length:** each lane shows its most urgent three items, then "+N more".
   - **Numbers stay quiet.** The user rejected big count tiles and metric bars.
   - **Footer:** settings, "Updated 2 min ago", "Open Dayline ⌘⇧M", and Quit.
   - **Appearance:** it follows the Mac's light or dark appearance (Daylight or Night shift) with native vibrancy.
   - The user first said "iOS widget"; they meant this kind of quick look, not an iPhone widget.
+- **Menu-bar app, not an always-present app** (decided 2026-12-16): Dayline is a glance-and-act tool, not one kept open all day like a terminal or chat app.
+  - No Dock icon and no separate main window. Dayline lives in the menu bar.
+  - Clicking the icon, or ⌘⇧M, toggles a dropdown under the icon. Clicking outside or Esc closes it.
+  - It opens on "Your day". An expand control (or E) grows the same dropdown in place to the full board or table (about 1100×720); collapsing returns to "Your day".
+  - A pin keeps the dropdown open while you work elsewhere (opening an issue in the browser would otherwise close it).
+  - Settings opens inside the dropdown. Quit is in the footer.
+  - Given up: full screen and ⌘Tab presence. A "Detach to window" control is a possible later addition.
+- **Cards are never highlighted with a coloured left-edge stripe or border** (decided 2026-12-16). Bugs show a red bug icon by the number and sit in the tinted Bugs row; projects use a small square colour mark.
 
 ## Proposed (builder's calls, made during brainstorming; the user may override)
 
@@ -128,9 +136,7 @@ The person this is for wants one place that answers four things at a glance: wha
   4. Waiting on approval
   5. Sub-issue progress
   6. Size
-- **Desktop shape:**
-  - A normal window holds the board and table.
-  - A menu-bar icon opens the quick-look panel (below). A global shortcut opens the main window.
+- **Desktop shape:** decided with the user, see "Menu-bar app" above.
 - **Notifications** (each can be switched off):
   - checks failed on your pull request
   - a review was requested from you
