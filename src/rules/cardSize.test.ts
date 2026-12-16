@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Card, Lane, ProjectValues, PullSignal, RowKind, Signal, WorkItem } from '../domain/types'
-import { CARD_SIZES, knownSize, stepSize, urgentSignal } from './cardSize'
+import { CARD_SIZES, foldSummary, knownSize, stepSize, urgentSignal } from './cardSize'
 
 // Wednesday 16 December 2026, local (the tests run at +07:00).
 const today = new Date(2026, 11, 16, 9, 30)
@@ -88,5 +88,33 @@ describe('the small card\'s one signal', () => {
     const c = card()
     c.item = item({ projectValues: [target('2026-12-10', 'P_other')] })
     expect(urgentSignal(c, today)).toBeNull()
+  })
+})
+
+describe('a folded group\'s summary', () => {
+  it('counts what needs attention, most urgent first, from each card\'s one signal', () => {
+    const cards = [
+      card({ due: '2026-12-14' }), card({ due: '2026-12-10' }), card({ pulls: [failingPull] }), card({ due: '2026-12-30' }),
+    ]
+    expect(foldSummary(cards, today)).toEqual([
+      { kind: 'overdue', text: '2 overdue', tone: 'bad' },
+      { kind: 'checks_failing', text: '1 failing checks', tone: 'bad' },
+    ])
+  })
+
+  it('names a single due-soon card by its day, and counts several', () => {
+    expect(foldSummary([card({ due: '2026-12-18' })], today)).toEqual([{ kind: 'due_soon', text: 'Due Friday', tone: 'warn' }])
+    expect(foldSummary([card({ due: '2026-12-18' }), card({ due: '2026-12-17' })], today))
+      .toEqual([{ kind: 'due_soon', text: '2 due soon', tone: 'warn' }])
+  })
+
+  it('counts reviews waiting on me', () => {
+    expect(foldSummary([card({ row: 'reviews' }), card({ row: 'reviews' })], today))
+      .toEqual([{ kind: 'needs_me', text: '2 waiting on you', tone: 'review' }])
+  })
+
+  it('is empty when nothing needs attention, and for done work', () => {
+    expect(foldSummary([card(), card({ due: '2026-12-30' })], today)).toEqual([])
+    expect(foldSummary([card({ lane: 'done', due: '2026-12-14' })], today)).toEqual([])
   })
 })

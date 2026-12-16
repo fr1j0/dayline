@@ -44,3 +44,25 @@ export function urgentSignal(card: Card, today: Date): UrgentSignal | null {
   if (date && due?.kind === 'due_soon') return { kind: 'due_soon', text: dueText('due_soon', due.days, date), tone: 'warn' }
   return null
 }
+
+const SUMMARY_ORDER: UrgentSignal['kind'][] = ['overdue', 'checks_failing', 'needs_me', 'due_soon']
+const SUMMARY_TEXT: Record<UrgentSignal['kind'], (n: number) => string> = {
+  overdue: (n) => `${n} overdue`,
+  checks_failing: (n) => `${n} failing checks`,
+  needs_me: (n) => `${n} waiting on you`,
+  due_soon: (n) => `${n} due soon`,
+}
+
+/**
+ * What a folded group still needs attention for: each card's one urgent signal, counted by kind, most urgent
+ * first. A lone due-soon card keeps its own day ("Due Friday"). Empty when nothing needs attention.
+ */
+export function foldSummary(cards: Card[], today: Date): UrgentSignal[] {
+  const signals = cards.map((c) => urgentSignal(c, today)).filter((s): s is UrgentSignal => s !== null)
+  return SUMMARY_ORDER.flatMap((kind) => {
+    const of = signals.filter((s) => s.kind === kind)
+    if (of.length === 0) return []
+    if (kind === 'due_soon' && of.length === 1) return [of[0]]
+    return [{ kind, text: SUMMARY_TEXT[kind](of.length), tone: of[0].tone }]
+  })
+}
