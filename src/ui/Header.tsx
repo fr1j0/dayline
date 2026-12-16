@@ -307,10 +307,10 @@ export function Header(props: HeaderProps) {
     <>
       <header className="hd">
         <div className="hd-row">
-          <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
+          <div className="brand" data-anchor="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
           <span className="brand-rule" aria-hidden="true" />
           <h1 className="h1">{props.greeting ?? <Greeting name={null} />}</h1>
-          <span className="hdate"><span className="hdate-t">{longDate(today)}</span></span>
+          <span className="hdate" data-anchor="date"><span className="hdate-t">{longDate(today)}</span></span>
           <p className="vh">{about}</p>
           <TimeBar mode={mode} browse={browse} about={about} />
           <div className="wc">

@@ -121,7 +121,7 @@ export function BoardView({
         const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)
         return (
           <section key={lane} className={`col ${LANE_TONE[lane]}`} aria-label={name(lane)}>
-            <div className="ch">
+            <div className="ch" data-anchor={`heading-${lane}`}>
               <span className="cn">{name(lane)}</span>
               <span className="cc">{itemCount(count)}</span>
             </div>
@@ -134,7 +134,7 @@ export function BoardView({
                   </p>
                 )
                 : <p className="col-empty">Nothing here</p>)}
-              {groups.map((group) => {
+              {groups.map((group, g) => {
                 const cards = board.cells[group.kind][lane]
                 const folded = foldedGroups.includes(group.kind)
                 // Folded, the tile says what its cards still need, from their own signals; nothing, one line.
@@ -165,9 +165,13 @@ export function BoardView({
                     </button>
                     <Collapse open={!folded}>
                       <div className="cg-cards">
-                        {cards.map((card) => card.parent
-                          ? <ParentCard key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} />
-                          : <Card key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} />)}
+                        {cards.map((card, i) => {
+                          // The column's first card is one the layout guard watches.
+                          const anchor = g === 0 && i === 0 ? `card-${lane}` : undefined
+                          return card.parent
+                            ? <ParentCard key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} anchor={anchor} />
+                            : <Card key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} anchor={anchor} />
+                        })}
                       </div>
                     </Collapse>
                   </section>

@@ -332,7 +332,7 @@ export function CommandBar(props: CommandBarProps) {
           ))}
         </span>
         <input
-          ref={input} className="cmd-in" value={query} spellCheck={false} autoComplete="off"
+          ref={input} className="cmd-in" data-anchor="command" value={query} spellCheck={false} autoComplete="off"
           placeholder={naming ? 'Name this view' : 'Filter or jump to…'}
           aria-label={naming ? 'Name for the saved view' : 'Filter or jump to'}
           role={naming ? undefined : 'combobox'}

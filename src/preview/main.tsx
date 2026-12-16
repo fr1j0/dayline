@@ -11,7 +11,7 @@ import {
   filterBoard, knownFilters, moveView, moveViewTo, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import { Icon } from '../ui/Icon'
-import { AppFooter, type RefreshControl } from '../ui/Footer'
+import { AppFooter, pausedLabel, type RefreshControl } from '../ui/Footer'
 import { useRefresh } from '../ui/useRefresh'
 import type { RefreshOutcome } from '../state/useMyWork'
 import { knownSize } from '../rules/cardSize'
@@ -28,7 +28,7 @@ import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import type { ReadyNotice } from '../state/viewState'
 import { browseBounds, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
-import { board, boardFor, projects, today } from './fixtures'
+import { board, boardFor, projects, refreshedBoard, today } from './fixtures'
 import '../ui/theme.css'
 
 // The dropdown on a stand-in for the desktop: the wall, the menu bar with the icon near its right end, and a
@@ -141,14 +141,14 @@ function useBrowse(): BrowseProps {
   return { day, bounds, loading: false, onSelect: setDay }
 }
 
-/** Refresh without GitHub: a fetch that takes 1.2s and lands, or fails with ?refresh=fail. */
-function usePreviewRefresh(): RefreshControl {
+/** Refresh without GitHub: a fetch that takes 1.2s and lands, or fails with ?refresh=fail. Paused while rate-limited. */
+function usePreviewRefresh(paused: string | null = null): RefreshControl {
   const fail = new URLSearchParams(location.search).get('refresh') === 'fail'
   const fake = useCallback(
     () => new Promise<RefreshOutcome>((resolve) => setTimeout(() => resolve(fail ? 'failed' : 'ok'), 1200)), [fail],
   )
-  const { phase, failures, refused, run } = useRefresh(fake, false)
-  return { phase, failures, refused, run, paused: null }
+  const { phase, failures, refused, run } = useRefresh(fake, paused !== null)
+  return { phase, failures, refused, run, paused }
 }
 
 function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting: React.ReactNode }) {
@@ -174,14 +174,24 @@ function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting:
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
-// ?notice=offline|scope|auth, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// ?notice=offline|scope|auth|rate, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table.
 function Preview() {
   const params = new URLSearchParams(location.search)
   const asked = params.get('theme')
   const [theme, setTheme] = useState<ThemeSetting>(asked === 'dark' || asked === 'light' ? asked : 'system')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
-  const refresh = usePreviewRefresh()
+  const [kind, setKind] = useState(params.get('notice'))
+  const [refreshed, setRefreshed] = useState(false)
+  const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
+  const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
+    : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
+      : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() } : null
+  const refresh = usePreviewRefresh(pausedLabel(notice))
+  // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh with new counts.
+  React.useEffect(() => {
+    if (params.has('harness')) Object.assign(window, { harness: { notice: setKind, refreshData: () => setRefreshed(true) } })
+  }, [])
   const [tokens, setTokens] = useState<ViewTokens>(() => ({
     view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
     filters: knownFilters(params.get('filters')?.split(',') ?? []), size: knownSize(params.get('size')),
@@ -200,15 +210,12 @@ function Preview() {
   const [pinned, setPinned] = useState(false)
   const [hidden, setHidden] = useState<string[]>(['updated'])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
-  const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
   const browse = useBrowse()
   const contentRef = React.useRef<HTMLDivElement>(null)
   useDaySlide(contentRef, browse.day, bounds.today)
-  const shown = filterBoard(boardFor(browse.day), tokens.filters, { mode: board.mode, today, projectId: filter })
+  const data = refreshed ? refreshedBoard() : boardFor(browse.day)
+  const shown = filterBoard(data, tokens.filters, { mode: board.mode, today, projectId: filter })
   useEffectiveTheme(theme)
-  const kind = params.get('notice')
-  const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
-    : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind } : null
   const ui = params.get('ui') ?? navigator.language
   const forced = params.get('hello')
   const [hello] = useState<Hello>(() => (forced && helloFor(forced)) || pickHello(undefined, Math.random, ui))
@@ -263,7 +270,8 @@ function Preview() {
             <BoardView
               board={shown} onOpen={(url) => console.info('open', url)} foldedGroups={folded} onFoldedGroupsChange={setFolded}
               filtersActive={tokens.filters.length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [] })}
-              cardSize={cardSize} layoutKey={`${filter}|${tokens.filters.join(',')}|${applied}`} refreshId={updated}
+              cardSize={cardSize} layoutKey={`${filter}|${tokens.filters.join(',')}|${applied}`}
+              refreshId={refreshed ? `${updated}+1` : updated}
             />
           )}
       </div>

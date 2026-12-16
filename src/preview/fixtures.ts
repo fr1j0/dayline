@@ -183,3 +183,28 @@ export function boardFor(date: string | null): Board {
   return { ...board, day, cells: marked(cells, day) }
 }
 
+
+const REVIEW_TITLES = ['Retry the flaky upload test', 'Bump the date library', 'Trim the settings payload', 'Fix the footer copy',
+  'Log slow queries', 'Drop the old feature flag', 'Rename the sync worker']
+
+/**
+ * The board after a refresh that landed more work: seven more reviews at the foot of each lane, so every count
+ * changes (to two digits) while each column's first card stays where it was. The layout guard's data refresh.
+ */
+export function refreshedBoard(): Board {
+  const more = (lane: Lane, from: number) => REVIEW_TITLES.map((title, i) => card(
+    item(from + i, title, { kind: 'pr', repo: 'acme/api', people: who('sam-lee') }), 'reviews', lane, tag(2),
+    { kind: 'from', text: 'From sam-lee', tone: 'review' },
+  ))
+  const { reviews } = board.cells
+  return {
+    ...board,
+    cells: {
+      ...board.cells,
+      reviews: {
+        next: [...reviews.next, ...more('next', 600)], progress: [...reviews.progress, ...more('progress', 620)],
+        done: [...reviews.done, ...more('done', 640)],
+      },
+    },
+  }
+}

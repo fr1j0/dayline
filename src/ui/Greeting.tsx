@@ -157,7 +157,7 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
           <span className="dict-m">{helloMeaning(hello, userLanguage)}</span>
         </span>
       </dfn>
-      {name && <>{' '}<bdi className="gname">{name}</bdi></>}
+      {name && <>{' '}<bdi className="gname" data-anchor="name">{name}</bdi></>}
     </span>
   )
 }

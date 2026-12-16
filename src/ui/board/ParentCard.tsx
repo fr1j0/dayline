@@ -55,10 +55,12 @@ function Bar({ s }: { s: ParentSummary }) {
  * The toggle, the list and "Show all" / "Show fewer" never open the parent on GitHub; Esc inside the open
  * list folds it and returns focus to the toggle.
  */
-export function ParentCard({ card, onOpen, size = 'medium', today, glow = false }: {
+export function ParentCard({ card, onOpen, size = 'medium', today, glow = false, anchor }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize; today?: Date
   /** Its state changed with the latest refresh: it glows once. */
   glow?: boolean
+  /** Marks a card the layout guard watches (the first of its column). */
+  anchor?: string
 }) {
   const large = size === 'large'
   const [listOpen, setListOpen] = useState(large)
@@ -71,7 +73,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false 
     setListOpen(large)
     setAll(false)
   }
-  if (size === 'small') return <Card card={card} onOpen={onOpen} size="small" today={today} glow={glow} />
+  if (size === 'small') return <Card card={card} onOpen={onOpen} size="small" today={today} glow={glow} anchor={anchor} />
   const s = card.parent!
   const { item } = card
   // Stable sort: in progress, then next, then done; the summary's own order holds within each.
@@ -94,7 +96,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false 
   const progress = `${s.done} of ${s.total} done`
 
   return (
-    <article className={classes} data-flip={card.key} onClick={() => onOpen(item.url)}>
+    <article className={classes} data-flip={card.key} data-anchor={anchor} onClick={() => onOpen(item.url)}>
       <OpenMark />
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />

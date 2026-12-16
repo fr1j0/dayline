@@ -122,7 +122,7 @@ export function RefreshButton({ control, className = 'ft-refresh' }: { control: 
   return (
     <>
       <button
-        ref={button} type="button" className={done ? `${className} done` : className}
+        ref={button} type="button" data-anchor="refresh" className={done ? `${className} done` : className}
         aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? undefined}
         title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
       >
@@ -178,7 +178,7 @@ export function AppFooter({ refresh, notice, noticeInBanner = false, cardSize, o
     <footer className="app-ft">
       <RefreshButton control={refresh} />
       {offline && <span className="ft-note">{noticeText(notice)}</span>}
-      <div className="ft-size" role="group" aria-label="Card size">
+      <div className="ft-size" data-anchor="size" role="group" aria-label="Card size">
         {CARD_SIZES.map((size) => (
           <button
             key={size} type="button" aria-pressed={size === cardSize} title={SIZE_NAME[size]} aria-label={SIZE_NAME[size]}
@@ -188,7 +188,7 @@ export function AppFooter({ refresh, notice, noticeInBanner = false, cardSize, o
           </button>
         ))}
       </div>
-      <span className="ft-keys">
+      <span className="ft-keys" data-anchor="keys">
         {HINTS.map((h) => (
           <span key={h.what}>{h.keys.map((k, i) => <span key={k}>{i > 0 && ' '}<kbd>{k}</kbd></span>)} {h.short}</span>
         ))}
