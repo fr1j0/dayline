@@ -4,7 +4,7 @@ import { isPermissionGranted, requestPermission, sendNotification } from '@tauri
 import { load } from '@tauri-apps/plugin-store'
 import { fetchMine } from '../data/fetchMine'
 import { GithubError, TokenScopeError } from '../data/graphql'
-import type { ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
+import type { Board, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
 import { filterBoard, withKnownProject } from '../rules/filters'
@@ -94,6 +94,11 @@ export function useMyWork(): {
   signOut(): Promise<void>; projects: ProjectMeta[]; browse: Browse; goTo: GoToItem[]
   /** The name the greeting uses; null before the first fetch. */
   name: string | null
+  /**
+   * "Your day" and its brief: the shown day's board over every project, with no quick filters, so they never
+   * leave work out. Null before the first board.
+   */
+  yourDay: Board | null
 } {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -270,15 +275,22 @@ export function useMyWork(): {
   const bounds = todayBoard ? browseBounds(todayBoard.mode, new Date()) : null
   const day = browsedDay && bounds && canBrowse(browsedDay, bounds) && browsedDay !== bounds.today ? browsedDay : null
 
-  // The menu-bar dot is about today across every project, whatever the filters or the day shown.
-  const needsYou = useMemo(() => {
-    if (!snapshot || !todayBoard) return 0
-    if (settings.filterProjectId === null) return todayBoard.needsYou
-    return buildBoard({
+  // Every project, as the menu-bar dot and "Your day" see it.
+  const allBoard = useCallback((d: string | null) => (snapshot
+    ? buildBoard({
       items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
-      mappings: settings.statusMappings, filterProjectId: null, doneWindowDays: settings.doneWindowDays, today: new Date(),
-    }).needsYou
-  }, [snapshot, settings, todayBoard])
+      mappings: settings.statusMappings, filterProjectId: null, doneWindowDays: settings.doneWindowDays, today: new Date(), day: d,
+    })
+    : null), [snapshot, settings])
+  const allToday = useMemo(
+    () => (settings.filterProjectId === null ? todayBoard : allBoard(null)), [settings.filterProjectId, todayBoard, allBoard],
+  )
+  // The menu-bar dot is about today across every project, whatever the filters or the day shown.
+  const needsYou = allToday?.needsYou ?? 0
+  const yourDay = useMemo(() => {
+    const shown = day ? allBoard(day) : allToday
+    return shown ? { ...shown, needsYou } : null
+  }, [day, allBoard, allToday, needsYou])
 
   const board = useMemo(() => {
     if (!snapshot || !todayBoard) return null
@@ -330,6 +342,6 @@ export function useMyWork(): {
   return {
     state, refresh, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
     projects: snapshot?.projects ?? [], browse, goTo,
-    name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null,
+    name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay,
   }
 }

@@ -6,10 +6,12 @@ import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import type { Browse } from '../state/useMyWork'
 import { browseBounds } from '../rules/browse'
 import { SHORTCUTS } from './shortcuts'
+import { pickLane } from './panel/YourDay'
 
 const invokeMock = vi.fn(async (..._a: unknown[]) => undefined)
 const hideMock = vi.fn(async () => undefined)
 let state: ViewState = { kind: 'ready', board, notice: null }
+let yourDay: typeof board | null = board
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock(...a) }))
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ hide: hideMock, onResized: async () => () => {} }),
@@ -29,7 +31,7 @@ vi.mock('./signin/SignIn', () => ({
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, lastUpdated: null, settings, setSettings: setSettingsMock,
-    signOut: signOutMock, projects, browse, goTo: [], name: 'Rowan',
+    signOut: signOutMock, projects, browse, goTo: [], name: 'Rowan', yourDay,
   }),
 }))
 
@@ -54,6 +56,7 @@ beforeEach(() => {
   setSettingsMock.mockClear()
   settings = DEFAULT_SETTINGS
   state = { kind: 'ready', board, notice: null }
+  yourDay = board
   selectMock.mockClear()
   stepMock.mockClear()
   browse = {
@@ -593,6 +596,22 @@ describe('browsing days', () => {
     key('Escape', {}, ref)
     expect(hideMock).toHaveBeenCalledTimes(1)
     vi.useRealTimers()
+  })
+
+  it('keeps every lane and the brief in "Your day" whatever the filters and project the full app shows', () => {
+    // The full app's board, filtered down to nothing; "Your day" has the unfiltered one.
+    const none = () => ({ next: [], progress: [], done: [] })
+    const filtered = { ...board, cells: { bugs: none(), work: none(), reviews: none() } }
+    state = { kind: 'ready', board: filtered, notice: null }
+    settings = { ...EXPANDED, filters: ['bugs'], filterProjectId: 'P_kite' }
+    const { container, rerender } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    rerender(<App />)
+    expect(screen.getByRole('region', { name: 'Brief' })).toBeInTheDocument()
+    const lanes = within(container.querySelector('.yd-lanes') as HTMLElement)
+    for (const lane of ['next', 'progress', 'done'] as const) {
+      for (const card of pickLane(board, lane).cards) expect(lanes.getAllByText(card.item.title).length).toBeGreaterThan(0)
+    }
   })
 
   it('shows the brief only collapsed', () => {

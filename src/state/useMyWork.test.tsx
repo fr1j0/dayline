@@ -312,6 +312,21 @@ describe('useMyWork: quick filters and project scope', () => {
     expect(hook.current.settings.filters).toEqual(['bugs'])
   })
 
+  it('keeps "Your day" whole: its board ignores the quick filters and the project, today and on a browsed day', async () => {
+    const hook = await loaded([failing, plainOne])
+    act(() => hook.current.setSettings({ ...hook.current.settings, filterProjectId: 'P_b', filters: ['bugs'] }))
+    expect(cardsOf(hook)).toEqual([])
+    const day = () => (hook.current.yourDay
+      ? Object.values(hook.current.yourDay.cells).flatMap((l) => Object.values(l).flat()).map((c) => c.item.number).sort((a, b) => a - b)
+      : null)
+    expect(day()).toEqual([7, 310])
+    expect(hook.current.yourDay?.needsYou).toBe(1)
+    act(() => hook.current.browse.step(-1))
+    expect(hook.current.yourDay?.day?.kind).toBe('past')
+    expect(hook.current.yourDay?.day?.date).toBe(hook.current.browse.day)
+    expect(day()).toEqual([7, 310])
+  })
+
   it('keeps the menu-bar dot on every project when one is chosen', async () => {
     const hook = await loaded([failing, plainOne])
     act(() => hook.current.setSettings({ ...hook.current.settings, filterProjectId: 'P_b' }))
