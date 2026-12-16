@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Card as CardModel, Lane, Person, PullSignal, Signal } from '../../domain/types'
 import { urgentSignal, type CardSize, type UrgentSignal } from '../../rules/cardSize'
-import { cardNote } from '../../rules/note'
 import { extraStatus } from '../../rules/statusPill'
 import { updatedAgo } from '../../rules/time'
 import { Icon, type OcticonName } from '../Icon'
@@ -130,15 +129,15 @@ export function DimNote({ dim }: { dim: CardModel['dim'] }) {
  * The title is the card's button: J and K focus it, Enter and Space press it,
  * and its text (number and title) is its name. A click anywhere on the card
  * reaches the same handler. A bug shows the bug icon right before its number;
- * a compact card puts its project mark first and clamps to `lines`, with the
- * whole title in the tooltip.
+ * a small card puts its project mark first. A clamped title keeps the whole
+ * title in the tooltip.
  */
 export function CardTitle({ number, title, bug = false, dim, project, lines }: {
   number: number; title: string; bug?: boolean; dim?: CardModel['dim']
-  /** Compact and small cards: the project mark before the number. */
+  /** Small cards: the project mark before the number. */
   project?: CardModel['project']
   /** The most lines the title may take; small cards take one, with an ellipsis. */
-  lines?: 1 | 2 | 3 | 4
+  lines?: 1 | 2 | 4
 }) {
   const text = (
     <>
@@ -226,14 +225,13 @@ export function LargeFooter({ card, today }: { card: CardModel; today: Date }) {
 export const SIZE_CLASS: Record<CardSize, string> = { small: 'sm', medium: 'md', large: 'lg' }
 
 /**
- * One card, in the board's three sizes and "Your day"'s compact one.
+ * One card, in the board's three sizes.
  * - Small: one line, the title with the project mark and bug icon, then the most urgent signal.
  * - Medium (the default): the title on up to two lines, then one meta line (project, pill, signal, people).
  * - Large: the title on up to four lines, the meta row, each pull request, then labels and when it changed.
- * - Compact ("Your day"): the title with the project mark, and one line for the most urgent fact.
  */
 export function Card({ card, onOpen, size = 'medium', today, glow = false, anchor }: {
-  card: CardModel; onOpen: (url: string) => void; size?: CardSize | 'compact'
+  card: CardModel; onOpen: (url: string) => void; size?: CardSize
   /** For the small card's signal and the large card's "Updated"; the board's own time. */
   today?: Date
   /** Its state changed with the latest refresh: it glows once. */
@@ -244,18 +242,6 @@ export function Card({ card, onOpen, size = 'medium', today, glow = false, ancho
   const { item } = card
   const done = card.lane === 'done' ? ' done' : ''
   const open = () => onOpen(item.url)
-  if (size === 'compact') {
-    const note = cardNote(card)
-    return (
-      <article className={cardClass(`cd compact${done}`, card, glow)} data-flip={card.key} data-anchor={anchor} onClick={open}>
-        <CardTitle
-          number={item.number} title={item.title} bug={card.isBug} dim={card.dim} project={card.project}
-          lines={note ? 2 : 3}
-        />
-        {note && <span className={`cd-note ${note.tone}`}>{note.text}</span>}
-      </article>
-    )
-  }
   const now = today ?? new Date()
   if (size === 'small') {
     const signal = urgentSignal(card, now)

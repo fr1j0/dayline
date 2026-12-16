@@ -191,58 +191,6 @@ describe('Card', () => {
   })
 })
 
-describe('Card, compact', () => {
-  it('is the same card, smaller: mark, bug icon and number in the title, and one note line', () => {
-    const bug = card({
-      isBug: true, row: 'bugs', signal: { kind: 'due_soon', text: 'Due tomorrow', tone: 'warn' },
-      item: item({ people: [{ login: 'ana-r', avatarUrl: 'x' }] }),
-    })
-    const { container } = render(<Card card={bug} size="compact" onOpen={() => {}} />)
-    expect(container.querySelector('article')).toHaveClass('cd', 'compact')
-    const title = screen.getByRole('button', { name: '#101 Retry button on the export dialog' })
-    expect(title).toHaveAttribute('title', '#101 Retry button on the export dialog')
-    const [mark, icon, number] = [...title.querySelector('.tc')!.children]
-    expect(mark).toHaveClass('pm', 'c0')
-    expect(icon).toHaveClass('i-bad')
-    expect(number).toHaveTextContent('#101')
-    expect(container.querySelector('.cd-note')).toHaveTextContent(/^Due tomorrow$/)
-    // No meta row, pill or people at this size.
-    expect(container.querySelector('.ft')).toBeNull()
-    expect(container.querySelector('.avs')).toBeNull()
-  })
-
-  it('clamps the title on the element that holds its text: three lines without a note, two with one', () => {
-    const textHolder = (c: HTMLElement) => {
-      const text = [...c.querySelectorAll('[data-card] *, [data-card]')].flatMap((el) => [...el.childNodes])
-        .find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.includes('Retry button'))!
-      return text.parentElement!
-    }
-    const { container, rerender } = render(<Card card={card()} size="compact" onOpen={() => {}} />)
-    const holder = textHolder(container)
-    // The clamp box holds the text itself: no button (an atomic inline box) between them.
-    expect(holder.tagName.toLowerCase()).toBe('span')
-    expect(holder).toHaveClass('tc', 'l3')
-    expect(holder.parentElement).toHaveAttribute('data-card')
-    expect(container.querySelector('.tt')).not.toHaveClass('l3')
-    rerender(<Card card={card({ signal: { kind: 'overdue', text: 'Overdue 1 day', tone: 'bad' } })} size="compact" onOpen={() => {}} />)
-    expect(textHolder(container)).toHaveClass('tc', 'l2')
-  })
-
-  it('declares the clamp on the text box and lays the title button out as a block', () => {
-    const rule = (sel: string) => {
-      const at = css.indexOf(`${sel} {`)
-      expect(at).toBeGreaterThan(-1)
-      return css.slice(at, css.indexOf('}', at))
-    }
-    expect(rule('.cd.compact .tc')).toMatch(/display:\s*-webkit-box/)
-    expect(rule('.cd.compact .tc')).toMatch(/-webkit-box-orient:\s*vertical/)
-    expect(rule('.cd.compact .tc')).toMatch(/overflow:\s*hidden/)
-    expect(rule('.tc.l2')).toMatch(/-webkit-line-clamp:\s*2/)
-    expect(rule('.tc.l3')).toMatch(/-webkit-line-clamp:\s*3/)
-    expect(rule('.cd.compact .tl')).toMatch(/display:\s*block/)
-  })
-})
-
 describe('theme.css', () => {
   it('draws no coloured left-edge stripe or border on any card or row', () => {
     expect(css).not.toMatch(/inset\s+[1-9]\d*px\s+0\s+0/)

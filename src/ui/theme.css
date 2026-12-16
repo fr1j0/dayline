@@ -538,17 +538,7 @@ kbd {
 .merged { color: var(--mrg); }
 .ok { color: var(--ok); }
 .due { color: var(--due); font-weight: 500; }
-/* The compact card in "Your day": the title with its project mark, clamped (the tooltip holds it all),
-   and one line for the most urgent fact. */
-.cd.compact { padding: 8px 12px; box-shadow: var(--yd-edge, var(--sh-card)); }
-.cd.compact:hover { background: var(--hover); box-shadow: var(--yd-edge, var(--sh-card)); }
-.cd.compact .tt { font-size: 13px; line-height: 18px; padding-right: 0; }
-.cd.compact .tl { display: block; width: 100%; }
-.cd.compact .tc { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .tc.l2 { -webkit-line-clamp: 2; line-clamp: 2; }
-.tc.l3 { -webkit-line-clamp: 3; line-clamp: 3; }
-.cd.compact .pm { margin-right: 4px; vertical-align: 1px; }
-.cd.compact .tl .nm { margin-right: calc(4px - .197em); }
 /* The board's three card sizes. Clamped titles keep the whole title in their tooltip. */
 .cd.sm .tl, .cd.md .tl, .cd.lg .tl { display: block; width: 100%; }
 .cd.sm .tc, .cd.md .tc, .cd.lg .tc { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -594,10 +584,6 @@ kbd {
 .board.size-small .cg-cards { gap: 4px; padding-top: 4px; }
 .board.size-medium .cg-cards, .board.size-medium .col-list { gap: 8px; }
 .board.size-medium .cg-cards { padding-top: 4px; }
-.cd-note { display: block; margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--mt); }
-.cd-note.bad { color: var(--bad); font-weight: 500; }
-.cd-note.due { color: var(--due); font-weight: 500; }
-.cd-note.rv { color: var(--rv); }
 
 /* Parent card */
 .pc { background: var(--pcb); --av-ring: var(--pcb); }
@@ -900,7 +886,6 @@ html, body, * { scrollbar-width: none; }
 .st-scroll { overflow-y: auto; }
 .yd {
   --yd-pn: rgba(248,249,252,.9); --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
-  --yd-edge: 0 0 0 1px rgba(27,34,48,.07), 0 1px 2px rgba(27,34,48,.05);
   /* A row under the pointer. */
   --yd-row-hov: #F4F6FA;
   background: var(--yd-pn); border-radius: var(--r-window); padding: 4px; box-shadow: inset 0 0 0 1px var(--yd-line);
@@ -908,7 +893,7 @@ html, body, * { scrollbar-width: none; }
   line-height: 1.5; cursor: default; user-select: none; -webkit-user-select: none;
 }
 [data-theme=dark] .yd {
-  --yd-pn: rgba(16,20,30,.92); --yd-hov: rgba(255,255,255,.05); --yd-line: #343C4E; --yd-edge: 0 0 0 1px #404A5E;
+  --yd-pn: rgba(16,20,30,.92); --yd-hov: rgba(255,255,255,.05); --yd-line: #343C4E;
   --yd-row-hov: #343D4F;
 }
 .yd ul { list-style: none; margin: 0; padding: 0; }
