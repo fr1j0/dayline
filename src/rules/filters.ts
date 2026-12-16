@@ -1,4 +1,5 @@
 import type { Board, Card, Lane, RowKind, TimeMode } from '../domain/types'
+import { monday } from './browse'
 import { knownSize, type CardSize } from './cardSize'
 import { chooseValues } from './projectChoice'
 import { addDays, localDate } from './time'
@@ -41,12 +42,11 @@ export interface FilterContext {
 /** A review asked of me now (Next), the same rule as the menu-bar dot; re-reviews and submitted ones are not. */
 const reviewWaiting = (card: Card) => card.row === 'reviews' && card.lane === 'next'
 
-/** Monday to Sunday of today's week, or the sprint's first and last day. */
+/** Monday to Sunday of the week the week bar shows (on a Sunday, the coming one), or the sprint's first and last day. */
 function dueRange(mode: TimeMode, today: Date): [string, string] {
   if (mode.kind === 'sprint') return [mode.start, mode.end]
-  const day = localDate(today)
-  const monday = addDays(day, -((today.getDay() + 6) % 7))
-  return [monday, addDays(monday, 6)]
+  const start = monday(localDate(today))
+  return [start, addDays(start, 6)]
 }
 
 export function matchesFilter(card: Card, key: FilterKey, ctx: FilterContext): boolean {

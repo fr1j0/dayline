@@ -16,7 +16,7 @@ const isWeekend = (day: string) => weekday(day) === 0 || weekday(day) === 6
  * The Monday of the week a day belongs to. Without weekends a Sunday looks at the
  * coming working week, as the week bar does; with them it ends its own week.
  */
-function monday(day: string, weekends = false): string {
+export function monday(day: string, weekends = false): string {
   const dow = weekday(day)
   return addDays(day, dow === 0 ? (weekends ? -6 : 1) : 1 - dow)
 }

@@ -72,6 +72,15 @@ describe('quick filters', () => {
     expect(matchesFilter(card(), 'dueThisWeek', ctx)).toBe(false)
   })
 
+  it('Due this week on a Sunday is the coming week, as the week bar shows it', () => {
+    const sunday = { ...ctx, today: new Date(2026, 11, 20, 9, 30) }
+    const on = (d: string) => matchesFilter(card({}, { projectValues: due(d) }), 'dueThisWeek', sunday)
+    expect(on('2026-12-21')).toBe(true)
+    expect(on('2026-12-27')).toBe(true)
+    expect(on('2026-12-20')).toBe(false)
+    expect(on('2026-12-14')).toBe(false)
+  })
+
   it('Due this week follows the sprint when the board shows one, and the chosen project’s date', () => {
     const sprint: TimeMode = { kind: 'sprint', title: 'Sprint 9', start: '2026-12-10', end: '2026-12-23', daysLeft: 7 }
     const sctx: FilterContext = { mode: sprint, today, projectId: 'P_b' }
