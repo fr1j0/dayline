@@ -286,7 +286,12 @@ function SettingsMenu({ onOpenSettings, onQuit }: { onOpenSettings(): void; onQu
   return (
     <div
       className="filter" ref={root}
-      onBlur={(e) => { if (open && !root.current?.contains(e.relatedTarget as Node | null)) setOpen(false) }}
+      // Close only when focus moves to a real element outside. WebKit does not focus a clicked button, so a
+      // click on another item blurs to nowhere (null); outside clicks and Esc are handled on their own.
+      onBlur={(e) => {
+        const to = e.relatedTarget
+        if (open && to instanceof Node && !root.current?.contains(to)) setOpen(false)
+      }}
     >
       <button
         ref={gear} type="button" className="ib" aria-label="Settings menu" title="Settings and shortcuts"

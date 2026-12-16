@@ -144,6 +144,28 @@ describe('Header', () => {
     expect(gear).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('keeps the settings menu open on a blur with nowhere to go, as a click on a button gives in WebKit', () => {
+    render(<Header {...props()} />)
+    const gear = screen.getByRole('button', { name: 'Settings menu' })
+    fireEvent.click(gear)
+    fireEvent.blur(screen.getByRole('button', { name: 'Settings' }), { relatedTarget: null })
+    expect(gear).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('runs an item clicked while another item has focus', () => {
+    const onQuit = vi.fn()
+    render(<Header {...props({ onQuit })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
+    const settings = screen.getByRole('button', { name: 'Settings' })
+    expect(document.activeElement).toBe(settings)
+    const quit = screen.getByRole('button', { name: 'Quit Dayline ⌘Q' })
+    // WebKit does not focus a clicked button: the focused item blurs to nowhere, then the click lands.
+    fireEvent.mouseDown(quit)
+    fireEvent.blur(settings, { relatedTarget: null })
+    fireEvent.click(quit)
+    expect(onQuit).toHaveBeenCalledTimes(1)
+  })
+
   it('marks past, today and future days for the week bar', () => {
     const { container } = render(<Header {...props()} />)
     expect([...container.querySelectorAll('.week .day')].map((d) => d.className)).toEqual([
