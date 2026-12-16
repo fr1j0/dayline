@@ -347,13 +347,17 @@ export function CommandBar(props: CommandBarProps) {
           ? <span className="cmd-hint"><kbd>Enter</kbd> Save <kbd>Esc</kbd> Cancel</span>
           : (
             <>
-              <button
-                type="button" className="cmd-view" onClick={() => set({ view: tokens.view === 'board' ? 'table' : 'board' })}
-                aria-label={`View: ${VIEW_LABEL[tokens.view]}. Switch to ${VIEW_LABEL[tokens.view === 'board' ? 'table' : 'board']}`}
-                title={`Switch to ${VIEW_LABEL[tokens.view === 'board' ? 'table' : 'board']} (⌘${tokens.view === 'board' ? 2 : 1})`}
-              >
-                <Icon name={VIEW_ICON[tokens.view]} size={14} />{VIEW_LABEL[tokens.view]}
-              </button>
+              {/* Both views always show; the current one sits on the plate. One click switches, ⌘1 and ⌘2 too. */}
+              <span className="cmd-seg" role="group" aria-label="Board or table">
+                {(['board', 'table'] as const).map((v, i) => (
+                  <button
+                    key={v} type="button" className={tokens.view === v ? 'seg seg-on' : 'seg'} aria-pressed={tokens.view === v}
+                    title={`${VIEW_LABEL[v]} (⌘${i + 1})`} onClick={() => { if (tokens.view !== v) set({ view: v }) }}
+                  >
+                    <Icon name={VIEW_ICON[v]} size={14} />{VIEW_LABEL[v]}
+                  </button>
+                ))}
+              </span>
               {props.onSaveView && (
                 <button type="button" className="ib cmd-star" aria-label="Save as a view" title="Save as a view" onClick={startNaming}>
                   <Icon name="star" />

@@ -339,3 +339,16 @@ describe('theme.css folded group tiles', () => {
     expect(css).toMatch(/--fold-ms:\s*var\(--t-med\)/)
   })
 })
+
+describe('theme.css Board | Table switch', () => {
+  it('raises the current view on a card plate in primary ink, the other muted on the track', () => {
+    expect(bodyOf('.cmd-seg')).toMatch(/background:\s*var\(--pill\)/)
+    expect(bodyOf('.seg')).toMatch(/color:\s*var\(--mt\)/)
+    expect(bodyOf('.seg')).toMatch(/background:\s*none/)
+    const on = bodyOf('.seg-on')
+    expect(on).toMatch(/background:\s*var\(--card\)/)
+    expect(on).toMatch(/color:\s*var\(--tx\)/)
+    expect(on).toMatch(/box-shadow:\s*var\(--sh-card\)/)
+    expect(bodyOf('.seg:focus-visible')).toMatch(/box-shadow:\s*var\(--focus\)/)
+  })
+})

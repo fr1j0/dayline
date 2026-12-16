@@ -298,7 +298,7 @@ describe('the command bar', () => {
     fireEvent.keyDown(bar, { key: 'Enter' })
     expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, filters: ['bugs'] })
     // The mock does not re-render with the saved settings, so this starts from the same tokens.
-    fireEvent.click(screen.getByRole('button', { name: /^View: Board/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Board or table' })).getByRole('button', { name: 'Table' }))
     expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, view: 'table' })
   })
 
@@ -682,7 +682,7 @@ describe('browsing days', () => {
   it('leaves the arrows and E to the command bar', () => {
     settings = EXPANDED
     render(<App />)
-    const viewToken = screen.getByRole('button', { name: /^View: Board/ })
+    const viewToken = within(screen.getByRole('group', { name: 'Board or table' })).getByRole('button', { name: 'Board' })
     viewToken.focus()
     key('ArrowLeft', {}, viewToken)
     key('e', {}, viewToken)
