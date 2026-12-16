@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import type { Board, Card } from '../../domain/types'
 import { pickToday, pillText, type Row, type TodaySignal } from '../../rules/today'
 import type { ReadyNotice } from '../../state/viewState'
@@ -37,7 +37,7 @@ function RowView({ row, top, onOpen }: { row: Row; top: boolean; onOpen(url: str
   return (
     <li>
       <button
-        type="button" className={cls} data-row="" data-anchor={top ? 'yd-top' : undefined} title={card.item.title}
+        type="button" className={cls} data-row={card.item.id} data-anchor={top ? 'yd-top' : undefined} title={card.item.title}
         onClick={() => onOpen(card.item.url)}
       >
         <span className={`yd-ti ${type.tone}`} role="img" aria-label={type.label}><Icon name={type.icon} size={14} /></span>
@@ -75,6 +75,48 @@ function useRowKeys(list: RefObject<HTMLElement | null>) {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [list])
+}
+
+/**
+ * Keeps keyboard focus on its item across a refresh: a row that moves to the other section is a new element, so
+ * focus would fall to the page. It goes back to the same item, by its id; if the item is gone, to the row now at
+ * the same place, or the last. Focus the user moved elsewhere is left alone.
+ */
+function useKeepFocus(list: RefObject<HTMLElement | null>, rows: Row[]) {
+  const held = useRef<{ id: string; index: number } | null>(null)
+  useEffect(() => {
+    const el = list.current
+    if (!el) return
+    const rowsNow = () => [...el.querySelectorAll<HTMLElement>('[data-row]')]
+    const onIn = (e: FocusEvent) => {
+      const row = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-row]') : null
+      held.current = row ? { id: row.dataset.row!, index: rowsNow().indexOf(row) } : null
+    }
+    // A row removed by a refresh is disconnected by the time it loses focus: that focus is kept.
+    const onOut = (e: FocusEvent) => {
+      const to = e.relatedTarget
+      if (e.target instanceof Node && e.target.isConnected && !(to instanceof Node && el.contains(to))) held.current = null
+    }
+    el.addEventListener('focusin', onIn)
+    el.addEventListener('focusout', onOut)
+    return () => {
+      el.removeEventListener('focusin', onIn)
+      el.removeEventListener('focusout', onOut)
+    }
+  }, [list])
+  useLayoutEffect(() => {
+    const el = list.current
+    const was = held.current
+    if (!el || !was || el.contains(document.activeElement)) return
+    const all = [...el.querySelectorAll<HTMLElement>('[data-row]')]
+    const target = all.find((r) => r.dataset.row === was.id) ?? all[Math.min(was.index, all.length - 1)]
+    if (!target) {
+      held.current = null
+      return
+    }
+    target.focus({ preventScroll: true })
+    held.current = { id: target.dataset.row!, index: all.indexOf(target) }
+  }, [list, rows])
 }
 
 interface FooterProps {
@@ -139,6 +181,8 @@ export function YourDay({ board, onOpen, now: fixedNow, notice = null, ...footer
   const fade = useScrollFade<HTMLDivElement>()
   const list = useRef<HTMLDivElement | null>(null)
   useRowKeys(list)
+  const shown = useMemo(() => [...needs, ...next], [needs, next])
+  useKeepFocus(list, shown)
   const setList = useCallback((el: HTMLDivElement | null) => { list.current = el; fade(el) }, [fade])
   const empty = needs.length === 0 && next.length === 0
   return (

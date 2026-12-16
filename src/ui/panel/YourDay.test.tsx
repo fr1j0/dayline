@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Board, Card, Lane, PullSignal, RowKind, WorkItem } from '../../domain/types'
 import { SkeletonRows, YourDay, YourDayMessage } from './YourDay'
 import type { RefreshControl } from '../Footer'
@@ -158,6 +158,29 @@ describe('YourDay', () => {
     expect(all[6]).toHaveFocus()
     fireEvent.keyDown(document.activeElement!, { key: 'k', metaKey: true })
     expect(all[6]).toHaveFocus()
+  })
+
+  it('keeps focus on its item when a refresh moves it to "Needs you", else on the row at the same place', () => {
+    const calm = boardOf([card('work', 'next', 1, 'First calm'), card('work', 'next', 2, 'Second calm'), card('work', 'next', 3, 'Third calm')])
+    const { rerender } = render(<YourDay {...props({ board: calm })} />)
+    act(() => screen.getByTitle('Second calm').focus())
+    // #2 becomes due today: it moves to "Needs you", a new element.
+    const moved = boardOf([card('work', 'next', 1, 'First calm'), card('work', 'next', 2, 'Second calm', { due: '2026-12-16' }),
+      card('work', 'next', 3, 'Third calm')])
+    rerender(<YourDay {...props({ board: moved })} />)
+    expect(screen.getByTitle('Second calm')).toHaveFocus()
+    expect(rows(/^Needs you/)[0]).toHaveFocus()
+    // #2 is gone: focus goes to the row now first (its place), clamped to the rows there are.
+    rerender(<YourDay {...props({ board: boardOf([card('work', 'next', 1, 'First calm')]) })} />)
+    expect(screen.getByTitle('First calm')).toHaveFocus()
+  })
+
+  it('leaves focus the user moved elsewhere alone across a refresh', () => {
+    const { rerender } = render(<YourDay {...props()} />)
+    act(() => allRows()[1].focus())
+    act(() => screen.getByRole('button', { name: 'Settings' }).focus())
+    rerender(<YourDay {...props({ board: boardOf([card('work', 'next', 1, 'Calm task')]) })} />)
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus()
   })
 
   it('starts from the last row with Up when none is focused', () => {
