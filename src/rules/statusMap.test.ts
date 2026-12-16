@@ -38,6 +38,15 @@ describe('guessLane whole words and negation', () => {
     expect(guessLane('Code review')).toBe('progress')
     expect(guessLane('In progress')).toBe('progress')
   })
+  it.each([['Fixed'], ['Resolved'], ['fixed'], ['Bug resolved']])('%s is done', (o) => {
+    expect(guessLane(o)).toBe('done')
+  })
+  it.each([['Not fixed'], ['Unresolved'], ['Unfixed'], ['Not resolved']])('%s is next', (o) => {
+    expect(guessLane(o)).toBe('next')
+  })
+  it('does not read "fixed" inside a longer word', () => {
+    expect(guessLane('Prefixed')).toBe('next')
+  })
 })
 
 describe('laneFor', () => {

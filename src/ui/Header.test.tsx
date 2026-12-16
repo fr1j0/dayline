@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
+import octicons from '@primer/octicons'
 import type { ReadyNotice } from '../state/viewState'
 import { board, projects, today } from '../preview/fixtures'
 import { BoardView } from './board/BoardView'
@@ -8,8 +9,8 @@ import { TableView } from './table/TableView'
 import { Header, noticeText, type HeaderProps } from './Header'
 
 const props = (over: Partial<HeaderProps> = {}): HeaderProps => ({
-  mode: board.mode, today, projects, filterProjectId: null, onFilter: () => {}, doneWindowDays: 7, theme: 'light',
-  onToggleTheme: () => {}, onOpenSettings: () => {}, lastUpdated: null, onRefresh: () => {}, notice: null,
+  mode: board.mode, today, projects, filterProjectId: null, onFilter: () => {}, doneWindowDays: 7, theme: 'system',
+  onCycleTheme: () => {}, onOpenSettings: () => {}, lastUpdated: null, onRefresh: () => {}, notice: null,
   onSignIn: () => {}, view: 'board', onView: () => {}, ...over,
 })
 
@@ -25,6 +26,21 @@ describe('noticeText', () => {
 })
 
 describe('Header', () => {
+  it.each([
+    ['system', 'device-desktop', 'Theme: System'],
+    ['light', 'sun', 'Theme: Daylight'],
+    ['dark', 'moon', 'Theme: Night shift'],
+  ] as const)('names the %s theme and shows its icon', (theme, icon, label) => {
+    const onCycleTheme = vi.fn()
+    render(<Header {...props({ theme, onCycleTheme })} />)
+    const button = screen.getByRole('button', { name: label })
+    expect(button).toHaveAttribute('title', label)
+    const d = /d="([^"]+)"/.exec(octicons[icon].heights[16]!.path)![1]
+    expect(button.querySelector('path')!.getAttribute('d')).toBe(d)
+    fireEvent.click(button)
+    expect(onCycleTheme).toHaveBeenCalledTimes(1)
+  })
+
   it('offers Sign in on the auth notice', () => {
     const onSignIn = vi.fn()
     render(<Header {...props({ notice: { kind: 'auth' }, onSignIn })} />)

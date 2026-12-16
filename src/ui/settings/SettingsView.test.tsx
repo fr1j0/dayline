@@ -51,7 +51,7 @@ describe('SettingsView', () => {
     expect(lane('Status: In review').value).toBe('progress')
     expect(lane('Status: Shipped').value).toBe('done')
     expect(lane('Bug Status: Triage').value).toBe('next')
-    expect(lane('Bug Status: Fixed').value).toBe('next')
+    expect(lane('Bug Status: Fixed').value).toBe('done')
     const ds = screen.getByRole('group', { name: 'Design system' })
     expect((within(ds).getByRole('combobox', { name: 'Status: Doing' }) as HTMLSelectElement).value).toBe('progress')
     expect(within(lane('Status: Backlog')).getAllByRole('option').map((o) => o.textContent))

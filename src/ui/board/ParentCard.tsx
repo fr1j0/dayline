@@ -39,13 +39,13 @@ export function ParentCard({ card, onOpen }: { card: CardModel; onOpen: (url: st
   const shown = open ? children : children.slice(0, FOLDED)
   // A failing child that is folded away still shows on the card.
   const hiddenFailure = card.signal?.kind === 'checks_failing' && !shown.some((c) => c.checksFailing)
-  const classes = ['cd', 'pc', card.isBug && 'bug', card.lane === 'done' && 'done'].filter(Boolean).join(' ')
+  const classes = card.lane === 'done' ? 'cd pc done' : 'cd pc'
 
   return (
     <article className={classes} onClick={() => onOpen(item.url)}>
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
-        <CardTitle number={item.number} title={item.title} />
+        <CardTitle number={item.number} title={item.title} bug={card.isBug} />
       </div>
       <div className="pb" aria-hidden="true">
         <i className="d" style={{ flexGrow: s.done }} />

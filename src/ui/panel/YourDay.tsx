@@ -47,13 +47,17 @@ const markClass = (project: Card['project']) => `yd-pm ${project ? `c${project.c
 
 function PanelCard({ card, onOpen }: { card: Card; onOpen: (url: string) => void }) {
   const n = note(card)
-  const classes = ['yd-card', card.isBug && card.lane !== 'done' && 'bug', card.lane === 'done' && 'dn']
-    .filter(Boolean).join(' ')
   return (
-    <button type="button" className={classes} title={`#${card.item.number} ${card.item.title}`} onClick={() => onOpen(card.item.url)}>
-      <span className={markClass(card.project)} aria-hidden="true" />
+    <button
+      type="button" className={card.lane === 'done' ? 'yd-card dn' : 'yd-card'} title={`#${card.item.number} ${card.item.title}`}
+      onClick={() => onOpen(card.item.url)}
+    >
       <span className="yd-cb">
-        <span className="yd-tt"><span className="yd-nm">#{card.item.number}</span>{' '}{card.item.title}</span>
+        <span className="yd-tt">
+          <span className={markClass(card.project)} aria-hidden="true" />
+          {card.isBug && <Icon name="bug" size={12} className="i-bad yd-bug" />}
+          <span className="yd-nm">#{card.item.number}</span>{' '}{card.item.title}
+        </span>
         {n && <span className={`yd-note ${n.tone}`}>{n.text}</span>}
       </span>
     </button>

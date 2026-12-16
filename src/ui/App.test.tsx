@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { board } from '../preview/fixtures'
 import type { ViewState } from '../state/viewState'
-import { DEFAULT_SETTINGS } from '../state/settings'
+import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 
 const invokeMock = vi.fn(async () => undefined)
 let state: ViewState = { kind: 'ready', board, notice: null }
@@ -13,12 +13,14 @@ vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(async (name: string, cb: () => void) => { listeners.set(name, cb); return () => listeners.delete(name) }),
 }))
 const signOutMock = vi.fn(async () => {})
+let settings: Settings = DEFAULT_SETTINGS
+const setSettingsMock = vi.fn((s: Settings) => { settings = s })
 vi.mock('./signin/SignIn', () => ({
   SignIn: ({ onSignedIn }: { onSignedIn(): void }) => <button type="button" onClick={onSignedIn}>Signed in</button>,
 }))
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
-    state, refresh: () => {}, lastUpdated: null, settings: DEFAULT_SETTINGS, setSettings: () => {},
+    state, refresh: () => {}, lastUpdated: null, settings, setSettings: setSettingsMock,
     signOut: signOutMock, projects: [],
   }),
 }))
@@ -28,11 +30,32 @@ const { default: App } = await import('./App')
 beforeEach(() => {
   invokeMock.mockClear()
   signOutMock.mockClear()
+  setSettingsMock.mockClear()
+  settings = DEFAULT_SETTINGS
   listeners.clear()
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 
 describe('App', () => {
+  it('cycles the theme setting from the header, starting at System', () => {
+    state = { kind: 'ready', board, notice: null }
+    const { rerender } = render(<App />)
+    for (const [label, next] of [['System', 'light'], ['Daylight', 'dark'], ['Night shift', 'system']] as const) {
+      fireEvent.click(screen.getByRole('button', { name: `Theme: ${label}` }))
+      expect(setSettingsMock).toHaveBeenLastCalledWith(expect.objectContaining({ theme: next }))
+      rerender(<App />)
+    }
+  })
+
+  it('saves a folded board row in settings and shows it folded', () => {
+    state = { kind: 'ready', board, notice: null }
+    const { rerender } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /^Your reviews/ }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, collapsedRows: ['reviews'] })
+    rerender(<App />)
+    expect(screen.getByRole('button', { name: /^Your reviews/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('turns the menu-bar dot on when something needs the user', async () => {
     state = { kind: 'ready', board: { ...board, needsYou: 3 }, notice: null }
     render(<App />)

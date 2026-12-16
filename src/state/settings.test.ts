@@ -21,6 +21,7 @@ describe('DEFAULT_SETTINGS', () => {
     expect(DEFAULT_SETTINGS.doneWindowDays).toBe(7)
     expect(DEFAULT_SETTINGS.tableHiddenColumns).toEqual(['updated'])
     expect(DEFAULT_SETTINGS.theme).toBe('system')
+    expect(DEFAULT_SETTINGS.collapsedRows).toEqual([])
   })
 })
 
@@ -35,6 +36,12 @@ describe('loadSettings', () => {
     expect(s.mine).toEqual({ assigned: true, reviews: true, created: true, mentions: false, teamReviews: false })
     expect(s.doneWindowDays).toBe(7)
     expect(s.notifications).toEqual(DEFAULT_SETTINGS.notifications)
+  })
+  it('keeps folded board rows, and gives older stored settings none', async () => {
+    data.set('settings', { theme: 'dark' })
+    expect((await loadSettings()).collapsedRows).toEqual([])
+    data.set('settings', { collapsedRows: ['reviews'] })
+    expect((await loadSettings()).collapsedRows).toEqual(['reviews'])
   })
   it('round-trips through saveSettings', async () => {
     await saveSettings({ ...DEFAULT_SETTINGS, view: 'table' })

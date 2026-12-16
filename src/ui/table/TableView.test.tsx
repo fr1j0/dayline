@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
+import octicons from '@primer/octicons'
 import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, RowKind, WorkItem } from '../../domain/types'
 import { TableView } from './TableView'
 
@@ -58,6 +59,9 @@ describe('TableView', () => {
     expect(groups.map((g) => g.textContent)).toEqual(['In progress1', 'Next1', 'Done this week2'])
     expect(groups[2]).toHaveAttribute('aria-expanded', 'false')
     expect(titles()).toEqual(['#2 Progress work', '#1 Next work'])
+    // Each group is a section heading holding its fold control, not a row like the others.
+    expect(screen.getByRole('heading', { name: /^In progress/ })).toContainElement(groups[0])
+    expect(groups[0].closest('tr')).not.toHaveClass('row')
 
     fireEvent.click(groups[2])
     expect(titles()).toEqual(['#2 Progress work', '#1 Next work', '#3 Done work', '#4 Done too'])
@@ -72,6 +76,16 @@ describe('TableView', () => {
     expect(titles()).toEqual(['#2 A bug', '#1 A task'])
   })
 
+  it('marks a bug row with the bug icon before its number, not an accent stripe', () => {
+    const b = board({ bugs: { next: [card(item(2, 'A bug', { issueType: 'Bug' }), 'bugs', 'next')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const title = screen.getByRole('button', { name: '#2 A bug' })
+    const icon = title.previousElementSibling!
+    expect(icon.tagName.toLowerCase()).toBe('svg')
+    expect(icon).toHaveClass('i-bad')
+    expect(title.closest('tr')!.className).not.toMatch(/bug/)
+  })
+
   it('expands a parent row into its indented sub-issue rows', () => {
     const kids: ParentSummary['children'] = [
       { item: item(11, 'Child one', { pulls: [pull({ checks: 'fail' })] }), lane: 'progress', mine: true, checksFailing: true },
@@ -84,8 +98,15 @@ describe('TableView', () => {
 
     const expand = screen.getByRole('button', { name: 'Show sub-issues of #10' })
     expect(expand).toHaveAttribute('aria-expanded', 'false')
+    // The control is a chevron beside the "0 of 2" progress, not at the start of the row.
+    expect(expand.previousElementSibling).toHaveClass('mbc')
+    const path = (name: 'chevron-right' | 'chevron-down') => /d="([^"]+)"/.exec(octicons[name].heights[16]!.path)![1]
+    expect(expand.querySelector('path')!.getAttribute('d')).toBe(path('chevron-right'))
+    const parentRow = expand.closest('tr')!
+    expect(parentRow.querySelector('td')!.firstElementChild!.firstElementChild!.tagName.toLowerCase()).toBe('svg')
     fireEvent.click(expand)
     expect(expand).toHaveAttribute('aria-expanded', 'true')
+    expect(expand.querySelector('path')!.getAttribute('d')).toBe(path('chevron-down'))
     expect(titles()).toEqual(['#10 Parent', '#11 Child one', '#12 Child two'])
     const child = screen.getByRole('button', { name: '#11 Child one' }).closest('tr')!
     expect(child).toHaveClass('child')

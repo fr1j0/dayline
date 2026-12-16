@@ -303,28 +303,27 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
     const s = opts.parent?.parent ?? null
     const open = opts.parent ? expanded.has(opts.parent.key) : false
     const icon = rowIcon(row, s !== null)
-    const classes = ['row', row.isBug && row.lane !== 'done' && 'bugrow', s && 'parent', opts.kid && 'child',
+    const classes = ['row', s && 'parent', opts.kid && 'child',
       row.lane === 'done' && 'done'].filter(Boolean).join(' ')
     return (
       <tr key={row.key} className={classes} onClick={() => { if (!window.getSelection()?.toString()) onOpen(row.item.url) }}>
         <td className="c-t">
           <div className="ct">
-            <span className="tw">
-              {s && s.children.length > 0 && (
-                <button
-                  type="button" className="fold" aria-expanded={open}
-                  aria-label={`${open ? 'Hide' : 'Show'} sub-issues of #${row.item.number}`}
-                  onClick={(e) => { e.stopPropagation(); setExpanded(flip(expanded, opts.parent!.key)) }}
-                >
-                  <Icon name={open ? 'triangle-down' : 'triangle-right'} size={12} />
-                </button>
-              )}
-            </span>
             <Icon name={icon.name} className={icon.tone} />
             <button type="button" className="tl" data-card="">
               <span className="nm">#{row.item.number}</span>{' '}{row.item.title}
             </button>
             {s && s.total > 0 && <ProgressBar s={s} />}
+            {/* A chevron beside the progress, so it never reads like a group heading's triangle. */}
+            {s && s.children.length > 0 && (
+              <button
+                type="button" className="fold" aria-expanded={open}
+                aria-label={`${open ? 'Hide' : 'Show'} sub-issues of #${row.item.number}`}
+                onClick={(e) => { e.stopPropagation(); setExpanded(flip(expanded, opts.parent!.key)) }}
+              >
+                <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
+              </button>
+            )}
           </div>
         </td>
         {columns.filter((c) => c.id !== 'title').map((c) => (
@@ -401,11 +400,13 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
               return [
                 <tr key={`group-${lane}`} className="gr">
                   <td colSpan={columns.length}>
-                    <button type="button" className="gt" aria-expanded={!isFolded} onClick={() => setFolded(flip(folded, lane))}>
-                      <Icon name={isFolded ? 'triangle-right' : 'triangle-down'} size={12} />
-                      <span className="gn">{laneName(lane, board, doneWindowDays)}</span>
-                      <span className="gc">{cards.length}</span>
-                    </button>
+                    <h2 className="gh">
+                      <button type="button" className="gt" aria-expanded={!isFolded} onClick={() => setFolded(flip(folded, lane))}>
+                        <Icon name={isFolded ? 'triangle-right' : 'triangle-down'} size={12} />
+                        <span className="gn">{laneName(lane, board, doneWindowDays)}</span>
+                        <span className="gc">{cards.length}</span>
+                      </button>
+                    </h2>
                   </td>
                 </tr>,
                 ...(isFolded ? [] : cards.flatMap(renderCard)),

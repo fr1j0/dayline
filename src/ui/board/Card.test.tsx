@@ -1,7 +1,12 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import type { Card as CardModel, WorkItem } from '../../domain/types'
 import { Card } from './Card'
+
+const css = readFileSync(join(__dirname, '../theme.css'), 'utf8')
 
 function item(over: Partial<WorkItem> = {}): WorkItem {
   return {
@@ -38,11 +43,26 @@ describe('Card', () => {
     expect(screen.getByText('Retry button on the export dialog')).toBeInTheDocument()
   })
 
-  it('marks a bug card and a done card', () => {
-    const { container: bug } = render(<Card card={card({ isBug: true, row: 'bugs' })} onOpen={() => {}} />)
-    expect(bug.firstElementChild).toHaveClass('bug')
+  it('marks a done card', () => {
     const { container: done } = render(<Card card={card({ lane: 'done' })} onOpen={() => {}} />)
     expect(done.firstElementChild).toHaveClass('done')
+  })
+
+  it('shows a bug with the bug icon right before its number, not an accent class', () => {
+    for (const lane of ['next', 'done'] as const) {
+      const { container, unmount } = render(<Card card={card({ isBug: true, row: 'bugs', lane })} onOpen={() => {}} />)
+      const title = container.querySelector('[data-card]')!
+      expect(title.firstElementChild?.tagName.toLowerCase()).toBe('svg')
+      expect(title.firstElementChild).toHaveClass('i-bad')
+      expect(title.firstElementChild?.nextElementSibling).toHaveTextContent('#101')
+      expect(container.firstElementChild).not.toHaveClass('bug')
+      unmount()
+    }
+  })
+
+  it('shows no bug icon on other cards', () => {
+    const { container } = render(<Card card={card()} onOpen={() => {}} />)
+    expect(container.querySelector('[data-card] svg')).toBeNull()
   })
 
   it('opens the item url from the card or its title button', () => {
@@ -84,5 +104,22 @@ describe('Card', () => {
       />,
     )
     expect(screen.getByText('From sam-lee')).toBeInTheDocument()
+  })
+})
+
+describe('theme.css', () => {
+  it('draws no coloured left-edge stripe or border on any card or row', () => {
+    expect(css).not.toMatch(/inset\s+[1-9]\d*px\s+0\s+0/)
+    expect(css).not.toMatch(/border-left(-color|-width)?\s*:/)
+    expect(css).not.toMatch(/inset 0 0 0 1px var\(--bad\)/)
+  })
+
+  it('draws the project mark as a square, not a bar', () => {
+    const rule = /\.yd-pm\s*\{([^}]*)\}/.exec(css)![1]
+    const width = /width:\s*(\d+)px/.exec(rule)?.[1]
+    const height = /height:\s*(\d+)px/.exec(rule)?.[1]
+    expect(width).toBeDefined()
+    expect(width).toBe(height)
+    expect(rule).not.toMatch(/stretch/)
   })
 })

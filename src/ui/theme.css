@@ -4,26 +4,26 @@
 
 /* Daylight */
 :root {
-  --bg: #EEF1F6; --lane: #E4E8EF; --lane-bug: #F6E3E6; --card: #fff;
+  --bg: #EEF1F6; --lane: #E4E8EF; --lane-bug: #F7E5E8; --card: #fff;
   --edge: 0 1px 2px rgba(27,34,48,.06), 0 0 0 1px rgba(27,34,48,.05);
-  --tx: #1B2230; --mt: #5E6A7E; --fa: #8792A5; --btn: #fff; --btnb: #DCE2EB; --ac: #4C5FD5;
-  --bad: #C2364A; --mrg: #6E56CF; --ok: #2C8A57; --track: #D5DBE5; --due: #9A6700; --sep: #EEF1F6; --pcb: #F8F9FC;
+  --tx: #1B2230; --mt: #4F5B6E; --fa: #5D687B; --btn: #fff; --btnb: #DCE2EB; --ac: #4255CB;
+  --bad: #B42D41; --mrg: #6449C2; --ok: #1D7244; --track: #D5DBE5; --due: #7F5600; --sep: #EEF1F6; --pcb: #F8F9FC;
   --pop: #fff; --pop-shadow: 0 8px 24px rgba(27,34,48,.14), 0 0 0 1px rgba(27,34,48,.06); --hover: #F2F4F8;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
-  --rv: #7A4BC4; --rvbg: #F1EAFB; --seg-on: #fff;
+  --rv: #6F40B8; --rvbg: #F1EAFB; --seg-on: #fff;
   color-scheme: light;
 }
 
-/* Night shift */
+/* Night shift: darkest background, lanes a step up, cards clearly lighter with a 1px edge. Text pairs are checked in theme.contrast.test.ts. */
 [data-theme=dark] {
-  --bg: #141925; --lane: #1A2030; --lane-bug: #2A1D26; --card: #1F2636;
-  --edge: 0 0 0 1px #2B3345;
-  --tx: #E6E9F0; --mt: #9AA3B7; --fa: #6B7489; --btn: #1E2433; --btnb: #2B3345; --ac: #7CC4FF;
-  --bad: #FF8A94; --mrg: #B9A2FF; --ok: #63D69E; --track: #2B3345; --due: #E3B341; --sep: #2B3345; --pcb: #1F2636;
-  --pop: #1F2636; --pop-shadow: 0 8px 24px rgba(0,0,0,.4), 0 0 0 1px #2B3345; --hover: #262E40;
-  --panel: #1A2030; --line: #262E3F; --head: #1E2433; --grp: #1E2433; --pill: #262E3F; --acbg: #1C3247;
-  --rv: #C3A8FF; --rvbg: #2C2446; --seg-on: #2B3345;
+  --bg: #0B0E15; --lane: #1A202D; --lane-bug: #2E1C25; --card: #2F3747;
+  --edge: 0 0 0 1px #404A5E;
+  --tx: #F3F5F9; --mt: #B7BFCF; --fa: #9BA4B7; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
+  --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
+  --pop: #2A3242; --pop-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343;
+  --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
+  --rv: #CDB6FF; --rvbg: #33294F; --seg-on: #3A4357;
   color-scheme: dark;
 }
 
@@ -43,7 +43,7 @@ button { font: inherit; color: inherit; }
 /* Header */
 .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 26px; }
 .h1 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; margin: 0; }
-.sub { color: var(--mt); font-size: 14px; margin-top: 4px; }
+.hd .sub { color: var(--mt); font-size: 14px; margin-top: 4px; }
 .week { display: flex; gap: 6px; margin-top: 14px; }
 .day { display: flex; flex-direction: column; gap: 5px; width: 64px; font-size: 11.5px; color: var(--fa); }
 .day i { height: 6px; border-radius: 3px; background: var(--track); }
@@ -118,16 +118,30 @@ button { font: inherit; color: inherit; }
 .notice .bt { padding: 4px 10px; font-size: 12.5px; }
 
 /* Board grid */
-.grid { display: grid; grid-template-columns: 160px repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+.grid { display: grid; grid-template-columns: 184px repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
 .ch { display: flex; gap: 8px; align-items: baseline; padding: 0 4px 2px; }
 .cn { font-weight: 600; font-size: 14px; }
 .cc { color: var(--fa); font-size: 13px; }
+/* The row label is the row's fold control. */
 .rh {
-  display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; padding-top: 12px;
-  align-self: start; color: var(--mt);
+  display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; padding: 12px 6px 4px 0; margin: 0;
+  align-self: start; justify-self: start; color: var(--mt); border: 0; background: none; text-align: left; white-space: nowrap;
+  border-radius: 6px; cursor: default;
 }
+.rh:hover { color: var(--tx); }
 .rh.bugs { color: var(--bad); }
-.rc { font-weight: 500; font-size: 12px; opacity: .7; }
+.rh:focus-visible { outline: none; box-shadow: var(--focus); }
+.rh .rf { color: var(--fa); }
+.rh.folded { align-self: center; padding-top: 4px; }
+.rc { font-weight: 500; font-size: 12px; }
+/* A folded row: one slim line across the three columns, with each column's count. */
+.fold-line {
+  grid-column: 2 / -1; display: grid; grid-template-columns: subgrid; list-style: none; margin: 0; padding: 0;
+}
+.fold-line li {
+  padding: 6px 12px; border-radius: 8px; background: var(--lane); color: var(--mt); font-size: 12.5px; font-weight: 500;
+}
+.fold-line.bugs li { background: var(--lane-bug); }
 .cell { display: flex; flex-direction: column; gap: 8px; min-height: 62px; padding: 8px; border-radius: 12px; background: var(--lane); }
 .cell.bugs { background: var(--lane-bug); }
 
@@ -139,12 +153,9 @@ button { font: inherit; color: inherit; }
   color: inherit; text-align: left; cursor: default; outline: none;
 }
 .cd:has(.tl:focus-visible) { box-shadow: var(--focus); }
-.cd.bug { box-shadow: inset 3px 0 0 var(--bad), var(--edge); }
 .cd.done .tt { opacity: .6; }
-/* Done bugs are no longer a problem, so they lose the red edge. */
-.cd.bug.done { box-shadow: var(--edge); }
-.cd.bug:not(.done):has(.tl:focus-visible) { box-shadow: inset 3px 0 0 var(--bad), var(--focus); }
-.cd.bug.done:has(.tl:focus-visible) { box-shadow: var(--focus); }
+/* A bug is marked by its icon before the number, never by a coloured edge. */
+.tl .nb { margin-right: 5px; vertical-align: -1px; }
 .tt { font-size: 13.5px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
 .nm { color: var(--fa); font-weight: 400; margin-right: 6px; }
 /* The real space after the number (0.197em in Instrument Sans) plus this margin keep the 6px gap. */
@@ -212,10 +223,9 @@ button { font: inherit; color: inherit; }
 .ct .tl { min-width: 0; max-width: 560px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
 .tbl .tl .nm { margin-right: calc(7px - .197em); }
 .tbl .tl:focus-visible { box-shadow: var(--focus); border-radius: 4px; }
-.tw { display: inline-flex; width: 14px; color: var(--fa); flex-shrink: 0; }
 .fold {
-  display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; padding: 0; border: 0;
-  background: none; color: inherit; border-radius: 3px; cursor: default;
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0;
+  background: none; color: var(--mt); border-radius: 5px; cursor: default; flex-shrink: 0; margin-left: -2px;
 }
 .fold:hover { color: var(--tx); }
 .fold:focus-visible, .gt:focus-visible, .tbl .sort:focus-visible, .tbl .more:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -225,20 +235,22 @@ button { font: inherit; color: inherit; }
 .i-ac { color: var(--ac); }
 .i-mrg { color: var(--mrg); }
 .tbl tr.row:hover td { background: var(--hover); }
-.tbl tr.bugrow td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
-.tbl tr.parent td { background: color-mix(in srgb, var(--acbg) 35%, transparent); }
-.tbl tr.parent:hover td { background: var(--hover); }
-.tbl tr.child td.c-t { padding-left: 44px; font-weight: 400; }
-.tbl tr.sub-more td { padding: 9px 12px 9px 66px; }
+/* Parent rows look like any other row; their open sub-issues sit in a subtle, indented tinted block. */
+.tbl tr.child td, .tbl tr.sub-more td { background: var(--grp); }
+.tbl tr.child td.c-t { padding-left: 34px; font-weight: 400; }
+.tbl tr.sub-more td { padding: 7px 12px 9px 55px; }
 .tbl tr.done .tl { opacity: .6; }
 .tbl .more { margin-top: 0; font-size: 12.5px; }
-.tbl tr.gr td { background: var(--grp); padding: 0; }
+/* Group headings are section headings: no band, a larger label, a muted count, a hairline below, space above. */
+.tbl tr.gr td { background: none; padding: 26px 0 0; }
+.tbl tbody tr.gr:first-child td { padding-top: 10px; }
+.gh { margin: 0; font: inherit; }
 .gt {
-  display: flex; align-items: center; width: 100%; padding: 8px 12px; border: 0; background: none; font: inherit;
-  font-weight: 600; color: var(--tx); text-align: left; cursor: default;
+  display: flex; align-items: center; width: 100%; padding: 4px 12px 8px; border: 0; background: none; font: inherit;
+  font-size: 14.5px; font-weight: 600; color: var(--tx); text-align: left; cursor: default; border-radius: 6px;
 }
-.gt .ic { color: var(--fa); margin-right: 8px; }
-.gc { color: var(--fa); font-weight: 500; margin-left: 8px; }
+.gt .ic { color: var(--mt); margin-right: 8px; }
+.gc { color: var(--mt); font-weight: 500; font-size: 13px; margin-left: 8px; }
 .pl {
   display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 500;
   background: var(--pill); color: var(--mt);
@@ -293,7 +305,7 @@ html.panel-page body { overflow: hidden; }
   line-height: 1.5; cursor: default; user-select: none; -webkit-user-select: none;
 }
 [data-theme=dark] .yd {
-  --yd-pn: rgba(24,29,43,.9); --yd-hov: rgba(255,255,255,.04); --yd-line: #2B3345; --yd-edge: 0 0 0 1px #2B3345;
+  --yd-pn: rgba(16,20,30,.92); --yd-hov: rgba(255,255,255,.05); --yd-line: #343C4E; --yd-edge: 0 0 0 1px #404A5E;
   --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
 }
 .yd ul { list-style: none; margin: 0; padding: 0; }
@@ -320,9 +332,10 @@ html.panel-page body { overflow: hidden; }
   display: flex; gap: 8px; width: 100%; background: var(--card); box-shadow: var(--yd-edge); border-radius: 9px;
   padding: 8px 9px; color: var(--tx);
 }
-.yd .yd-card.bug { box-shadow: inset 0 0 0 1px var(--bad); }
-.yd .yd-card.bug:focus-visible { box-shadow: inset 0 0 0 1px var(--bad), var(--focus); }
-.yd-pm { width: 3px; border-radius: 2px; flex-shrink: 0; align-self: stretch; background: var(--track); }
+/* The project's square colour mark, the same in the cards and the legend. */
+.yd-pm { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; background: var(--track); }
+.yd-tt .yd-pm { margin-right: 6px; vertical-align: 1px; }
+.yd-bug { margin-right: 4px; vertical-align: -1px; }
 .yd-pm.c0 { background: var(--p0); } .yd-pm.c1 { background: var(--p1); } .yd-pm.c2 { background: var(--p2); }
 .yd-pm.c3 { background: var(--p3); } .yd-pm.c4 { background: var(--p4); } .yd-pm.c5 { background: var(--p5); }
 .yd-cb { display: flex; flex-direction: column; min-width: 0; }
@@ -342,7 +355,6 @@ html.panel-page body { overflow: hidden; }
 .yd-more { font-size: 12px; color: var(--fa); padding: 2px 4px; }
 .yd .yd-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--mt); margin: 12px 4px 0; }
 .yd-legend li { display: inline-flex; gap: 6px; align-items: center; }
-.yd-legend .yd-pm { width: 10px; height: 10px; border-radius: 3px; align-self: center; }
 .yd-ft {
   display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--yd-line); margin-top: 14px; padding-top: 12px;
   font-size: 12.5px; color: var(--mt);

@@ -1,0 +1,101 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+// Vitest leaves CSS imports empty, so the file is read from disk.
+const css = readFileSync(join(__dirname, 'theme.css'), 'utf8')
+
+/** The custom properties of the first rule whose selector is exactly `selector`. */
+function tokens(selector: string): Record<string, string> {
+  const at = css.indexOf(`${selector} {`)
+  if (at < 0) throw new Error(`No rule for ${selector}`)
+  const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at))
+  return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
+}
+
+type RGBA = [number, number, number, number]
+
+function parse(value: string): RGBA {
+  const hex = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+  if (hex) {
+    const h = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1]
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(1) as RGBA
+  }
+  const rgba = value.match(/^rgba?\(([^)]+)\)$/)
+  if (rgba) {
+    const [r, g, b, a = '1'] = rgba[1].split(',').map((s) => s.trim())
+    return [Number(r), Number(g), Number(b), Number(a)]
+  }
+  throw new Error(`Not a colour: ${value}`)
+}
+
+/** `top` laid over the opaque `under`. */
+function over(top: RGBA, under: RGBA): RGBA {
+  const a = top[3]
+  return [0, 1, 2].map((i) => top[i] * a + under[i] * (1 - a)).concat(1) as RGBA
+}
+
+function luminance([r, g, b]: RGBA): number {
+  const lin = (c: number) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+function ratio(a: RGBA, b: RGBA): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+const TEXT = ['mt', 'fa', 'bad', 'due', 'mrg', 'ok', 'ac', 'rv']
+const SURFACES = ['bg', 'lane', 'lane-bug', 'card', 'pcb', 'panel', 'pill', 'head', 'grp']
+
+const THEMES = [
+  { name: 'Daylight', main: tokens(':root'), panel: tokens('.yd') },
+  { name: 'Night shift', main: { ...tokens(':root'), ...tokens('[data-theme=dark]') }, panel: { ...tokens('.yd'), ...tokens('[data-theme=dark] .yd') } },
+]
+
+describe.each(THEMES)('$name contrast', ({ main, panel }) => {
+  const c = (name: string) => parse(main[name])
+  // The panel's tint is translucent over the window's vibrancy; the window background stands in for what shows through.
+  const panelBg = over(parse(panel['yd-pn']), c('bg'))
+  const panelLane = over(parse(panel['yd-hov']), panelBg)
+  const surfaces: [string, RGBA][] = [
+    ...SURFACES.map((s): [string, RGBA] => [s, c(s)]),
+    ['panel tint', panelBg], ['panel lane', panelLane], ['panel lane (current)', c('acbg')],
+  ]
+
+  it.each(surfaces)('primary text is at least 7:1 on %s', (_, surface) => {
+    expect(ratio(c('tx'), surface)).toBeGreaterThanOrEqual(7)
+  })
+
+  it.each(TEXT.flatMap((t) => surfaces.map(([s, rgb]): [string, string, RGBA] => [t, s, rgb])))(
+    '--%s is at least 4.5:1 on %s', (text, _, surface) => {
+      expect(ratio(c(text), surface)).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+
+  it('status pills keep their text readable', () => {
+    expect(ratio(c('ac'), c('acbg'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('rv'), c('rvbg'))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('cards stand clear of their lanes, and carry a 1px edge', () => {
+    expect(ratio(c('card'), c('lane'))).toBeGreaterThanOrEqual(1.2)
+    expect(main.edge).toMatch(/0 0 0 1px/)
+  })
+})
+
+describe('Night shift layering', () => {
+  const dark = THEMES[1].main
+  const lum = (name: string) => luminance(parse(dark[name]))
+
+  it('runs from a dark background, through lanes, to noticeably lighter cards', () => {
+    expect(lum('bg')).toBeLessThan(lum('lane'))
+    expect(lum('lane')).toBeLessThan(lum('card'))
+    expect(ratio(parse(dark.lane), parse(dark.bg))).toBeGreaterThanOrEqual(1.15)
+    expect(ratio(parse(dark.card), parse(dark.lane))).toBeGreaterThanOrEqual(1.3)
+  })
+})

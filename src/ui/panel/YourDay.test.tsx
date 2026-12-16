@@ -149,6 +149,21 @@ describe('YourDay', () => {
     expect(items[1].querySelector('.yd-pm')).toHaveClass('c1')
   })
 
+  it('puts a square project mark, and for a bug the bug icon, before the number', () => {
+    render(<YourDay {...props()} />)
+    const bug = within(lane('Next')).getByRole('button', { name: /#412/ })
+    const title = bug.querySelector('.yd-tt')!
+    const [mark, icon, number] = [...title.children]
+    expect(mark).toHaveClass('yd-pm', 'c0')
+    expect(icon.tagName.toLowerCase()).toBe('svg')
+    expect(icon).toHaveClass('i-bad')
+    expect(number).toHaveTextContent('#412')
+    expect(bug).not.toHaveClass('bug')
+    const plain = within(lane('Doing')).getByRole('button', { name: /#318/ })
+    expect(plain.querySelector('.yd-tt > .yd-pm')).toHaveClass('c1')
+    expect(plain.querySelector('.yd-tt svg')).toBeNull()
+  })
+
   it('shows no lane totals as count tiles', () => {
     const { container } = render(<YourDay {...props()} />)
     expect(container.querySelector('.count-tile')).toBeNull()

@@ -33,12 +33,13 @@ export function ProjectTag({ card }: { card: CardModel }) {
 /**
  * The title is the card's button: J and K focus it, Enter and Space press it,
  * and its text (number and title) is its name. A click anywhere on the card
- * reaches the same handler.
+ * reaches the same handler. A bug shows the bug icon right before its number.
  */
-export function CardTitle({ number, title }: { number: number; title: string }) {
+export function CardTitle({ number, title, bug = false }: { number: number; title: string; bug?: boolean }) {
   return (
     <div className="tt">
       <button type="button" className="tl" data-card="">
+        {bug && <Icon name="bug" size={12} className="i-bad nb" />}
         <span className="nm">#{number}</span>{' '}{title}
       </button>
     </div>
@@ -47,10 +48,9 @@ export function CardTitle({ number, title }: { number: number; title: string }) 
 
 export function Card({ card, onOpen }: { card: CardModel; onOpen: (url: string) => void }) {
   const { item } = card
-  const classes = ['cd', card.isBug && 'bug', card.lane === 'done' && 'done'].filter(Boolean).join(' ')
   return (
-    <article className={classes} onClick={() => onOpen(item.url)}>
-      <CardTitle number={item.number} title={item.title} />
+    <article className={card.lane === 'done' ? 'cd done' : 'cd'} onClick={() => onOpen(item.url)}>
+      <CardTitle number={item.number} title={item.title} bug={card.isBug} />
       <div className="ft">
         <ProjectTag card={card} />
         {card.signal && <SignalText signal={card.signal} />}

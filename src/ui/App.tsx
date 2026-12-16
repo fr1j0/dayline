@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import type { RowKind } from '../domain/types'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { Header } from './Header'
@@ -9,7 +10,7 @@ import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
 import { SignIn } from './signin/SignIn'
 import { TableView } from './table/TableView'
-import { useEffectiveTheme } from './theme'
+import { nextTheme, useEffectiveTheme } from './theme'
 import './theme.css'
 
 const SIGN_OUT_FAILED = 'Could not sign out. Try again.'
@@ -20,7 +21,7 @@ function open(url: string) {
 
 export default function App() {
   const { state, settings, setSettings, refresh, signOut, lastUpdated, projects } = useMyWork('main')
-  const theme = useEffectiveTheme(settings.theme)
+  useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
@@ -53,10 +54,13 @@ export default function App() {
   const onSignedIn = useCallback(() => { setView('board'); refresh() }, [refresh])
 
   const onFilter = useCallback((id: string | null) => setSettings({ ...settings, filterProjectId: id }), [settings, setSettings])
-  const onToggleTheme = useCallback(
-    () => setSettings({ ...settings, theme: theme === 'dark' ? 'light' : 'dark' }), [settings, setSettings, theme],
+  const onCycleTheme = useCallback(
+    () => setSettings({ ...settings, theme: nextTheme(settings.theme) }), [settings, setSettings],
   )
   const onView = useCallback((v: 'board' | 'table') => setSettings({ ...settings, view: v }), [settings, setSettings])
+  const onCollapsedRowsChange = useCallback(
+    (rows: RowKind[]) => setSettings({ ...settings, collapsedRows: rows }), [settings, setSettings],
+  )
   const onHiddenChange = useCallback(
     (cols: string[]) => setSettings({ ...settings, tableHiddenColumns: cols }), [settings, setSettings],
   )
@@ -94,7 +98,7 @@ export default function App() {
     <main className="app">
       <Header
         mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId} onFilter={onFilter}
-        doneWindowDays={settings.doneWindowDays} theme={theme} onToggleTheme={onToggleTheme}
+        doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
         onOpenSettings={() => setView('settings')} lastUpdated={lastUpdated} onRefresh={refresh}
         notice={state.notice} onSignIn={signInAgain}
         view={settings.view} onView={onView} toolsSlot={setToolsSlot}
@@ -107,7 +111,12 @@ export default function App() {
             doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot}
           />
         )
-        : <BoardView board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays} />}
+        : (
+          <BoardView
+            board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
+            collapsedRows={settings.collapsedRows} onCollapsedRowsChange={onCollapsedRowsChange}
+          />
+        )}
     </main>
   )
 }

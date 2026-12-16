@@ -41,8 +41,13 @@ export function stepFocus(e: KeyboardEvent, root: HTMLElement | null): void {
   targets[next].focus() // focus() also scrolls the target into view
 }
 
-export function BoardView({ board, onOpen, doneWindowDays = 7 }: {
+const itemCount = (n: number) => (n === 0 ? 'None' : `${n} ${n === 1 ? 'item' : 'items'}`)
+
+export function BoardView({ board, onOpen, doneWindowDays = 7, collapsedRows = [], onCollapsedRowsChange }: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
+  /** Rows folded to a slim line; their cards are not rendered, so J and K pass over them. */
+  collapsedRows?: RowKind[]
+  onCollapsedRowsChange?: (rows: RowKind[]) => void
 }) {
   const grid = useRef<HTMLDivElement>(null)
 
@@ -54,6 +59,8 @@ export function BoardView({ board, onOpen, doneWindowDays = 7 }: {
   }, [])
 
   const laneCount = (lane: Lane) => ROWS.reduce((n, r) => n + board.cells[r.kind][lane].length, 0)
+  const toggle = (kind: RowKind) => onCollapsedRowsChange?.(
+    collapsedRows.includes(kind) ? collapsedRows.filter((k) => k !== kind) : [...collapsedRows, kind])
 
   return (
     <div className="grid" ref={grid}>
@@ -67,10 +74,26 @@ export function BoardView({ board, onOpen, doneWindowDays = 7 }: {
       {ROWS.map((row) => {
         const lanes = board.cells[row.kind]
         const count = LANES.reduce((n, l) => n + lanes[l].length, 0)
-        return [
-          <div key={`${row.kind}-head`} className={`rh ${row.kind}`}>
+        const folded = collapsedRows.includes(row.kind)
+        const head = (
+          <button
+            key={`${row.kind}-head`} type="button" className={`rh ${row.kind}${folded ? ' folded' : ''}`}
+            aria-expanded={!folded} onClick={() => toggle(row.kind)}
+          >
             <Icon name={row.icon} /><span>{row.label}</span><span className="rc">{count}</span>
-          </div>,
+            <Icon name={folded ? 'chevron-right' : 'chevron-down'} size={12} className="rf" />
+          </button>
+        )
+        if (folded) {
+          return [
+            head,
+            <ul key={`${row.kind}-line`} className={`fold-line ${row.kind}`} aria-label={`${row.label}, folded`}>
+              {LANES.map((lane) => <li key={lane}>{itemCount(lanes[lane].length)}</li>)}
+            </ul>,
+          ]
+        }
+        return [
+          head,
           ...LANES.map((lane) => (
             <section key={`${row.kind}-${lane}`} className={`cell ${row.kind}`} aria-label={`${row.label}, ${laneName(lane, board, doneWindowDays)}`}>
               {lanes[lane].map((card) => card.parent

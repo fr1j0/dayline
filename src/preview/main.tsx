@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BoardView } from '../ui/board/BoardView'
 import { Header } from '../ui/Header'
@@ -6,7 +6,9 @@ import { Icon } from '../ui/Icon'
 import { YourDay } from '../ui/panel/YourDay'
 import { SettingsView } from '../ui/settings/SettingsView'
 import { TableView } from '../ui/table/TableView'
+import type { RowKind } from '../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
+import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import type { ReadyNotice } from '../state/viewState'
 import { board, projects, today } from './fixtures'
 import '../ui/theme.css'
@@ -66,17 +68,20 @@ function PanelPreview() {
   )
 }
 
-// Dev-only preview with invented data: /preview.html, ?view=table|panel|settings, ?theme=dark, ?notice=offline|scope|auth.
+// Dev-only preview with invented data: /preview.html, ?view=table|panel|settings, ?theme=light|dark (else System),
+// ?notice=offline|scope|auth, ?folded=bugs,reviews.
 function Preview() {
   const params = new URLSearchParams(location.search)
-  const [theme, setTheme] = useState<'light' | 'dark'>(params.get('theme') === 'dark' ? 'dark' : 'light')
+  const asked = params.get('theme')
+  const [theme, setTheme] = useState<ThemeSetting>(asked === 'dark' || asked === 'light' ? asked : 'system')
+  const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [filter, setFilter] = useState<string | null>(null)
   const [view, setView] = useState<'board' | 'table'>(params.get('view') === 'table' ? 'table' : 'board')
   const panel = params.get('view') === 'panel'
   const [hidden, setHidden] = useState<string[]>(['updated'])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
-  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  useEffectiveTheme(theme)
   const kind = params.get('notice')
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind } : null
@@ -87,13 +92,17 @@ function Preview() {
     <main className="app">
       <Header
         mode={board.mode} today={today} projects={projects} filterProjectId={filter} onFilter={setFilter}
-        doneWindowDays={7} theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
         onOpenSettings={() => {}} lastUpdated={updated} onRefresh={() => {}} notice={notice} onSignIn={() => {}}
         view={view} onView={setView} toolsSlot={setSlot}
       />
       {view === 'table'
         ? <TableView board={board} hidden={hidden} onHiddenChange={setHidden} onOpen={(url) => console.info('open', url)} menuHost={slot} />
-        : <BoardView board={board} onOpen={(url) => console.info('open', url)} />}
+        : (
+          <BoardView
+            board={board} onOpen={(url) => console.info('open', url)} collapsedRows={folded} onCollapsedRowsChange={setFolded}
+          />
+        )}
     </main>
   )
 }

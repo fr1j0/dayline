@@ -1,10 +1,10 @@
 import type { Lane, ProjectValues, StatusMappings, WorkItem } from '../domain/types'
 
-const DONE = ['done', 'closed', 'shipped', 'complete', 'completed']
+const DONE = ['done', 'closed', 'shipped', 'complete', 'completed', 'fixed', 'resolved']
 const PROGRESS = ['progress', 'review', 'reviewing', 'doing', 'wip']
 const NEGATIONS = ['not', 'no', 'needs']
 
-// "unreviewed", "unclosed", "incomplete": a negating prefix on a stem. "in" is
+// "unreviewed", "unresolved", "incomplete": a negating prefix on a stem. "in" is
 // limited to complete(d) so that "InProgress" is not read as a negation.
 function isNegated(word: string): boolean {
   if (NEGATIONS.includes(word)) return true

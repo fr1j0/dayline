@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import type { ReadyNotice } from '../state/viewState'
-import { Icon } from './Icon'
+import { Icon, type OcticonName } from './Icon'
+import type { ThemeSetting } from './theme'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
@@ -175,8 +176,9 @@ export interface HeaderProps {
   filterProjectId: string | null
   onFilter(id: string | null): void
   doneWindowDays: number
-  theme: 'light' | 'dark'
-  onToggleTheme(): void
+  /** The theme setting, not the theme in effect: System shows as its own mode. */
+  theme: ThemeSetting
+  onCycleTheme(): void
   onOpenSettings(): void
   lastUpdated: string | null
   onRefresh(): void
@@ -186,6 +188,12 @@ export interface HeaderProps {
   onView(view: 'board' | 'table'): void
   /** Receives the element where the active view puts its own tools (the table's Columns menu). */
   toolsSlot?: (el: HTMLElement | null) => void
+}
+
+const THEME_MODE: Record<ThemeSetting, { name: string; icon: OcticonName }> = {
+  system: { name: 'System', icon: 'device-desktop' },
+  light: { name: 'Daylight', icon: 'sun' },
+  dark: { name: 'Night shift', icon: 'moon' },
 }
 
 function ViewSwitch({ view, onView }: { view: 'board' | 'table'; onView(view: 'board' | 'table'): void }) {
@@ -224,10 +232,10 @@ export function Header(props: HeaderProps) {
             <ProjectFilter projects={projects} value={filterProjectId} onChange={props.onFilter} />
             <span className="slot" ref={props.toolsSlot} />
             <button
-              type="button" className="bt sq" onClick={props.onToggleTheme}
-              aria-label={props.theme === 'dark' ? 'Switch to Daylight' : 'Switch to Night shift'}
+              type="button" className="bt sq" onClick={props.onCycleTheme}
+              aria-label={`Theme: ${THEME_MODE[props.theme].name}`} title={`Theme: ${THEME_MODE[props.theme].name}`}
             >
-              <Icon name={props.theme === 'dark' ? 'sun' : 'moon'} />
+              <Icon name={THEME_MODE[props.theme].icon} />
             </button>
             <button type="button" className="bt sq" onClick={props.onOpenSettings} aria-label="Settings">
               <Icon name="gear" />

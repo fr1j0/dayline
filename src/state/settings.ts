@@ -1,5 +1,5 @@
 import { load } from '@tauri-apps/plugin-store'
-import type { MineSettings, StatusMappings } from '../domain/types'
+import type { MineSettings, RowKind, StatusMappings } from '../domain/types'
 
 export interface Settings {
   mine: MineSettings
@@ -10,6 +10,8 @@ export interface Settings {
   view: 'board' | 'table'
   tableHiddenColumns: string[]
   filterProjectId: string | null
+  /** Board rows folded to a single line. */
+  collapsedRows: RowKind[]
 }
 
 export const SETTINGS_FILE = 'settings.json'
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   view: 'board',
   tableHiddenColumns: ['updated'],
   filterProjectId: null,
+  collapsedRows: [],
 }
 
 type StoredSettings = Partial<Omit<Settings, 'mine' | 'notifications'>> & {
