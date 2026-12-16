@@ -3,9 +3,11 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { RowKind } from '../domain/types'
+import type { ViewTokens } from '../rules/filters'
 import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
+import { CommandBar, inCommandBar } from './CommandBar'
 import { Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
@@ -68,7 +70,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
-  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects, browse } = useMyWork()
+  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects, browse, goTo } = useMyWork()
   useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
@@ -124,7 +126,8 @@ export default function App() {
         quit()
       } else if (e.key === 'Escape') {
         if (!(expanded && view === 'settings')) hide()
-      } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target) && !signedOut) {
+      } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)
+        && !inCommandBar(e.target) && !signedOut) {
         e.preventDefault()
         toggleExpanded()
       }
@@ -143,7 +146,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (signedOut || e.metaKey || e.ctrlKey || e.altKey) return
       if (document.querySelector('header.hd [aria-expanded="true"]')) return
-      if (!showingDays || isTyping(e.target)) return
+      if (!showingDays || isTyping(e.target) || inCommandBar(e.target)) return
       if (e.key === 'Escape') {
         if (browsedDay === null) return
         e.preventDefault()
@@ -175,9 +178,16 @@ export default function App() {
   }, [signOut])
   const onSignedIn = useCallback(() => { setView('board'); refresh() }, [refresh])
 
-  const onFilter = useCallback((id: string | null) => update({ filterProjectId: id }), [update])
+  // The command bar's tokens live in settings, so the last-used ones are there at the next launch.
+  const tokens: ViewTokens = { view: settings.view, project: settings.filterProjectId, filters: settings.filters }
+  const onTokens = useCallback((t: ViewTokens) => update({ view: t.view, filterProjectId: t.project, filters: t.filters }), [update])
+  const onApplyView = useCallback((id: string | null) => {
+    const v = settings.savedViews.find((x) => x.id === id)
+    update(v
+      ? { view: v.view, filterProjectId: v.project, filters: [...v.filters], appliedViewId: v.id }
+      : { appliedViewId: null })
+  }, [settings.savedViews, update])
   const onCycleTheme = useCallback(() => update({ theme: nextTheme(settings.theme) }), [settings.theme, update])
-  const onView = useCallback((v: 'board' | 'table') => update({ view: v }), [update])
   const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
   const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
 
@@ -234,12 +244,17 @@ export default function App() {
     return (
       <main className="app">
         <Header
-          mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId} onFilter={onFilter}
+          mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId}
           doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
           onOpenSettings={openSettings} onQuit={quit} lastUpdated={lastUpdated} onRefresh={refresh}
           notice={state.notice} onSignIn={signInAgain}
-          view={settings.view} onView={onView} toolsSlot={setToolsSlot} controls={controls('ib')}
-          browse={browseProps}
+          toolsSlot={setToolsSlot} controls={controls('ib')} browse={browseProps}
+          bar={(
+            <CommandBar
+              tokens={tokens} onTokens={onTokens} projects={projects} views={settings.savedViews}
+              appliedViewId={settings.appliedViewId} onApplyView={onApplyView} items={goTo} onOpen={open}
+            />
+          )}
         />
         {signOutFailed && <div className="notice bad" role="alert"><Icon name="alert" /><span className="msg">{SIGN_OUT_FAILED}</span></div>}
         {settings.view === 'table'

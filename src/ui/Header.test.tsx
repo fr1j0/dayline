@@ -10,9 +10,9 @@ import { browseBounds } from '../rules/browse'
 import { Header, greeting, noticeText, type HeaderProps } from './Header'
 
 const props = (over: Partial<HeaderProps> = {}): HeaderProps => ({
-  mode: board.mode, today, projects, filterProjectId: null, onFilter: () => {}, doneWindowDays: 7, theme: 'system',
+  mode: board.mode, today, projects, filterProjectId: null, doneWindowDays: 7, theme: 'system',
   onCycleTheme: () => {}, onOpenSettings: () => {}, lastUpdated: null, onRefresh: () => {}, notice: null,
-  onSignIn: () => {}, view: 'board', onView: () => {}, ...over,
+  onSignIn: () => {}, ...over,
 })
 
 describe('noticeText', () => {
@@ -65,17 +65,18 @@ describe('Header', () => {
   })
 
   it('lays the header out on one row: brand, greeting and date, week bar, then the window controls', () => {
-    const { container } = render(<Header {...props({ controls: <button type="button" aria-label="Collapse" title="Collapse (E)">x</button> })} />)
+    const { container } = render(<Header {...props({
+      controls: <button type="button" aria-label="Collapse" title="Collapse (E)">x</button>, bar: <div className="cmd-wrap" />,
+    })} />)
     const row = container.querySelector('.hd-row')!
     const parts = [...row.children].map((c) => c.className || c.tagName.toLowerCase())
     expect(parts).toEqual(['brand', 'brand-rule', 'h1', 'hdate', 'vh', 'week', 'wc'])
     const controls = row.querySelector('.wc')!
     expect(within(controls as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
       .toEqual(['Theme: System', 'Settings menu', 'Collapse'])
-    // The view switch, the project filter and the update time sit on the bar under it.
-    const bar = container.querySelector('.hd-bar') as HTMLElement
-    expect(within(bar).getByRole('group', { name: 'View' })).toBeInTheDocument()
-    expect(within(bar).getByRole('button', { name: /All projects/ })).toBeInTheDocument()
+    // The command bar sits under it, full width, then the chips line.
+    expect(row.nextElementSibling).toHaveClass('cmd-wrap')
+    expect(row.nextElementSibling?.nextElementSibling).toHaveClass('hd-bar')
   })
 
   it('says what Done covers in the week bar tooltip and to screen readers, not in a line of its own', () => {
@@ -112,7 +113,7 @@ describe('Header', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Settings' }))
     const keys = screen.getByRole('list', { name: 'Keyboard shortcuts' })
     expect(within(keys).getAllByRole('listitem').map((k) => k.textContent)).toEqual([
-      'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '/Find a project', 'EscBack to today, then close',
+      'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘K /Filter or jump to', '⌘1 ⌘2Board or table', 'EscBack to today, then close',
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
     expect(onQuit).toHaveBeenCalledTimes(1)
@@ -185,31 +186,25 @@ describe('Header', () => {
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
   })
 
-  it('ignores J and K while the project menu is open', () => {
-    render(<><Header {...props()} /><BoardView board={board} onOpen={() => {}} /></>)
-    fireEvent.keyDown(document.body, { key: 'j' })
-    const first = document.activeElement
-    expect(first).toHaveAttribute('data-card')
-    fireEvent.click(screen.getByRole('button', { name: /All projects/ }))
-    ;(document.activeElement as HTMLElement).blur()
-    fireEvent.keyDown(document.body, { key: 'j' })
-    expect(document.activeElement).toBe(document.body)
+  it('ignores J and K while focus is in the command bar', () => {
+    render(<><Header {...props({ bar: <div data-cmdbar=""><button type="button">Token</button></div> })} /><BoardView board={board} onOpen={() => {}} /></>)
+    const token = screen.getByRole('button', { name: 'Token' })
+    token.focus()
+    fireEvent.keyDown(token, { key: 'j' })
+    fireEvent.keyDown(token, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(token)
   })
 
-  it('switches between Board and Table with a pressed segmented control', () => {
-    const onView = vi.fn()
-    render(<Header {...props({ view: 'table', onView })} />)
-    const group = screen.getByRole('group', { name: 'View' })
-    expect(within(group).getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true')
-    const boardButton = within(group).getByRole('button', { name: 'Board' })
-    expect(boardButton).toHaveAttribute('aria-pressed', 'false')
-    fireEvent.click(boardButton)
-    expect(onView).toHaveBeenCalledWith('board')
+  it('has no Board/Table switch or project menu: the command bar replaces them', () => {
+    render(<Header {...props({ bar: <div className="cmd-wrap">bar</div> })} />)
+    expect(screen.queryByRole('group', { name: 'View' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /All projects/ })).toBeNull()
+    expect(screen.getByText('bar').closest('header')).not.toBeNull()
   })
 
   it('keeps J and K working while a parent row is expanded in the table', () => {
     const parent = board.cells.work.progress.find((c) => c.parent)!
-    render(<><Header {...props({ view: 'table' })} />
+    render(<><Header {...props()} />
       <TableView board={board} hidden={[]} onHiddenChange={() => {}} onOpen={() => {}} /></>)
     fireEvent.click(screen.getByRole('button', { name: `Show sub-issues of #${parent.item.number}` }))
     fireEvent.keyDown(document.body, { key: 'j' })
@@ -219,7 +214,7 @@ describe('Header', () => {
   it('ignores J and K in the table while the Columns menu in the header is open', () => {
     const Host = () => {
       const [host, setHost] = useState<HTMLElement | null>(null)
-      return (<><Header {...props({ view: 'table', toolsSlot: setHost })} />
+      return (<><Header {...props({ toolsSlot: setHost })} />
         <TableView board={board} hidden={[]} onHiddenChange={() => {}} onOpen={() => {}} menuHost={host} /></>)
     }
     render(<Host />)

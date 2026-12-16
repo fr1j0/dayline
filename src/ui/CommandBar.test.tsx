@@ -1,0 +1,179 @@
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import type { SavedView, ViewTokens } from '../rules/filters'
+import { CommandBar, fuzzyMatch, type CommandBarProps } from './CommandBar'
+
+// Invented projects, views and issues.
+const projects = [
+  { id: 'P_app', title: 'Acme App', colorIndex: 0 },
+  { id: 'P_relay', title: 'Acme Relay', colorIndex: 2 },
+  { id: 'P_ds', title: 'Design system', colorIndex: 1 },
+]
+const views: SavedView[] = [
+  { id: 'v1', name: 'Release prep', view: 'board', project: 'P_app', filters: ['needsMe'] },
+  { id: 'v2', name: 'My reviews', view: 'table', project: null, filters: ['review'] },
+]
+const items = [
+  { number: 412, title: 'Export button stays disabled', url: 'https://github.com/acme/app/issues/412', repo: 'acme/app' },
+  { number: 41, title: 'Release notes draft', url: 'https://github.com/acme/app/issues/41', repo: 'acme/app' },
+]
+
+function Harness(over: Partial<CommandBarProps> & { start?: ViewTokens; spy?: (t: ViewTokens) => void }) {
+  const [tokens, setTokens] = useState<ViewTokens>(over.start ?? { view: 'board', project: null, filters: [] })
+  return (
+    <CommandBar
+      tokens={tokens} onTokens={(t) => { setTokens(t); over.spy?.(t) }} projects={projects} views={views}
+      appliedViewId={null} onApplyView={() => {}} items={items} onOpen={() => {}} {...over}
+    />
+  )
+}
+
+const box = () => screen.getByRole('combobox', { name: 'Filter or jump to' })
+const options = () => screen.queryAllByRole('option')
+const groupNames = () => screen.getAllByRole('group').filter((g) => g.getAttribute('aria-labelledby')).map((g) => within(g).getByRole('presentation', { hidden: true }).textContent)
+
+describe('fuzzyMatch', () => {
+  it('prefers a run at a word start, then inside a word, then scattered letters', () => {
+    expect(fuzzyMatch('Acme Relay', 're')).toEqual({ hits: [5, 6], score: 0 })
+    expect(fuzzyMatch('My reviews', 're')).toEqual({ hits: [3, 4], score: 0 })
+    expect(fuzzyMatch('Created by me', 're')).toEqual({ hits: [1, 2], score: 1 })
+    expect(fuzzyMatch('Design system', 'dsy')).toEqual({ hits: [0, 2, 8], score: 2 })
+    expect(fuzzyMatch('Board', 'xyz')).toBeNull()
+    // Short queries need a run: two scattered letters match nearly everything.
+    expect(fuzzyMatch('All projects', 're')).toBeNull()
+  })
+})
+
+describe('CommandBar', () => {
+  it('is a combobox with the placeholder, closed until asked', () => {
+    render(<Harness />)
+    expect(box()).toHaveAttribute('placeholder', 'Filter or jump to…')
+    expect(box()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('opens with ⌘K and with /, and focuses the bar', () => {
+    render(<Harness />)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    expect(box()).toHaveFocus()
+    expect(box()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    expect(box()).not.toHaveFocus()
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(box()).toHaveFocus()
+    expect(screen.getByRole('listbox')).toHaveAttribute('id', box().getAttribute('aria-controls'))
+  })
+
+  it('groups suggestions as View, Projects, Filters and Views, with the matched letters bold', () => {
+    render(<Harness />)
+    fireEvent.change(box(), { target: { value: 're' } })
+    expect(groupNames()).toEqual(['Projects', 'Filters', 'Views', 'Go to'])
+    const relay = options().find((o) => o.textContent === 'Acme Relay')!
+    expect(relay.querySelector('mark')?.textContent).toBe('Re')
+    expect(options().map((o) => o.textContent)).toContain('Review requested')
+    fireEvent.change(box(), { target: { value: '' } })
+    expect(groupNames()).toEqual(['View', 'Projects', 'Filters', 'Views'])
+  })
+
+  it('shows at most six per group', () => {
+    render(<Harness />)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    const filters = screen.getAllByRole('group').find((g) => g.textContent?.startsWith('Filters'))!
+    expect(within(filters).getAllByRole('option')).toHaveLength(6)
+  })
+
+  it('moves with the arrows, keeps aria-activedescendant on the active option, and applies with Enter', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    fireEvent.change(box(), { target: { value: 'needs' } })
+    expect(box().getAttribute('aria-activedescendant')).toBe(options()[0].id)
+    expect(options()[0]).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: null, filters: ['needsMe'] })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    expect(box().getAttribute('aria-activedescendant')).toBe(options()[1].id)
+    fireEvent.keyDown(box(), { key: 'ArrowUp' })
+    expect(box().getAttribute('aria-activedescendant')).toBe(options()[0].id)
+  })
+
+  it('shows the tokens with a remove button each, the view token without one', () => {
+    render(<Harness start={{ view: 'board', project: 'P_app', filters: ['assigned', 'needsMe'] }} />)
+    const toks = screen.getByRole('group', { name: 'Current view' })
+    expect(toks.textContent).toBe('Acme AppAssigned to meNeeds me')
+    expect(within(toks).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Remove Acme App', 'Remove Assigned to me', 'Remove Needs me'])
+    // The remove button is the Octicon x, not a character.
+    expect(screen.getByRole('button', { name: 'Remove Needs me' }).querySelector('svg')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Assigned to me' }))
+    expect(toks.textContent).toBe('Acme AppNeeds me')
+  })
+
+  it('removes the last token with Backspace in an empty bar', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} start={{ view: 'board', project: 'P_app', filters: ['bugs'] }} />)
+    fireEvent.keyDown(box(), { key: 'Backspace' })
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: 'P_app', filters: [] })
+    fireEvent.keyDown(box(), { key: 'Backspace' })
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: null, filters: [] })
+    fireEvent.change(box(), { target: { value: 'x' } })
+    spy.mockClear()
+    fireEvent.keyDown(box(), { key: 'Backspace' })
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('toggles Board and Table from the view token, and with ⌘1 and ⌘2', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    fireEvent.click(screen.getByRole('button', { name: /^View: Board/ }))
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'table' }))
+    fireEvent.keyDown(document.body, { key: '1', code: 'Digit1', metaKey: true })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'board' }))
+    fireEvent.keyDown(document.body, { key: '2', code: 'Digit2', metaKey: true })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'table' }))
+  })
+
+  it('goes to an issue by number or by title, through the opener', () => {
+    const onOpen = vi.fn()
+    render(<Harness onOpen={onOpen} />)
+    fireEvent.change(box(), { target: { value: '#41' } })
+    const go = screen.getAllByRole('group').find((g) => g.textContent?.startsWith('Go to'))!
+    expect(within(go).getAllByRole('option').map((o) => o.textContent)).toEqual(['#412 Export button stays disabledacme/app', '#41 Release notes draftacme/app'])
+    fireEvent.click(within(go).getAllByRole('option')[1])
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/41')
+    fireEvent.change(box(), { target: { value: 'notes' } })
+    expect(options().map((o) => o.textContent)).toEqual(['#41 Release notes draftacme/app'])
+  })
+
+  it('applies a saved view from the Views group', () => {
+    const onApplyView = vi.fn()
+    render(<Harness onApplyView={onApplyView} />)
+    fireEvent.change(box(), { target: { value: 'release' } })
+    fireEvent.click(options().find((o) => o.textContent === 'Release prep')!)
+    expect(onApplyView).toHaveBeenCalledWith('v1')
+  })
+
+  it('says so when nothing matches', () => {
+    render(<Harness />)
+    fireEvent.change(box(), { target: { value: 'zzzz' } })
+    expect(screen.getByRole('listbox')).toHaveTextContent('No matches. Try a project, a filter or #123.')
+  })
+
+  it('keeps Esc to itself: the first closes the list, the second leaves the bar', () => {
+    const outside = vi.fn()
+    render(<Harness />)
+    window.addEventListener('keydown', outside)
+    box().focus()
+    fireEvent.change(box(), { target: { value: 'a' } })
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(box()).toHaveFocus()
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    expect(box()).not.toHaveFocus()
+    expect(outside.mock.calls.every(([e]) => (e as KeyboardEvent).defaultPrevented)).toBe(true)
+    window.removeEventListener('keydown', outside)
+  })
+})

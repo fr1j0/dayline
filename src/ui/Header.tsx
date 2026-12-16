@@ -170,96 +170,12 @@ function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps;
   )
 }
 
-const typing = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
-
-function ProjectFilter({ projects, value, onChange }: {
-  projects: { id: string; title: string }[]; value: string | null; onChange(id: string | null): void
-}) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
-  const root = useRef<HTMLDivElement>(null)
-  const search = useRef<HTMLInputElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-
-  const options = [{ id: null as string | null, title: 'All projects' }, ...projects]
-    .filter((o) => o.title.toLowerCase().includes(query.trim().toLowerCase()))
-  const label = projects.find((p) => p.id === value)?.title ?? 'All projects'
-
-  const show = () => { setQuery(''); setActive(0); setOpen(true) }
-  const close = (refocus: boolean) => { setOpen(false); if (refocus) button.current?.focus() }
-  const choose = (id: string | null) => { onChange(id); close(true) }
-
-  // "/" and "P" open the menu from anywhere in the window.
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
-      if (e.key === '/' || e.key === 'p' || e.key === 'P') {
-        e.preventDefault()
-        show()
-      }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
-
-  useEffect(() => {
-    if (!open) return
-    search.current?.focus()
-    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) close(false) }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
-
-  const onSearchKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { e.preventDefault(); close(true) }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, options.length - 1)) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
-    else if (e.key === 'Enter' && options[active]) { e.preventDefault(); choose(options[active].id) }
-  }
-
-  return (
-    <div className="filter" ref={root}>
-      <button
-        ref={button} type="button" className="bt" aria-haspopup="listbox" aria-expanded={open}
-        onClick={() => (open ? close(false) : show())}
-      >
-        <Icon name="filter" />{label}<Icon name="chevron-down" />
-      </button>
-      {open && (
-        <div className="menu">
-          <div className="menu-search">
-            <Icon name="search" />
-            <input
-              ref={search} value={query} placeholder="Find a project" aria-label="Find a project"
-              onChange={(e) => { setQuery(e.target.value); setActive(0) }} onKeyDown={onSearchKey}
-            />
-          </div>
-          <div role="listbox" aria-label="Projects">
-            {options.map((o, i) => (
-              <button
-                key={o.id ?? 'all'} type="button" role="option" aria-selected={o.id === value}
-                className={i === active ? 'menu-item active' : 'menu-item'}
-                onMouseEnter={() => setActive(i)} onClick={() => choose(o.id)}
-              >
-                <span className="tick">{o.id === value && <Icon name="check" />}</span>
-                <span className="grow">{o.title}</span>
-              </button>
-            ))}
-            {options.length === 0 && <div className="menu-empty">No project matches</div>}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
 const KEYS: { keys: string[]; what: string }[] = [
   { keys: ['J', 'K'], what: 'Next and previous card' },
   { keys: ['[', ']'], what: 'Another day, or the arrow keys' },
   { keys: ['E'], what: 'Expand or collapse' },
-  { keys: ['/'], what: 'Find a project' },
+  { keys: ['⌘K', '/'], what: 'Filter or jump to' },
+  { keys: ['⌘1', '⌘2'], what: 'Board or table' },
   { keys: ['Esc'], what: 'Back to today, then close' },
 ]
 
@@ -327,8 +243,8 @@ export interface HeaderProps {
   mode: TimeMode
   today?: Date
   projects: ProjectMeta[]
+  /** The chosen project, for what the week bar's tooltip says Done covers. */
   filterProjectId: string | null
-  onFilter(id: string | null): void
   doneWindowDays: number
   /** The theme setting, not the theme in effect: System shows as its own mode. */
   theme: ThemeSetting
@@ -340,8 +256,10 @@ export interface HeaderProps {
   onRefresh(): void
   notice: ReadyNotice | null
   onSignIn(): void
-  view: 'board' | 'table'
-  onView(view: 'board' | 'table'): void
+  /** The command bar, full width under the header row. */
+  bar?: ReactNode
+  /** Saved view chips, under the bar. */
+  chips?: ReactNode
   /** Receives the element where the active view puts its own tools (the table's Columns menu). */
   toolsSlot?: (el: HTMLElement | null) => void
   /** The dropdown's own controls (pin, collapse), after the settings gear. */
@@ -354,19 +272,6 @@ const THEME_MODE: Record<ThemeSetting, { name: string; icon: OcticonName }> = {
   system: { name: 'System', icon: 'device-desktop' },
   light: { name: 'Daylight', icon: 'sun' },
   dark: { name: 'Night shift', icon: 'moon' },
-}
-
-function ViewSwitch({ view, onView }: { view: 'board' | 'table'; onView(view: 'board' | 'table'): void }) {
-  return (
-    <div className="seg" role="group" aria-label="View">
-      <button type="button" aria-pressed={view === 'board'} onClick={() => onView('board')}>
-        <Icon name="project" size={12} />Board
-      </button>
-      <button type="button" aria-pressed={view === 'table'} onClick={() => onView('table')}>
-        <Icon name="table" size={12} />Table
-      </button>
-    </div>
-  )
 }
 
 export function Header(props: HeaderProps) {
@@ -403,9 +308,9 @@ export function Header(props: HeaderProps) {
             {props.controls}
           </div>
         </div>
+        {props.bar}
         <div className="hd-bar">
-          <ViewSwitch view={props.view} onView={props.onView} />
-          <ProjectFilter projects={projects} value={filterProjectId} onChange={props.onFilter} />
+          {props.chips}
           <span className="slot" ref={props.toolsSlot} />
           {lastUpdated && (
             <button type="button" className="upd" onClick={props.onRefresh} title="Refresh now">

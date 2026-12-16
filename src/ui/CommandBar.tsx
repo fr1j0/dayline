@@ -1,0 +1,349 @@
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  FILTER_KEYS, FILTER_LABEL, type FilterKey, type SavedView, type ViewTokens,
+} from '../rules/filters'
+import type { GoToItem } from '../state/useMyWork'
+import { Icon, type OcticonName } from './Icon'
+
+export const FILTER_ICON: Record<FilterKey, OcticonName> = {
+  assigned: 'person', created: 'pencil', review: 'eye', needsMe: 'bell', bugs: 'bug', dueThisWeek: 'calendar',
+  openPull: 'git-pull-request',
+}
+const VIEW_LABEL = { board: 'Board', table: 'Table' } as const
+const VIEW_ICON = { board: 'project', table: 'table' } as const
+/** At most this many suggestions per group. */
+const PER_GROUP = 6
+
+export interface BarProject { id: string; title: string; colorIndex: number }
+
+/**
+ * Where `query` matches `text`, as character positions: a run of letters when the text contains the
+ * query (a word start preferred), else (from three letters) the letters in order; null when it does not match. `score` is
+ * lower for better matches: 0 at a word start, 1 inside a word, 2 scattered.
+ */
+export function fuzzyMatch(text: string, query: string): { hits: number[]; score: number } | null {
+  const q = query.trim().toLowerCase()
+  if (!q) return { hits: [], score: 0 }
+  const t = text.toLowerCase()
+  const run = (at: number) => Array.from({ length: q.length }, (_, i) => at + i)
+  for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + 1)) {
+    if (at === 0 || /[\s\-_/:,(]/.test(t[at - 1])) return { hits: run(at), score: 0 }
+  }
+  const inside = t.indexOf(q)
+  if (inside >= 0) return { hits: run(inside), score: 1 }
+  // One or two letters scattered through a name match nearly everything; they need a run.
+  if (q.replace(/ /g, '').length < 3) return null
+  const hits: number[] = []
+  let from = 0
+  for (const ch of q) {
+    if (ch === ' ') continue
+    const at = t.indexOf(ch, from)
+    if (at < 0) return null
+    hits.push(at)
+    from = at + 1
+  }
+  return { hits, score: 2 }
+}
+
+/** The text with its matched characters in bold. */
+export function Highlight({ text, hits }: { text: string; hits: number[] }) {
+  if (hits.length === 0) return <>{text}</>
+  const set = new Set(hits)
+  const parts: ReactNode[] = []
+  let i = 0
+  while (i < text.length) {
+    const on = set.has(i)
+    let j = i
+    while (j < text.length && set.has(j) === on) j++
+    const piece = text.slice(i, j)
+    parts.push(on ? <mark key={i}>{piece}</mark> : piece)
+    i = j
+  }
+  return <>{parts}</>
+}
+
+type GroupName = 'View' | 'Projects' | 'Filters' | 'Views' | 'Go to'
+interface Suggestion {
+  key: string; group: GroupName; label: string; hits: number[]; score: number
+  icon?: OcticonName; mark?: number | null; hint?: string; checked?: boolean
+  run(): void
+}
+
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+
+/** True inside the command bar or its saved view chips: the board's own keys leave it alone. */
+export const inCommandBar = (t: EventTarget | null) => t instanceof Element && t.closest('[data-cmdbar]') !== null
+
+export interface CommandBarProps {
+  tokens: ViewTokens
+  onTokens(tokens: ViewTokens): void
+  projects: BarProject[]
+  views: SavedView[]
+  appliedViewId: string | null
+  /** Applies a saved view's tokens, or (null) drops the applied view and keeps the tokens. */
+  onApplyView(id: string | null): void
+  /** Issues and pull requests Go to can open. */
+  items: GoToItem[]
+  onOpen(url: string): void
+  /** The star's inline prompt: saves the current tokens under this name. Absent, there is no star. */
+  onSaveView?(name: string): void
+  /** The name the prompt starts with. */
+  suggestedName?: string
+}
+
+/**
+ * The expanded view's command bar: the current tokens (view, project, filters, applied view) and a
+ * "Filter or jump to…" combobox with grouped suggestions (WAI-ARIA combobox with a listbox).
+ */
+export function CommandBar(props: CommandBarProps) {
+  const { tokens, onTokens, projects, views, appliedViewId } = props
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const [naming, setNaming] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  const optionId = (i: number) => `${listId}-o${i}`
+
+  const applied = views.find((v) => v.id === appliedViewId) ?? null
+  const project = projects.find((p) => p.id === tokens.project) ?? null
+
+  const set = (patch: Partial<ViewTokens>) => onTokens({ ...tokens, ...patch })
+  const toggleFilter = (f: FilterKey) =>
+    set({ filters: tokens.filters.includes(f) ? tokens.filters.filter((x) => x !== f) : [...tokens.filters, f] })
+  const close = () => { setOpen(false); setQuery('') }
+  const focusInput = () => input.current?.focus()
+
+  const suggestions = useMemo(() => {
+    const out: Suggestion[] = []
+    const add = (s: Omit<Suggestion, 'hits' | 'score'>, text = s.label) => {
+      const m = fuzzyMatch(text, query)
+      if (m) out.push({ ...s, hits: m.hits, score: m.score })
+    }
+    for (const v of ['board', 'table'] as const) {
+      add({ key: `view:${v}`, group: 'View', label: VIEW_LABEL[v], icon: VIEW_ICON[v], checked: tokens.view === v, run: () => set({ view: v }) })
+    }
+    add({ key: 'project:all', group: 'Projects', label: 'All projects', mark: null, checked: tokens.project === null, run: () => set({ project: null }) })
+    for (const p of projects) {
+      add({ key: `project:${p.id}`, group: 'Projects', label: p.title, mark: p.colorIndex, checked: tokens.project === p.id, run: () => set({ project: p.id }) })
+    }
+    for (const f of FILTER_KEYS) {
+      add({ key: `filter:${f}`, group: 'Filters', label: FILTER_LABEL[f], icon: FILTER_ICON[f], checked: tokens.filters.includes(f), run: () => toggleFilter(f) })
+    }
+    for (const v of views) {
+      add({ key: `saved:${v.id}`, group: 'Views', label: v.name, icon: 'bookmark', checked: v.id === appliedViewId, run: () => props.onApplyView(v.id) })
+    }
+    const q = query.trim()
+    const digits = /^#?(\d+)$/.exec(q)?.[1]
+    if (digits || q.length >= 2) {
+      for (const item of props.items) {
+        const label = `#${item.number} ${item.title}`
+        const hit = digits
+          ? (String(item.number).startsWith(digits) ? { hits: Array.from({ length: digits.length }, (_, i) => i + 1), score: 0 } : null)
+          : ((at) => (at < 0 ? null : { hits: Array.from({ length: q.length }, (_, i) => at + i), score: 1 }))(label.toLowerCase().indexOf(q.toLowerCase(), String(item.number).length + 2))
+        if (hit) out.push({ key: `go:${item.url}`, group: 'Go to', label, icon: 'link-external', hint: item.repo, ...hit, run: () => props.onOpen(item.url) })
+      }
+    }
+    const groups: GroupName[] = ['View', 'Projects', 'Filters', 'Views', 'Go to']
+    return groups.map((g) => ({
+      name: g,
+      list: out.filter((s) => s.group === g).map((s, i) => ({ s, i })).sort((a, b) => a.s.score - b.s.score || a.i - b.i)
+        .slice(0, PER_GROUP).map((x) => x.s),
+    })).filter((g) => g.list.length > 0)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, tokens, projects, views, appliedViewId, props.items])
+  const flat = suggestions.flatMap((g) => g.list)
+  const current = Math.min(active, Math.max(flat.length - 1, 0))
+
+  const show = () => { setActive(0); setOpen(true) }
+  const apply = (s: Suggestion | undefined) => {
+    if (!s) return
+    s.run()
+    close()
+    focusInput()
+  }
+
+  /** The removable tokens, in reading order; Backspace takes the last. */
+  const removable: { key: string; remove(): void }[] = [
+    ...(applied ? [{ key: 'saved', remove: () => props.onApplyView(null) }] : []),
+    ...(project ? [{ key: 'project', remove: () => set({ project: null }) }] : []),
+    ...tokens.filters.map((f) => ({ key: f, remove: () => toggleFilter(f) })),
+  ]
+
+  // ⌘K and / open the bar; ⌘1 and ⌘2 switch Board and Table.
+  const latest = useRef({ tokens, onTokens })
+  latest.current = { tokens, onTokens }
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const plain = !e.metaKey && !e.ctrlKey && !e.altKey
+      if ((e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') || (plain && e.key === '/' && !isTyping(e.target))) {
+        e.preventDefault()
+        input.current?.focus()
+        setActive(0)
+        setOpen(true)
+      } else if (e.metaKey && !e.shiftKey && !e.altKey && (e.code === 'Digit1' || e.code === 'Digit2' || e.key === '1' || e.key === '2')) {
+        e.preventDefault()
+        const view = e.code === 'Digit1' || e.key === '1' ? 'board' : 'table'
+        latest.current.onTokens({ ...latest.current.tokens, view })
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) close() }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  // Keep the active option in view as the arrows move it.
+  useEffect(() => {
+    if (!open) return
+    document.getElementById(optionId(current))?.scrollIntoView?.({ block: 'nearest' })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, current])
+
+  const startNaming = () => {
+    close()
+    setNaming(true)
+    setQuery(props.suggestedName ?? '')
+    requestAnimationFrame(() => { input.current?.focus(); input.current?.select() })
+  }
+  const stopNaming = () => { setNaming(false); setQuery('') }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (naming) {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        const name = query.trim()
+        if (name) { props.onSaveView?.(name); stopNaming() }
+      } else if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        stopNaming()
+      }
+      return
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (!open) { show(); return }
+      if (flat.length === 0) return
+      setActive((current + (e.key === 'ArrowDown' ? 1 : flat.length - 1)) % flat.length)
+    } else if (e.key === 'Enter') {
+      if (!open) return
+      e.preventDefault()
+      apply(flat[current])
+    } else if (e.key === 'Escape') {
+      // The first Esc closes the list, the second leaves the bar; neither closes the dropdown.
+      e.preventDefault()
+      e.stopPropagation()
+      if (open) close()
+      else input.current?.blur()
+    } else if (e.key === 'Backspace' && query === '' && removable.length > 0) {
+      e.preventDefault()
+      removable[removable.length - 1].remove()
+    }
+  }
+
+  const tokenX = (label: string, remove: () => void) => (
+    <button
+      type="button" className="tok-x" aria-label={`Remove ${label}`} title={`Remove ${label}`}
+      onClick={() => { remove(); focusInput() }}
+    >
+      <Icon name="x" size={12} />
+    </button>
+  )
+
+  let index = -1
+  return (
+    <div className={naming ? 'cmd-wrap naming' : 'cmd-wrap'} ref={root} data-cmdbar="">
+      <div className="cmd" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); focusInput() } }}>
+        <Icon name={naming ? 'star' : 'search'} className="cmd-i" />
+        <span className="toks" role="group" aria-label="Current view">
+          {applied && (
+            <span className="tok saved"><Icon name="bookmark" size={12} />{applied.name}{tokenX(`view ${applied.name}`, () => props.onApplyView(null))}</span>
+          )}
+          {project && (
+            <span className="tok"><span className={`pm c${project.colorIndex % 6}`} aria-hidden="true" />{project.title}{tokenX(project.title, () => set({ project: null }))}</span>
+          )}
+          {tokens.filters.map((f) => (
+            <span key={f} className="tok"><Icon name={FILTER_ICON[f]} size={12} />{FILTER_LABEL[f]}{tokenX(FILTER_LABEL[f], () => toggleFilter(f))}</span>
+          ))}
+        </span>
+        <input
+          ref={input} className="cmd-in" value={query} spellCheck={false} autoComplete="off"
+          placeholder={naming ? 'Name this view' : 'Filter or jump to…'}
+          aria-label={naming ? 'Name for the saved view' : 'Filter or jump to'}
+          role={naming ? undefined : 'combobox'}
+          aria-expanded={naming ? undefined : open} aria-controls={naming ? undefined : listId}
+          aria-autocomplete={naming ? undefined : 'list'}
+          aria-activedescendant={!naming && open && flat.length > 0 ? optionId(current) : undefined}
+          onChange={(e) => { setQuery(e.target.value); if (!naming) show() }}
+          onKeyDown={onKeyDown}
+          onBlur={(e) => {
+            if (naming && !root.current?.contains(e.relatedTarget as Node | null)) stopNaming()
+          }}
+          onClick={() => { if (!naming && !open) show() }}
+        />
+        {naming
+          ? <span className="cmd-hint"><kbd>Enter</kbd> Save <kbd>Esc</kbd> Cancel</span>
+          : (
+            <>
+              <button
+                type="button" className="cmd-view" onClick={() => set({ view: tokens.view === 'board' ? 'table' : 'board' })}
+                aria-label={`View: ${VIEW_LABEL[tokens.view]}. Switch to ${VIEW_LABEL[tokens.view === 'board' ? 'table' : 'board']}`}
+                title={`Switch to ${VIEW_LABEL[tokens.view === 'board' ? 'table' : 'board']} (⌘${tokens.view === 'board' ? 2 : 1})`}
+              >
+                <Icon name={VIEW_ICON[tokens.view]} size={14} />{VIEW_LABEL[tokens.view]}
+              </button>
+              {props.onSaveView && (
+                <button type="button" className="ib cmd-star" aria-label="Save as a view" title="Save as a view" onClick={startNaming}>
+                  <Icon name="star" />
+                </button>
+              )}
+              <kbd className="cmd-k" aria-hidden="true">⌘K</kbd>
+            </>
+          )}
+      </div>
+      {open && !naming && (
+        <div className="cmd-pop">
+          <div className="cmd-list" role="listbox" id={listId} aria-label="Suggestions">
+            {suggestions.map((g) => (
+              <div key={g.name} role="group" aria-labelledby={`${listId}-${g.name}`} className="sg">
+                <div className="sg-h" id={`${listId}-${g.name}`} role="presentation">{g.name}</div>
+                {g.list.map((s) => {
+                  index += 1
+                  const i = index
+                  return (
+                    <div
+                      key={s.key} id={optionId(i)} role="option" aria-selected={i === current}
+                      aria-checked={s.checked === undefined || s.group === 'Go to' ? undefined : s.checked}
+                      className={i === current ? 'sg-o active' : 'sg-o'}
+                      onMouseDown={(e) => e.preventDefault()} onMouseMove={() => { if (i !== current) setActive(i) }}
+                      onClick={() => apply(s)}
+                    >
+                      {s.mark !== undefined
+                        ? <span className={s.mark === null ? 'pm' : `pm c${s.mark % 6}`} aria-hidden="true" />
+                        : s.icon && <Icon name={s.icon} className="sg-i" />}
+                      <span className="grow"><Highlight text={s.label} hits={s.hits} /></span>
+                      {s.hint && <span className="sg-hint">{s.hint}</span>}
+                      {s.checked && <Icon name="check" className="sg-ck" />}
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+            {flat.length === 0 && <div className="sg-empty" role="presentation">No matches. Try a project, a filter or #123.</div>}
+          </div>
+          <div className="sg-f" aria-hidden="true">
+            <span><kbd>Enter</kbd>Apply</span><span><kbd>Esc</kbd>Close</span><span><kbd>Delete</kbd>Remove last</span>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

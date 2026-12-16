@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BoardView } from '../ui/board/BoardView'
 import { Header } from '../ui/Header'
+import { CommandBar } from '../ui/CommandBar'
+import { filterBoard, knownFilters, type ViewTokens } from '../rules/filters'
 import { Icon } from '../ui/Icon'
 import { YourDay } from '../ui/panel/YourDay'
 import { SettingsView } from '../ui/settings/SettingsView'
@@ -40,6 +42,9 @@ const SCENE = `
   .scene .dd-x { width: 1100px; height: 720px; box-shadow: 0 10px 30px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.18); }
   [data-theme=dark] .scene .dd-x { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10); }
 `
+
+const goTo = Object.values(board.cells).flatMap((lanes) => Object.values(lanes).flat())
+  .map((c) => ({ number: c.item.number, title: c.item.title, url: c.item.url, repo: c.item.repo }))
 
 function ScrollBody({ children }: { children: React.ReactNode }) {
   return <div className="dd-body" ref={useScrollFade<HTMLDivElement>()}>{children}</div>
@@ -118,22 +123,25 @@ function CollapsedPreview({ browse }: { browse: BrowseProps }) {
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
-// ?notice=offline|scope|auth, ?folded=bugs,reviews, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// ?notice=offline|scope|auth, ?project=P_app, ?filters=needsMe,bugs, ?folded=bugs,reviews, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table.
 function Preview() {
   const params = new URLSearchParams(location.search)
   const asked = params.get('theme')
   const [theme, setTheme] = useState<ThemeSetting>(asked === 'dark' || asked === 'light' ? asked : 'system')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
-  const [filter, setFilter] = useState<string | null>(null)
-  const [view, setView] = useState<'board' | 'table'>(params.get('view') === 'table' ? 'table' : 'board')
+  const [tokens, setTokens] = useState<ViewTokens>(() => ({
+    view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
+    filters: knownFilters(params.get('filters')?.split(',') ?? []),
+  }))
+  const { view, project: filter } = tokens
   const dropdown = params.get('dropdown')
   const [pinned, setPinned] = useState(false)
   const [hidden, setHidden] = useState<string[]>(['updated'])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
   const browse = useBrowse()
-  const shown = boardFor(browse.day)
+  const shown = filterBoard(boardFor(browse.day), tokens.filters, { mode: board.mode, today, projectId: filter })
   useEffectiveTheme(theme)
   const kind = params.get('notice')
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
@@ -144,10 +152,16 @@ function Preview() {
   const app = (
     <main className="app">
       <Header
-        mode={board.mode} today={today} projects={projects} filterProjectId={filter} onFilter={setFilter}
+        mode={board.mode} today={today} projects={projects} filterProjectId={filter}
         doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
         onOpenSettings={() => {}} onQuit={() => console.info('quit')} lastUpdated={updated} onRefresh={() => {}} notice={notice} onSignIn={() => {}}
-        view={view} onView={setView} toolsSlot={setSlot} browse={browse}
+        toolsSlot={setSlot} browse={browse}
+        bar={(
+          <CommandBar
+            tokens={tokens} onTokens={setTokens} projects={projects} views={[]} appliedViewId={null}
+            onApplyView={() => {}} items={goTo} onOpen={(url) => console.info('open', url)}
+          />
+        )}
         controls={dropdown === 'expanded' && (
           <WindowControls
             expanded pinned={pinned} onPin={() => setPinned(!pinned)} onExpand={() => console.info('collapse')} className="ib"

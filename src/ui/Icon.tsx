@@ -40,6 +40,14 @@ import triangleRight from '@primer/octicons/build/svg/triangle-right-16.svg?raw'
 import triangleUp from '@primer/octicons/build/svg/triangle-up-16.svg?raw'
 import xCircle from '@primer/octicons/build/svg/x-circle-16.svg?raw'
 
+import bell from '@primer/octicons/build/svg/bell-16.svg?raw'
+import bookmark from '@primer/octicons/build/svg/bookmark-16.svg?raw'
+import kebabHorizontal from '@primer/octicons/build/svg/kebab-horizontal-16.svg?raw'
+import pencil from '@primer/octicons/build/svg/pencil-16.svg?raw'
+import person from '@primer/octicons/build/svg/person-16.svg?raw'
+import star from '@primer/octicons/build/svg/star-16.svg?raw'
+import starFill from '@primer/octicons/build/svg/star-fill-16.svg?raw'
+import x from '@primer/octicons/build/svg/x-16.svg?raw'
 // Only the Octicons the app uses are bundled, as their 16 px drawings.
 const SOURCES = {
   alert, 'arrow-left': arrowLeft, bug, calendar, check, 'check-circle-fill': checkCircleFill, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
@@ -47,7 +55,8 @@ const SOURCES = {
   gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, 'screen-full': screenFull, 'screen-normal': screenNormal, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
-  'triangle-up': triangleUp, 'x-circle': xCircle,
+  'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, star,
+  'star-fill': starFill, x,
 }
 
 export type OcticonName = keyof typeof SOURCES

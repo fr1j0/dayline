@@ -75,9 +75,20 @@ async function clearSignedInData(): Promise<void> {
   await cache.save()
 }
 
+/** Something Go to can open: an issue or pull request of mine, a sub-issue, or a review. */
+export interface GoToItem { number: number; title: string; url: string; repo: string }
+
+/** Every fetched item once, by URL, newest number first. */
+export function goToItems(snap: Pick<Snapshot, 'items' | 'reviews'> | null): GoToItem[] {
+  if (!snap) return []
+  const all = [...snap.items.flatMap((i) => [i, ...i.subIssues]), ...snap.reviews.map((r) => r.pr)]
+  const byUrl = new Map(all.map((i) => [i.url, { number: i.number, title: i.title, url: i.url, repo: i.repo }]))
+  return [...byUrl.values()].sort((a, b) => b.number - a.number)
+}
+
 export function useMyWork(): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
-  signOut(): Promise<void>; projects: ProjectMeta[]; browse: Browse
+  signOut(): Promise<void>; projects: ProjectMeta[]; browse: Browse; goTo: GoToItem[]
 } {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -300,8 +311,10 @@ export function useMyWork(): {
     loading: loading || hasToken === null,
   })
 
+  const goTo = useMemo(() => goToItems(snapshot), [snapshot])
+
   return {
     state, refresh, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
-    projects: snapshot?.projects ?? [], browse,
+    projects: snapshot?.projects ?? [], browse, goTo,
   }
 }

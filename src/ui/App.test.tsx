@@ -25,7 +25,7 @@ vi.mock('./signin/SignIn', () => ({
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, lastUpdated: null, settings, setSettings: setSettingsMock,
-    signOut: signOutMock, projects: [], browse,
+    signOut: signOutMock, projects: [], browse, goTo: [],
   }),
 }))
 
@@ -75,7 +75,7 @@ describe('the collapsed dropdown', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
     expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
     rerender(<App />)
-    expect(screen.getByRole('group', { name: 'View' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Filter or jump to' })).toBeInTheDocument()
   })
 
   it('expands with E, but not while typing or with a modifier', () => {
@@ -237,6 +237,37 @@ describe('the expanded dropdown', () => {
   })
 })
 
+describe('the command bar', () => {
+  it('keeps its tokens in settings, the last used ones for the next launch', () => {
+    settings = EXPANDED
+    render(<App />)
+    const bar = screen.getByRole('combobox', { name: 'Filter or jump to' })
+    fireEvent.change(bar, { target: { value: 'bugs only' } })
+    fireEvent.keyDown(bar, { key: 'Enter' })
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, filters: ['bugs'] })
+    // The mock does not re-render with the saved settings, so this starts from the same tokens.
+    fireEvent.click(screen.getByRole('button', { name: /^View: Board/ }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, view: 'table' })
+  })
+
+  it('applies a saved view with its tokens', () => {
+    const v = { id: 'v1', name: 'Release prep', view: 'table' as const, project: 'P_app', filters: ['needsMe' as const] }
+    settings = { ...EXPANDED, savedViews: [v] }
+    render(<App />)
+    const bar = screen.getByRole('combobox', { name: 'Filter or jump to' })
+    fireEvent.change(bar, { target: { value: 'release' } })
+    fireEvent.keyDown(bar, { key: 'Enter' })
+    expect(setSettingsMock).toHaveBeenLastCalledWith({
+      ...settings, view: 'table', filterProjectId: 'P_app', filters: ['needsMe'], appliedViewId: 'v1',
+    })
+  })
+
+  it('is not in "Your day"', () => {
+    render(<App />)
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+})
+
 describe('the dropdown window', () => {
   it('closes with Esc', () => {
     render(<App />)
@@ -389,12 +420,15 @@ describe('browsing days', () => {
     expect(stepMock).toHaveBeenCalledWith(1)
   })
 
-  it('leaves the arrows to an open project menu', () => {
+  it('leaves the arrows and E to the command bar', () => {
     settings = EXPANDED
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /All projects/ }))
-    key('ArrowLeft')
+    const viewToken = screen.getByRole('button', { name: /^View: Board/ })
+    viewToken.focus()
+    key('ArrowLeft', {}, viewToken)
+    key('e', {}, viewToken)
     expect(stepMock).not.toHaveBeenCalled()
+    expect(setSettingsMock).not.toHaveBeenCalled()
   })
 })
 

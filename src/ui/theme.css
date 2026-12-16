@@ -63,8 +63,8 @@ button { font: inherit; color: inherit; }
   white-space: nowrap; border: 0;
 }
 
-/* Header: one line (brand, greeting and date, week bar, window controls), then the bar with the view,
-   the project and the update time. */
+/* Header: one line (brand, greeting and date, week bar, window controls), then the command bar, then
+   the saved view chips with the table's tools and the update time. */
 .hd { margin-bottom: 16px; }
 .hd-row { display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
 .brand { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; letter-spacing: -.01em; flex-shrink: 0; }
@@ -122,18 +122,6 @@ kbd {
 }
 .menu-item kbd { margin-left: auto; }
 
-/* Board / Table switch */
-.seg {
-  display: inline-flex; padding: 3px; border-radius: 9px; background: var(--pill);
-  box-shadow: inset 0 0 0 1px var(--btnb);
-}
-.seg button {
-  display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 10px;
-  border-radius: 7px; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--mt); cursor: default;
-}
-.seg button:hover { color: var(--tx); }
-.seg button[aria-pressed=true] { background: var(--seg-on); color: var(--tx); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-.seg button:focus-visible { outline: none; box-shadow: var(--focus); }
 .bt {
   display: inline-flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13px; line-height: 18px;
   padding: 7px 12px; border-radius: 8px; background: var(--btn); border: 1px solid var(--btnb); color: var(--tx);
@@ -148,20 +136,74 @@ kbd {
 }
 .upd:hover { color: var(--mt); }
 
-/* Project filter */
+/* The command bar: the current tokens, then "Filter or jump to…", the view token, the star and ⌘K. */
+.cmd-wrap { position: relative; margin-top: 14px; }
+.cmd {
+  display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 6px 0 12px; border-radius: 10px;
+  background: var(--btn); border: 1px solid var(--btnb); cursor: text;
+}
+.cmd:focus-within { border-color: var(--ac); box-shadow: 0 0 0 3px var(--acbg); }
+.cmd-i { color: var(--fa); margin-right: 2px; }
+.naming .cmd-i { color: var(--ac); }
+.toks { display: flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 1; overflow: hidden; }
+.toks:empty { display: none; }
+.tok {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 3px 0 9px; border-radius: 7px;
+  background: var(--pill); box-shadow: inset 0 0 0 1px var(--btnb); font-size: 13px; font-weight: 500; line-height: 18px;
+  white-space: nowrap; color: var(--tx); cursor: default;
+}
+.tok .ic { color: var(--mt); }
+.tok.saved { background: var(--acbg); box-shadow: none; color: var(--ac); }
+.tok.saved .ic { color: var(--ac); }
+.tok-x {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0;
+  border-radius: 5px; background: none; color: var(--mt); cursor: default;
+}
+.tok .tok-x .ic { color: inherit; }
+.tok-x:hover { background: var(--hover); color: var(--tx); }
+.cmd-in {
+  flex: 1; min-width: 120px; border: 0; outline: none; background: none; font: inherit; font-size: 14px; line-height: 20px;
+  padding: 9px 4px; color: var(--tx);
+}
+.cmd-in::placeholder { color: var(--fa); }
+.cmd-view {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 4px 8px; border: 0; border-radius: 7px;
+  background: none; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--mt); cursor: default;
+}
+.cmd-view:hover { background: var(--hover); color: var(--tx); }
+.cmd-star { flex-shrink: 0; }
+.cmd-k { flex-shrink: 0; margin: 0 4px 0 2px; box-shadow: inset 0 0 0 1px var(--btnb); }
+.cmd-hint { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding-right: 6px; font-size: 12px; color: var(--fa); }
+.tok-x:focus-visible, .cmd-view:focus-visible { outline: none; box-shadow: var(--focus); }
+.cmd-pop {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; width: 420px; background: var(--pop);
+  border-radius: 12px; box-shadow: var(--pop-shadow);
+}
+.cmd-list { max-height: 420px; overflow: auto; padding: 6px; }
+.sg + .sg { border-top: 1px solid var(--sep); margin-top: 4px; padding-top: 4px; }
+.sg-h { padding: 6px 8px 2px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.sg-o {
+  display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 7px; font-size: 13px; line-height: 18px;
+  color: var(--tx); cursor: default;
+}
+.sg-o.active { background: var(--hover); }
+.sg-o .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-o mark { background: none; color: var(--ac); font-weight: 600; }
+.sg-i { color: var(--mt); }
+.sg-ck { color: var(--ac); }
+.sg-hint { flex-shrink: 0; font-size: 12px; color: var(--fa); }
+.sg-empty { padding: 10px 8px; font-size: 13px; color: var(--fa); }
+.sg-f {
+  display: flex; gap: 16px; padding: 9px 14px; border-top: 1px solid var(--sep); font-size: 12px; color: var(--fa);
+}
+.sg-f span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Settings menu */
 .filter { position: relative; }
 .menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 260px; padding: 6px;
   background: var(--pop); border-radius: 10px; box-shadow: var(--pop-shadow);
 }
-.menu-search {
-  display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-bottom: 4px; color: var(--fa);
-  border-bottom: 1px solid var(--sep);
-}
-.menu-search input {
-  flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: 13px; color: var(--tx);
-}
-.menu-search input::placeholder { color: var(--fa); }
 .menu-item {
   display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left;
   font-size: 13px; padding: 7px 8px; border-radius: 6px; cursor: default;
@@ -169,7 +211,6 @@ kbd {
 .menu-item:hover, .menu-item.active { background: var(--hover); }
 .menu-item .tick { width: 14px; color: var(--ac); display: inline-flex; }
 .menu-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-empty { font-size: 13px; color: var(--fa); padding: 7px 8px; }
 
 /* Notices */
 .notice {
@@ -464,8 +505,8 @@ html.dropdown-page body { overflow: hidden; }
    hidden, so they never take space or shift the content; the edge with more content fades instead
    (useScrollFade sets the classes). */
 .dd { max-height: 100vh; overflow: auto; }
-.dd, .dd-body, .tw-wrap { scrollbar-width: none; }
-.dd::-webkit-scrollbar, .dd-body::-webkit-scrollbar, .tw-wrap::-webkit-scrollbar { width: 0; height: 0; }
+.dd, .dd-body, .tw-wrap, .cmd-list { scrollbar-width: none; }
+.dd::-webkit-scrollbar, .dd-body::-webkit-scrollbar, .tw-wrap::-webkit-scrollbar, .cmd-list::-webkit-scrollbar { width: 0; height: 0; }
 .more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .more-above { -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
 .more-above.more-below {

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Board, Lane, RowKind } from '../../domain/types'
+import { inCommandBar } from '../CommandBar'
 import { Icon, type OcticonName } from '../Icon'
 import { Card, LANE_TONE } from './Card'
 import { ParentCard } from './ParentCard'
@@ -36,7 +37,7 @@ const typing = (t: EventTarget | null) =>
  * aria-expanded too, so the check is scoped to the header.
  */
 export function stepFocus(e: KeyboardEvent, root: HTMLElement | null): void {
-  if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
+  if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || inCommandBar(e.target)) return
   if (document.querySelector('header.hd [aria-expanded="true"]')) return
   const key = e.key.toLowerCase()
   const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp'
