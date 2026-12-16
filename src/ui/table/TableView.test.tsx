@@ -153,4 +153,84 @@ describe('TableView', () => {
     fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/2')
   })
+
+  describe('sorting', () => {
+    const at = (n: number, date: string | null, row: RowKind = 'work', over: Partial<Card> = {}) =>
+      card(item(n, `Item ${n}`, { projectValues: [values({ targetDate: date })] }), row, 'next', over)
+
+    it('returns to board order on the third click', () => {
+      const b = board({ work: { next: [at(1, null), at(2, '2026-12-30'), at(3, '2026-12-18')] } })
+      render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      const header = screen.getByRole('button', { name: /Target date/ })
+      fireEvent.click(header)
+      fireEvent.click(header)
+      fireEvent.click(header)
+      expect(header.closest('th')).toHaveAttribute('aria-sort', 'none')
+      expect(titles()).toEqual(['#1 Item 1', '#2 Item 2', '#3 Item 3'])
+    })
+
+    it('drops the sort when its column is hidden', () => {
+      const b = board({ work: { next: [at(1, null), at(2, '2026-12-30'), at(3, '2026-12-18')] } })
+      const { rerender } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
+      expect(titles()).toEqual(['#3 Item 3', '#2 Item 2', '#1 Item 1'])
+      rerender(<TableView board={b} hidden={['target']} onHiddenChange={noop} onOpen={noop} />)
+      expect(titles()).toEqual(['#1 Item 1', '#2 Item 2', '#3 Item 3'])
+      expect(screen.getAllByRole('columnheader').every((th) => th.getAttribute('aria-sort') === 'none')).toBe(true)
+    })
+
+    it('keeps bugs first under an ascending sort, even with a later target date', () => {
+      const b = board({
+        work: { next: [at(1, '2026-12-18')] },
+        bugs: { next: [at(2, '2026-12-30', 'bugs')] },
+      })
+      render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
+      expect(titles()).toEqual(['#2 Item 2', '#1 Item 1'])
+    })
+
+    it('keeps sub-issue rows directly under their parent while sorted', () => {
+      const kids: ParentSummary['children'] = [
+        { item: item(11, 'Child one', { projectValues: [values({ targetDate: '2027-02-01' })] }), lane: 'next', mine: true, checksFailing: false },
+        { item: item(12, 'Child two', { projectValues: [values({ targetDate: '2026-12-17' })] }), lane: 'next', mine: true, checksFailing: false },
+      ]
+      const parent: ParentSummary = { done: 0, progress: 0, next: 2, total: 2, bugCount: 0, unfetched: 0, children: kids }
+      const b = board({ work: { next: [at(1, '2026-12-20'), at(10, '2026-12-25', 'work', { parent }), at(3, '2026-12-18')] } })
+      render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Show sub-issues of #10' }))
+      fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
+      expect(titles()).toEqual(['#3 Item 3', '#1 Item 1', '#10 Item 10', '#11 Child one', '#12 Child two'])
+      fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
+      expect(titles()).toEqual(['#10 Item 10', '#11 Child one', '#12 Child two', '#1 Item 1', '#3 Item 3'])
+    })
+  })
+
+  it('puts scope="col" on the column headers', () => {
+    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    for (const th of screen.getAllByRole('columnheader')) expect(th).toHaveAttribute('scope', 'col')
+  })
+
+  it('closes the Columns menu on Tab without holding focus back', () => {
+    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const tab = fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' })
+    expect(tab).toBe(true) // not prevented, so focus moves on as usual
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('does not open a row when its text is being selected', () => {
+    const onOpen = vi.fn()
+    const b = board({ work: { next: [card(item(1, 'One'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
+    const cell = screen.getByText('Acme App')
+    const range = document.createRange()
+    range.selectNodeContents(cell)
+    window.getSelection()!.removeAllRanges()
+    window.getSelection()!.addRange(range)
+    fireEvent.click(cell)
+    expect(onOpen).not.toHaveBeenCalled()
+    window.getSelection()!.removeAllRanges()
+    fireEvent.click(cell)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+  })
 })

@@ -209,7 +209,8 @@ function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: st
   const onMenuKey = (e: ReactKeyboardEvent) => {
     const items = [...(list.current?.querySelectorAll<HTMLElement>('[role=menuitemcheckbox]') ?? [])]
     const at = items.indexOf(document.activeElement as HTMLElement)
-    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(true) }
+    if (e.key === 'Escape') { e.preventDefault(); close(true) }
+    else if (e.key === 'Tab') close(false) // focus moves on to the next control as usual
     else if (e.key === 'ArrowDown') { e.preventDefault(); items[Math.min(at + 1, items.length - 1)]?.focus() }
     else if (e.key === 'ArrowUp') { e.preventDefault(); items[Math.max(at - 1, 0)]?.focus() }
   }
@@ -273,7 +274,7 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
   const [folded, setFolded] = useState<Set<Lane>>(() => new Set(['done']))
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [allKids, setAllKids] = useState<Set<string>>(() => new Set())
-  const [sort, setSort] = useState<Sort>(null)
+  const [chosenSort, setSort] = useState<Sort>(null)
   const today = new Date(board.generatedAt)
 
   useEffect(() => {
@@ -287,11 +288,12 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
     if (!next.delete(key)) next.add(key)
     return next
   }
-  // Ascending, then descending, then back to the board's own order.
-  const onSort = (column: ColumnId) => setSort((s) =>
-    s?.column !== column ? { column, dir: 'asc' } : s.dir === 'asc' ? { column, dir: 'desc' } : null)
-
   const columns = COLUMNS.filter((c) => c.id === 'title' || !hidden.includes(c.id))
+  // A sort on a column that is now hidden would be invisible, so it lapses to board order.
+  const sort = chosenSort && columns.some((c) => c.id === chosenSort.column) ? chosenSort : null
+  // Ascending, then descending, then back to the board's own order.
+  const onSort = (column: ColumnId) => setSort(
+    sort?.column !== column ? { column, dir: 'asc' } : sort.dir === 'asc' ? { column, dir: 'desc' } : null)
   const titles = new Map<string, string>()
   for (const lanes of Object.values(board.cells)) {
     for (const cards of Object.values(lanes)) for (const c of cards) if (c.project) titles.set(c.project.id, c.project.title)
@@ -304,7 +306,7 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
     const classes = ['row', row.isBug && row.lane !== 'done' && 'bugrow', s && 'parent', opts.kid && 'child',
       row.lane === 'done' && 'done'].filter(Boolean).join(' ')
     return (
-      <tr key={row.key} className={classes} onClick={() => onOpen(row.item.url)}>
+      <tr key={row.key} className={classes} onClick={() => { if (!window.getSelection()?.toString()) onOpen(row.item.url) }}>
         <td className="c-t">
           <div className="ct">
             <span className="tw">
@@ -358,6 +360,7 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
   const groupCards = (lane: Lane): Card[] => {
     const bugs = [...board.cells.bugs[lane]]
     const rest = [...board.cells.work[lane], ...board.cells.reviews[lane]]
+    // Bugs stay pinned above the rest whatever the sort; each part sorts on its own.
     if (sort) {
       const by = (a: Card, b: Card) => compare(cardRow(a), cardRow(b), sort)
       bugs.sort(by)
@@ -379,7 +382,7 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
                 const dir = sort?.column === c.id ? sort.dir : null
                 return (
                   <th
-                    key={c.id} className={`h-${c.id}${dir ? ' sorted' : ''}`}
+                    key={c.id} scope="col" className={`h-${c.id}${dir ? ' sorted' : ''}`}
                     aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}
                   >
                     <button type="button" className="sort" onClick={() => onSort(c.id)}>
