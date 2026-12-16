@@ -66,7 +66,8 @@ function reason(group: Group, e: Entry): string {
         : item.pulls.some((p) => p.state === 'open' && p.checks === 'fail') ? 'checks are failing on its pull request'
           : 'checks are failing on one of its sub-issues'
       break
-    case 'reviews': return e.card.requestedBy ? `${e.card.requestedBy} asked for your review.` : 'Your review is waiting.'
+    // A login is never capitalised, so it never opens a sentence.
+    case 'reviews': return e.card.requestedBy ? `Review requested by ${e.card.requestedBy}.` : 'Your review is waiting.'
     case 'due': clause = `it's ${dueWords(e.due, date)}`; break
     case 'stale': clause = `it hasn't moved in ${e.stale} working days`; break
   }
@@ -138,13 +139,15 @@ export function writeBrief(board: Board, now: Date, opts: BriefOptions = {}): Br
     else if (signal?.kind === 'checks_failing') groups.failing.push(entry)
     else if (signal?.kind === 'needs_me') groups.reviews.push(entry)
     else if (signal?.kind === 'due_soon' && due && due.days <= 1) groups.due.push({ ...entry, due: due.days })
-    else if (card.lane === 'progress') {
+    else if (card.lane === 'progress' && card.row !== 'reviews') {
       const stale = workingDaysSince(movedOn(card), now)
       if (stale >= STALE_DAYS) groups.stale.push({ ...entry, stale })
     }
   }
   // Sorts are stable, so ties keep board order.
   groups.overdue.sort((a, b) => Number(b.card.isBug) - Number(a.card.isBug) || b.overdue - a.overdue)
+  // TODO: order by when the review was requested once that time is fetched; the pull request's last update
+  // stands in for it until then.
   groups.reviews.sort((a, b) => Date.parse(a.card.item.updatedAt) - Date.parse(b.card.item.updatedAt))
   groups.due.sort((a, b) => a.due - b.due || Number(b.card.isBug) - Number(a.card.isBug))
   groups.stale.sort((a, b) => b.stale - a.stale)
@@ -165,7 +168,9 @@ export function writeBrief(board: Board, now: Date, opts: BriefOptions = {}): Br
   }
   if (sentences.length === 0) {
     const top = ROWS.map((row) => board.cells[row].next[0]).find(Boolean)
-    sentences.push(top ? [t('Nothing is on fire. Next up is '), ref(top), t('.')] : [t('Your Next is empty.')])
+    // "Nothing is on fire" only when there is work at all.
+    sentences.push(top ? [t('Nothing is on fire. Next up is '), ref(top), t('.')]
+      : [t(open.length > 0 ? 'Nothing is on fire. Your Next is empty.' : 'Your Next is empty.')])
   }
 
   const named = new Set(sentences.flat().flatMap((p) => ('ref' in p ? [p.ref.card.item.id] : [])))

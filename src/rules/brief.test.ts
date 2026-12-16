@@ -100,9 +100,9 @@ describe('writeBrief', () => {
     ])
   })
 
-  it('says who asked when a review leads, and copes without a name', () => {
+  it('says who asked when a review leads, never opening a sentence with a login, and copes without a name', () => {
     expect(text(writeBrief(board([card('reviews', 'next', 9, { kind: 'pr', requestedBy: 'sam-lee' })]), now)))
-      .toEqual(['Start with #9. sam-lee asked for your review.'])
+      .toEqual(['Start with #9. Review requested by sam-lee.'])
     expect(text(writeBrief(board([card('reviews', 'next', 9, { kind: 'pr' })]), now)))
       .toEqual(['Start with #9. Your review is waiting.'])
   })
@@ -161,6 +161,28 @@ describe('writeBrief', () => {
     expect(text(b)).toEqual(['Nothing is on fire. Next up is #12.'])
   })
 
+  it('with only fresh work in progress, says nothing is on fire and the Next is empty', () => {
+    const b = writeBrief(board([card('work', 'progress', 300)]), now)
+    expect(text(b)).toEqual(['Nothing is on fire. Your Next is empty.'])
+    expect(b.rest).toBe(1)
+  })
+
+  it('counts a stale item only on the bugs and work rows, never a review', () => {
+    const b = writeBrief(board([
+      card('reviews', 'progress', 77, { kind: 'pr', moved: '2026-12-01T03:00:00Z', updatedAt: '2026-12-01T03:00:00Z' }),
+    ]), now)
+    expect(text(b)).toEqual(['Nothing is on fire. Your Next is empty.'])
+  })
+
+  it('reads when an item moved as a local day: just after local midnight is the next day', () => {
+    // 17:30 UTC on Thursday the 10th is 00:30 on Friday the 11th locally: three working days, not four.
+    const b = writeBrief(board([card('work', 'progress', 64, { moved: '2026-12-10T17:30:00Z' })]), now)
+    expect(text(b)).toEqual(["Start with #64. It hasn't moved in 3 working days."])
+    // 16:30 UTC is still Thursday locally (23:30): four.
+    const b2 = writeBrief(board([card('work', 'progress', 64, { moved: '2026-12-10T16:30:00Z' })]), now)
+    expect(text(b2)).toEqual(["Start with #64. It hasn't moved in 4 working days."])
+  })
+
   it('with no work at all, says the Next is empty', () => {
     const b = writeBrief(board([]), now)
     expect(text(b)).toEqual(['Your Next is empty.'])
@@ -212,9 +234,13 @@ describe('writeBrief', () => {
     const early = new Date(2026, 11, 16, 0, 5)
     const b = writeBrief(board([card('work', 'next', 8, { due: '2026-12-15' }), card('work', 'next', 9, { due: '2026-12-16' })]), early)
     expect(text(b)).toEqual(["Start with #8. It was due yesterday.", 'Then #9 is due today.'])
-    // Late on the 16th locally is already the 16th in UTC too: the same answer.
-    const late = new Date(2026, 11, 16, 23, 55)
-    expect(text(writeBrief(board([card('work', 'next', 9, { due: '2026-12-16' })]), late))).toEqual(["Start with #9. It's due today."])
+    // Across local midnight: 23:55 on the 16th it is due today; at 00:05 on the 17th (still the 16th in UTC)
+    // it was due yesterday.
+    const due16 = () => board([card('work', 'next', 9, { due: '2026-12-16' })])
+    expect(text(writeBrief(due16(), new Date(2026, 11, 16, 23, 55)))).toEqual(["Start with #9. It's due today."])
+    const late = new Date(2026, 11, 17, 0, 5)
+    expect(late.toISOString().slice(0, 10)).toBe('2026-12-16')
+    expect(text(writeBrief(due16(), late))).toEqual(['Start with #9. It was due yesterday.'])
   })
 
   it('refers only to cards on the board, by key', () => {
@@ -259,5 +285,10 @@ describe('workingDaysSince', () => {
     expect(workingDaysSince('2026-12-11', now)).toBe(3) // Friday: Monday, Tuesday, Wednesday
     expect(workingDaysSince('2026-12-12', now)).toBe(3) // Saturday counts the same as Friday
     expect(workingDaysSince('2026-12-16', now)).toBe(0)
+  })
+
+  it('counts by the local day across midnight', () => {
+    expect(workingDaysSince('2026-12-15', new Date(2026, 11, 16, 23, 59))).toBe(1)
+    expect(workingDaysSince('2026-12-15', new Date(2026, 11, 17, 0, 1))).toBe(2)
   })
 })
