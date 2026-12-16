@@ -9,7 +9,7 @@ describe('the hello list', () => {
     for (const h of HELLOS) {
       expect(h.word.trim()).toBe(h.word)
       expect(h.word.length).toBeGreaterThan(0)
-      expect(h.lang).toMatch(/^[a-z]{2,3}(-[A-Z][a-z]{3}|-[A-Z]{2})?$/)
+      expect(h.lang).toMatch(/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$/)
       expect(h.language).toMatch(/^[A-Z]/)
       expect(h.respelling).toMatch(/[A-Z]/) // the stressed syllable in caps
     }
@@ -31,6 +31,15 @@ describe('the hello list', () => {
     expect(helloFor('ja')?.romanized).toBe('konnichiwa')
     expect(helloFor('zh-Hans')?.romanized).toBe('nǐ hǎo')
     expect(helloFor('th')?.romanized).toBe('sà-wàt-dii')
+  })
+
+  it('stresses and spells the reviewed entries as checked', () => {
+    expect(helloFor('fil')?.respelling).toBe('koo-moos-TAH')
+    expect(helloFor('th')?.respelling).toBe('sa-wat-DEE')
+    expect(helloFor('bn')).toMatchObject({ respelling: 'NOH-mosh-kar', romanized: 'nômoskar' })
+    expect(helloFor('km')?.respelling).toBe('soo-uhs-DEY')
+    expect(helloFor('yue-Hant-HK')).toMatchObject({ word: '你好', language: 'Cantonese', romanized: 'nei5 hou2' })
+    expect(helloFor('ar')).toMatchObject({ word: 'مرحبًا', romanized: 'marḥaban' })
   })
 })
 
@@ -79,8 +88,13 @@ describe('localHello', () => {
     expect(localHello(undefined).word).toBe('Hello')
   })
 
-  it('prefers an exact tag, so Hong Kong gets Cantonese', () => {
+  it('prefers an exact tag, so Hong Kong, Macau and yue get Cantonese', () => {
     expect(localHello('zh-HK').language).toBe('Cantonese')
+    expect(localHello('zh-Hant-HK').language).toBe('Cantonese')
+    expect(localHello('zh-MO').language).toBe('Cantonese')
+    expect(localHello('yue').language).toBe('Cantonese')
+    expect(localHello('yue-Hant-HK').language).toBe('Cantonese')
+    expect(localHello('zh-TW').language).toBe('Mandarin Chinese')
     expect(localHello('zh-CN').language).toBe('Mandarin Chinese')
   })
 })
@@ -99,7 +113,7 @@ describe('glyphs', () => {
   })
 
   it('moves joined and right-to-left scripts as one piece', () => {
-    expect(glyphs('مرحبا', 'ar')).toEqual(['مرحبا'])
+    expect(glyphs('مرحبًا', 'ar')).toEqual(['مرحبًا'])
     expect(glyphs('שלום', 'he')).toEqual(['שלום'])
     expect(glyphs('សួស្តី', 'km')).toEqual(['សួស្តី'])
   })

@@ -23,7 +23,7 @@ export const HELLOS: readonly Hello[] = [
   { word: 'Привет', lang: 'ru', language: 'Russian', romanized: 'privet', respelling: 'pree-VYET' },
   { word: 'Γεια σου', lang: 'el', language: 'Greek', romanized: 'geia sou', respelling: 'YAH-soo' },
   { word: 'Merhaba', lang: 'tr', language: 'Turkish', respelling: 'MEHR-hah-bah' },
-  { word: 'مرحبا', lang: 'ar', language: 'Arabic', romanized: 'marḥaban', respelling: 'MAR-ha-ban' },
+  { word: 'مرحبًا', lang: 'ar', language: 'Arabic', romanized: 'marḥaban', respelling: 'MAR-ha-ban' },
   { word: 'שלום', lang: 'he', language: 'Hebrew', romanized: 'shalom', respelling: 'shah-LOHM' },
   { word: 'سلام', lang: 'fa', language: 'Persian', romanized: 'salâm', respelling: 'sah-LAHM' },
   { word: 'Habari', lang: 'sw', language: 'Swahili', respelling: 'hah-BAH-ree' },
@@ -31,17 +31,17 @@ export const HELLOS: readonly Hello[] = [
   { word: 'こんにちは', lang: 'ja', language: 'Japanese', romanized: 'konnichiwa', respelling: 'kohn-NEE-chee-wah' },
   { word: '안녕하세요', lang: 'ko', language: 'Korean', romanized: 'annyeonghaseyo', respelling: 'ahn-nyung-HAH-say-yoh' },
   { word: '你好', lang: 'zh-Hans', language: 'Mandarin Chinese', romanized: 'nǐ hǎo', respelling: 'nee HOW' },
-  { word: '你好', lang: 'zh-HK', language: 'Cantonese', romanized: 'nei5 hou2', respelling: 'nay HOH' },
-  { word: 'สวัสดี', lang: 'th', language: 'Thai', romanized: 'sà-wàt-dii', respelling: 'sa-WAT-dee' },
+  { word: '你好', lang: 'yue-Hant-HK', language: 'Cantonese', romanized: 'nei5 hou2', respelling: 'nay HOH' },
+  { word: 'สวัสดี', lang: 'th', language: 'Thai', romanized: 'sà-wàt-dii', respelling: 'sa-wat-DEE' },
   { word: 'Xin chào', lang: 'vi', language: 'Vietnamese', respelling: 'sin CHOW' },
   { word: 'नमस्ते', lang: 'hi', language: 'Hindi', romanized: 'namaste', respelling: 'nuh-MUS-tay' },
-  { word: 'নমস্কার', lang: 'bn', language: 'Bengali', romanized: 'namaskāra', respelling: 'noh-mosh-KAR' },
+  { word: 'নমস্কার', lang: 'bn', language: 'Bengali', romanized: 'nômoskar', respelling: 'NOH-mosh-kar' },
   { word: 'வணக்கம்', lang: 'ta', language: 'Tamil', romanized: 'vaṇakkam', respelling: 'vah-NAHK-kum' },
   { word: 'नमस्ते', lang: 'ne', language: 'Nepali', romanized: 'namaste', respelling: 'nuh-MUS-tay' },
   { word: 'Halo', lang: 'id', language: 'Indonesian', respelling: 'HAH-loh' },
   { word: 'Helo', lang: 'ms', language: 'Malay', respelling: 'HEH-loh' },
-  { word: 'Kumusta', lang: 'fil', language: 'Filipino', respelling: 'koo-MOOS-tah' },
-  { word: 'សួស្តី', lang: 'km', language: 'Khmer', romanized: 'suŏsdei', respelling: 'SOO-uhs-dey' },
+  { word: 'Kumusta', lang: 'fil', language: 'Filipino', respelling: 'koo-moos-TAH' },
+  { word: 'សួស្តី', lang: 'km', language: 'Khmer', romanized: 'suŏsdei', respelling: 'soo-uhs-DEY' },
   { word: 'ສະບາຍດີ', lang: 'lo', language: 'Lao', romanized: 'sabaidi', respelling: 'sa-bai-DEE' },
   { word: 'မင်္ဂလာပါ', lang: 'my', language: 'Burmese', romanized: 'mingalaba', respelling: 'min-gah-lah-BAH' },
 ]
@@ -51,11 +51,19 @@ const primary = (tag: string | undefined) => (tag ?? '').toLowerCase().split('-'
 
 export const helloFor = (lang: string): Hello | undefined => HELLOS.find((h) => h.lang === lang)
 
-/** The user's own hello, from the system language: an exact tag first, then the primary subtag; English when unknown. */
+/** Chinese as written in Hong Kong and Macau: the hello there is Cantonese. */
+const CANTONESE_REGIONS = /^zh(-hant)?-(hk|mo)$/
+
+/**
+ * The user's own hello, from the system language: Cantonese for Hong Kong and Macau Chinese, else an exact
+ * tag first, then the primary subtag; English when unknown.
+ */
 export function localHello(userLanguage: string | undefined): Hello {
   const tag = (userLanguage ?? '').toLowerCase()
   if (!tag) return ENGLISH
-  return HELLOS.find((h) => h.lang.toLowerCase() === tag) ?? HELLOS.find((h) => primary(h.lang) === primary(tag)) ?? ENGLISH
+  const wanted = CANTONESE_REGIONS.test(tag) ? 'yue' : tag
+  return HELLOS.find((h) => h.lang.toLowerCase() === wanted)
+    ?? HELLOS.find((h) => primary(h.lang) === primary(wanted)) ?? ENGLISH
 }
 
 /**

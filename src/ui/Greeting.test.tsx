@@ -31,7 +31,7 @@ describe('Greeting', () => {
   it('keeps a right-to-left word inside its own span lang, and the name in a bdi', () => {
     const { container } = render(<h1><Greeting hello={h('ar')} name="Alex" userLanguage="en-US" /></h1>)
     const word = container.querySelector('span[lang="ar"]')!
-    expect(word).toHaveTextContent('مرحبا')
+    expect(word).toHaveTextContent('مرحبًا')
     expect(word).toHaveAttribute('dir', 'rtl')
     expect(container.querySelector('bdi')!.textContent).toBe('Alex')
   })
@@ -105,7 +105,7 @@ describe('Greeting', () => {
     expect(card).toHaveTextContent('สวัสดี')
     expect(card).toHaveTextContent('Thai')
     expect(card).toHaveTextContent('sà-wàt-dii')
-    expect(card).toHaveTextContent('sa-WAT-dee')
+    expect(card).toHaveTextContent('sa-wat-DEE')
     expect(card).toHaveTextContent('interjection')
     expect(card.querySelector('[lang="th"]')).toHaveTextContent('สวัสดี')
     fireEvent.mouseLeave(hello())
