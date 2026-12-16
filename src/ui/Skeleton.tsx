@@ -20,16 +20,6 @@ function MediumBone({ wide }: { wide: boolean }) {
   )
 }
 
-/** A compact card's shape, as in "Your day": two title lines, then a short note. */
-function CompactBone() {
-  return (
-    <div className="sk-card compact">
-      <i className="sk-line" style={{ width: '90%' }} />
-      <i className="sk-line" style={{ width: '58%' }} />
-    </div>
-  )
-}
-
 /** The board while the first load is on its way: three tinted columns of medium-card bones. */
 export function SkeletonBoard() {
   return (
@@ -40,20 +30,6 @@ export function SkeletonBoard() {
           <div className="col-list">
             {Array.from({ length: lane.cards }, (_, i) => <MediumBone key={i} wide={i % 2 === 0} />)}
           </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** "Your day" while the first load is on its way: its three lanes, each with compact-card bones. */
-export function SkeletonDay() {
-  return (
-    <div className="yd-lanes sk-day" role="status" aria-label="Loading your work">
-      {LANES.map((lane) => (
-        <div key={lane.tone} className={`yd-lane ${lane.tone}`} aria-hidden="true">
-          <div className="ch"><span className="cn">{lane.name}</span></div>
-          {Array.from({ length: Math.min(lane.cards, 2) }, (_, i) => <CompactBone key={i} />)}
         </div>
       ))}
     </div>

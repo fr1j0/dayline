@@ -177,24 +177,26 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('ac'), panelBg)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it("the brief reads on Your day's tint: text 7:1, references and the receded text 4.5:1, the receded text quieter", () => {
-    expect(ratio(c('tx'), panelBg)).toBeGreaterThanOrEqual(7)
-    expect(ratio(c('ac'), panelBg)).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(c('brief-dim'), panelBg)).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(c('brief-dim'), panelBg)).toBeLessThan(ratio(c('tx'), panelBg))
-    // The references' underline is their cue beyond colour: solid, and 3:1 on the tint like any boundary.
-    expect(main['brief-line']).toMatch(/^#[0-9a-f]{6}$/i)
-    expect(ratio(c('brief-line'), panelBg)).toBeGreaterThanOrEqual(3)
+  it('the collapsed dropdown reads: headings on its tint, titles 7:1 on the rows, each pill and the start-here row in its tint', () => {
+    // "Needs you" and "Up next" headings, and the "N more" count, in --fa on the panel's tint.
+    expect(ratio(c('fa'), panelBg)).toBeGreaterThanOrEqual(4.5)
+    // Up next titles in --mt on the card surface.
+    expect(ratio(c('mt'), c('card'))).toBeGreaterThanOrEqual(4.5)
+    for (const [ink, tint] of [['bad', 'badbg'], ['rv', 'rvbg'], ['due', 'duebg']]) {
+      // The pill: its ink on its tint.
+      expect(ratio(c(ink), c(tint)), `${ink} pill`).toBeGreaterThanOrEqual(4.5)
+      // The start-here row on the same tint: its title 7:1, its number in --fa 4.5:1.
+      expect(ratio(c('tx'), c(tint)), `${tint} title`).toBeGreaterThanOrEqual(7)
+      expect(ratio(c('fa'), c(tint)), `${tint} number`).toBeGreaterThanOrEqual(4.5)
+    }
+    // The type icons on the card: bug, review and pull request inks at 3:1 at least.
+    for (const ink of ['bad', 'rv', 'ok', 'fa']) expect(ratio(c(ink), c('card')), ink).toBeGreaterThanOrEqual(3)
   })
 
   it("the week bar's day plate shows on the header at 1.5:1, its label at 4.5:1 and today's bar at 3:1 on it", () => {
     expect(ratio(c('day-pl'), c('bg'))).toBeGreaterThanOrEqual(1.5)
     expect(ratio(c('day-ink'), c('day-pl'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('ac'), c('day-pl'))).toBeGreaterThanOrEqual(3)
-  })
-
-  it("the day shown in Your day's chips reads on its accent fill", () => {
-    expect(ratio(c('card'), c('ac'))).toBeGreaterThanOrEqual(4.5)
   })
 })
 

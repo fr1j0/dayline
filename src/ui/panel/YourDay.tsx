@@ -1,186 +1,205 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import type { Board, Card, Lane, RowKind } from '../../domain/types'
-import type { Brief } from '../../rules/brief'
-import { browseBounds, browseWeek, canBrowse, dayKind } from '../../rules/browse'
-import { DayBanner, dateOf, dayName, type BrowseProps } from '../Header'
+import { useCallback, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import type { Board, Card } from '../../domain/types'
+import { pickToday, pillText, type Row, type TodaySignal } from '../../rules/today'
+import type { ReadyNotice } from '../../state/viewState'
 import { RefreshButton, type RefreshControl } from '../Footer'
-import { stepFocus } from '../board/BoardView'
-import { Card as CardView, LANE_TONE, markClass } from '../board/Card'
-import { Greeting } from '../Greeting'
-import { Icon } from '../Icon'
-import { reducedMotion } from '../motion'
+import { noticeText } from '../Header'
+import { Icon, type OcticonName } from '../Icon'
 import { useNow } from '../useNow'
-import { useDaySlide } from '../useDaySlide'
 import { useScrollFade } from '../useScrollFade'
-import { BriefView } from './Brief'
 
-const PER_LANE = 3
-const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
-// One vocabulary with the board: Next, In progress, Done.
-const LANES: { lane: Lane; name: string }[] = [
-  { lane: 'next', name: 'Next' },
-  { lane: 'progress', name: 'In progress' },
-  { lane: 'done', name: 'Done' },
-]
-// Two letters, so Tuesday and Thursday never look alike.
-const CHIP = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
-
-/** Lower is more urgent: checks failing, overdue, bug, due soon, review, then the rest. */
-function urgency(card: Card): number {
-  if (card.signal?.kind === 'checks_failing') return 0
-  if (card.signal?.kind === 'overdue') return 1
-  if (card.isBug) return 2
-  if (card.signal?.kind === 'due_soon') return 3
-  if (card.row === 'reviews') return 4
-  return 5
+/** A signal's tint and ink (the pill's, and the start-here row's), and its Octicon. */
+const TONE: Record<TodaySignal['kind'], { tone: 'bad' | 'rv' | 'due'; icon: OcticonName }> = {
+  failing: { tone: 'bad', icon: 'x-circle' },
+  review: { tone: 'rv', icon: 'eye' },
+  late: { tone: 'due', icon: 'clock' },
+  due_today: { tone: 'due', icon: 'clock' },
 }
 
-/** The most urgent cards of a lane across all rows, and how many are left out. Ties keep row and board order. */
-export function pickLane(board: Board, lane: Lane, limit = PER_LANE): { cards: Card[]; more: number; total: number } {
-  const all = ROWS.flatMap((row) => board.cells[row][lane])
-  const ranked = all.map((card, i) => ({ card, i })).sort((a, b) => urgency(a.card) - urgency(b.card) || a.i - b.i)
-  return { cards: ranked.slice(0, limit).map((r) => r.card), more: Math.max(all.length - limit, 0), total: all.length }
+/** The item's type: a review (eye), a bug, an open pull request, or an issue. */
+function typeIcon(card: Card): { icon: OcticonName; tone: string; label: string } {
+  if (card.row === 'reviews') return { icon: 'eye', tone: 'rv', label: 'Review' }
+  if (card.isBug) return { icon: 'bug', tone: 'bad', label: 'Bug' }
+  if (card.item.kind === 'pr') return { icon: 'git-pull-request', tone: 'ok', label: 'Pull request' }
+  return { icon: 'issue-opened', tone: '', label: 'Issue' }
 }
 
-type FooterActions = { onOpenSettings: () => void; onQuit: () => void; refresh: RefreshControl }
+/**
+ * One row, a small card: type, title on one line, then the number, which hover and keyboard focus swap for the
+ * open-in-GitHub arrow in the same slot (both sit in one cell, so nothing moves), then the signal's pill. Click or
+ * Enter opens the item on GitHub.
+ */
+function RowView({ row, top, onOpen }: { row: Row; top: boolean; onOpen(url: string): void }) {
+  const { card, signal } = row
+  const type = typeIcon(card)
+  const tone = signal ? TONE[signal.kind] : null
+  const cls = ['yd-row', top && 'top', top && tone && `t-${tone.tone}`].filter(Boolean).join(' ')
+  return (
+    <li>
+      <button
+        type="button" className={cls} data-row="" data-anchor={top ? 'yd-top' : undefined} title={card.item.title}
+        onClick={() => onOpen(card.item.url)}
+      >
+        <span className={`yd-ti ${type.tone}`} role="img" aria-label={type.label}><Icon name={type.icon} size={14} /></span>
+        <span className="yd-t" data-anchor={top ? 'yd-top-t' : undefined}>{card.item.title}</span>
+        <span className="yd-n" data-anchor={top ? 'yd-top-n' : undefined}>
+          <span className="yd-num">#{card.item.number}</span>
+          <span className="yd-go" aria-hidden="true"><Icon name="link-external" size={12} /></span>
+        </span>
+        {signal && tone && (
+          <span className={`yd-pill ${tone.tone}`} data-anchor={top ? 'yd-top-pill' : undefined}><Icon name={tone.icon} size={12} />{pillText(signal)}</span>
+        )}
+      </button>
+    </li>
+  )
+}
 
-function Footer({ onOpenSettings, onQuit, refresh, refreshable = true }: FooterActions & { refreshable?: boolean }) {
+/** Up and Down, or J and K, move between the rows; from none, Down starts at the first and Up at the last. */
+function useRowKeys(list: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target
+      if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      const key = e.key.toLowerCase()
+      const forward = e.key === 'ArrowDown' || key === 'j'
+      if (!forward && e.key !== 'ArrowUp' && key !== 'k') return
+      const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])]
+      if (rows.length === 0) return
+      e.preventDefault()
+      const at = rows.findIndex((r) => r === document.activeElement)
+      const next = at < 0 ? (forward ? 0 : rows.length - 1) : Math.min(Math.max(at + (forward ? 1 : -1), 0), rows.length - 1)
+      rows[next].focus({ preventScroll: true })
+      rows[next].scrollIntoView?.({ block: 'nearest' })
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [list])
+}
+
+interface FooterProps {
+  refresh: RefreshControl
+  onOpenSettings(): void
+  onOpenBoard(): void
+  /** False when a refresh cannot help (the token was refused): Refresh is left out. */
+  refreshable?: boolean
+  /** Open items the rows leave out; their count opens the board. */
+  rest?: number
+}
+
+/** Refresh and the settings gear on the left; on the right, how many more, which opens the board too. */
+function Footer({ refresh, onOpenSettings, onOpenBoard, refreshable = true, rest = 0 }: FooterProps) {
   return (
     <footer className="yd-ft">
-      {refreshable ? <RefreshButton control={refresh} className="ft-refresh yd-refresh" /> : <span className="yd-gap" />}
-      <button type="button" className="yd-icon" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
-        <Icon name="gear" size={12} />
+      {refreshable && <RefreshButton control={refresh} className="ft-refresh yd-refresh" />}
+      <button type="button" className="yd-icon" aria-label="Settings" title="Settings" data-anchor="yd-settings" onClick={onOpenSettings}>
+        <Icon name="gear" size={14} />
       </button>
-      <button type="button" className="yd-quit" onClick={onQuit}>Quit Dayline{' '}<kbd>⌘Q</kbd></button>
+      <span className="yd-sp" />
+      {rest > 0 && (
+        <button type="button" className="yd-more" data-anchor="yd-more" title="Open the board" onClick={onOpenBoard}>
+          {rest} more
+        </button>
+      )}
     </footer>
   )
 }
 
-export interface YourDayProps extends FooterActions {
-  board: Board
-  onOpen: (url: string) => void
-  now?: Date
-  /** The dropdown's own controls (pin, expand), at the end of the header. */
-  controls?: ReactNode
-  /** "<hello> <name>"; without it a hello of its own and no name. */
-  greeting?: ReactNode
-  /** The day shown and how to choose another; without it the chips show today's week and do nothing. */
-  browse?: BrowseProps
-  /** The written brief, above the lanes; none without it. */
-  brief?: Brief | null
-  /** A reference in the brief was opened. */
-  onBriefOpened?: () => void
+/** The brand, and the one control: expand to the board, as E does. The collapsed dropdown is never pinned. */
+function Brand({ onOpenBoard }: { onOpenBoard(): void }) {
+  return (
+    <header className="yd-h">
+      <span className="yd-brand" data-anchor="yd-brand"><Icon name="issue-tracks" size={14} />Dayline</span>
+      <button
+        type="button" className="ib yd-expand" data-anchor="yd-expand" aria-label="Open the board (E)"
+        title="Open the board (E)" onClick={onOpenBoard}
+      >
+        <Icon name="screen-full" />
+      </button>
+    </header>
+  )
 }
 
-/** The collapsed dropdown: the board in miniature, three cards per lane at most. */
-export function YourDay({
-  board, onOpen, now: fixedNow, controls, greeting, browse: given, brief, onBriefOpened, ...actions
-}: YourDayProps) {
+export interface YourDayProps extends FooterProps {
+  board: Board
+  onOpen(url: string): void
+  now?: Date
+  /** Offline, rate-limited and the like: one line above the rows. */
+  notice?: ReadyNotice | null
+}
+
+/**
+ * The collapsed dropdown: a miniature of the board. "Needs you" (failing checks, reviews, overdue, due today), its
+ * first row the place to start, then "Up next" (in progress, then the top of Next), seven rows at most. The header's
+ * expand icon and the footer's "N more" open the board; the footer also refreshes and opens settings.
+ */
+export function YourDay({ board, onOpen, now: fixedNow, notice = null, ...footer }: YourDayProps) {
   const now = useNow(fixedNow)
+  const { needs, next, rest } = useMemo(() => pickToday(board, now), [board, now])
   const fade = useScrollFade<HTMLDivElement>()
-  const browse = given ?? { day: null, bounds: browseBounds(board.mode, now), loading: false, onSelect: () => {} }
-  const { today } = browse.bounds
-  const lanesBox = useRef<HTMLDivElement>(null)
-  useDaySlide(lanesBox, browse.day, today)
-  // J and K (and the arrows, from a card) move through the lanes' cards; the brief's references are passed over.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => stepFocus(e, lanesBox.current)
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
-  // "Everything else" brings the lanes to the top of the list.
-  const toLanes = () => {
-    const lanesEl = lanesBox.current
-    const list = lanesEl?.closest<HTMLElement>('.yd-scroll')
-    if (!lanesEl || !list) return
-    const top = list.scrollTop + lanesEl.getBoundingClientRect().top - list.getBoundingClientRect().top
-    list.scrollTo?.({ top, behavior: reducedMotion() ? 'auto' : 'smooth' })
-  }
-  const lanes = LANES.map((l) => ({ ...l, ...pickLane(board, l.lane) }))
-
-  const legend = new Map<string, Card['project']>()
-  for (const card of lanes.flatMap((l) => l.cards)) legend.set(card.project?.id ?? '', card.project)
-
+  const list = useRef<HTMLDivElement | null>(null)
+  useRowKeys(list)
+  const setList = useCallback((el: HTMLDivElement | null) => { list.current = el; fade(el) }, [fade])
+  const empty = needs.length === 0 && next.length === 0
   return (
     <div className="yd">
-      <header className="yd-h">
-        <h1>{greeting ?? <Greeting name={null} />}</h1>
-        <div className="yd-hr">
-          <ul className="yd-days" aria-label="This week">
-            {browseWeek(browse.day, browse.bounds).map((day) => {
-              const kind = dayKind(day, today)
-              return (
-                <li key={day}>
-                  <button
-                    type="button" className={kind === 'today' ? 'now' : kind}
-                    aria-current={kind === 'today' ? 'date' : undefined} aria-pressed={(browse.day ?? today) === day}
-                    aria-label={`Show ${dayName(day)}`} title={dayName(day)} disabled={!canBrowse(day, browse.bounds)}
-                    onClick={() => browse.onSelect(day === today ? null : day)}
-                  >
-                    {CHIP[dateOf(day).getDay()]}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-          {controls && <div className="yd-ctl">{controls}</div>}
-        </div>
-      </header>
-      <DayBanner
-        day={browse.day} today={today} loading={browse.loading} failed={browse.failed} onRetry={browse.onRetry}
-        onBack={() => browse.onSelect(null)} className="yd-bar"
-      />
+      <Brand onOpenBoard={footer.onOpenBoard} />
+      {notice && (
+        <p className="yd-notice" role="status" title={noticeText(notice)}>
+          <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />
+          <span className="msg">{noticeText(notice)}</span>
+        </p>
+      )}
       {/* Header and footer stay put; when the screen is too short for it all, only this part scrolls. */}
-      <div className="yd-scroll" ref={fade} data-fit-scroll="">
-        {/* The brief describes today: another day browsed hides it. */}
-        {brief && !browse.day && !board.day && (
-          <BriefView brief={brief} onOpen={onOpen} onRest={toLanes} onOpened={onBriefOpened} />
+      <div className="yd-scroll" ref={setList} data-fit-scroll="">
+        {needs.length > 0 && (
+          <section className="yd-sec" aria-labelledby="yd-needs">
+            <h2 id="yd-needs" data-anchor="yd-needs">Needs you <span className="yd-count">{needs.length}</span></h2>
+            <ul className="yd-list">
+              {needs.map((row, i) => <RowView key={row.card.key} row={row} top={i === 0} onOpen={onOpen} />)}
+            </ul>
+          </section>
         )}
-        <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'} ref={lanesBox}>
-          {lanes.map(({ lane, name, cards, more, total }) => (
-            <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>
-              <div className="ch">
-                <h2 id={`yd-${lane}`} className="cn">{name}</h2>
-                <span className="cc">{total}</span>
-              </div>
-              {cards.map((card) => <CardView key={card.key} card={card} onOpen={onOpen} size="compact" />)}
-              {cards.length === 0 && <span className="yd-more">Nothing here</span>}
-              {more > 0 && <span className="yd-more">+{more} more</span>}
-            </section>
-          ))}
-        </div>
-        {legend.size > 0 && (
-          <ul className="yd-legend" aria-label="Projects">
-            {[...legend.values()].map((p) => (
-              <li key={p?.id ?? ''}><span className={markClass(p)} />{p?.title ?? 'No project'}</li>
-            ))}
-          </ul>
+        {next.length > 0 && (
+          <section className="yd-sec quiet" aria-labelledby="yd-next">
+            <h2 id="yd-next" data-anchor="yd-next-h">Up next</h2>
+            <ul className="yd-list">
+              {next.map((row) => <RowView key={row.card.key} row={row} top={false} onOpen={onOpen} />)}
+            </ul>
+          </section>
         )}
+        {empty && <p className="yd-empty">Nothing open. Enjoy the quiet.</p>}
       </div>
-      <Footer {...actions} />
+      <Footer {...footer} rest={rest} />
     </div>
   )
 }
 
-/** The collapsed dropdown before the board is ready: failed, or (`children` a skeleton) loading. */
-export function YourDayMessage({ children, controls, greeting, action, plain = false, refreshable = true, ...actions }: {
-  children: ReactNode; controls?: ReactNode; greeting?: ReactNode
+/** Loading stand-ins for the rows, shaped like them. They say nothing themselves: the status speaks for them. */
+export function SkeletonRows() {
+  return (
+    <div className="yd-scroll sk-rows" role="status" aria-label="Loading your work">
+      {[78, 62, 70].map((w, i) => (
+        <div key={i} className="sk-row" aria-hidden="true"><i className="sk-ic" /><i className="sk-line" style={{ width: `${w}%` }} /></div>
+      ))}
+    </div>
+  )
+}
+
+/** The collapsed dropdown before the board is ready: failed, or (`children` the skeleton rows) loading. */
+export function YourDayMessage({ children, action, plain = false, ...footer }: {
+  children: ReactNode
   /** `children` is laid out as it is, not as a line of text (the loading skeleton). */
   plain?: boolean
   /** What the user can do about it, under the message. */
   action?: ReactNode
-  /** False when a refresh cannot help (the token was refused): the footer leaves Refresh out. */
-  refreshable?: boolean
-} & FooterActions) {
+} & FooterProps) {
   return (
     <div className="yd">
-      <header className="yd-h">
-        <h1>{greeting ?? <Greeting name={null} />}</h1>
-        {controls && <div className="yd-ctl">{controls}</div>}
-      </header>
+      <Brand onOpenBoard={footer.onOpenBoard} />
       {plain ? children : <p className="yd-msg">{children}</p>}
       {action && <div className="yd-act">{action}</div>}
-      <Footer {...actions} refreshable={refreshable} />
+      <Footer {...footer} />
     </div>
   )
 }

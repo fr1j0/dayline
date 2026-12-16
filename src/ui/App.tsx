@@ -8,7 +8,7 @@ import { knownSize, type CardSize } from '../rules/cardSize'
 import { clockTime } from '../rules/time'
 import { expandedRequest, type WindowSize } from '../rules/windowSize'
 import type { Settings } from '../state/settings'
-import { useMyWork, type RefreshOutcome } from '../state/useMyWork'
+import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
 import { AppFooter, pausedLabel, type RefreshControl } from './Footer'
@@ -18,10 +18,9 @@ import { ViewChips } from './ViewChips'
 import { Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
-import { briefCardOpen, useBrief } from './panel/Brief'
-import { YourDay, YourDayMessage } from './panel/YourDay'
+import { SkeletonRows, YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
-import { SkeletonBoard, SkeletonDay } from './Skeleton'
+import { SkeletonBoard } from './Skeleton'
 import { TableView } from './table/TableView'
 import { nextTheme, useEffectiveTheme } from './theme'
 import { useDaySlide } from './useDaySlide'
@@ -46,8 +45,8 @@ function TryAgain({ retryAt, onRetry, className }: { retryAt?: string; onRetry()
     </button>
   )
 }
-/** "Your day" is this wide; its height follows its content. */
-export const COLLAPSED_WIDTH = 560
+/** The collapsed dropdown is this wide; its height follows its content. */
+export const COLLAPSED_WIDTH = 372
 
 // Opening a link leaves the dropdown open; it closes on blur, unless pinned.
 function open(url: string) {
@@ -112,24 +111,11 @@ export default function App() {
   // One hello for both sizes, picked again each time the dropdown shows.
   const hello = useHello()
   const greeting = <Greeting hello={hello} name={name} />
-  // "Your day" and its brief cover every project, whatever the full app's quick filters and project.
+  // The collapsed dropdown covers today across every project, whatever the full app's quick filters and project.
   const dayBoard = state.kind === 'ready' ? yourDay ?? state.board : null
-  // The brief at the top of "Your day": written on the first board and on each show (or the refresh just after).
-  const { brief, opened: onBriefOpened, manual: briefOnManual, manualMissed: briefManualMissed } = useBrief(dayBoard)
-  // Refresh, from either footer or ⌘R: a full refresh, which also rewrites the brief unless an item is open in it.
+  // Refresh, from either footer or ⌘R: a full refresh.
   const paused = state.kind === 'ready' ? pausedLabel(state.notice) : null
-  const refreshAsked = useCallback(async () => {
-    briefOnManual()
-    let outcome: RefreshOutcome = 'failed'
-    try {
-      outcome = await refreshNow()
-      return outcome
-    } finally {
-      // Only a refresh that landed brought a board; after a failed, paused or thrown one, the next timer board is not it.
-      if (outcome !== 'ok') briefManualMissed()
-    }
-  }, [briefOnManual, briefManualMissed, refreshNow])
-  const { phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh } = useRefresh(refreshAsked, paused !== null)
+  const { phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh } = useRefresh(refreshNow, paused !== null)
   const refreshControl = useMemo<RefreshControl>(
     () => ({ phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh, paused }),
     [refreshPhase, refreshFailures, refreshRefused, runRefresh, paused],
@@ -158,8 +144,9 @@ export default function App() {
     invoke('tray_set_attention', { on: needsYou }).catch(() => console.warn('Could not update the menu-bar icon'))
   }, [needsYou])
 
-  // Signed out, it stays open on blur too, so the user can make a token in the browser and come back.
-  const keepOpen = settings.pinned || signedOut
+  // Only the expanded view pins; the collapsed dropdown always closes on blur. Signed out, it stays open on blur
+  // too, so the user can make a token in the browser and come back.
+  const keepOpen = (settings.pinned && expanded) || signedOut
   useEffect(() => {
     invoke('dropdown_set_pinned', { pinned: keepOpen }).catch(() => console.warn('Could not pin Dayline'))
   }, [keepOpen])
@@ -178,7 +165,7 @@ export default function App() {
     update({ expanded: !expanded })
   }, [expanded, update])
   const togglePinned = useCallback(() => update({ pinned: !settings.pinned }), [settings.pinned, update])
-  // Settings need the room: from "Your day" they expand the dropdown first.
+  // Settings need the room: from the collapsed dropdown they expand it first.
   const openSettings = useCallback(() => {
     if (!settings.expanded) update({ expanded: true })
     setView('settings')
@@ -208,13 +195,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [expanded, view, signedOut, toggleExpanded, runRefresh])
 
-  // Browsing days, while the board or "Your day" shows. Esc goes back to today before closing the dropdown
-  // (an item open in the brief, then an open greeting card, take Esc before both),
+  // Browsing days, while the expanded board shows. Esc goes back to today before closing the dropdown
+  // (an open greeting card takes Esc before both),
   // so this listens first, on the window's capture phase; settings, a text field and an open header menu
   // keep their own Esc. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls
   // sideways under them (the table).
   const { day: browsedDay, select: selectDay, step: stepDay } = browse
-  const showingDays = !signedOut && !(expanded && view === 'settings')
+  const showingDays = !signedOut && expanded && view !== 'settings'
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (signedOut || e.metaKey || e.ctrlKey || e.altKey) return
@@ -223,7 +210,7 @@ export default function App() {
       if (e.key === 'Escape') {
         // An open sub-issue list folds on its own Esc first.
         const inSubIssues = e.target instanceof Element && e.target.closest('.kids') !== null
-        if (browsedDay === null || briefCardOpen() || greetingCardOpen() || inSubIssues) return
+        if (browsedDay === null || greetingCardOpen() || inSubIssues) return
         e.preventDefault()
         e.stopPropagation()
         selectDay(null)
@@ -312,8 +299,8 @@ export default function App() {
   )
 
   const collapsed = () => {
-    const shared = { onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon'), greeting, refresh: refreshControl }
-    if (dayBoard) return <YourDay board={dayBoard} onOpen={open} browse={browseProps} brief={brief} onBriefOpened={onBriefOpened} {...shared} />
+    const shared = { onOpenSettings: openSettings, onOpenBoard: toggleExpanded, refresh: refreshControl }
+    if (dayBoard) return <YourDay board={dayBoard} onOpen={open} notice={state.kind === 'ready' ? state.notice : null} {...shared} />
     if (state.kind === 'error') {
       // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
       const action = state.canRetry
@@ -326,7 +313,7 @@ export default function App() {
         </YourDayMessage>
       )
     }
-    return <YourDayMessage {...shared} plain><SkeletonDay /></YourDayMessage>
+    return <YourDayMessage {...shared} plain><SkeletonRows /></YourDayMessage>
   }
 
   const full = () => {

@@ -241,10 +241,6 @@ describe('Card, compact', () => {
     expect(rule('.tc.l3')).toMatch(/-webkit-line-clamp:\s*3/)
     expect(rule('.cd.compact .tl')).toMatch(/display:\s*block/)
   })
-
-  it('rings only the card on keyboard focus, never the title button inside it too', () => {
-    expect(css).toMatch(/\.yd \.cd \.tl:focus-visible\s*\{[^}]*box-shadow:\s*none/)
-  })
 })
 
 describe('theme.css', () => {

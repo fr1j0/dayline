@@ -412,7 +412,7 @@ describe('useMyWork: quick filters and project scope', () => {
     expect(hook.current.settings.filters).toEqual(['bugs'])
   })
 
-  it('keeps "Your day" whole: its board ignores the quick filters and the project, today and on a browsed day', async () => {
+  it('keeps the dropdown whole and on today: its board ignores the quick filters, the project and a browsed day', async () => {
     const hook = await loaded([failing, plainOne])
     act(() => hook.current.setSettings({ ...hook.current.settings, filterProjectId: 'P_b', filters: ['bugs'] }))
     expect(cardsOf(hook)).toEqual([])
@@ -422,8 +422,8 @@ describe('useMyWork: quick filters and project scope', () => {
     expect(day()).toEqual([7, 310])
     expect(hook.current.yourDay?.needsYou).toBe(1)
     act(() => hook.current.browse.step(-1))
-    expect(hook.current.yourDay?.day?.kind).toBe('past')
-    expect(hook.current.yourDay?.day?.date).toBe(hook.current.browse.day)
+    expect(hook.current.browse.day).not.toBeNull()
+    expect(hook.current.yourDay?.day ?? null).toBeNull()
     expect(day()).toEqual([7, 310])
   })
 

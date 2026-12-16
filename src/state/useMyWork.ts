@@ -109,8 +109,8 @@ export function useMyWork(): {
   /** The name the greeting uses; null before the first fetch. */
   name: string | null
   /**
-   * "Your day" and its brief: the shown day's board over every project, with no quick filters, so they never
-   * leave work out. Null before the first board.
+   * The collapsed dropdown's board: today over every project, with no quick filters and whatever day the full
+   * app browses, so it never leaves work out. Null before the first board.
    */
   yourDay: Board | null
 } {
@@ -358,10 +358,7 @@ export function useMyWork(): {
   )
   // The menu-bar dot is about today across every project, whatever the filters or the day shown.
   const needsYou = allToday?.needsYou ?? 0
-  const yourDay = useMemo(() => {
-    const shown = day ? allBoard(day) : allToday
-    return shown ? { ...shown, needsYou } : null
-  }, [day, allBoard, allToday, needsYou])
+  const yourDay = useMemo(() => (allToday ? { ...allToday, needsYou } : null), [allToday, needsYou])
 
   const board = useMemo(() => {
     if (!snapshot || !todayBoard) return null

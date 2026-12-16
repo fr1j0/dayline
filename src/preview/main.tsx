@@ -16,13 +16,12 @@ import { useRefresh } from '../ui/useRefresh'
 import type { RefreshOutcome } from '../state/useMyWork'
 import { knownSize } from '../rules/cardSize'
 import { YourDay } from '../ui/panel/YourDay'
-import { useBrief } from '../ui/panel/Brief'
 import { SettingsView } from '../ui/settings/SettingsView'
 import { TableView } from '../ui/table/TableView'
 import { WindowControls } from '../ui/WindowControls'
 import { useScrollFade } from '../ui/useScrollFade'
 import { useDaySlide } from '../ui/useDaySlide'
-import type { RowKind } from '../domain/types'
+import type { Board, RowKind } from '../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import type { ReadyNotice } from '../state/viewState'
@@ -47,7 +46,7 @@ const SCENE = `
   .scene .tray i { position: absolute; top: 2px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #E5484D; }
   .scene .dd { position: absolute; top: 36px; right: 8px; max-height: none; overflow: visible; }
   .scene .yd {
-    width: 560px; backdrop-filter: blur(30px) saturate(1.5);
+    width: 372px; backdrop-filter: blur(30px) saturate(1.5);
     box-shadow: var(--sh-window), inset 0 0 0 1px var(--yd-line);
   }
   .scene .dd-x { width: 1100px; height: 720px; box-shadow: var(--sh-window); }
@@ -151,23 +150,13 @@ function usePreviewRefresh(paused: string | null = null): RefreshControl {
   return { phase, failures, refused, run, paused }
 }
 
-function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting: React.ReactNode }) {
-  const [pinned, setPinned] = useState(false)
-  const shown = boardFor(browse.day)
-  const { brief, opened } = useBrief(shown, () => today)
-  const refresh = usePreviewRefresh()
+/** The collapsed dropdown with the preview's board (a harness refresh lands in it too), its notice and Refresh. */
+function CollapsedPreview({ board: shown, notice, refresh }: { board: Board; notice: ReadyNotice | null; refresh: RefreshControl }) {
   return (
     <Scene>
-      <YourDay refresh={refresh}
-        board={shown} browse={browse} brief={brief} onBriefOpened={opened} now={today} onOpen={(url) => console.info('open', url)}
-        greeting={greeting}
-        onOpenSettings={() => console.info('open settings')} onQuit={() => console.info('quit')}
-        controls={(
-          <WindowControls
-            expanded={false} pinned={pinned} onPin={() => setPinned(!pinned)} onExpand={() => console.info('expand')}
-            className="yd-icon"
-          />
-        )}
+      <YourDay
+        board={shown} notice={notice} refresh={refresh} now={today} onOpen={(url) => console.info('open', url)}
+        onOpenSettings={() => console.info('open settings')} onOpenBoard={() => console.info('open board')}
       />
     </Scene>
   )
@@ -182,16 +171,16 @@ function Preview() {
   const [theme, setTheme] = useState<ThemeSetting>(asked === 'dark' || asked === 'light' ? asked : 'system')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [kind, setKind] = useState(params.get('notice'))
-  const [refreshed, setRefreshed] = useState<'more' | 'top' | null>(null)
+  const [refreshed, setRefreshed] = useState<'more' | 'top' | 'needs' | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
       : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() } : null
   const refresh = usePreviewRefresh(pausedLabel(notice))
   // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh: with new counts
-  // ('more'), or with a new card first in Next ('top').
+  // ('more'), with a new card first in Next ('top'), or with a new failing item first in "Needs you" ('needs').
   React.useEffect(() => {
-    if (params.has('harness')) Object.assign(window, { harness: { notice: setKind, refreshData: (kind: 'more' | 'top' = 'more') => setRefreshed(kind) } })
+    if (params.has('harness')) Object.assign(window, { harness: { notice: setKind, refreshData: (kind: 'more' | 'top' | 'needs' = 'more') => setRefreshed(kind) } })
   }, [])
   const [tokens, setTokens] = useState<ViewTokens>(() => ({
     view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
@@ -222,7 +211,7 @@ function Preview() {
   const [hello] = useState<Hello>(() => (forced && helloFor(forced)) || pickHello(undefined, Math.random, ui))
   const greeting = <Greeting hello={hello} name="Alex" userLanguage={ui} />
   if (params.get('sheet') === 'greetings') return <GreetingSheet ui={ui} />
-  if (dropdown === 'collapsed') return <CollapsedPreview browse={browse} greeting={greeting} />
+  if (dropdown === 'collapsed') return <CollapsedPreview board={refreshed ? refreshedBoard(refreshed) : board} notice={notice} refresh={refresh} />
   if (params.get('view') === 'settings') return <SettingsPreview />
 
   const app = (

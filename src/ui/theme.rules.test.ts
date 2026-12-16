@@ -46,14 +46,15 @@ describe('theme.css spacing', () => {
 })
 
 describe('theme.css type scale', () => {
-  it('uses seven sizes only: 11, 12, 13, 14, 15, 17 and 22', () => {
+  it('uses six sizes only: 11, 12, 13, 14, 17 and 22; the collapsed dropdown adds its compact half sizes', () => {
     const sizes = new Set([...css.matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1])))
-    expect([...sizes].sort((a, b) => a - b)).toEqual([11, 12, 13, 14, 15, 17, 22])
+    expect([...sizes].sort((a, b) => a - b)).toEqual([10.5, 11, 11.5, 12, 12.5, 13, 14, 17, 22])
   })
 
-  it('keeps 15px for the brief\'s serif text alone', () => {
-    const at15 = rules.filter(([, b]) => /font-size:\s*15px/.test(b)).map(([sel]) => sel)
-    expect(at15).toEqual(['.bf-text'])
+  it('keeps the half sizes (10.5, 11.5, 12.5) to the collapsed dropdown, a miniature at its own density', () => {
+    const half = rules.filter(([, b]) => /font-size:\s*\d+\.5px/.test(b)).map(([sel]) => sel)
+    expect(half.length).toBeGreaterThan(0)
+    for (const sel of half) expect(sel).toMatch(/^\.yd[\s-]/)
   })
 })
 
@@ -109,7 +110,7 @@ describe('theme.css fixed frame', () => {
     expect(ft).toMatch(/border-top:\s*1px solid var\(--line\)/)
   })
 
-  it('scrolls only the lanes in "Your day"', () => {
+  it('scrolls only the rows in the collapsed dropdown', () => {
     expect(bodyOf('.yd-scroll')).toMatch(/overflow-y:\s*auto/)
     for (const selector of ['.yd', '.yd-h', '.yd-ft']) expect(scrolls(bodyOf(selector)), selector).toBe(false)
   })
@@ -142,7 +143,7 @@ describe('theme.css surfaces', () => {
     expect(bodyOf('.dd-x')).toMatch(/border-radius:\s*var\(--r-window\)/)
     expect(bodyOf('.yd')).toMatch(/border-radius:\s*var\(--r-window\)/)
     expect(bodyOf('.col')).toMatch(/border-radius:\s*var\(--r-col\)/)
-    expect(bodyOf('.yd-lane')).toMatch(/border-radius:\s*var\(--r-col\)/)
+    expect(bodyOf('.yd .yd-row')).toMatch(/border-radius:\s*var\(--r-chip\)/)
     expect(bodyOf('.cd')).toMatch(/border-radius:\s*var\(--r-card\)/)
     expect(bodyOf('.tok')).toMatch(/border-radius:\s*var\(--r-chip\)/)
     expect(bodyOf('.spill')).toMatch(/border-radius:\s*var\(--r-pill\)/)
@@ -207,26 +208,9 @@ describe('theme.css hello in Caveat', () => {
   })
 })
 
-describe('theme.css brief in Newsreader', () => {
-  it('bundles Newsreader 400 in the latin and latin-ext subsets only, served by the app', () => {
-    const imports = [...css.matchAll(/@import '(@fontsource\/newsreader[^']*)'/g)].map((m) => m[1])
-    expect(imports).toEqual(['@fontsource/newsreader/latin-400.css', '@fontsource/newsreader/latin-ext-400.css'])
-  })
-
-  it('sets the brief in Newsreader at 15px, line-height 1.45, in primary text', () => {
-    const body = bodyOf('.bf-text')
-    expect(body).toMatch(/font-family:\s*'Newsreader'/)
-    expect(body).toMatch(/font-weight:\s*400/)
-    expect(body).toMatch(/font-size:\s*15px/)
-    expect(body).toMatch(/line-height:\s*1\.45/)
-    expect(body).toMatch(/color:\s*var\(--tx\)/)
-  })
-
-  it('inks references in the accent with a subtle underline, and recedes the rest through --brief-dim while one is open', () => {
-    expect(bodyOf('.yd .bf-ref')).toMatch(/color:\s*var\(--ac\)/)
-    expect(bodyOf('.yd .bf-ref')).toMatch(/text-decoration-color:\s*var\(--brief-line\)/)
-    expect(bodyOf('.bf[data-open] .bf-text')).toMatch(/color:\s*var\(--brief-dim\)/)
-    expect(bodyOf('.bf[data-open] .bf-ref:not([aria-expanded=true])')).toMatch(/color:\s*var\(--brief-dim\)/)
+describe('theme.css fonts', () => {
+  it('bundles no Newsreader: the brief it set is gone', () => {
+    expect(css).not.toMatch(/newsreader/i)
   })
 })
 
@@ -252,7 +236,12 @@ describe('theme.css consistency', () => {
   it('draws one focus ring: every focus state is var(--focus), or none where a parent draws it', () => {
     const focusRules = rules.filter(([sel]) => /:focus(-visible|-within)?\b/.test(sel))
     expect(focusRules.length).toBeGreaterThan(10)
+    // The one exception: a row of the collapsed dropdown, a small card on a tinted panel, takes a 2px accent ring
+    // in place of its own edge (the ring with the background gap would read as a second card).
+    const ROW = '.yd .yd-row:focus-visible'
+    expect(bodyOf(ROW)).toMatch(/box-shadow:\s*0 0 0 2px var\(--ac\)/)
     for (const [sel, body] of focusRules) {
+      if (sel === ROW) continue
       const shadow = /box-shadow:\s*([^;]+)/.exec(body)?.[1].trim()
       if (shadow) expect(shadow, sel).toMatch(/^(var\(--focus\)|none)$/)
       expect(body, sel).not.toMatch(/border-color/)
@@ -264,7 +253,7 @@ describe('theme.css consistency', () => {
       .flatMap(([s]) => s.split(',').map((x) => x.trim()))
     const counted = [
       '.cc', '.gc', '.nm', '.ft-note', '.day span', '.sprint-dates', '.av-more', '.cd-upd', '.mbc', '.pb-t',
-      '.dt', '.also', '.yd-more', '.hdate', '.lbl-more',
+      '.dt', '.also', '.yd .yd-more', '.hdate', '.lbl-more',
     ]
     for (const sel of counted) expect(tabular, sel).toContain(sel)
   })

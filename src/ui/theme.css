@@ -6,9 +6,6 @@
 @import '@fontsource/caveat/latin-500.css';
 @import '@fontsource/caveat/latin-ext-500.css';
 @import '@fontsource/caveat/cyrillic-500.css';
-/* Newsreader, for the brief at the top of Your day only, at 400, in the Latin subsets. */
-@import '@fontsource/newsreader/latin-400.css';
-@import '@fontsource/newsreader/latin-ext-400.css';
 
 /* Daylight */
 :root {
@@ -56,9 +53,6 @@
   --dim-tx: #6B7588; --dim-mt: #717B8D;
   /* Done work's titles and numbers: quieter than the rest, still 4.5:1 everywhere. */
   --done-tx: #4F5B6E; --done-mt: #556075;
-  /* The brief: its text recedes to --brief-dim while an item is open (4.5:1 on Your day's tint), and its
-     references carry a solid accent underline, 3:1 on that tint, as a cue beyond colour. */
-  --brief-dim: #5E6A7D; --brief-line: #7584D4;
   /* Project colour marks: small squares, never text. */
   --p0: #E0884A; --p1: #4C5FD5; --p2: #2FA39A; --p3: #7A4BC4; --p4: #2C8A57; --p5: #C2508A;
   color-scheme: light;
@@ -84,7 +78,6 @@
   --lane-done: #17251F; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
   --dim-tx: #959EAF; --dim-mt: #868FA1;
   --done-tx: #B7BFCF; --done-mt: #A9B1C2;
-  --brief-dim: #8F98AA; --brief-line: #4F7AA6;
   --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
   color-scheme: dark;
 }
@@ -365,8 +358,8 @@ kbd {
 [aria-expanded=false] .chev { transform: rotate(-90deg); }
 
 /* Counts, times and numbers keep their width as they change. */
-.cc, .gc, .nm, .pr-n, .ft-note, .day span, .sprint-dates, .av-more, .cd-upd, .mbc, .pb-t, .dt, .also, .yd-more, .hdate,
-.lbl-more, .yd .cc { font-variant-numeric: tabular-nums; }
+.cc, .gc, .nm, .pr-n, .ft-note, .day span, .sprint-dates, .av-more, .cd-upd, .mbc, .pb-t, .dt, .also, .hdate,
+.lbl-more { font-variant-numeric: tabular-nums; }
 
 /* Notices */
 .notice {
@@ -392,9 +385,9 @@ kbd {
 }
 /* A column is its fixed title over its own scrolling list, so a long Next never pushes the others away. */
 .col { border-radius: var(--r-col); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
-.col.next, .yd-lane.next { background: var(--lane-next); }
-.col.doing, .yd-lane.doing { background: var(--lane-doing); }
-.col.done, .yd-lane.done { background: var(--lane-done); }
+.col.next { background: var(--lane-next); }
+.col.doing { background: var(--lane-doing); }
+.col.done { background: var(--lane-done); }
 .ch { display: flex; gap: 8px; align-items: baseline; padding: 8px 8px 0; }
 .col > .ch { flex: none; padding: 8px 16px 4px; }
 .col-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 8px; }
@@ -554,8 +547,6 @@ kbd {
 .cd.compact .tc { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .tc.l2 { -webkit-line-clamp: 2; line-clamp: 2; }
 .tc.l3 { -webkit-line-clamp: 3; line-clamp: 3; }
-/* The card carries the focus ring; the title button inside it draws none of its own. */
-.yd .cd .tl:focus-visible { box-shadow: none; }
 .cd.compact .pm { margin-right: 4px; vertical-align: 1px; }
 .cd.compact .tl .nm { margin-right: calc(4px - .197em); }
 /* The board's three card sizes. Clamped titles keep the whole title in their tooltip. */
@@ -763,7 +754,6 @@ kbd {
   background: var(--card); box-shadow: var(--sh-card);
 }
 .sk-card.md { padding: 8px 12px 8px; }
-.sk-card.compact { padding: 8px 12px; gap: 8px; box-shadow: var(--yd-edge, var(--sh-card)); }
 .sk-card::after {
   content: ''; position: absolute; inset: 0; transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, var(--sk-hi), transparent);
@@ -776,7 +766,6 @@ kbd {
 .sk-short { width: 72px; height: 8px; }
 .sk-av { width: 18px; height: 18px; border-radius: 50%; background: var(--sk); margin-left: auto; }
 .sk-board .col-list { overflow: hidden; }
-.sk-day .yd-lane { gap: 8px; }
 
 /* Full-window states */
 .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 28px; }
@@ -912,106 +901,118 @@ html, body, * { scrollbar-width: none; }
 .yd {
   --yd-pn: rgba(248,249,252,.9); --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
   --yd-edge: 0 0 0 1px rgba(27,34,48,.07), 0 1px 2px rgba(27,34,48,.05);
-  background: var(--yd-pn); border-radius: var(--r-window); padding: 16px; box-shadow: inset 0 0 0 1px var(--yd-line);
+  /* A row under the pointer. */
+  --yd-row-hov: #F4F6FA;
+  background: var(--yd-pn); border-radius: var(--r-window); padding: 4px; box-shadow: inset 0 0 0 1px var(--yd-line);
   display: flex; flex-direction: column; max-height: 100vh;
   line-height: 1.5; cursor: default; user-select: none; -webkit-user-select: none;
 }
 [data-theme=dark] .yd {
   --yd-pn: rgba(16,20,30,.92); --yd-hov: rgba(255,255,255,.05); --yd-line: #343C4E; --yd-edge: 0 0 0 1px #404A5E;
+  --yd-row-hov: #343D4F;
 }
 .yd ul { list-style: none; margin: 0; padding: 0; }
 .yd button { border: 0; background: none; padding: 0; text-align: left; cursor: default; }
 .yd button:focus-visible { outline: none; box-shadow: var(--focus); }
-.yd-h { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 12px; }
-.yd-h h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; line-height: 1.5; margin: 0; }
-.yd-hr, .yd-ctl { display: flex; align-items: center; gap: 2px; }
-.yd-hr { gap: 8px; }
-.yd .yd-ctl .yd-icon[aria-pressed=true] { color: var(--ac); background: var(--acbg); }
-/* Day chips: two letters each. The day shown is filled; today, when another day is shown, keeps the
-   accent and a dot under its label. */
-.yd-days { display: flex; gap: 4px; }
-.yd .yd-days button {
-  position: relative; width: 26px; height: 22px; border-radius: var(--r-ctl); display: inline-flex; align-items: center;
-  justify-content: center; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--fa);
-  background: var(--yd-hov); text-align: center;
+.yd-h, .yd-notice, .yd-ft, .yd-msg, .yd-act { flex: none; }
+/* The miniature: the brand alone on top, then "Needs you" and "Up next" as small cards, then the footer. */
+.yd-h { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 0 12px; }
+.yd .yd-expand { width: 24px; height: 24px; border-radius: var(--r-ctl); color: var(--fa); }
+.yd-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; line-height: 20px; letter-spacing: -.005em; }
+.yd-brand .ic { color: var(--ac); }
+.yd-notice {
+  display: flex; align-items: center; gap: 4px; margin: 4px 0 0; padding: 4px 12px; border-radius: var(--r-chip);
+  font-size: 11.5px; line-height: 16px; color: var(--mt); background: var(--yd-hov); white-space: nowrap;
 }
-.yd .yd-days .past { color: var(--mt); }
-.yd .yd-days .now { color: var(--ac); padding-bottom: 4px; }
-.yd .yd-days .now::after {
-  content: ''; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px;
-  border-radius: 50%; background: var(--ac);
-}
-.yd .yd-days button[aria-pressed=true] { background: var(--ac); color: var(--card); }
-.yd .yd-days button[aria-pressed=true]::after { background: var(--card); }
-.yd .yd-days button:disabled { color: var(--dim-mt); background: none; box-shadow: inset 0 0 0 1px var(--yd-line); }
-.yd .yd-days button:not(:disabled):not([aria-pressed=true]):hover { color: var(--tx); }
-.yd .yd-days button:focus-visible { box-shadow: var(--focus); }
-.yd-bar {
-  display: flex; align-items: center; gap: 8px; margin: -2px 2px 12px; padding: 8px 8px 8px 12px; border-radius: var(--r-card);
-  font-size: 12px; color: var(--mt); background: var(--yd-hov);
-}
-.yd-bar .ic { color: var(--ac); }
-.yd-bar .msg { flex: 1; display: flex; flex-direction: column; }
-.yd-bar .db-day { color: var(--tx); font-weight: 600; }
-.yd .yd-bar .bt { padding: 4px 8px; font-size: 12px; background: var(--btn); border: 1px solid var(--btnb); }
-.yd .yd-bar .bt:hover { background: var(--hover); }
-.yd-h, .yd-bar, .yd-ft, .yd-msg, .yd-act { flex: none; }
-/* On a screen too short for it all, the lanes scroll between the fixed header and footer. */
+.yd-notice .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* On a screen too short for it all, the rows scroll between the fixed header and footer. */
 .yd-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-.yd-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.yd-lane { border-radius: var(--r-col); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-.yd-lane .ch { padding: 0 2px 2px; }
-.yd .cn { font-size: 13px; line-height: 18px; }
-.yd-more { font-size: 12px; color: var(--fa); padding: 2px 4px; }
-.yd .yd-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 12px; color: var(--mt); margin: 12px 4px 0; }
-.yd-legend li { display: inline-flex; gap: 4px; align-items: center; }
-/* The brief: a few sentences in Newsreader above the lanes. A reference opens its item inline below. */
-.bf { margin: 0 4px 12px; }
-.bf-text {
-  font-family: 'Newsreader', Georgia, serif; font-weight: 400; font-size: 15px; line-height: 1.45; color: var(--tx);
-  margin: 0; transition: color var(--t-fast) var(--ease);
+.yd-sec { padding: 4px 0 2px; }
+.yd-sec h2 {
+  display: flex; align-items: center; gap: 4px; margin: 0; padding: 8px 12px 4px; font-size: 10.5px; font-weight: 600;
+  line-height: 14px; color: var(--fa);
 }
-.yd .bf-ref {
-  font: inherit; color: var(--ac); text-decoration: underline; text-decoration-color: var(--brief-line);
-  text-decoration-thickness: 1px; text-underline-offset: 2px; border-radius: var(--r-xs);
-  transition: color var(--t-fast) var(--ease);
+.yd-count {
+  padding: 0 4px; border-radius: var(--r-pill); background: var(--badbg); color: var(--bad); font-size: 10.5px; line-height: 14px;
+  font-variant-numeric: tabular-nums;
 }
-.yd .bf-ref:hover { text-decoration-color: currentColor; }
-.bf[data-open] .bf-text { color: var(--brief-dim); }
-.bf[data-open] .bf-ref:not([aria-expanded=true]) { color: var(--brief-dim); }
-.bf-pop .collapse-in { margin: 0 -4px; padding: 0 4px; }
-.bf-card { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
-.bf-acts { display: flex; gap: 8px; }
-.yd .bf-act {
-  display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--r-chip);
-  font-size: 12px; font-weight: 500; color: var(--mt); background: var(--yd-hov);
+.yd-list { display: flex; flex-direction: column; gap: 4px; }
+/* A row is a small card: type, title, number (or the open arrow), pill. "Needs you" rows carry the card shadow;
+   "Up next" rows are quieter, a 1px ring and muted text. */
+.yd .yd-row {
+  display: grid; grid-template-columns: 14px minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto;
+  align-items: center; column-gap: 8px; width: 100%; height: 30px; padding: 0 8px 0 12px; border-radius: var(--r-chip);
+  background: var(--card); box-shadow: var(--sh-card); font-size: 12px; line-height: 16px; color: var(--tx);
+  transition: background-color var(--t-fast) var(--ease);
 }
-.yd .bf-act:hover { color: var(--tx); }
-.bf-ft { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
-.yd .bf-rest { display: inline-flex; gap: 4px; align-items: center; color: var(--ac); font-size: 12px; font-weight: 500; }
-.yd .bf-rest .cc { color: var(--mt); }
-.bf-at { margin-left: auto; color: var(--mt); }
+.yd .quiet .yd-row { box-shadow: 0 0 0 1px var(--line); color: var(--mt); }
+.yd .yd-row:hover { background: var(--yd-row-hov); }
+/* The start-here row: taller, its title bold, tinted by its signal with a thin ring in the signal's ink. */
+.yd .yd-row.top { height: 34px; }
+.yd .yd-row.top .yd-t { font-weight: 600; }
+.yd .yd-row.t-bad { background: var(--badbg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
+.yd .yd-row.t-rv { background: var(--rvbg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rv) 35%, transparent); }
+.yd .yd-row.t-due { background: var(--duebg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--due) 35%, transparent); }
+/* Keyboard focus (J/K, the arrows, Tab): a 2px accent ring, the row's own edge replaced. */
+.yd .yd-row:focus-visible { box-shadow: 0 0 0 2px var(--ac); }
+.yd-ti { display: flex; color: var(--fa); }
+.yd-ti .ic { width: 13px; height: 13px; }
+.yd-ti.bad { color: var(--bad); }
+.yd-ti.rv { color: var(--rv); }
+.yd-ti.ok { color: var(--ok); }
+.yd-t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.yd .quiet .yd-t { font-weight: 400; }
+/* The number and the open arrow share one cell, as wide as the wider: hover and focus swap them, nothing moves. */
+.yd-n { display: inline-grid; justify-items: end; align-items: center; color: var(--fa); font-size: 11px; font-variant-numeric: tabular-nums; }
+.yd-n > * { grid-area: 1 / 1; display: inline-flex; }
+.yd-go { visibility: hidden; }
+.yd-row:hover .yd-num, .yd-row:focus-visible .yd-num { visibility: hidden; }
+.yd-row:hover .yd-go, .yd-row:focus-visible .yd-go { visibility: visible; }
+.yd-pill {
+  display: inline-flex; align-items: center; gap: 4px; height: 17px; padding: 0 8px 0 4px; border-radius: var(--r-pill);
+  font-size: 10.5px; font-weight: 600; line-height: 17px; white-space: nowrap;
+}
+.yd-pill .ic { width: 11px; height: 11px; }
+.yd-pill.bad { background: var(--badbg); color: var(--bad); }
+.yd-pill.rv { background: var(--rvbg); color: var(--rv); }
+.yd-pill.due { background: var(--duebg); color: var(--due); }
+.yd-empty { margin: 0; padding: 16px 12px; font-size: 12px; color: var(--mt); }
+/* The footer under a hairline: Refresh and the gear on the left, the count and Open board on the right. */
 .yd-ft {
-  display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--yd-line); margin-top: 12px; padding-top: 12px;
-  font-size: 12px; color: var(--mt);
+  display: flex; align-items: center; gap: 2px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--yd-line);
+  font-size: 11.5px; color: var(--fa);
 }
-.yd .yd-gap { margin-right: auto; }
-.yd .yd-refresh { margin-right: auto; padding: 4px 8px; border-radius: var(--r-chip); }
-.yd .yd-icon { display: inline-flex; padding: 4px; border-radius: var(--r-chip); color: var(--mt); }
-.yd .yd-icon:hover { background: var(--yd-hov); }
-/* Quit in words, in the footer's muted voice, with its shortcut. */
-.yd .yd-quit { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--r-chip); font-size: 12px; font-weight: 500; color: var(--mt); }
-.yd .yd-quit:hover { background: var(--yd-hov); color: var(--tx); }
-.yd-msg { font-size: 13px; color: var(--mt); margin: 0 2px; }
+.yd .yd-refresh { padding: 4px 8px; border-radius: var(--r-ctl); font-size: 11.5px; color: var(--fa); }
+.yd .yd-icon { display: inline-flex; padding: 4px; border-radius: var(--r-ctl); color: var(--fa); }
+.yd .yd-icon:hover { background: var(--yd-hov); color: var(--tx); }
+.yd-sp { flex: 1; }
+/* How many more: quiet text that opens the board. */
+.yd .yd-more {
+  padding: 4px 8px; border-radius: var(--r-ctl); font-size: 11px; line-height: 16px; color: var(--fa);
+  font-variant-numeric: tabular-nums;
+}
+.yd .yd-more:hover { background: var(--yd-hov); color: var(--tx); }
+.yd-msg { font-size: 12px; color: var(--mt); margin: 8px 12px 0; }
 .yd-err { display: block; color: var(--bad); margin-top: 4px; }
-.yd-act { margin: 12px 2px 0; }
+.yd-act { margin: 8px 12px 4px; }
+/* Loading: two or three bones shaped like rows. */
+.sk-rows { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 0; }
+.sk-row {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px;
+  border-radius: var(--r-chip); background: var(--card); box-shadow: 0 0 0 1px var(--line);
+}
+.sk-row::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--sk-hi), transparent);
+  animation: sk-sweep var(--t-shimmer) linear infinite;
+}
+.sk-ic { width: 13px; height: 13px; border-radius: 50%; background: var(--sk); flex: none; }
 
 /* The greeting: "<hello> <name>". The hello is regular weight in accent ink, the name bold in primary
    text, the same size; they differ by weight and colour, never by font family, so every script renders
    in the system font its lang picks. */
-.h1, .yd-h h1 { white-space: nowrap; }
+.h1 { white-space: nowrap; }
 .h1 { height: 28px; }
-.yd-h h1 { height: 26px; }
 .greet { display: inline; }
 .hello {
   position: relative; font-style: normal; font-weight: 400; color: var(--ac); letter-spacing: -.01em;

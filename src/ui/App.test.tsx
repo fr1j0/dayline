@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import type { Browse } from '../state/useMyWork'
 import { browseBounds } from '../rules/browse'
 import { SHORTCUTS } from './shortcuts'
-import { pickLane } from './panel/YourDay'
+import { pickToday } from '../rules/today'
 
 const invokeMock = vi.fn(async (..._a: unknown[]) => undefined)
 const hideMock = vi.fn(async () => undefined)
@@ -69,16 +69,17 @@ beforeEach(() => {
 })
 
 describe('the collapsed dropdown', () => {
-  it('opens on "Your day", not the full board', () => {
+  it('opens on the miniature, not the full board, with the brand and no greeting', () => {
     render(<App />)
     expect(document.querySelector('.yd')).not.toBeNull()
-    expect(screen.getByRole('heading', { level: 1, name: /: hello Rowan$/ })).toBeInTheDocument()
+    expect(document.querySelector('.yd-h')).toHaveTextContent(/^Dayline$/)
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
   it('asks the window for the collapsed width', async () => {
     render(<App />)
-    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', expect.objectContaining({ width: 560 })))
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', expect.objectContaining({ width: 372 })))
   })
 
   it('is not resizable, and collapsing keeps the remembered expanded size', async () => {
@@ -89,12 +90,13 @@ describe('the collapsed dropdown', () => {
     invokeMock.mockClear()
     render(<App />)
     await waitFor(() => expect(calls('dropdown_set_size').length).toBeGreaterThan(0))
-    for (const [, args] of calls('dropdown_set_size')) expect(args).toMatchObject({ width: 560, resizable: false })
+    for (const [, args] of calls('dropdown_set_size')) expect(args).toMatchObject({ width: 372, resizable: false })
   })
 
-  it('expands from the header button and remembers it', () => {
+  it('expands from the header icon and remembers it; there is no pin', () => {
     const { rerender } = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Expand' }))
+    expect(screen.queryByRole('button', { name: 'Keep open' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open the board (E)' }))
     expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
     rerender(<App />)
     expect(screen.getByRole('combobox', { name: 'Filter or jump to' })).toBeInTheDocument()
@@ -119,13 +121,25 @@ describe('the collapsed dropdown', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
   })
 
-  it('shows skeleton lanes, with the controls, until the board is ready', () => {
+  it('shows skeleton rows, with the footer, until the first board is ready', () => {
     state = { kind: 'loading' }
     const { container } = render(<App />)
     expect(screen.getByRole('status', { name: 'Loading your work' })).toBeInTheDocument()
-    expect(container.querySelectorAll('.yd .sk-card').length).toBeGreaterThanOrEqual(3)
+    expect(container.querySelectorAll('.yd .sk-row').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText(/Loading your work\./)).toBeNull()
-    expect(screen.getByRole('button', { name: 'Expand' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open the board (E)' })).toBeInTheDocument()
+  })
+
+  it('opens the board from the footer\'s "N more" too', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /^\d+ more$/ }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
+  })
+
+  it('shows the notice on one line above the rows', () => {
+    state = { kind: 'ready', board, notice: { kind: 'offline', since: '2026-12-16T03:00:00Z' } }
+    render(<App />)
+    expect(document.querySelector('.yd .yd-notice')).toHaveTextContent('Offline, showing data from 10:00')
   })
 
   it('shows a skeleton board, shaped like medium cards, on first load when expanded', () => {
@@ -169,12 +183,11 @@ describe('the collapsed dropdown', () => {
 })
 
 describe('the expanded dropdown', () => {
-  it('shows the Dayline brand mark only when expanded', () => {
+  it('shows the brand in both sizes: alone in the collapsed header, beside the greeting expanded', () => {
     settings = DEFAULT_SETTINGS
     const { container, unmount } = render(<App />)
-    expect(container.querySelector('.yd')).not.toBeNull()
+    expect(container.querySelector('.yd .yd-brand')).toHaveTextContent('Dayline')
     expect(container.querySelector('.brand')).toBeNull()
-    expect(screen.queryByText('Dayline')).toBeNull()
     unmount()
     settings = EXPANDED
     const expanded = render(<App />)
@@ -452,7 +465,7 @@ describe('the expanded frame', () => {
     expect(container.querySelector('.app-ft [aria-live="polite"]')).toHaveTextContent(/^Refresh paused until/)
   })
 
-  it('offers no Refresh in Your day when the token was refused: Sign in again is the way on', () => {
+  it('offers no Refresh in the dropdown when the token was refused: Sign in again is the way on', () => {
     settings = DEFAULT_SETTINGS
     state = { kind: 'error', message: 'GitHub refused the token.', canRetry: false }
     render(<App />)
@@ -484,7 +497,7 @@ describe('the expanded frame', () => {
     expect(container.querySelector('table.tbl')).toHaveClass('size-large')
   })
 
-  it('has no footer in "Your day" beyond its own', () => {
+  it('has no footer in the dropdown beyond its own', () => {
     render(<App />)
     expect(document.querySelector('.app-ft')).toBeNull()
     expect(document.querySelector('.yd-ft')).not.toBeNull()
@@ -499,21 +512,21 @@ describe('the dropdown window', () => {
   })
 
   it('closes with Esc when pinned too', () => {
-    settings = { ...DEFAULT_SETTINGS, pinned: true }
+    settings = { ...EXPANDED, pinned: true }
     render(<App />)
     key('Escape')
     expect(hideMock).toHaveBeenCalledTimes(1)
   })
 
-  it('quits from the footer and with Cmd+Q, but not with another modifier too', () => {
+  it('quits with Cmd+Q, but not with another modifier too; the dropdown has no Quit button', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
+    expect(screen.queryByRole('button', { name: /Quit/ })).toBeNull()
     key('q', { metaKey: true })
-    expect(calls('app_quit')).toHaveLength(2)
+    expect(calls('app_quit')).toHaveLength(1)
     key('Q', { metaKey: true, shiftKey: true })
     key('q', { metaKey: true, altKey: true })
     key('q', { metaKey: true, ctrlKey: true })
-    expect(calls('app_quit')).toHaveLength(2)
+    expect(calls('app_quit')).toHaveLength(1)
   })
 
   it('stays open on blur while signed out, so a token can be made in the browser, and Esc still closes it', async () => {
@@ -525,11 +538,19 @@ describe('the dropdown window', () => {
     expect(hideMock).toHaveBeenCalledTimes(1)
   })
 
-  it('pins from the header, saves it, and tells the window', async () => {
+  it('never pins the collapsed dropdown, even with pinning saved from the expanded view', async () => {
+    settings = { ...DEFAULT_SETTINGS, pinned: true }
+    render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_pinned', { pinned: false }))
+    expect(calls('dropdown_set_pinned').some(([, a]) => (a as { pinned: boolean }).pinned)).toBe(false)
+  })
+
+  it('pins from the expanded header, saves it, and tells the window', async () => {
+    settings = EXPANDED
     const { rerender } = render(<App />)
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_pinned', { pinned: false }))
     fireEvent.click(screen.getByRole('button', { name: 'Keep open' }))
-    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, pinned: true })
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, pinned: true })
     rerender(<App />)
     expect(screen.getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_pinned', { pinned: true }))
@@ -564,10 +585,12 @@ describe('the dropdown window', () => {
 })
 
 describe('browsing days', () => {
-  it('chooses a day from the chips in "Your day"', () => {
+  it('has no day browsing in the collapsed dropdown: no chips, and the arrows step nothing', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Show Tuesday 15 December' }))
-    expect(selectMock).toHaveBeenCalledWith('2026-12-15')
+    expect(screen.queryByRole('button', { name: 'Show Tuesday 15 December' })).toBeNull()
+    key('ArrowLeft')
+    key(']')
+    expect(stepMock).not.toHaveBeenCalled()
   })
 
   it('chooses a day from the week bar when expanded', () => {
@@ -579,6 +602,7 @@ describe('browsing days', () => {
 
   it('returns to today with Esc before closing the dropdown', () => {
     browse = { ...browse, day: '2026-12-15' }
+    settings = EXPANDED
     render(<App />)
     key('Escape')
     expect(selectMock).toHaveBeenCalledWith(null)
@@ -587,8 +611,9 @@ describe('browsing days', () => {
 
   it('leaves settings with Esc first, keeping the browsed day', () => {
     browse = { ...browse, day: '2026-12-15' }
-    render(<App />)
+    const { rerender } = render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    rerender(<App />)
     key('Escape')
     expect(selectMock).not.toHaveBeenCalled()
     expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
@@ -599,6 +624,7 @@ describe('browsing days', () => {
 
   it('leaves Esc to a text field first', () => {
     browse = { ...browse, day: '2026-12-15' }
+    settings = EXPANDED
     render(<App />)
     const input = document.createElement('input')
     document.body.appendChild(input)
@@ -610,6 +636,7 @@ describe('browsing days', () => {
   it('closes an open greeting card with Esc before going back to today or closing', () => {
     vi.useFakeTimers()
     browse = { ...browse, day: '2026-12-15' }
+    settings = EXPANDED
     render(<App />)
     fireEvent.mouseEnter(screen.getAllByRole('term')[0])
     act(() => { vi.advanceTimersByTime(900) })
@@ -621,41 +648,8 @@ describe('browsing days', () => {
     vi.useRealTimers()
   })
 
-  it('closes the brief\'s open item with Esc on today, without closing the dropdown', () => {
-    render(<App />)
-    const ref = document.querySelector<HTMLElement>('.bf-text .bf-ref')!
-    act(() => ref.focus())
-    fireEvent.click(ref)
-    expect(ref).toHaveAttribute('aria-expanded', 'true')
-    key('Escape', {}, ref)
-    expect(ref).toHaveAttribute('aria-expanded', 'false')
-    expect(document.activeElement).toBe(ref)
-    expect(hideMock).not.toHaveBeenCalled()
-    key('Escape', {}, ref)
-    expect(hideMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('closes the brief\'s open item before an open greeting card, then the dropdown', () => {
-    vi.useFakeTimers()
-    render(<App />)
-    const ref = document.querySelector<HTMLElement>('.bf-text .bf-ref')!
-    fireEvent.click(ref)
-    fireEvent.mouseEnter(screen.getAllByRole('term')[0])
-    act(() => { vi.advanceTimersByTime(900) })
-    expect(document.querySelector('.greet .dict:not([hidden])')).not.toBeNull()
-    key('Escape', {}, ref)
-    expect(ref).toHaveAttribute('aria-expanded', 'false')
-    expect(document.querySelector('.greet .dict:not([hidden])')).not.toBeNull()
-    key('Escape', {}, ref)
-    expect(document.querySelector('.greet .dict:not([hidden])')).toBeNull()
-    expect(hideMock).not.toHaveBeenCalled()
-    key('Escape', {}, ref)
-    expect(hideMock).toHaveBeenCalledTimes(1)
-    vi.useRealTimers()
-  })
-
-  it('keeps every lane and the brief in "Your day" whatever the filters and project the full app shows', () => {
-    // The full app's board, filtered down to nothing; "Your day" has the unfiltered one.
+  it('keeps every row in the collapsed dropdown whatever the filters and project the full app shows', () => {
+    // The full app's board, filtered down to nothing; the dropdown has the unfiltered one.
     const none = () => ({ next: [], progress: [], done: [] })
     const filtered = { ...board, cells: { bugs: none(), work: none(), reviews: none() } }
     state = { kind: 'ready', board: filtered, notice: null }
@@ -663,62 +657,10 @@ describe('browsing days', () => {
     const { container, rerender } = render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
     rerender(<App />)
-    expect(screen.getByRole('region', { name: 'Brief' })).toBeInTheDocument()
-    const lanes = within(container.querySelector('.yd-lanes') as HTMLElement)
-    for (const lane of ['next', 'progress', 'done'] as const) {
-      for (const card of pickLane(board, lane).cards) expect(lanes.getAllByText(card.item.title).length).toBeGreaterThan(0)
-    }
-  })
-
-  describe('a manual refresh and the brief', () => {
-    const none = () => ({ next: [], progress: [], done: [] })
-    const emptied = { ...board, cells: { bugs: none(), work: none(), reviews: none() } }
-    const briefNow = () => screen.getByRole('region', { name: 'Brief' }).textContent
-    /** Click Refresh, let it settle with `outcome`, then a later board (the timer's) arrives. */
-    async function refreshThenTimerBoard(outcome: () => Promise<'ok' | 'failed' | 'paused'>) {
-      refreshNowMock.mockImplementationOnce(outcome as never)
-      const { rerender } = render(<App />)
-      const before = briefNow()
-      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Refresh/ })).not.toHaveAttribute('aria-busy'))
-      await act(async () => {})
-      yourDay = emptied
-      state = { kind: 'ready', board: emptied, notice: null }
-      rerender(<App />)
-      return before
-    }
-
-    it('rewrites the brief from the board a landed refresh brings', async () => {
-      refreshNowMock.mockImplementationOnce(async () => {
-        yourDay = emptied
-        state = { kind: 'ready', board: emptied, notice: null }
-        return 'ok'
-      })
-      const { rerender } = render(<App />)
-      const before = briefNow()
-      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-      await screen.findByRole('button', { name: 'Up to date' })
-      rerender(<App />)
-      expect(briefNow()).not.toBe(before)
-    })
-
-    it('leaves the brief alone when the refresh failed and a timer board comes later', async () => {
-      const before = await refreshThenTimerBoard(async () => 'failed')
-      expect(briefNow()).toBe(before)
-    })
-
-    it('leaves the brief alone when the refresh threw and a timer board comes later', async () => {
-      const before = await refreshThenTimerBoard(async () => { throw new Error('network') })
-      expect(briefNow()).toBe(before)
-    })
-  })
-
-  it('shows the brief only collapsed', () => {
-    const { rerender } = render(<App />)
-    expect(screen.getByRole('region', { name: 'Brief' })).toBeInTheDocument()
-    settings = EXPANDED
-    rerender(<App />)
-    expect(screen.queryByRole('region', { name: 'Brief' })).toBeNull()
+    const list = within(container.querySelector('.yd-scroll') as HTMLElement)
+    const { needs, next } = pickToday(board, new Date())
+    expect(needs.length + next.length).toBeGreaterThan(0)
+    for (const row of [...needs, ...next]) expect(list.getByText(row.card.item.title)).toBeInTheDocument()
   })
 
   it('closes the dropdown with Esc on today, as before', () => {

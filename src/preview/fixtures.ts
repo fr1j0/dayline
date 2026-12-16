@@ -190,9 +190,17 @@ const REVIEW_TITLES = ['Retry the flaky upload test', 'Bump the date library', '
 /**
  * The board after a refresh that landed more work, for the layout guard. 'more': seven more reviews at the foot of
  * each lane, so every count changes (to two digits) while each column's first card stays where it was. 'top': a new
- * bug, shaped like the first one, lands first in Next and pushes the column's cards down.
+ * bug, shaped like the first one, lands first in Next and pushes the column's cards down. 'needs': a new in-progress
+ * bug whose checks fail, which the collapsed dropdown puts first in "Needs you", pushing the rows below it down.
  */
-export function refreshedBoard(kind: 'more' | 'top' = 'more'): Board {
+export function refreshedBoard(kind: 'more' | 'top' | 'needs' = 'more'): Board {
+  if (kind === 'needs') {
+    const failing = item(499, 'Sync stops after the laptop sleeps', {
+      issueType: 'Bug', pulls: pr(540, 'fail'), projectValues: pv(0, 'In progress', 'S', 'High'),
+    })
+    const arrived = card(failing, 'bugs', 'progress', tag(0), { kind: 'checks_failing', text: 'Checks failing', tone: 'bad' })
+    return { ...board, cells: { ...board.cells, bugs: { ...board.cells.bugs, progress: [arrived, ...board.cells.bugs.progress] } } }
+  }
   if (kind === 'top') {
     const [first, ...rest] = board.cells.bugs.next
     const url = first.item.url.replace(/\d+$/, '499')
