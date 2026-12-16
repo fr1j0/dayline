@@ -67,6 +67,45 @@ describe('loadSettings', () => {
     data.set('settings', { collapsedRows: ['work', 'swimlane'] })
     expect((await loadSettings()).foldedGroups).toEqual(['work'])
   })
+  it('starts version 2 with no filters, no saved views and no default', () => {
+    expect(DEFAULT_SETTINGS.version).toBe(2)
+    expect(DEFAULT_SETTINGS.filters).toEqual([])
+    expect(DEFAULT_SETTINGS.savedViews).toEqual([])
+    expect(DEFAULT_SETTINGS.defaultViewId).toBeNull()
+    expect(DEFAULT_SETTINGS.appliedViewId).toBeNull()
+  })
+  it('migrates version 1 settings: its view and project stay, with no filters', async () => {
+    data.set('settings', { view: 'table', filterProjectId: 'P_a', theme: 'dark' })
+    const s = await loadSettings()
+    expect(s.version).toBe(2)
+    expect(s.view).toBe('table')
+    expect(s.filterProjectId).toBe('P_a')
+    expect(s.filters).toEqual([])
+  })
+  it('drops unknown keys and validates views, filters and the view ids', async () => {
+    data.set('settings', {
+      version: 2, legacy: true, filters: ['bugs', 'nope'], view: 'list', filterProjectId: 4,
+      savedViews: [{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: ['bugs'], extra: 1 }, { id: 'v2' }],
+      defaultViewId: 'v9', appliedViewId: 'v1',
+    })
+    const s = await loadSettings()
+    expect(s).not.toHaveProperty('legacy')
+    expect(s.filters).toEqual(['bugs'])
+    expect(s.view).toBe('board')
+    expect(s.filterProjectId).toBeNull()
+    expect(s.savedViews).toEqual([{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: ['bugs'] }])
+    expect(s.defaultViewId).toBeNull()
+    expect(s.appliedViewId).toBe('v1')
+  })
+  it('opens on the default view when one is set, else on the last-used tokens', async () => {
+    const savedViews = [{ id: 'v1', name: 'Acme bugs', view: 'table', project: 'P_a', filters: ['bugs'] }]
+    data.set('settings', { version: 2, view: 'board', filterProjectId: null, filters: ['needsMe'], savedViews, defaultViewId: 'v1' })
+    let s = await loadSettings()
+    expect([s.view, s.filterProjectId, s.filters, s.appliedViewId]).toEqual(['table', 'P_a', ['bugs'], 'v1'])
+    data.set('settings', { version: 2, view: 'table', filterProjectId: 'P_b', filters: ['needsMe'], savedViews })
+    s = await loadSettings()
+    expect([s.view, s.filterProjectId, s.filters, s.appliedViewId]).toEqual(['table', 'P_b', ['needsMe'], null])
+  })
   it('round-trips through saveSettings', async () => {
     await saveSettings({ ...DEFAULT_SETTINGS, view: 'table' })
     expect((await loadSettings()).view).toBe('table')

@@ -7,6 +7,7 @@ import { GithubError, TokenScopeError } from '../data/graphql'
 import type { ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
+import { filterBoard } from '../rules/filters'
 import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
 import { searchSince } from '../rules/time'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
@@ -244,16 +245,30 @@ export function useMyWork(): {
   const bounds = todayBoard ? browseBounds(todayBoard.mode, new Date()) : null
   const day = browsedDay && bounds && canBrowse(browsedDay, bounds) && browsedDay !== bounds.today ? browsedDay : null
 
-  const board = useMemo(() => {
-    if (!snapshot || !todayBoard || !day) return todayBoard
-    const shown = buildBoard({
+  // The menu-bar dot is about today across every project, whatever the filters or the day shown.
+  const needsYou = useMemo(() => {
+    if (!snapshot || !todayBoard) return 0
+    if (settings.filterProjectId === null) return todayBoard.needsYou
+    return buildBoard({
       items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
-      mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
-      doneWindowDays: settings.doneWindowDays, today: new Date(), day,
+      mappings: settings.statusMappings, filterProjectId: null, doneWindowDays: settings.doneWindowDays, today: new Date(),
+    }).needsYou
+  }, [snapshot, settings, todayBoard])
+
+  const board = useMemo(() => {
+    if (!snapshot || !todayBoard) return null
+    const shown = day
+      ? buildBoard({
+        items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
+        mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
+        doneWindowDays: settings.doneWindowDays, today: new Date(), day,
+      })
+      : todayBoard
+    const filtered = filterBoard(shown, settings.filters, {
+      mode: shown.mode, today: new Date(), projectId: settings.filterProjectId,
     })
-    // The menu-bar dot is about today, whatever day is shown.
-    return { ...shown, needsYou: todayBoard.needsYou }
-  }, [snapshot, settings, todayBoard, day])
+    return { ...filtered, needsYou }
+  }, [snapshot, settings, todayBoard, day, needsYou])
 
   const covered = snapshot
     ? snapshot.since ?? searchSince(snapshot.projects, new Date(snapshot.fetchedAt), settings.doneWindowDays)

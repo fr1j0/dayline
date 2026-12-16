@@ -1,0 +1,154 @@
+import type { Board, Card, Lane, RowKind, TimeMode } from '../domain/types'
+import { chooseValues } from './projectChoice'
+import { addDays, localDate } from './time'
+
+/** The quick filters, in the order the command bar offers them. */
+export const FILTER_KEYS = ['assigned', 'created', 'review', 'needsMe', 'bugs', 'dueThisWeek', 'openPull'] as const
+export type FilterKey = typeof FILTER_KEYS[number]
+
+export const FILTER_LABEL: Record<FilterKey, string> = {
+  assigned: 'Assigned to me',
+  created: 'Created by me',
+  review: 'Review requested',
+  needsMe: 'Needs me',
+  bugs: 'Bugs only',
+  dueThisWeek: 'Due this week',
+  openPull: 'Has an open pull request',
+}
+
+/** What the expanded view shows: board or table, one project or all (null), and the active quick filters. */
+export interface ViewTokens { view: 'board' | 'table'; project: string | null; filters: FilterKey[] }
+/** A named set of tokens. The list's order is the chips' order. */
+export interface SavedView extends ViewTokens { id: string; name: string }
+
+/** All projects, no filters, Board. */
+export const BUILT_IN_DEFAULT: ViewTokens = { view: 'board', project: null, filters: [] }
+/** Saved views shown as chips under the bar; the rest are in the Views group of the suggestions. */
+export const MAX_CHIPS = 6
+
+export interface FilterContext {
+  /** The board's time mode: Due this week follows the sprint when there is one. */
+  mode: TimeMode
+  today: Date
+  /** The chosen project, whose date a card shows; null for All projects. */
+  projectId: string | null
+}
+
+/** A review still waiting on me: asked for, or asked again. Submitted ones sit in Done. */
+const reviewWaiting = (card: Card) => card.item.reasons.includes('review') && card.row === 'reviews' && card.lane !== 'done'
+
+/** Monday to Sunday of today's week, or the sprint's first and last day. */
+function dueRange(mode: TimeMode, today: Date): [string, string] {
+  if (mode.kind === 'sprint') return [mode.start, mode.end]
+  const day = localDate(today)
+  const monday = addDays(day, -((today.getDay() + 6) % 7))
+  return [monday, addDays(monday, 6)]
+}
+
+export function matchesFilter(card: Card, key: FilterKey, ctx: FilterContext): boolean {
+  const { item } = card
+  switch (key) {
+    case 'assigned': return item.reasons.includes('assigned')
+    case 'created': return item.reasons.includes('created')
+    case 'review': return reviewWaiting(card)
+    case 'needsMe': return card.signal?.kind === 'checks_failing' || card.signal?.kind === 'overdue' || reviewWaiting(card)
+    case 'bugs': return card.isBug
+    case 'dueThisWeek': {
+      const date = chooseValues(item, ctx.projectId).values?.targetDate
+      if (!date) return false
+      const [from, to] = dueRange(ctx.mode, ctx.today)
+      return date >= from && date <= to
+    }
+    case 'openPull': return item.pulls.some((p) => p.state === 'open')
+    default: {
+      const _exhaustive: never = key
+      return _exhaustive
+    }
+  }
+}
+
+const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
+const LANES: Lane[] = ['next', 'progress', 'done']
+
+/**
+ * The board with only the cards every filter keeps (AND). The menu-bar count stays as it was: the tray
+ * dot ignores filters.
+ */
+export function filterBoard(board: Board, filters: readonly FilterKey[], ctx: FilterContext): Board {
+  if (filters.length === 0) return board
+  const keep = (card: Card) => filters.every((f) => matchesFilter(card, f, ctx))
+  const cells = Object.fromEntries(ROWS.map((row) => [
+    row, Object.fromEntries(LANES.map((lane) => [lane, board.cells[row][lane].filter(keep)])),
+  ])) as Board['cells']
+  return { ...board, cells }
+}
+
+/** Same view, project and filters; filter order does not matter. */
+export function sameTokens(a: ViewTokens, b: ViewTokens): boolean {
+  return a.view === b.view && a.project === b.project && a.filters.length === b.filters.length
+    && a.filters.every((f) => b.filters.includes(f))
+}
+
+/** A name for the current tokens, such as "Acme App, Needs me". */
+export function suggestName(tokens: ViewTokens, projects: { id: string; title: string }[]): string {
+  const parts: string[] = []
+  const project = projects.find((p) => p.id === tokens.project)
+  if (project) parts.push(project.title)
+  parts.push(...tokens.filters.map((f) => FILTER_LABEL[f]))
+  if (tokens.view === 'table') parts.push('Table')
+  return parts.length > 0 ? parts.join(', ') : 'All projects'
+}
+
+/** Known filter names from a stored value, once each, in their stored order. */
+export function knownFilters(value: unknown): FilterKey[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((f, i): f is FilterKey => FILTER_KEYS.includes(f as FilterKey) && value.indexOf(f) === i)
+}
+
+/**
+ * Saved views from storage: each must have an id and a name; a bad view or project becomes its default,
+ * unknown filters and unknown keys are dropped, and a repeated id keeps the first.
+ */
+export function validViews(value: unknown): SavedView[] {
+  if (!Array.isArray(value)) return []
+  const out: SavedView[] = []
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue
+    const v = raw as Record<string, unknown>
+    const name = typeof v.name === 'string' ? v.name.trim() : ''
+    if (typeof v.id !== 'string' || !v.id || !name || out.some((o) => o.id === v.id)) continue
+    if (v.view !== undefined && v.view !== 'board' && v.view !== 'table') continue
+    out.push({
+      id: v.id, name, view: v.view === 'table' ? 'table' : 'board',
+      project: typeof v.project === 'string' ? v.project : null, filters: knownFilters(v.filters),
+    })
+  }
+  return out
+}
+
+/** One place left (-1) or right (1); at an end it stays. */
+export function moveView(views: SavedView[], id: string, dir: -1 | 1): SavedView[] {
+  const at = views.findIndex((v) => v.id === id)
+  return at < 0 ? views : moveViewTo(views, id, at + dir)
+}
+
+/** To a position in the list, clamped to its ends. */
+export function moveViewTo(views: SavedView[], id: string, to: number): SavedView[] {
+  const at = views.findIndex((v) => v.id === id)
+  if (at < 0) return views
+  const target = Math.min(Math.max(to, 0), views.length - 1)
+  if (target === at) return views
+  const rest = views.filter((v) => v.id !== id)
+  return [...rest.slice(0, target), views[at], ...rest.slice(target)]
+}
+
+const tokensOf = (v: ViewTokens): ViewTokens => ({ view: v.view, project: v.project, filters: [...v.filters] })
+
+/** At launch: the default view when one is set and still saved, else the last-used tokens and applied view. */
+export function openingTokens(
+  last: ViewTokens, views: SavedView[], defaultId: string | null, appliedId: string | null,
+): { tokens: ViewTokens; applied: string | null } {
+  const chosen = views.find((v) => v.id === defaultId)
+  if (chosen) return { tokens: tokensOf(chosen), applied: chosen.id }
+  return { tokens: last, applied: views.some((v) => v.id === appliedId) ? appliedId : null }
+}

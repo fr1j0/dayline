@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest'
+import type { Board, Card, Lane, ProjectValues, RowKind, Signal, TimeMode, WorkItem } from '../domain/types'
+import {
+  BUILT_IN_DEFAULT, FILTER_KEYS, filterBoard, knownFilters, matchesFilter, moveView, moveViewTo, openingTokens,
+  sameTokens, suggestName, validViews, type FilterContext, type SavedView,
+} from './filters'
+
+// Wednesday 16 December 2026, local (the tests run at +07:00).
+const today = new Date(2026, 11, 16, 9, 30)
+const week: TimeMode = { kind: 'week', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], todayIndex: 2, doneSince: '2026-12-09' }
+const ctx: FilterContext = { mode: week, today, projectId: null }
+
+function item(over: Partial<WorkItem> = {}): WorkItem {
+  return {
+    id: 'I_1', kind: 'issue', number: 1, repo: 'acme/app', title: 'Invented', url: 'https://github.com/acme/app/issues/1',
+    state: 'open', closedReason: null, closedAt: null, updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [],
+    reasons: ['assigned'], projectValues: [], parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], people: [], ...over,
+  }
+}
+const due = (targetDate: string, projectId = 'P_a'): ProjectValues[] => [{
+  projectId, updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null, targetDate,
+  priority: null,
+}]
+function card(over: Partial<Card> = {}, it: Partial<WorkItem> = {}): Card {
+  return {
+    key: it.id ?? 'I_1', item: item(it), row: 'work', lane: 'next', isBug: false, project: null, alsoIn: 0, signal: null,
+    parent: null, ...over,
+  }
+}
+const signal = (kind: Signal['kind']): Signal => ({ kind, text: kind, tone: 'bad' })
+const openPull = { number: 9, url: 'https://github.com/acme/app/pull/9', state: 'open' as const, isDraft: false, checks: 'none' as const, reviewDecision: null }
+
+describe('quick filters', () => {
+  it('lists the seven filters in order', () => {
+    expect(FILTER_KEYS).toEqual(['assigned', 'created', 'review', 'needsMe', 'bugs', 'dueThisWeek', 'openPull'])
+  })
+
+  it('Assigned to me and Created by me read the reasons', () => {
+    expect(matchesFilter(card({}, { reasons: ['assigned'] }), 'assigned', ctx)).toBe(true)
+    expect(matchesFilter(card({}, { reasons: ['created'] }), 'assigned', ctx)).toBe(false)
+    expect(matchesFilter(card({}, { reasons: ['created', 'assigned'] }), 'created', ctx)).toBe(true)
+    expect(matchesFilter(card({}, { reasons: ['mentioned'] }), 'created', ctx)).toBe(false)
+  })
+
+  it('Review requested is a review still waiting, not one already submitted', () => {
+    expect(matchesFilter(card({ row: 'reviews', lane: 'next' }, { reasons: ['review'] }), 'review', ctx)).toBe(true)
+    expect(matchesFilter(card({ row: 'reviews', lane: 'progress' }, { reasons: ['review'] }), 'review', ctx)).toBe(true)
+    expect(matchesFilter(card({ row: 'reviews', lane: 'done' }, { reasons: ['review'] }), 'review', ctx)).toBe(false)
+    expect(matchesFilter(card({}, { reasons: ['assigned'] }), 'review', ctx)).toBe(false)
+  })
+
+  it('Needs me: failing checks, overdue, or a review waiting on me', () => {
+    expect(matchesFilter(card({ signal: signal('checks_failing') }), 'needsMe', ctx)).toBe(true)
+    expect(matchesFilter(card({ signal: signal('overdue') }), 'needsMe', ctx)).toBe(true)
+    expect(matchesFilter(card({ row: 'reviews', lane: 'next' }, { reasons: ['review'] }), 'needsMe', ctx)).toBe(true)
+    expect(matchesFilter(card({ signal: signal('due_soon') }), 'needsMe', ctx)).toBe(false)
+    expect(matchesFilter(card({ row: 'reviews', lane: 'done' }, { reasons: ['review'] }), 'needsMe', ctx)).toBe(false)
+  })
+
+  it('Bugs only', () => {
+    expect(matchesFilter(card({ isBug: true, row: 'bugs' }), 'bugs', ctx)).toBe(true)
+    expect(matchesFilter(card(), 'bugs', ctx)).toBe(false)
+  })
+
+  it('Due this week runs Monday to Sunday of the current week', () => {
+    const on = (d: string) => matchesFilter(card({}, { projectValues: due(d) }), 'dueThisWeek', ctx)
+    expect(on('2026-12-14')).toBe(true)
+    expect(on('2026-12-20')).toBe(true)
+    expect(on('2026-12-13')).toBe(false)
+    expect(on('2026-12-21')).toBe(false)
+    expect(matchesFilter(card(), 'dueThisWeek', ctx)).toBe(false)
+  })
+
+  it('Due this week follows the sprint when the board shows one, and the chosen project’s date', () => {
+    const sprint: TimeMode = { kind: 'sprint', title: 'Sprint 9', start: '2026-12-10', end: '2026-12-23', daysLeft: 7 }
+    const sctx: FilterContext = { mode: sprint, today, projectId: 'P_b' }
+    const two = [...due('2027-01-05', 'P_a'), ...due('2026-12-22', 'P_b')]
+    expect(matchesFilter(card({}, { projectValues: two }), 'dueThisWeek', sctx)).toBe(true)
+    expect(matchesFilter(card({}, { projectValues: due('2026-12-11') }), 'dueThisWeek', { ...sctx, projectId: null })).toBe(true)
+  })
+
+  it('Has an open pull request', () => {
+    expect(matchesFilter(card({}, { pulls: [openPull] }), 'openPull', ctx)).toBe(true)
+    expect(matchesFilter(card({}, { pulls: [{ ...openPull, state: 'merged' }] }), 'openPull', ctx)).toBe(false)
+  })
+})
+
+describe('filterBoard', () => {
+  const lanes = (next: Card[] = [], progress: Card[] = [], done: Card[] = []): Record<Lane, Card[]> => ({ next, progress, done })
+  const board: Board = {
+    mode: week, needsYou: 4, generatedAt: today.toISOString(),
+    cells: {
+      bugs: lanes([card({ key: 'b', isBug: true, row: 'bugs', signal: signal('overdue') })]),
+      work: lanes([card({ key: 'w' })], [card({ key: 'p' }, { pulls: [openPull] })]),
+      reviews: lanes([card({ key: 'r', row: 'reviews' }, { reasons: ['review'] })]),
+    },
+  }
+  const keys = (b: Board) => (['bugs', 'work', 'reviews'] as RowKind[]).flatMap((r) => (['next', 'progress', 'done'] as Lane[]).flatMap((l) => b.cells[r][l].map((c) => c.key)))
+
+  it('combines filters with AND', () => {
+    expect(keys(filterBoard(board, ['needsMe'], ctx))).toEqual(['b', 'r'])
+    expect(keys(filterBoard(board, ['needsMe', 'bugs'], ctx))).toEqual(['b'])
+    expect(keys(filterBoard(board, ['openPull', 'bugs'], ctx))).toEqual([])
+  })
+
+  it('returns the same board with no filters, and never touches the menu-bar count', () => {
+    expect(filterBoard(board, [], ctx)).toBe(board)
+    expect(filterBoard(board, ['bugs'], ctx).needsYou).toBe(4)
+  })
+})
+
+describe('view tokens', () => {
+  it('compares tokens with filters in any order', () => {
+    expect(sameTokens({ view: 'board', project: 'P_a', filters: ['bugs', 'needsMe'] },
+      { view: 'board', project: 'P_a', filters: ['needsMe', 'bugs'] })).toBe(true)
+    expect(sameTokens(BUILT_IN_DEFAULT, { ...BUILT_IN_DEFAULT, view: 'table' })).toBe(false)
+    expect(sameTokens(BUILT_IN_DEFAULT, { ...BUILT_IN_DEFAULT, project: 'P_a' })).toBe(false)
+  })
+
+  it('suggests a name from the tokens', () => {
+    const projects = [{ id: 'P_a', title: 'Acme App' }]
+    expect(suggestName({ view: 'board', project: 'P_a', filters: ['needsMe'] }, projects)).toBe('Acme App, Needs me')
+    expect(suggestName({ view: 'table', project: null, filters: ['bugs'] }, projects)).toBe('Bugs only, Table')
+    expect(suggestName(BUILT_IN_DEFAULT, projects)).toBe('All projects')
+  })
+
+  it('keeps only known filter names, once each', () => {
+    expect(knownFilters(['bugs', 'nope', 3, 'bugs', 'review'])).toEqual(['bugs', 'review'])
+    expect(knownFilters('bugs')).toEqual([])
+  })
+})
+
+describe('saved views', () => {
+  const v = (id: string, over: Partial<SavedView> = {}): SavedView => ({ id, name: id, view: 'board', project: null, filters: [], ...over })
+
+  it('validates stored views, dropping unknown keys and broken entries', () => {
+    const stored = [
+      { id: 'a', name: 'Bugs', view: 'table', project: 'P_a', filters: ['bugs', 'x'], colour: 'red' },
+      { id: 'b', name: '', view: 'board', project: null, filters: [] },
+      { id: 'c', name: 'No view', view: 'list', project: null, filters: [] },
+      { id: 'a', name: 'Duplicate id', view: 'board', project: null, filters: [] },
+      'junk', null,
+      { id: 'd', name: '  Mine  ', project: 7 },
+    ]
+    expect(validViews(stored)).toEqual([
+      { id: 'a', name: 'Bugs', view: 'table', project: 'P_a', filters: ['bugs'] },
+      { id: 'd', name: 'Mine', view: 'board', project: null, filters: [] },
+    ])
+    expect(validViews({ a: 1 })).toEqual([])
+  })
+
+  it('moves a view one place, and to a position', () => {
+    const list = [v('a'), v('b'), v('c')]
+    expect(moveView(list, 'b', -1).map((x) => x.id)).toEqual(['b', 'a', 'c'])
+    expect(moveView(list, 'a', -1).map((x) => x.id)).toEqual(['a', 'b', 'c'])
+    expect(moveView(list, 'c', 1).map((x) => x.id)).toEqual(['a', 'b', 'c'])
+    expect(moveViewTo(list, 'a', 2).map((x) => x.id)).toEqual(['b', 'c', 'a'])
+    expect(moveViewTo(list, 'c', 0).map((x) => x.id)).toEqual(['c', 'a', 'b'])
+  })
+
+  it('opens on the default view, else on the last-used tokens', () => {
+    const last = { view: 'table' as const, project: 'P_a', filters: ['bugs' as const] }
+    const views = [v('a', { filters: ['needsMe'] })]
+    expect(openingTokens(last, views, 'a', null)).toEqual({ tokens: { view: 'board', project: null, filters: ['needsMe'] }, applied: 'a' })
+    expect(openingTokens(last, views, null, 'a')).toEqual({ tokens: last, applied: 'a' })
+    // A default that no longer exists falls back to the last-used tokens, and a stale applied view is dropped.
+    expect(openingTokens(last, views, 'gone', 'gone')).toEqual({ tokens: last, applied: null })
+  })
+})

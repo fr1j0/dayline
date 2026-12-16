@@ -1,7 +1,10 @@
 import { load } from '@tauri-apps/plugin-store'
 import type { MineSettings, RowKind, StatusMappings } from '../domain/types'
+import { knownFilters, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
 
 export interface Settings {
+  /** The stored shape's version; older shapes are migrated on load. */
+  version: 2
   mine: MineSettings
   doneWindowDays: number
   statusMappings: StatusMappings
@@ -10,6 +13,14 @@ export interface Settings {
   view: 'board' | 'table'
   tableHiddenColumns: string[]
   filterProjectId: string | null
+  /** The active quick filters; with `view` and `filterProjectId`, the command bar's tokens. */
+  filters: FilterKey[]
+  /** Named token sets, in chip order. */
+  savedViews: SavedView[]
+  /** The saved view Dayline opens with; null opens on the last-used tokens. */
+  defaultViewId: string | null
+  /** The saved view the tokens came from, if any. */
+  appliedViewId: string | null
   /** Card groups folded to their heading line, in every column of the board. */
   foldedGroups: RowKind[]
   /** The dropdown stays open when the user clicks elsewhere. */
@@ -22,6 +33,7 @@ export const SETTINGS_FILE = 'settings.json'
 export const SETTINGS_KEY = 'settings'
 
 export const DEFAULT_SETTINGS: Settings = {
+  version: 2,
   mine: { assigned: true, reviews: true, created: false, mentions: false, teamReviews: false },
   doneWindowDays: 7,
   statusMappings: {},
@@ -30,12 +42,16 @@ export const DEFAULT_SETTINGS: Settings = {
   view: 'board',
   tableHiddenColumns: ['updated'],
   filterProjectId: null,
+  filters: [],
+  savedViews: [],
+  defaultViewId: null,
+  appliedViewId: null,
   foldedGroups: [],
   pinned: false,
   expanded: false,
 }
 
-type StoredSettings = Partial<Omit<Settings, 'mine' | 'notifications'>> & {
+type StoredSettings = Partial<Record<string, unknown>> & {
   mine?: Partial<MineSettings>
   notifications?: Partial<Settings['notifications']>
   /** Before groups, the board folded whole rows; each folded row becomes that group folded. */
@@ -50,24 +66,51 @@ function knownGroups(value: unknown): RowKind[] {
   return value.filter((k): k is RowKind => GROUP_KINDS.includes(k as RowKind))
 }
 
-/** Stored values win; nested groups merge key by key so a new key gets its default. */
+const PLAIN_KEYS = [
+  'doneWindowDays', 'statusMappings', 'theme', 'tableHiddenColumns', 'pinned', 'expanded',
+] as const satisfies readonly (keyof Settings)[]
+
+const idOrNull = (value: unknown) => (typeof value === 'string' && value ? value : null)
+
+/**
+ * Stored values win, for known keys only: unknown keys are dropped. Nested groups merge key by key so a
+ * new key gets its default. Version 1 had no filters or saved views; they start empty.
+ */
 export function mergeSettings(stored: StoredSettings | undefined | null): Settings {
   if (!stored) return DEFAULT_SETTINGS
-  const { collapsedRows, ...rest } = stored
+  const plain: Partial<Settings> = {}
+  for (const key of PLAIN_KEYS) {
+    if (stored[key] !== undefined) Object.assign(plain, { [key]: stored[key] })
+  }
+  const savedViews = validViews(stored.savedViews)
+  const known = (id: unknown) => { const v = idOrNull(id); return savedViews.some((s) => s.id === v) ? v : null }
   return {
     ...DEFAULT_SETTINGS,
-    ...rest,
-    foldedGroups: knownGroups(rest.foldedGroups !== undefined ? rest.foldedGroups : collapsedRows),
+    ...plain,
+    view: stored.view === 'table' ? 'table' : 'board',
+    filterProjectId: idOrNull(stored.filterProjectId),
+    filters: knownFilters(stored.filters),
+    savedViews,
+    defaultViewId: known(stored.defaultViewId),
+    appliedViewId: known(stored.appliedViewId),
+    foldedGroups: knownGroups(stored.foldedGroups !== undefined ? stored.foldedGroups : stored.collapsedRows),
     mine: { ...DEFAULT_SETTINGS.mine, ...stored.mine },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...stored.notifications },
   }
+}
+
+/** At launch the default view, if any, sets the tokens; otherwise the last-used ones stay. */
+export function withOpeningView(s: Settings): Settings {
+  const last = { view: s.view, project: s.filterProjectId, filters: s.filters }
+  const { tokens, applied } = openingTokens(last, s.savedViews, s.defaultViewId, s.appliedViewId)
+  return { ...s, view: tokens.view, filterProjectId: tokens.project, filters: tokens.filters, appliedViewId: applied }
 }
 
 const openStore = () => load(SETTINGS_FILE, { defaults: {}, autoSave: false })
 
 export async function loadSettings(): Promise<Settings> {
   const store = await openStore()
-  return mergeSettings(await store.get<StoredSettings>(SETTINGS_KEY))
+  return withOpeningView(mergeSettings(await store.get<StoredSettings>(SETTINGS_KEY)))
 }
 
 export async function saveSettings(s: Settings): Promise<void> {

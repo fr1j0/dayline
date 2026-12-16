@@ -280,6 +280,31 @@ describe('useMyWork: browsing days', () => {
   })
 })
 
+describe('useMyWork: quick filters and project scope', () => {
+  const cardsOf = (hook: Hook) => {
+    const st = hook.current.state
+    if (st.kind !== 'ready') return []
+    return Object.values(st.board.cells).flatMap((lanes) => Object.values(lanes).flat()).map((c) => c.item.number)
+  }
+  const plainOne = { ...failing2, id: 'I_7', number: 7, pulls: [], projectValues: [{ projectId: 'P_b', updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null, targetDate: null, priority: null }] }
+
+  it('filters the board, while the menu-bar dot still counts everything', async () => {
+    const hook = await loaded([failing, plainOne])
+    expect(cardsOf(hook).sort((a, b) => a - b)).toEqual([7, 310])
+    const dot = hook.current.state.kind === 'ready' ? hook.current.state.board.needsYou : -1
+    act(() => hook.current.setSettings({ ...hook.current.settings, filters: ['needsMe'] }))
+    expect(cardsOf(hook)).toEqual([310])
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board.needsYou).toBe(dot)
+  })
+
+  it('keeps the menu-bar dot on every project when one is chosen', async () => {
+    const hook = await loaded([failing, plainOne])
+    act(() => hook.current.setSettings({ ...hook.current.settings, filterProjectId: 'P_b' }))
+    expect(cardsOf(hook)).toEqual([7])
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board.needsYou).toBe(1)
+  })
+})
+
 describe('useMyWork: reaching back', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
