@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import octicons from '@primer/octicons'
 import type { Board, Card, Lane, RowKind, Signal, WorkItem } from '../../domain/types'
 import { browseBounds } from '../../rules/browse'
 import { YourDay, YourDayMessage } from './YourDay'
@@ -186,13 +185,13 @@ describe('YourDay', () => {
   it('puts a square project mark, and for a bug the bug icon, before the number', () => {
     render(<YourDay {...props()} />)
     const bug = within(lane('Next')).getByRole('button', { name: /#412/ })
-    const [mark, icon, number] = [...bug.children]
+    const [mark, icon, number] = [...bug.querySelector('.tc')!.children]
     expect(mark).toHaveClass('pm', 'c0')
     expect(icon.tagName.toLowerCase()).toBe('svg')
     expect(icon).toHaveClass('i-bad')
     expect(number).toHaveTextContent('#412')
     const plain = within(lane('In progress')).getByRole('button', { name: /#318/ })
-    expect(plain.firstElementChild).toHaveClass('pm', 'c1')
+    expect(plain.querySelector('.tc')!.firstElementChild).toHaveClass('pm', 'c1')
     expect(plain.querySelector('svg')).toBeNull()
   })
 
@@ -208,18 +207,17 @@ describe('YourDay', () => {
     fireEvent.click(within(lane('In progress')).getAllByRole('button')[0])
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/310')
     expect(screen.queryByRole('button', { name: /Open Dayline/ })).not.toBeInTheDocument()
-    const quit = screen.getByRole('button', { name: 'Quit Dayline' })
-    expect(quit).toHaveAttribute('title', 'Quit Dayline (⌘Q)')
+    const quit = screen.getByRole('button', { name: 'Quit Dayline ⌘Q' })
     fireEvent.click(quit)
     expect(onQuit).toHaveBeenCalled()
   })
 
-  it('marks Quit with a cross, not the sign-out arrow', () => {
+  it('says Quit Dayline in words, with its shortcut, and no icon to mistake for sign out or close', () => {
     render(<YourDay {...props()} />)
-    const d = (name: 'x' | 'sign-out') => /d="([^"]+)"/.exec(octicons[name].heights[16]!.path)![1]
-    const path = screen.getByRole('button', { name: 'Quit Dayline' }).querySelector('path')!.getAttribute('d')
-    expect(path).toBe(d('x'))
-    expect(path).not.toBe(d('sign-out'))
+    const quit = screen.getByRole('button', { name: 'Quit Dayline ⌘Q' })
+    expect(quit).toHaveClass('yd-quit')
+    expect(quit.querySelector('svg')).toBeNull()
+    expect(quit.querySelector('kbd')).toHaveTextContent('⌘Q')
   })
 
   it('shows the window controls it is given in its header', () => {

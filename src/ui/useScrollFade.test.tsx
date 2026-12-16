@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render } from '@testing-library/react'
 import { useScrollFade } from './useScrollFade'
 
@@ -51,5 +51,37 @@ describe('useScrollFade', () => {
     fireEvent.scroll(el)
     expect(el).toHaveClass('more-left')
     expect(el).not.toHaveClass('more-right')
+  })
+})
+
+describe('useScrollFade cleanup', () => {
+  it('removes its listener and stops its observers on unmount and when the element is swapped', () => {
+    const disconnects: string[] = []
+    class FakeResize {
+      observe() {}
+      disconnect() { disconnects.push('resize') }
+    }
+    vi.stubGlobal('ResizeObserver', FakeResize)
+    const mutation = vi.spyOn(MutationObserver.prototype, 'disconnect').mockImplementation(() => { disconnects.push('mutation') })
+    function Swap({ which }: { which: string }) {
+      const ref = useScrollFade<HTMLDivElement>()
+      return <div key={which} data-testid={which} ref={ref}><div>content</div></div>
+    }
+    const { getByTestId, rerender, unmount } = render(<Swap which="a" />)
+    const first = getByTestId('a')
+    const removed = vi.spyOn(first, 'removeEventListener')
+    disconnects.length = 0
+    rerender(<Swap which="b" />)
+    expect(removed).toHaveBeenCalledWith('scroll', expect.any(Function))
+    expect(disconnects).toEqual(expect.arrayContaining(['resize', 'mutation']))
+
+    const second = getByTestId('b')
+    const removedSecond = vi.spyOn(second, 'removeEventListener')
+    disconnects.length = 0
+    unmount()
+    expect(removedSecond).toHaveBeenCalledWith('scroll', expect.any(Function))
+    expect(disconnects).toEqual(expect.arrayContaining(['resize', 'mutation']))
+    mutation.mockRestore()
+    vi.unstubAllGlobals()
   })
 })

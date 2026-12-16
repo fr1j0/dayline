@@ -60,6 +60,16 @@ describe('theme.css surfaces', () => {
     expect(reduced).toMatch(/\.cd:active[^{]*\{[^}]*transform:\s*none/)
   })
 
+  it("keeps the table's ring outside the faded scroller", () => {
+    expect(bodyOf('.tw')).toMatch(/box-shadow:\s*0 0 0 1px var\(--line\)/)
+    expect(bodyOf('.tw')).toMatch(/border-radius:\s*10px/)
+    expect(bodyOf('.tw-wrap')).not.toMatch(/box-shadow/)
+  })
+
+  it('overlaps avatars by little enough to keep whole initials', () => {
+    expect(bodyOf('.av + .av')).toMatch(/margin-left:\s*-3px/)
+  })
+
   it('keeps the header to one line', () => {
     expect(bodyOf('.hd-row')).toMatch(/flex-wrap:\s*nowrap/)
     expect(bodyOf('.hd-row')).toMatch(/white-space:\s*nowrap/)

@@ -60,9 +60,7 @@ function Footer({ lastUpdated, now, onOpenSettings, onQuit }: {
       <button type="button" className="yd-icon" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
         <Icon name="gear" size={12} />
       </button>
-      <button type="button" className="yd-icon" aria-label="Quit Dayline" title="Quit Dayline (⌘Q)" onClick={onQuit}>
-        <Icon name="x" size={12} />
-      </button>
+      <button type="button" className="yd-quit" onClick={onQuit}>Quit Dayline{' '}<kbd>⌘Q</kbd></button>
     </footer>
   )
 }

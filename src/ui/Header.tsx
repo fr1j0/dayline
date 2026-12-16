@@ -284,7 +284,10 @@ function SettingsMenu({ onOpenSettings, onQuit }: { onOpenSettings(): void; onQu
   }
 
   return (
-    <div className="filter" ref={root}>
+    <div
+      className="filter" ref={root}
+      onBlur={(e) => { if (open && !root.current?.contains(e.relatedTarget as Node | null)) setOpen(false) }}
+    >
       <button
         ref={gear} type="button" className="ib" aria-label="Settings menu" title="Settings and shortcuts"
         aria-expanded={open} onClick={() => setOpen(!open)}

@@ -55,6 +55,18 @@ describe('loadSettings', () => {
     data.set('settings', { collapsedRows: ['bugs'], foldedGroups: ['work'] })
     expect((await loadSettings()).foldedGroups).toEqual(['work'])
   })
+  it('keeps only known group names in an array, and anything else becomes none', async () => {
+    data.set('settings', { foldedGroups: 'bugs' })
+    expect((await loadSettings()).foldedGroups).toEqual([])
+    data.set('settings', { foldedGroups: { bugs: true } })
+    expect((await loadSettings()).foldedGroups).toEqual([])
+    data.set('settings', { foldedGroups: ['bugs', 'rows', 3, null, 'reviews'] })
+    expect((await loadSettings()).foldedGroups).toEqual(['bugs', 'reviews'])
+    data.set('settings', { collapsedRows: 'work' })
+    expect((await loadSettings()).foldedGroups).toEqual([])
+    data.set('settings', { collapsedRows: ['work', 'swimlane'] })
+    expect((await loadSettings()).foldedGroups).toEqual(['work'])
+  })
   it('round-trips through saveSettings', async () => {
     await saveSettings({ ...DEFAULT_SETTINGS, view: 'table' })
     expect((await loadSettings()).view).toBe('table')

@@ -388,47 +388,49 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
   return (
     <>
       {menuHost ? createPortal(menu, menuHost) : <div className="table-tools">{menu}</div>}
-      <div className="tw-wrap" ref={wrapRef}>
-        <table className={pastDay ? 'tbl past-day' : 'tbl'}>
-          <thead>
-            <tr>
-              {columns.map((c) => {
-                const dir = sort?.column === c.id ? sort.dir : null
-                return (
-                  <th
-                    key={c.id} scope="col" className={`h-${c.id}${dir ? ' sorted' : ''}`}
-                    aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}
-                  >
-                    <button type="button" className="sort" onClick={() => onSort(c.id)}>
-                      {c.label}
-                      {dir && <Icon name={dir === 'asc' ? 'triangle-up' : 'triangle-down'} size={12} />}
-                    </button>
-                  </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {GROUPS.map((lane) => {
-              const cards = groupCards(lane)
-              const isFolded = folded.has(lane)
-              return [
-                <tr key={`group-${lane}`} className="gr">
-                  <td colSpan={columns.length}>
-                    <h2 className="gh">
-                      <button type="button" className="gt" aria-expanded={!isFolded} onClick={() => setFolded(flip(folded, lane))}>
-                        <Icon name={isFolded ? 'triangle-right' : 'triangle-down'} size={12} />
-                        <span className="gn">{laneName(lane, board, doneWindowDays)}</span>
-                        <span className="gc">{cards.length}</span>
+      <div className="tw">
+        <div className="tw-wrap" ref={wrapRef}>
+          <table className={pastDay ? 'tbl past-day' : 'tbl'}>
+            <thead>
+              <tr>
+                {columns.map((c) => {
+                  const dir = sort?.column === c.id ? sort.dir : null
+                  return (
+                    <th
+                      key={c.id} scope="col" className={`h-${c.id}${dir ? ' sorted' : ''}`}
+                      aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}
+                    >
+                      <button type="button" className="sort" onClick={() => onSort(c.id)}>
+                        {c.label}
+                        {dir && <Icon name={dir === 'asc' ? 'triangle-up' : 'triangle-down'} size={12} />}
                       </button>
-                    </h2>
-                  </td>
-                </tr>,
-                ...(isFolded ? [] : cards.flatMap(renderCard)),
-              ]
-            })}
-          </tbody>
-        </table>
+                    </th>
+                  )
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {GROUPS.map((lane) => {
+                const cards = groupCards(lane)
+                const isFolded = folded.has(lane)
+                return [
+                  <tr key={`group-${lane}`} className="gr">
+                    <td colSpan={columns.length}>
+                      <h2 className="gh">
+                        <button type="button" className="gt" aria-expanded={!isFolded} onClick={() => setFolded(flip(folded, lane))}>
+                          <Icon name={isFolded ? 'triangle-right' : 'triangle-down'} size={12} />
+                          <span className="gn">{laneName(lane, board, doneWindowDays)}</span>
+                          <span className="gc">{cards.length}</span>
+                        </button>
+                      </h2>
+                    </td>
+                  </tr>,
+                  ...(isFolded ? [] : cards.flatMap(renderCard)),
+                ]
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </>
   )

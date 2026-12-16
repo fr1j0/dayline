@@ -198,7 +198,7 @@ describe('Card, compact', () => {
     expect(container.querySelector('article')).toHaveClass('cd', 'compact')
     const title = screen.getByRole('button', { name: '#101 Retry button on the export dialog' })
     expect(title).toHaveAttribute('title', '#101 Retry button on the export dialog')
-    const [mark, icon, number] = [...title.children]
+    const [mark, icon, number] = [...title.querySelector('.tc')!.children]
     expect(mark).toHaveClass('pm', 'c0')
     expect(icon).toHaveClass('i-bad')
     expect(number).toHaveTextContent('#101')
@@ -208,11 +208,39 @@ describe('Card, compact', () => {
     expect(container.querySelector('.avs')).toBeNull()
   })
 
-  it('lets the title run to three lines when there is no note, two with one', () => {
+  it('clamps the title on the element that holds its text: three lines without a note, two with one', () => {
+    const textHolder = (c: HTMLElement) => {
+      const text = [...c.querySelectorAll('[data-card] *, [data-card]')].flatMap((el) => [...el.childNodes])
+        .find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.includes('Retry button'))!
+      return text.parentElement!
+    }
     const { container, rerender } = render(<Card card={card()} size="compact" onOpen={() => {}} />)
-    expect(container.querySelector('.tt')).toHaveClass('l3')
+    const holder = textHolder(container)
+    // The clamp box holds the text itself: no button (an atomic inline box) between them.
+    expect(holder.tagName.toLowerCase()).toBe('span')
+    expect(holder).toHaveClass('tc', 'l3')
+    expect(holder.parentElement).toHaveAttribute('data-card')
+    expect(container.querySelector('.tt')).not.toHaveClass('l3')
     rerender(<Card card={card({ signal: { kind: 'overdue', text: 'Overdue 1 day', tone: 'bad' } })} size="compact" onOpen={() => {}} />)
-    expect(container.querySelector('.tt')).toHaveClass('l2')
+    expect(textHolder(container)).toHaveClass('tc', 'l2')
+  })
+
+  it('declares the clamp on the text box and lays the title button out as a block', () => {
+    const rule = (sel: string) => {
+      const at = css.indexOf(`${sel} {`)
+      expect(at).toBeGreaterThan(-1)
+      return css.slice(at, css.indexOf('}', at))
+    }
+    expect(rule('.cd.compact .tc')).toMatch(/display:\s*-webkit-box/)
+    expect(rule('.cd.compact .tc')).toMatch(/-webkit-box-orient:\s*vertical/)
+    expect(rule('.cd.compact .tc')).toMatch(/overflow:\s*hidden/)
+    expect(rule('.tc.l2')).toMatch(/-webkit-line-clamp:\s*2/)
+    expect(rule('.tc.l3')).toMatch(/-webkit-line-clamp:\s*3/)
+    expect(rule('.cd.compact .tl')).toMatch(/display:\s*block/)
+  })
+
+  it('rings only the card on keyboard focus, never the title button inside it too', () => {
+    expect(css).toMatch(/\.yd \.cd \.tl:focus-visible\s*\{[^}]*box-shadow:\s*none/)
   })
 })
 

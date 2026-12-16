@@ -253,7 +253,7 @@ describe('the dropdown window', () => {
 
   it('quits from the footer and with Cmd+Q, but not with another modifier too', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
     key('q', { metaKey: true })
     expect(calls('app_quit')).toHaveLength(2)
     key('Q', { metaKey: true, shiftKey: true })

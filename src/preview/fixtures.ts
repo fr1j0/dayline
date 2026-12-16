@@ -23,7 +23,7 @@ function person(login: string): Person {
   const fill = AVATAR_COLOURS[[...login].reduce((n, ch) => n + ch.charCodeAt(0), 0) % AVATAR_COLOURS.length]
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">`
     + `<rect width="40" height="40" fill="${fill}"/>`
-    + `<text x="20" y="25.5" text-anchor="middle" font-family="-apple-system, Helvetica, sans-serif" font-size="15" font-weight="600" fill="#fff">${initials}</text></svg>`
+    + `<text x="20" y="25.5" text-anchor="middle" font-family="-apple-system, Helvetica, sans-serif" font-size="13" font-weight="600" fill="#fff">${initials}</text></svg>`
   return { login, avatarUrl: `data:image/svg+xml,${encodeURIComponent(svg)}` }
 }
 const who = (...logins: string[]) => logins.map(person)

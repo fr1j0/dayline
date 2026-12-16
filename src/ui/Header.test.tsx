@@ -132,6 +132,18 @@ describe('Header', () => {
     expect(document.activeElement).toBe(gear)
   })
 
+  it('closes the settings menu when focus leaves it and the gear', () => {
+    render(<><Header {...props()} /><button type="button">Elsewhere</button></>)
+    const gear = screen.getByRole('button', { name: 'Settings menu' })
+    fireEvent.click(gear)
+    const settings = screen.getByRole('button', { name: 'Settings' })
+    // Moving within the menu, or back to the gear, keeps it open.
+    fireEvent.blur(settings, { relatedTarget: gear })
+    expect(gear).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.blur(settings, { relatedTarget: screen.getByRole('button', { name: 'Elsewhere' }) })
+    expect(gear).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('marks past, today and future days for the week bar', () => {
     const { container } = render(<Header {...props()} />)
     expect([...container.querySelectorAll('.week .day')].map((d) => d.className)).toEqual([

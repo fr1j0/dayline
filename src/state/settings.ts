@@ -42,6 +42,14 @@ type StoredSettings = Partial<Omit<Settings, 'mine' | 'notifications'>> & {
   collapsedRows?: RowKind[]
 }
 
+const GROUP_KINDS: readonly RowKind[] = ['bugs', 'work', 'reviews']
+
+/** A stored group list, keeping only known group names; anything that is not an array is none. */
+function knownGroups(value: unknown): RowKind[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((k): k is RowKind => GROUP_KINDS.includes(k as RowKind))
+}
+
 /** Stored values win; nested groups merge key by key so a new key gets its default. */
 export function mergeSettings(stored: StoredSettings | undefined | null): Settings {
   if (!stored) return DEFAULT_SETTINGS
@@ -49,7 +57,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
   return {
     ...DEFAULT_SETTINGS,
     ...rest,
-    foldedGroups: rest.foldedGroups ?? collapsedRows ?? DEFAULT_SETTINGS.foldedGroups,
+    foldedGroups: knownGroups(rest.foldedGroups !== undefined ? rest.foldedGroups : collapsedRows),
     mine: { ...DEFAULT_SETTINGS.mine, ...stored.mine },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...stored.notifications },
   }

@@ -38,7 +38,6 @@ import table from '@primer/octicons/build/svg/table-16.svg?raw'
 import triangleDown from '@primer/octicons/build/svg/triangle-down-16.svg?raw'
 import triangleRight from '@primer/octicons/build/svg/triangle-right-16.svg?raw'
 import triangleUp from '@primer/octicons/build/svg/triangle-up-16.svg?raw'
-import x from '@primer/octicons/build/svg/x-16.svg?raw'
 import xCircle from '@primer/octicons/build/svg/x-circle-16.svg?raw'
 
 // Only the Octicons the app uses are bundled, as their 16 px drawings.
@@ -48,7 +47,7 @@ const SOURCES = {
   gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, 'screen-full': screenFull, 'screen-normal': screenNormal, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
-  'triangle-up': triangleUp, x, 'x-circle': xCircle,
+  'triangle-up': triangleUp, 'x-circle': xCircle,
 }
 
 export type OcticonName = keyof typeof SOURCES

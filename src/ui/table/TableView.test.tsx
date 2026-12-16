@@ -240,6 +240,8 @@ describe('TableView', () => {
     }
     fireEvent.scroll(wrap)
     expect(wrap).toHaveClass('more-right')
+    // The ring sits on an outer box the fade does not mask.
+    expect(wrap.parentElement).toHaveClass('tw')
   })
 
   it('puts scope="col" on the column headers', () => {

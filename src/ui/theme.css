@@ -285,7 +285,7 @@ kbd {
   width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--track);
   box-shadow: 0 0 0 1.5px var(--av-ring, var(--card));
 }
-.av + .av { margin-left: -6px; }
+.av + .av { margin-left: -3px; }
 /* Initials stand in for a photo: the hue's tint behind, the hue itself for the letters (AA pairs). */
 .av-x { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; letter-spacing: -.02em; }
 .av-x.h0 { background: var(--lane-next-pill); color: var(--lane-next-ink); }
@@ -295,7 +295,6 @@ kbd {
 .av-x.h4 { background: var(--rvbg); color: var(--rv); }
 .av-more { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--mt); }
 .pj { display: inline-flex; align-items: center; gap: 6px; color: var(--mt); min-width: 0; }
-.pj-n { min-width: 7ch; }
 .pj-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .also { color: var(--fa); flex-shrink: 0; white-space: nowrap; }
 /* The project's square colour mark, the same on cards and in the legend. */
@@ -313,12 +312,13 @@ kbd {
    and one line for the most urgent fact. */
 .cd.compact { padding: 8px 10px; box-shadow: var(--yd-edge, var(--edge)); }
 .cd.compact:hover { background: var(--hover); box-shadow: var(--yd-edge, var(--edge)); }
-.cd.compact .tt {
-  font-size: 13px; line-height: 18px; padding-right: 0;
-  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
-}
-.tt.l2 { -webkit-line-clamp: 2; line-clamp: 2; }
-.tt.l3 { -webkit-line-clamp: 3; line-clamp: 3; }
+.cd.compact .tt { font-size: 13px; line-height: 18px; padding-right: 0; }
+.cd.compact .tl { display: block; width: 100%; }
+.cd.compact .tc { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.tc.l2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.tc.l3 { -webkit-line-clamp: 3; line-clamp: 3; }
+/* The card carries the focus ring; the title button inside it draws none of its own. */
+.yd .cd .tl:focus-visible { box-shadow: none; }
 .cd.compact .pm { margin-right: 6px; vertical-align: 1px; }
 .cd.compact .tl .nm { margin-right: calc(4px - .197em); }
 .cd-note { display: block; margin-top: 3px; font-size: 12px; line-height: 16px; color: var(--mt); }
@@ -362,7 +362,9 @@ kbd {
 .table-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .menu.narrow { width: 200px; }
 .menu-item.off { color: var(--fa); }
-.tw-wrap { background: var(--panel); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); overflow-x: auto; overflow-y: hidden; }
+/* The ring and corners sit on the outer box, so the sideways fade on the scroller never masks them. */
+.tw { background: var(--panel); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.tw-wrap { overflow-x: auto; overflow-y: hidden; }
 /* Size, Priority and PR take only what they need; the title takes the rest and ends in an ellipsis. */
 .tbl th.h-size, .tbl th.h-priority, .tbl th.h-pull { width: 1%; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -542,6 +544,9 @@ html.dropdown-page body { overflow: hidden; }
 .yd-upd { display: inline-flex; gap: 5px; align-items: center; color: var(--fa); flex: 1; padding-left: 6px; }
 .yd .yd-icon { display: inline-flex; padding: 6px; border-radius: 7px; color: var(--mt); }
 .yd .yd-icon:hover { background: var(--yd-hov); }
+/* Quit in words, in the footer's muted voice, with its shortcut. */
+.yd .yd-quit { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 7px; font-size: 12px; font-weight: 500; color: var(--mt); }
+.yd .yd-quit:hover { background: var(--yd-hov); color: var(--tx); }
 .yd-msg { font-size: 13px; color: var(--mt); margin: 0 2px; }
 .yd-err { display: block; color: var(--bad); margin-top: 6px; }
 .yd-act { margin: 12px 2px 0; }

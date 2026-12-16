@@ -83,12 +83,12 @@ export function People({ people }: { people: Person[] }) {
 export const markClass = (project: CardModel['project']) => `pm ${project ? `c${project.colorIndex % 6}` : 'none'}`
 
 export function ProjectTag({ card }: { card: CardModel }) {
-  const others = `${card.alsoIn} ${card.alsoIn === 1 ? 'project' : 'projects'}`
+  const noun = card.alsoIn === 1 ? 'project' : 'projects'
   return (
     <span className="pj">
       <span className={markClass(card.project)} aria-hidden="true" />
       <span className="pj-n">{card.project?.title ?? 'No project'}</span>
-      {card.alsoIn > 0 && <span className="also" title={`Also in ${others.replace(' ', ' more ')}`}>+{others}</span>}
+      {card.alsoIn > 0 && <span className="also" title={`Also in ${card.alsoIn} more ${noun}`}>+{card.alsoIn} {noun}</span>}
     </span>
   )
 }
@@ -137,12 +137,18 @@ export function CardTitle({ number, title, bug = false, dim, project, lines }: {
   /** Compact cards only: the most lines the title may take. */
   lines?: 2 | 3
 }) {
+  const text = (
+    <>
+      {project !== undefined && <span className={markClass(project)} aria-hidden="true" />}
+      {bug && <Icon name="bug" size={12} className="i-bad nb" />}
+      <span className="nm">#{number}</span>{' '}{title}<DimNote dim={dim} />
+    </>
+  )
   return (
-    <div className={lines ? `tt l${lines}` : 'tt'}>
+    <div className="tt">
       <button type="button" className="tl" data-card="" title={lines ? `#${number} ${title}` : undefined}>
-        {project !== undefined && <span className={markClass(project)} aria-hidden="true" />}
-        {bug && <Icon name="bug" size={12} className="i-bad nb" />}
-        <span className="nm">#{number}</span>{' '}{title}<DimNote dim={dim} />
+        {/* The clamp box must hold the text itself: a button lays out as one atomic box. */}
+        {lines ? <span className={`tc l${lines}`}>{text}</span> : text}
       </button>
     </div>
   )
