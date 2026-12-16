@@ -2,7 +2,8 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import type { Board, Card, Lane, RowKind } from '../../domain/types'
 import type { Brief } from '../../rules/brief'
 import { browseBounds, browseWeek, canBrowse, dayKind } from '../../rules/browse'
-import { DayBanner, dateOf, dayName, updatedText, type BrowseProps } from '../Header'
+import { DayBanner, dateOf, dayName, type BrowseProps } from '../Header'
+import { RefreshButton, type RefreshControl } from '../Footer'
 import { stepFocus } from '../board/BoardView'
 import { Card as CardView, LANE_TONE, markClass } from '../board/Card'
 import { Greeting } from '../Greeting'
@@ -11,7 +12,6 @@ import { reducedMotion } from '../motion'
 import { useNow } from '../useNow'
 import { useDaySlide } from '../useDaySlide'
 import { useScrollFade } from '../useScrollFade'
-import { useSyncTurn } from '../useSyncTurn'
 import { BriefView } from './Brief'
 
 const PER_LANE = 3
@@ -42,19 +42,12 @@ export function pickLane(board: Board, lane: Lane, limit = PER_LANE): { cards: C
   return { cards: ranked.slice(0, limit).map((r) => r.card), more: Math.max(all.length - limit, 0), total: all.length }
 }
 
-type FooterActions = { onOpenSettings: () => void; onQuit: () => void }
+type FooterActions = { onOpenSettings: () => void; onQuit: () => void; refresh: RefreshControl }
 
-function Footer({ lastUpdated, now, onOpenSettings, onQuit }: {
-  lastUpdated: string | null; now: Date
-} & FooterActions) {
-  const icon = useRef<HTMLSpanElement>(null)
-  useSyncTurn(icon, lastUpdated)
+function Footer({ lastUpdated, onOpenSettings, onQuit, refresh }: { lastUpdated: string | null } & FooterActions) {
   return (
     <footer className="yd-ft">
-      <span className="yd-upd">
-        <span className="sync-i" ref={icon}><Icon name="sync" size={12} /></span>
-        {lastUpdated ? updatedText(lastUpdated, now) : 'Not updated yet'}
-      </span>
+      <RefreshButton control={refresh} lastUpdated={lastUpdated} className="ft-refresh yd-refresh" />
       <button type="button" className="yd-icon" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
         <Icon name="gear" size={12} />
       </button>
@@ -165,7 +158,7 @@ export function YourDay({
           </ul>
         )}
       </div>
-      <Footer lastUpdated={lastUpdated} now={now} {...actions} />
+      <Footer lastUpdated={lastUpdated} {...actions} />
     </div>
   )
 }
@@ -178,7 +171,6 @@ export function YourDayMessage({ children, lastUpdated, controls, greeting, acti
   /** What the user can do about it, under the message. */
   action?: ReactNode
 } & FooterActions) {
-  const now = useNow()
   return (
     <div className="yd">
       <header className="yd-h">
@@ -187,7 +179,7 @@ export function YourDayMessage({ children, lastUpdated, controls, greeting, acti
       </header>
       {plain ? children : <p className="yd-msg">{children}</p>}
       {action && <div className="yd-act">{action}</div>}
-      <Footer lastUpdated={lastUpdated} now={now} {...actions} />
+      <Footer lastUpdated={lastUpdated} {...actions} />
     </div>
   )
 }

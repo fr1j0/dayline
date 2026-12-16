@@ -1,13 +1,15 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSyncTurn } from './useSyncTurn'
 import { CARD_SIZES, stepSize, type CardSize } from '../rules/cardSize'
 import { clockTime } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { isTyping } from './CommandBar'
-import { noticeText, updatedText } from './Header'
+import { noticeText } from './Header'
 import { Icon } from './Icon'
+import { canAnimate, EASE, MOTION, reducedMotion } from './motion'
 import { SHORTCUTS } from './shortcuts'
-import { useNow } from './useNow'
+import { StableText } from './StableText'
+import type { RefreshPhase } from './useRefresh'
 
 const SIZE_LETTER: Record<CardSize, string> = { small: 'S', medium: 'M', large: 'L' }
 const SIZE_NAME: Record<CardSize, string> = { small: 'Small cards', medium: 'Medium cards', large: 'Large cards' }
@@ -23,27 +25,128 @@ export function sizeStep(e: KeyboardEvent): -1 | 1 | 0 {
   return 0
 }
 
+/** The Refresh button's state and action, from useRefresh, shared by both footers and ⌘R. */
+export interface RefreshControl {
+  phase: RefreshPhase
+  /** Bumped by each failed refresh: the button shakes once. */
+  failures: number
+  run(): void
+  /** While GitHub rate-limits: what the button says instead, and it does nothing. */
+  paused: string | null
+}
+
+/** Nothing is fetched while GitHub rate-limits, a manual refresh included; the button says until when. */
+export function pausedLabel(notice: ReadyNotice | null): string | null {
+  return notice?.kind === 'rate_limited' ? `Refresh paused until ${clockTime(notice.until)}: GitHub rate limit reached` : null
+}
+
+const LABEL: Record<RefreshPhase, string> = { idle: 'Refresh', busy: 'Refreshing…', done: 'Up to date' }
+const LABELS = Object.values(LABEL)
+const SLIDE = { duration: MOTION.med, easing: EASE }
+
+/**
+ * Refresh, with its label. Busy, the icon spins and the label reads "Refreshing…"; landed, a check and "Up to
+ * date" in the success ink for 2s; failed, one small shake (the offline notice says why). The label crossfades
+ * with a 4px slide inside a box as wide as its widest label, so nothing beside it moves. Hovering turns the icon
+ * 30° as a hint. Under reduced motion only the colour changes; labels swap at once.
+ */
+export function RefreshButton({ control, lastUpdated, className = 'ft-refresh' }: {
+  control: RefreshControl
+  /** When the data last landed: a refresh nobody clicked for turns the icon once. */
+  lastUpdated: string | null
+  className?: string
+}) {
+  const { phase, failures, run, paused } = control
+  const button = useRef<HTMLButtonElement>(null)
+  const spin = useRef<HTMLSpanElement>(null)
+  const sync = useRef<HTMLSpanElement>(null)
+  const check = useRef<HTMLSpanElement>(null)
+  const into = useRef<HTMLSpanElement>(null)
+  const out = useRef<HTMLSpanElement>(null)
+  const busy = phase === 'busy'
+  const done = phase === 'done'
+  useSyncTurn(spin, lastUpdated, busy)
+
+  // The label: the old one leaves up 4px as the new one rises 4px into place.
+  const label = LABEL[phase]
+  const [leaving, setLeaving] = useState<string | null>(null)
+  const shown = useRef(label)
+  useLayoutEffect(() => {
+    if (shown.current === label) return
+    const was = shown.current
+    shown.current = label
+    if (canAnimate(into.current) && !reducedMotion()) setLeaving(was)
+  }, [label])
+  useLayoutEffect(() => {
+    if (!leaving) return
+    out.current?.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }], SLIDE)
+    into.current?.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], SLIDE)
+    const gone = setTimeout(() => setLeaving(null), MOTION.med)
+    return () => clearTimeout(gone)
+  }, [leaving, label])
+
+  // The icon: sync becomes a check on success, and back, crossfading as the newcomer grows from .8.
+  const wasDone = useRef(done)
+  useLayoutEffect(() => {
+    if (wasDone.current === done) return
+    wasDone.current = done
+    const [enter, leave] = done ? [check.current, sync.current] : [sync.current, check.current]
+    if (!canAnimate(enter) || !canAnimate(leave) || reducedMotion()) return
+    enter.animate([
+      { opacity: 0, transform: 'scale(.8)', visibility: 'visible' }, { opacity: 1, transform: 'scale(1)', visibility: 'visible' },
+    ], SLIDE)
+    leave.animate([{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], SLIDE)
+  }, [done])
+
+  // A failure: one small shake, two cycles of ±3px.
+  const seenFailures = useRef(failures)
+  useEffect(() => {
+    if (seenFailures.current === failures) return
+    seenFailures.current = failures
+    const el = button.current
+    if (!canAnimate(el) || reducedMotion()) return
+    el.animate(
+      ['0', '3px', '-3px', '3px', '-3px', '0'].map((x) => ({ transform: `translateX(${x})` })),
+      { duration: MOTION.slow, easing: EASE },
+    )
+  }, [failures])
+
+  return (
+    <button
+      ref={button} type="button" className={done ? `${className} done` : className}
+      aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? undefined}
+      title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!paused && !busy) run() }}
+    >
+      <span className="rf-icon" aria-hidden="true">
+        <span className="sync-i" ref={spin}><span className="sync-h" ref={sync}><Icon name="sync" size={12} /></span></span>
+        <span className="rf-check" ref={check}><Icon name="check" size={12} /></span>
+      </span>
+      <StableText values={LABELS}>
+        <span className="rf-l">
+          {leaving && <span className="rf-out" ref={out} aria-hidden="true">{leaving}</span>}
+          <span className="rf-in" ref={into} key={label}>{label}</span>
+        </span>
+      </StableText>
+    </button>
+  )
+}
+
 export interface AppFooterProps {
   lastUpdated: string | null
-  onRefresh(): void
-  /** Offline, its note takes the time's place, unless the header's banner already says it. */
+  refresh: RefreshControl
+  /** Offline, its note shows beside Refresh, unless the header's banner already says it. */
   notice: ReadyNotice | null
-  /** The header's banner is showing the notice: offline is said once, there, and the footer keeps the time. */
+  /** The header's banner is showing the notice: offline is said once, there. */
   noticeInBanner?: boolean
   cardSize: CardSize
   onCardSize(size: CardSize): void
-  /** A fixed time for tests and the preview; else it ticks. */
-  now?: Date
 }
 
 /**
- * The expanded view's one quiet line: refresh and when the data was updated (or the offline note) on the
- * left; the card size control and the keys worth knowing on the right. ⌘− and ⌘= step the size.
+ * The expanded view's one quiet line: Refresh (and the offline note) on the left; the card size control and the
+ * keys worth knowing on the right. ⌘− and ⌘= step the size.
  */
-export function AppFooter({
-  lastUpdated, onRefresh, notice, noticeInBanner = false, cardSize, onCardSize, now: fixed,
-}: AppFooterProps) {
-  const now = useNow(fixed)
+export function AppFooter({ lastUpdated, refresh, notice, noticeInBanner = false, cardSize, onCardSize }: AppFooterProps) {
   const latest = useRef({ cardSize, onCardSize })
   latest.current = { cardSize, onCardSize }
   useEffect(() => {
@@ -59,23 +162,11 @@ export function AppFooter({
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
-  const icon = useRef<HTMLSpanElement>(null)
-  const turnNow = useSyncTurn(icon, lastUpdated)
   const offline = notice?.kind === 'offline' && !noticeInBanner
-  // Nothing is fetched while GitHub rate-limits, a manual refresh included; the button says until when.
-  const paused = notice?.kind === 'rate_limited' ? `Refresh paused until ${clockTime(notice.until)}: GitHub rate limit reached` : null
-  const label = paused ?? 'Refresh now'
   return (
     <footer className="app-ft">
-      <button
-        type="button" className="ft-sync" aria-label={label} title={label} aria-disabled={paused ? true : undefined}
-        onClick={() => { if (paused) return; turnNow(); onRefresh() }}
-      >
-        <span className="sync-i" ref={icon}><Icon name="sync" size={12} /></span>
-      </button>
-      <span className="ft-upd">
-        {offline ? noticeText(notice) : lastUpdated ? updatedText(lastUpdated, now) : 'Not updated yet'}
-      </span>
+      <RefreshButton control={refresh} lastUpdated={lastUpdated} />
+      {offline && <span className="ft-note">{noticeText(notice)}</span>}
       <div className="ft-size" role="group" aria-label="Card size">
         {CARD_SIZES.map((size) => (
           <button

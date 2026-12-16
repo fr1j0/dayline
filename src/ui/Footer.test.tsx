@@ -1,20 +1,21 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { AppFooter, type AppFooterProps } from './Footer'
+import { AppFooter, pausedLabel, RefreshButton, type AppFooterProps, type RefreshControl } from './Footer'
 
-// 10:40 in the test zone (+07:00); updated two minutes before.
-const now = new Date('2026-12-16T03:40:00Z')
+const control = (over: Partial<RefreshControl> = {}): RefreshControl => ({ phase: 'idle', failures: 0, run: () => {}, paused: null, ...over })
 const props = (over: Partial<AppFooterProps> = {}): AppFooterProps => ({
-  lastUpdated: '2026-12-16T03:38:00Z', onRefresh: () => {}, notice: null, cardSize: 'medium', onCardSize: () => {}, now,
+  lastUpdated: '2026-12-16T03:38:00Z', refresh: control(), notice: null, cardSize: 'medium', onCardSize: () => {},
   ...over,
 })
+const refreshButton = () => screen.getByRole('button', { name: /^Refresh|^Up to date|paused/ })
 
 describe('AppFooter', () => {
-  it('is one line: refresh and "Updated …" on the left, the size control and key hints on the right', () => {
+  it('is one line: Refresh on the left, the size control and key hints on the right; no update time', () => {
     const { container } = render(<AppFooter {...props()} />)
     const footer = container.querySelector('footer.app-ft')!
-    expect(footer).toHaveTextContent('Updated 2 min ago')
-    expect(screen.getByRole('button', { name: 'Refresh now' })).toBeInTheDocument()
+    expect(footer).not.toHaveTextContent('Updated')
+    expect(footer).not.toHaveTextContent('Not updated yet')
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
     const hints = [...footer.querySelectorAll('.ft-keys > span')].map((h) => h.textContent)
     expect(hints).toEqual(['⌘K / Filter', 'J K Move', '⌘Q Quit'])
     expect(footer.querySelectorAll('.ft-keys kbd').length).toBeGreaterThanOrEqual(4)
@@ -24,42 +25,72 @@ describe('AppFooter', () => {
     expect(group.compareDocumentPosition(footer.querySelector('.ft-keys')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('refreshes from its button', () => {
-    const onRefresh = vi.fn()
-    render(<AppFooter {...props({ onRefresh })} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh now' }))
-    expect(onRefresh).toHaveBeenCalledTimes(1)
-  })
-
-  it('shows the offline note in place of the time', () => {
+  it('shows the offline note beside Refresh when no banner says it', () => {
     const { container } = render(<AppFooter {...props({ notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' } })} />)
     expect(container).toHaveTextContent('Offline, showing data from 10:20')
-    expect(container).not.toHaveTextContent('Updated')
   })
 
-  it('keeps the time when the header banner already says offline, so it is said once', () => {
+  it('says offline once: not in the footer when the header banner already does', () => {
     const { container } = render(<AppFooter {...props({
       notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' }, noticeInBanner: true,
     })} />)
     expect(container).not.toHaveTextContent('Offline')
-    expect(container).toHaveTextContent('Updated')
   })
+})
 
-  it('pauses refresh while GitHub rate-limits, and its button says until when', () => {
-    const onRefresh = vi.fn()
-    render(<AppFooter {...props({ onRefresh, notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } })} />)
-    const button = screen.getByRole('button', { name: 'Refresh paused until 14:05: GitHub rate limit reached' })
-    expect(button).toHaveAttribute('aria-disabled', 'true')
-    expect(button).toHaveAttribute('title', 'Refresh paused until 14:05: GitHub rate limit reached')
+describe('RefreshButton', () => {
+  it('reads Refresh with the sync icon, and refreshes on a click', () => {
+    const run = vi.fn()
+    render(<RefreshButton control={control({ run })} lastUpdated={null} />)
+    const button = screen.getByRole('button', { name: 'Refresh' })
+    expect(button).toHaveAttribute('title', 'Refresh (⌘R)')
+    expect(button.querySelector('.sync-i svg')).not.toBeNull()
     fireEvent.click(button)
-    expect(onRefresh).not.toHaveBeenCalled()
+    expect(run).toHaveBeenCalledTimes(1)
   })
 
-  it('says when nothing was loaded yet', () => {
-    render(<AppFooter {...props({ lastUpdated: null })} />)
-    expect(screen.getByText('Not updated yet')).toBeInTheDocument()
+  it('reserves the widest of its labels, so a new label moves nothing', () => {
+    render(<RefreshButton control={control()} lastUpdated={null} />)
+    const ghosts = [...refreshButton().querySelectorAll('.stable-v')].map((g) => g.textContent)
+    expect(ghosts).toEqual(['Refresh', 'Refreshing…', 'Up to date'])
   })
 
+  it('is busy while the fetch runs: aria-busy, "Refreshing…", and a click does nothing more', () => {
+    const run = vi.fn()
+    render(<RefreshButton control={control({ run, phase: 'busy' })} lastUpdated={null} />)
+    const button = screen.getByRole('button', { name: 'Refreshing…' })
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(button)
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('says "Up to date" with a check, in the success ink, once it lands', () => {
+    render(<RefreshButton control={control({ phase: 'done' })} lastUpdated={null} />)
+    const button = screen.getByRole('button', { name: 'Up to date' })
+    expect(button).toHaveClass('ft-refresh', 'done')
+    expect(button).not.toHaveAttribute('aria-busy')
+    expect(button.querySelector('.rf-check svg')).not.toBeNull()
+  })
+
+  it('pauses while GitHub rate-limits, and says until when', () => {
+    const run = vi.fn()
+    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    render(<RefreshButton control={control({ run, paused })} lastUpdated={null} />)
+    const button = screen.getByRole('button', { name: paused })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAttribute('title', paused)
+    fireEvent.click(button)
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('names the pause from the notice', () => {
+    expect(pausedLabel({ kind: 'rate_limited', until: '2026-12-16T07:05:00Z' })).toBe('Refresh paused until 14:05: GitHub rate limit reached')
+    expect(pausedLabel(null)).toBeNull()
+    expect(pausedLabel({ kind: 'offline', since: '2026-12-16T03:20:00Z' })).toBeNull()
+  })
+})
+
+describe('AppFooter card size', () => {
   it('offers S, M and L, the current one pressed, each with a tooltip', () => {
     const onCardSize = vi.fn()
     render(<AppFooter {...props({ onCardSize })} />)
@@ -107,33 +138,96 @@ describe('AppFooter', () => {
   })
 })
 
-describe('AppFooter refresh motion', () => {
+describe('RefreshButton motion', () => {
   const animate = vi.fn()
-  const setup = () => {
+  let reduced = false
+  beforeEach(() => {
+    reduced = false
     animate.mockReset()
+    animate.mockImplementation(() => ({ currentTime: 450, cancel: vi.fn(), playState: 'running' }))
     Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate })
-    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
-  }
-  const teardown = () => { Reflect.deleteProperty(HTMLElement.prototype, 'animate'); vi.unstubAllGlobals() }
-  const turns = () => animate.mock.calls.filter((c) => (c[0] as Keyframe[])[1]?.transform === 'rotate(360deg)').length
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') && reduced, addEventListener() {}, removeEventListener() {} }))
+  })
+  afterEach(() => { Reflect.deleteProperty(HTMLElement.prototype, 'animate'); vi.unstubAllGlobals() })
+  const on = (cls: string) => animate.mock.contexts.map((el, i) => ({ el: el as HTMLElement, keys: animate.mock.calls[i][0] as Keyframe[], opts: animate.mock.calls[i][1] as KeyframeAnimationOptions }))
+    .filter((c) => c.el.classList.contains(cls))
+  const button = (phase: RefreshControl['phase'], failures = 0, lastUpdated: string | null = null) =>
+    <RefreshButton control={control({ phase, failures })} lastUpdated={lastUpdated} />
 
-  it('turns the sync icon once per refresh, not on first show', () => {
-    setup()
-    const { rerender } = render(<AppFooter {...props()} />)
-    expect(turns()).toBe(0)
-    rerender(<AppFooter {...props({ lastUpdated: '2026-12-16T03:39:00Z' })} />)
-    expect(turns()).toBe(1)
-    expect((animate.mock.lastCall![1] as KeyframeAnimationOptions).duration).toBe(600)
-    teardown()
+  it('turns the icon once for a refresh it did not ask for, not on first show', () => {
+    const { rerender } = render(button('idle', 0, '2026-12-16T03:38:00Z'))
+    expect(on('sync-i')).toHaveLength(0)
+    rerender(button('idle', 0, '2026-12-16T03:39:00Z'))
+    const turn = on('sync-i')
+    expect(turn).toHaveLength(1)
+    expect(turn[0].keys[1].transform).toBe('rotate(360deg)')
+    expect(turn[0].opts.duration).toBe(600)
   })
 
-  it('turns at once on a click, and the refresh that click brings does not turn it again', () => {
-    setup()
-    const { rerender } = render(<AppFooter {...props()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh now' }))
-    expect(turns()).toBe(1)
-    rerender(<AppFooter {...props({ lastUpdated: '2026-12-16T03:39:00Z' })} />)
-    expect(turns()).toBe(1)
-    teardown()
+  it('spins continuously while busy, 900ms a turn and linear, then eases out to the end of that turn', () => {
+    const { rerender } = render(button('idle'))
+    rerender(button('busy'))
+    const [spin] = on('sync-i')
+    expect(spin.keys).toEqual([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }])
+    expect(spin.opts).toMatchObject({ duration: 900, iterations: Infinity, easing: 'linear' })
+    const cancel = (animate.mock.results[0].value as { cancel: () => void }).cancel
+    rerender(button('done'))
+    expect(cancel).toHaveBeenCalled()
+    const settle = on('sync-i')[1]
+    // Half a turn in (450 of 900ms): it finishes from 180°, over --t-med, eased.
+    expect(settle.keys).toEqual([{ transform: 'rotate(180deg)' }, { transform: 'rotate(360deg)' }])
+    expect(settle.opts).toMatchObject({ duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' })
+  })
+
+  it('does not turn again for the refresh its own spin covered', () => {
+    const { rerender } = render(button('busy', 0, '2026-12-16T03:38:00Z'))
+    rerender(button('done', 0, '2026-12-16T03:39:00Z'))
+    expect(on('sync-i').filter((c) => c.opts.duration === 600)).toHaveLength(0)
+  })
+
+  it('crossfades the label: the old one up and out 4px, the new one in from 4px below, over --t-med', () => {
+    const { rerender, container } = render(button('idle'))
+    rerender(button('busy'))
+    expect(container.querySelector('.rf-out')).toHaveTextContent('Refresh')
+    const out = on('rf-out')[0]
+    const into = on('rf-in')[0]
+    expect(out.keys).toEqual([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }])
+    expect(into.keys).toEqual([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }])
+    expect(out.opts.duration).toBe(200)
+    expect(into.opts.duration).toBe(200)
+    expect(container.querySelector('.rf-out')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('morphs the icon into a check on success, a crossfade and a scale from .8, over --t-med, and back', () => {
+    const { rerender } = render(button('busy'))
+    rerender(button('done'))
+    const check = on('rf-check')[0]
+    expect(check.keys[0]).toMatchObject({ opacity: 0, transform: 'scale(.8)' })
+    expect(check.keys[1]).toMatchObject({ opacity: 1, transform: 'scale(1)' })
+    expect(check.opts.duration).toBe(200)
+    rerender(button('idle'))
+    const back = on('sync-h').slice(-1)[0]
+    expect(back.keys[0]).toMatchObject({ opacity: 0, transform: 'scale(.8)' })
+  })
+
+  it('shakes once on a failure: ±3px, two cycles, over --t-slow', () => {
+    const { rerender } = render(button('busy'))
+    rerender(button('idle', 1))
+    const [shake] = on('ft-refresh')
+    expect(shake.keys.map((k) => k.transform)).toEqual(
+      ['translateX(0)', 'translateX(3px)', 'translateX(-3px)', 'translateX(3px)', 'translateX(-3px)', 'translateX(0)'],
+    )
+    expect(shake.opts.duration).toBe(280)
+  })
+
+  it('under reduced motion: no spin, shake, slide or morph; the label swaps at once', () => {
+    reduced = true
+    const { rerender, container } = render(button('idle', 0, '2026-12-16T03:38:00Z'))
+    rerender(button('busy', 0, '2026-12-16T03:38:00Z'))
+    expect(screen.getByRole('button', { name: 'Refreshing…' })).toBeInTheDocument()
+    rerender(button('done', 0, '2026-12-16T03:39:00Z'))
+    rerender(button('idle', 1, '2026-12-16T03:39:00Z'))
+    expect(animate).not.toHaveBeenCalled()
+    expect(container.querySelector('.rf-out')).toBeNull()
   })
 })

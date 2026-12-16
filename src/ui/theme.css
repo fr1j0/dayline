@@ -34,7 +34,7 @@
   --r-window: 16px; --r-col: 14px; --r-card: 10px; --r-chip: 8px; --r-ctl: 6px; --r-xs: 4px; --r-key: 5px; --r-pill: 999px;
   /* Motion: the only durations and curves in the file; motion.ts holds the same numbers (a test checks they
      match). Fast for hover and press, med for folds, popovers and tokens, slow for layout. */
-  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-open: 180ms; --t-glow: 900ms; --t-spin: 600ms; --t-shimmer: 1600ms;
+  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-open: 180ms; --t-glow: 900ms; --t-spin: 600ms; --t-turn: 900ms; --t-shimmer: 1600ms;
   --ease: cubic-bezier(.2,.8,.2,1);
   /* The window's own curve: gentler, still no overshoot. */
   --ease-window: cubic-bezier(.22,1,.36,1);
@@ -95,6 +95,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .cd:hover, .cd:active { transform: none; }
+  .ft-refresh:active, .ft-refresh:hover .sync-h { transform: none; }
 }
 html, body { margin: 0; background: var(--bg); }
 body {
@@ -358,7 +359,7 @@ kbd {
 [aria-expanded=false] .chev { transform: rotate(-90deg); }
 
 /* Counts, times and numbers keep their width as they change. */
-.cc, .gc, .nm, .pr-n, .ft-upd, .yd-upd, .day span, .sprint-dates, .av-more, .cd-upd, .mbc, .pb-t, .dt, .also, .yd-more, .hdate,
+.cc, .gc, .nm, .pr-n, .ft-note, .day span, .sprint-dates, .av-more, .cd-upd, .mbc, .pb-t, .dt, .also, .yd-more, .hdate,
 .lbl-more, .yd .cc { font-variant-numeric: tabular-nums; }
 
 /* Notices */
@@ -857,21 +858,42 @@ html, body, * { scrollbar-width: none; }
 }
 /* Its hairline spans the window; its content moves in with the board, by the board's own inset past the frame. */
 .dd-x .app-ft { padding-inline: max(16px, calc(16px + (100% - var(--frame-max)) / 2)); }
-.ft-sync {
-  display: inline-flex; padding: 4px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--mt); cursor: default;
+/* Refresh: the sync icon and its label, as wide as its widest label (StableText), so nothing beside it moves.
+   Pressing settles it to .96; hovering turns the icon 30° as a hint, except while it spins. Landed, a check and
+   the success ink. */
+.ft-refresh {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 0; border-radius: var(--r-ctl);
+  background: none; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--mt); cursor: default;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-med) var(--ease), transform var(--t-fast) var(--ease);
 }
-.ft-sync:hover { background: var(--hover); color: var(--tx); }
-/* The sync icon's own box, so it turns about its centre (useSyncTurn). */
-.sync-i { display: inline-flex; }
-.ft-upd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ft-size { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-chip); background: var(--pill); }
+.ft-refresh:hover { background: var(--hover); color: var(--tx); }
+.yd .ft-refresh:hover { background: var(--yd-hov); }
+.ft-refresh:active { transform: scale(.96); }
+.ft-refresh[aria-disabled=true]:active { transform: none; }
+.ft-refresh.done, .ft-refresh.done:hover { color: var(--ok); }
+.ft-refresh:focus-visible { outline: none; box-shadow: var(--focus); }
+/* The icon's slot holds sync and the check in one cell; the sync icon has its own box, so it turns about its
+   centre (useSyncTurn), and an inner one for the hover turn. */
+.rf-icon { display: inline-grid; }
+.rf-icon > * { grid-area: 1 / 1; display: inline-flex; }
+.rf-check { visibility: hidden; }
+.ft-refresh.done .rf-check { visibility: visible; }
+.ft-refresh.done .sync-i { visibility: hidden; }
+.sync-i, .sync-h { display: inline-flex; }
+.sync-h { transition: transform var(--t-fast) var(--ease); }
+.ft-refresh:not([aria-busy=true]):not(.done):hover .sync-h { transform: rotate(30deg); }
+/* The label's leaving and arriving words share one cell while they crossfade. */
+.rf-l { display: inline-grid; }
+.rf-l > * { grid-area: 1 / 1; }
+.ft-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ft-size { display: inline-flex; margin-left: auto; padding: 2px; gap: 2px; border-radius: var(--r-chip); background: var(--pill); }
 .ft-size button {
   min-width: 22px; height: 20px; padding: 0 4px; border: 0; border-radius: var(--r-ctl); background: none; font-size: 11px;
   font-weight: 600; line-height: 20px; color: var(--mt); cursor: default;
 }
 .ft-size button:hover { color: var(--tx); }
 .ft-size button[aria-pressed=true] { background: var(--btn); color: var(--tx); box-shadow: 0 0 0 1px var(--btnb); }
-.ft-sync:focus-visible, .ft-size button:focus-visible { outline: none; box-shadow: var(--focus); }
+.ft-size button:focus-visible { outline: none; box-shadow: var(--focus); }
 .ft-keys { display: inline-flex; gap: 12px; margin-left: 12px; }
 /* The footer sits on the window background, so its key caps and size track carry their own fill and edge. */
 .ft-size { background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); }
@@ -967,7 +989,7 @@ html, body, * { scrollbar-width: none; }
   display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--yd-line); margin-top: 12px; padding-top: 12px;
   font-size: 12px; color: var(--mt);
 }
-.yd-upd { display: inline-flex; gap: 4px; align-items: center; color: var(--fa); flex: 1; padding-left: 8px; }
+.yd .yd-refresh { margin-right: auto; padding: 4px 8px; border-radius: var(--r-chip); }
 .yd .yd-icon { display: inline-flex; padding: 4px; border-radius: var(--r-chip); color: var(--mt); }
 .yd .yd-icon:hover { background: var(--yd-hov); }
 /* Quit in words, in the footer's muted voice, with its shortcut. */

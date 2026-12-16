@@ -4,6 +4,7 @@ import type { Board, Card, Lane, RowKind, Signal, WorkItem } from '../../domain/
 import { writeBrief } from '../../rules/brief'
 import { browseBounds } from '../../rules/browse'
 import { YourDay, YourDayMessage } from './YourDay'
+import type { RefreshControl } from '../Footer'
 
 // Invented data. Wednesday 16 December 2026, 11:36 in the test zone (+07:00).
 const now = new Date('2026-12-16T04:36:00Z')
@@ -68,8 +69,9 @@ const board = makeBoard([
   card('reviews', 'done', 362, 'Pricing copy', 0),
 ])
 
+const refresh: RefreshControl = { phase: 'idle', failures: 0, run: () => {}, paused: null }
 const props = (over: Partial<Parameters<typeof YourDay>[0]> = {}) => ({
-  board, lastUpdated: twoMinAgo, onOpen: () => {}, onOpenSettings: () => {}, onQuit: () => {}, now,
+  board, lastUpdated: twoMinAgo, onOpen: () => {}, onOpenSettings: () => {}, onQuit: () => {}, now, refresh,
   ...over,
 })
 
@@ -233,7 +235,7 @@ describe('YourDay', () => {
 
   it('shows the window controls with a message too', () => {
     render(
-      <YourDayMessage lastUpdated={null} onOpenSettings={() => {}} onQuit={() => {}} controls={<button type="button">Expand</button>}>
+      <YourDayMessage lastUpdated={null} onOpenSettings={() => {}} onQuit={() => {}} refresh={refresh} controls={<button type="button">Expand</button>}>
         Loading your work.
       </YourDayMessage>,
     )
@@ -247,9 +249,19 @@ describe('YourDay', () => {
     expect(onOpenSettings).toHaveBeenCalled()
   })
 
-  it('says when the data was updated', () => {
-    render(<YourDay {...props()} />)
-    expect(screen.getByText('Updated 2 min ago')).toBeInTheDocument()
+  it('refreshes from a Refresh button in its footer, and no longer says when it updated', () => {
+    const run = vi.fn()
+    const { container } = render(<YourDay {...props({ refresh: { ...refresh, run } })} />)
+    const footer = container.querySelector('.yd-ft')!
+    expect(footer).not.toHaveTextContent('Updated')
+    fireEvent.click(within(footer as HTMLElement).getByRole('button', { name: 'Refresh' }))
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('has the same Refresh in the message footer', () => {
+    render(<YourDayMessage lastUpdated={null} onOpenSettings={() => {}} onQuit={() => {}} refresh={refresh}>Loading your work.</YourDayMessage>)
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
+    expect(screen.queryByText('Not updated yet')).toBeNull()
   })
 })
 

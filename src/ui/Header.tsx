@@ -65,13 +65,6 @@ export function DayBanner({ day, today, loading, failed = false, onRetry, onBack
 }
 
 
-export function updatedText(iso: string, now: Date): string {
-  const minutes = Math.floor((now.getTime() - Date.parse(iso)) / 60_000)
-  if (minutes < 1) return 'Updated just now'
-  if (minutes < 60) return `Updated ${minutes} min ago`
-  return `Updated at ${clockTime(iso)}`
-}
-
 export function noticeText(notice: ReadyNotice): string {
   switch (notice.kind) {
     case 'offline': return `Offline, showing data from ${clockTime(notice.since)}`

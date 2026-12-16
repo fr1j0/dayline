@@ -19,6 +19,7 @@ vi.mock('@tauri-apps/api/window', () => ({
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }))
 const signOutMock = vi.fn(async () => {})
 const refreshMock = vi.fn()
+const refreshNowMock = vi.fn(async () => 'ok' as const)
 let settings: Settings = DEFAULT_SETTINGS
 const setSettingsMock = vi.fn((s: Settings) => { settings = s })
 const selectMock = vi.fn()
@@ -30,7 +31,7 @@ vi.mock('./signin/SignIn', () => ({
 }))
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
-    state, refresh: refreshMock, lastUpdated: null, settings, setSettings: setSettingsMock,
+    state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock,
     signOut: signOutMock, projects, browse, goTo: [], name: 'Rowan', yourDay,
   }),
 }))
@@ -53,6 +54,7 @@ beforeEach(() => {
   hideMock.mockClear()
   signOutMock.mockClear()
   refreshMock.mockClear()
+  refreshNowMock.mockClear()
   setSettingsMock.mockClear()
   settings = DEFAULT_SETTINGS
   state = { kind: 'ready', board, notice: null }
@@ -410,12 +412,12 @@ describe('the expanded frame', () => {
     expect(parts[parts.length - 2]).toBe('content')
     expect(parts[parts.length - 1]).toBe('app-ft')
     expect(app.querySelector('.content .board')).not.toBeNull()
-    // "Updated" shows once, in the footer.
-    expect(app.querySelector('.hd .upd')).toBeNull()
-    expect(app.querySelectorAll('.app-ft .ft-upd')).toHaveLength(1)
+    // No update time anywhere; Refresh sits in the footer.
+    expect(app).not.toHaveTextContent(/Updated|Not updated yet/)
+    expect(within(app.querySelector('.app-ft') as HTMLElement).getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
   })
 
-  it('puts the offline note once, in the fixed area above the content; the footer keeps the time', () => {
+  it('puts the offline note once, in the fixed area above the content, not in the footer too', () => {
     settings = EXPANDED
     state = { kind: 'ready', board, notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' } }
     const { container } = render(<App />)
@@ -423,14 +425,30 @@ describe('the expanded frame', () => {
     expect(note).toHaveTextContent('Offline')
     expect(note.compareDocumentPosition(container.querySelector('.content')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getAllByText(/^Offline/)).toHaveLength(1)
-    expect(container.querySelector('.ft-upd')).not.toHaveTextContent('Offline')
+    expect(container.querySelector('.app-ft')).not.toHaveTextContent('Offline')
   })
 
-  it('refreshes from the footer', () => {
+  it('runs a full refresh from the footer button, and says up to date once it lands', async () => {
     settings = EXPANDED
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh now' }))
-    expect(refreshMock).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(refreshNowMock).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('button', { name: 'Up to date' })).toBeInTheDocument()
+  })
+
+  it('refreshes from the collapsed footer too, through the same full refresh', () => {
+    settings = DEFAULT_SETTINGS
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(refreshNowMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds the button while rate-limited, asking for nothing', () => {
+    settings = EXPANDED
+    state = { kind: 'ready', board, notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /^Refresh paused until/ }))
+    expect(refreshNowMock).not.toHaveBeenCalled()
   })
 
   it('sets the card size from the footer and with ⌘− and ⌘=, remembering it', () => {
@@ -773,6 +791,12 @@ describe('every key in the shortcut list', () => {
       render(<App />)
       key('q', { metaKey: true })
       expect(calls('app_quit')).toHaveLength(1)
+    },
+    '⌘R': () => {
+      render(<App />)
+      // The webview would reload the page otherwise.
+      expect(key('r', { metaKey: true })).toBe(false)
+      expect(refreshNowMock).toHaveBeenCalledTimes(1)
     },
   }
 

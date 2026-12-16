@@ -7,9 +7,10 @@
  * - open: the dropdown growing from the menu bar; it leaves in `fast`.
  * - glow: a card that changed since the last refresh, once.
  * - spin: the sync icon's one turn per refresh.
+ * - turn: one turn of the sync icon's steady spin while a refresh the user asked for runs (linear).
  * - shimmer: one sweep of a loading skeleton.
  */
-export const MOTION = { fast: 120, med: 200, slow: 280, open: 180, glow: 900, spin: 600, shimmer: 1600 } as const
+export const MOTION = { fast: 120, med: 200, slow: 280, open: 180, glow: 900, spin: 600, turn: 900, shimmer: 1600 } as const
 
 /** The one ease-out curve (theme.css --ease). */
 export const EASE = 'cubic-bezier(.2,.8,.2,1)'

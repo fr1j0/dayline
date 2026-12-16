@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BoardView } from '../ui/board/BoardView'
 import { Header } from '../ui/Header'
@@ -11,7 +11,9 @@ import {
   filterBoard, knownFilters, moveView, moveViewTo, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import { Icon } from '../ui/Icon'
-import { AppFooter } from '../ui/Footer'
+import { AppFooter, type RefreshControl } from '../ui/Footer'
+import { useRefresh } from '../ui/useRefresh'
+import type { RefreshOutcome } from '../state/useMyWork'
 import { knownSize } from '../rules/cardSize'
 import { YourDay } from '../ui/panel/YourDay'
 import { useBrief } from '../ui/panel/Brief'
@@ -139,14 +141,25 @@ function useBrowse(): BrowseProps {
   return { day, bounds, loading: false, onSelect: setDay }
 }
 
+/** Refresh without GitHub: a fetch that takes 1.2s and lands, or fails with ?refresh=fail. */
+function usePreviewRefresh(): RefreshControl {
+  const fail = new URLSearchParams(location.search).get('refresh') === 'fail'
+  const fake = useCallback(
+    () => new Promise<RefreshOutcome>((resolve) => setTimeout(() => resolve(fail ? 'failed' : 'ok'), 1200)), [fail],
+  )
+  const { phase, failures, run } = useRefresh(fake, false)
+  return { phase, failures, run, paused: null }
+}
+
 function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting: React.ReactNode }) {
   const [pinned, setPinned] = useState(false)
   const updated = new Date(today.getTime() - 2 * 60_000).toISOString()
   const shown = boardFor(browse.day)
   const { brief, opened } = useBrief(shown, () => today)
+  const refresh = usePreviewRefresh()
   return (
     <Scene>
-      <YourDay
+      <YourDay refresh={refresh}
         board={shown} browse={browse} brief={brief} onBriefOpened={opened} lastUpdated={updated} now={today} onOpen={(url) => console.info('open', url)}
         greeting={greeting}
         onOpenSettings={() => console.info('open settings')} onQuit={() => console.info('quit')}
@@ -169,6 +182,7 @@ function Preview() {
   const asked = params.get('theme')
   const [theme, setTheme] = useState<ThemeSetting>(asked === 'dark' || asked === 'light' ? asked : 'system')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
+  const refresh = usePreviewRefresh()
   const [tokens, setTokens] = useState<ViewTokens>(() => ({
     view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
     filters: knownFilters(params.get('filters')?.split(',') ?? []), size: knownSize(params.get('size')),
@@ -255,7 +269,7 @@ function Preview() {
           )}
       </div>
       <AppFooter
-        lastUpdated={updated} onRefresh={() => console.info('refresh')} notice={notice} cardSize={cardSize}
+        lastUpdated={updated} refresh={refresh} notice={notice} cardSize={cardSize}
         onCardSize={(size) => setTokens({ ...tokens, size })}
       />
     </main>

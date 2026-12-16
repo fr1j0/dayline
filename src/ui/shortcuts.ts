@@ -22,6 +22,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ['⌘1', '⌘2'], what: 'Board or table', menu: true, handledIn: 'CommandBar' },
   { keys: ['⌘−', '⌘='], what: 'Card size', menu: true, handledIn: 'Footer' },
   { keys: ['⌥1–9'], what: 'Apply a saved view', menu: true, handledIn: 'ViewChips' },
+  { keys: ['⌘R'], what: 'Refresh', menu: true, handledIn: 'App' },
   { keys: ['Esc'], what: 'Back to today, then close', menu: true, handledIn: 'App' },
   { keys: ['⌘Q'], what: 'Quit Dayline', short: 'Quit', menu: false, handledIn: 'App' },
 ]

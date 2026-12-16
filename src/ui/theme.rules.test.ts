@@ -242,7 +242,7 @@ describe('theme.css consistency', () => {
     const tabular = rules.filter(([, b]) => /font-variant-numeric:\s*tabular-nums/.test(b))
       .flatMap(([s]) => s.split(',').map((x) => x.trim()))
     const counted = [
-      '.cc', '.gc', '.nm', '.ft-upd', '.yd-upd', '.day span', '.sprint-dates', '.av-more', '.cd-upd', '.mbc', '.pb-t',
+      '.cc', '.gc', '.nm', '.ft-note', '.day span', '.sprint-dates', '.av-more', '.cd-upd', '.mbc', '.pb-t',
       '.dt', '.also', '.yd-more', '.hdate', '.lbl-more',
     ]
     for (const sel of counted) expect(tabular, sel).toContain(sel)
@@ -378,5 +378,23 @@ describe('theme.css header baseline', () => {
     // the row's height is untouched.
     expect(rule).toMatch(/transform:\s*translateY\(calc\(9px - \.5cap\)\)/)
     expect(rule).toMatch(/font-size:\s*22px/)
+  })
+})
+
+describe('theme.css Refresh button', () => {
+  it('presses to .96 over --t-fast, turns its icon 30° on hover but not while busy, and lands in the success ink', () => {
+    const body = bodyOf('.ft-refresh')
+    expect(body).toMatch(/transition:[^;]*transform var\(--t-fast\) var\(--ease\)/)
+    expect(body).toMatch(/transition:[^;]*color var\(--t-med\) var\(--ease\)/)
+    expect(bodyOf('.ft-refresh:active')).toMatch(/transform:\s*scale\(\.96\)/)
+    expect(bodyOf('.ft-refresh:not([aria-busy=true]):not(.done):hover .sync-h')).toMatch(/transform:\s*rotate\(30deg\)/)
+    expect(bodyOf('.sync-h')).toMatch(/transition:\s*transform var\(--t-fast\) var\(--ease\)/)
+    expect(bodyOf('.ft-refresh.done')).toMatch(/color:\s*var\(--ok\)/)
+    expect(bodyOf('.ft-refresh:focus-visible')).toMatch(/box-shadow:\s*var\(--focus\)/)
+  })
+
+  it('keeps still under reduced motion: no press scale, no hover turn', () => {
+    const reduced = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(css)![1]
+    expect(reduced).toMatch(/\.ft-refresh:active, \.ft-refresh:hover \.sync-h \{ transform: none; \}/)
   })
 })

@@ -11,7 +11,8 @@ import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
-import { AppFooter } from './Footer'
+import { AppFooter, pausedLabel, type RefreshControl } from './Footer'
+import { useRefresh } from './useRefresh'
 import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { ViewChips } from './ViewChips'
 import { Header } from './Header'
@@ -108,14 +109,22 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
-  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects, browse, goTo, name, yourDay } = useMyWork()
+  const { state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, browse, goTo, name, yourDay } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
   const hello = useHello()
   const greeting = <Greeting hello={hello} name={name} />
   // "Your day" and its brief cover every project, whatever the full app's quick filters and project.
   const dayBoard = state.kind === 'ready' ? yourDay ?? state.board : null
   // The brief at the top of "Your day": written on the first board and on each show (or the refresh just after).
-  const { brief, opened: onBriefOpened } = useBrief(dayBoard)
+  const { brief, opened: onBriefOpened, manual: briefOnManual } = useBrief(dayBoard)
+  // Refresh, from either footer or ⌘R: a full refresh, which also rewrites the brief unless an item is open in it.
+  const paused = state.kind === 'ready' ? pausedLabel(state.notice) : null
+  const refreshAsked = useCallback(() => { briefOnManual(); return refreshNow() }, [briefOnManual, refreshNow])
+  const { phase: refreshPhase, failures: refreshFailures, run: runRefresh } = useRefresh(refreshAsked, paused !== null)
+  const refreshControl = useMemo<RefreshControl>(
+    () => ({ phase: refreshPhase, failures: refreshFailures, run: runRefresh, paused }),
+    [refreshPhase, refreshFailures, runRefresh, paused],
+  )
   useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
@@ -174,6 +183,10 @@ export default function App() {
       if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'q') {
         e.preventDefault()
         quit()
+      } else if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'r') {
+        // The webview would reload the page otherwise.
+        e.preventDefault()
+        if (!signedOut) runRefresh()
       } else if (e.key === 'Escape') {
         if (!(expanded && view === 'settings')) hide()
       } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)
@@ -184,7 +197,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [expanded, view, signedOut, toggleExpanded])
+  }, [expanded, view, signedOut, toggleExpanded, runRefresh])
 
   // Browsing days, while the board or "Your day" shows. Esc goes back to today before closing the dropdown
   // (an item open in the brief, then an open greeting card, take Esc before both),
@@ -290,7 +303,7 @@ export default function App() {
   )
 
   const collapsed = () => {
-    const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon'), greeting }
+    const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon'), greeting, refresh: refreshControl }
     if (dayBoard) return <YourDay board={dayBoard} onOpen={open} browse={browseProps} brief={brief} onBriefOpened={onBriefOpened} {...shared} />
     if (state.kind === 'error') {
       // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
@@ -388,7 +401,7 @@ export default function App() {
             )}
         </div>
         <AppFooter
-          lastUpdated={lastUpdated} onRefresh={refresh} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
+          lastUpdated={lastUpdated} refresh={refreshControl} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
           onCardSize={onCardSize}
         />
       </main>

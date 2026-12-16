@@ -1,0 +1,49 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { RefreshOutcome } from '../state/useMyWork'
+
+/** How long the button says "Up to date" before it reads "Refresh" again. */
+export const DONE_MS = 2000
+
+export type RefreshPhase = 'idle' | 'busy' | 'done'
+
+/**
+ * The Refresh button's state, shared by both footers and ⌘R: busy while the fetch runs (asks meanwhile are
+ * ignored), then "Up to date" for 2s; a failure goes straight back, counted so the button can shake once (the
+ * offline notice says the rest). Nothing is asked while GitHub rate-limits.
+ */
+export function useRefresh(refreshNow: () => Promise<RefreshOutcome>, paused: boolean): {
+  phase: RefreshPhase; failures: number; run(): void
+} {
+  const [phase, setPhase] = useState<RefreshPhase>('idle')
+  const [failures, setFailures] = useState(0)
+  const busy = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      if (timer.current) clearTimeout(timer.current)
+    }
+  }, [])
+
+  const run = useCallback(() => {
+    if (busy.current || paused) return
+    busy.current = true
+    if (timer.current) clearTimeout(timer.current)
+    setPhase('busy')
+    void refreshNow().then((outcome) => {
+      busy.current = false
+      if (!alive.current) return
+      if (outcome !== 'ok') {
+        setPhase('idle')
+        if (outcome === 'failed') setFailures((n) => n + 1)
+        return
+      }
+      setPhase('done')
+      timer.current = setTimeout(() => setPhase('idle'), DONE_MS)
+    })
+  }, [refreshNow, paused])
+
+  return { phase, failures, run }
+}

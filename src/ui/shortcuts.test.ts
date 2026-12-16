@@ -7,7 +7,7 @@ describe('the shortcut list', () => {
   it('is the documented set, in order', () => {
     expect(SHORTCUTS.map((s) => [s.keys.join(' '), s.what])).toEqual([
       ['⌘K /', 'Filter or jump to'], ['J K', 'Next and previous card'], ['[ ]', 'Another day, or the arrow keys'],
-      ['E', 'Expand or collapse'], ['⌘1 ⌘2', 'Board or table'], ['⌘− ⌘=', 'Card size'], ['⌥1–9', 'Apply a saved view'],
+      ['E', 'Expand or collapse'], ['⌘1 ⌘2', 'Board or table'], ['⌘− ⌘=', 'Card size'], ['⌥1–9', 'Apply a saved view'], ['⌘R', 'Refresh'],
       ['Esc', 'Back to today, then close'], ['⌘Q', 'Quit Dayline'],
     ])
     expect(SHORTCUTS.filter((s) => s.short).map((s) => s.short)).toEqual(['Filter', 'Move', 'Quit'])
