@@ -354,7 +354,7 @@ export default function App() {
             )}
         </div>
         <AppFooter
-          lastUpdated={lastUpdated} onRefresh={refresh} notice={state.notice} cardSize={settings.cardSize}
+          lastUpdated={lastUpdated} onRefresh={refresh} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
           onCardSize={onCardSize}
         />
       </main>

@@ -372,14 +372,15 @@ describe('the expanded frame', () => {
     expect(app.querySelectorAll('.app-ft .ft-upd')).toHaveLength(1)
   })
 
-  it('puts the offline note in the fixed area above the content, and in the footer in place of the time', () => {
+  it('puts the offline note once, in the fixed area above the content; the footer keeps the time', () => {
     settings = EXPANDED
     state = { kind: 'ready', board, notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' } }
     const { container } = render(<App />)
     const note = container.querySelector('main.app > .notice')!
     expect(note).toHaveTextContent('Offline')
     expect(note.compareDocumentPosition(container.querySelector('.content')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(container.querySelector('.ft-upd')).toHaveTextContent('Offline, showing data from 10:20')
+    expect(screen.getAllByText(/^Offline/)).toHaveLength(1)
+    expect(container.querySelector('.ft-upd')).not.toHaveTextContent('Offline')
   })
 
   it('refreshes from the footer', () => {

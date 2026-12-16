@@ -25,8 +25,10 @@ export function sizeStep(e: KeyboardEvent): -1 | 1 | 0 {
 export interface AppFooterProps {
   lastUpdated: string | null
   onRefresh(): void
-  /** Offline, its note takes the time's place. */
+  /** Offline, its note takes the time's place, unless the header's banner already says it. */
   notice: ReadyNotice | null
+  /** The header's banner is showing the notice: offline is said once, there, and the footer keeps the time. */
+  noticeInBanner?: boolean
   cardSize: CardSize
   onCardSize(size: CardSize): void
   /** A fixed time for tests and the preview; else it ticks. */
@@ -37,7 +39,9 @@ export interface AppFooterProps {
  * The expanded view's one quiet line: refresh and when the data was updated (or the offline note) on the
  * left; the card size control and the keys worth knowing on the right. ⌘− and ⌘= step the size.
  */
-export function AppFooter({ lastUpdated, onRefresh, notice, cardSize, onCardSize, now: fixed }: AppFooterProps) {
+export function AppFooter({
+  lastUpdated, onRefresh, notice, noticeInBanner = false, cardSize, onCardSize, now: fixed,
+}: AppFooterProps) {
   const now = useNow(fixed)
   const latest = useRef({ cardSize, onCardSize })
   latest.current = { cardSize, onCardSize }
@@ -56,7 +60,7 @@ export function AppFooter({ lastUpdated, onRefresh, notice, cardSize, onCardSize
 
   const icon = useRef<HTMLSpanElement>(null)
   const turnNow = useSyncTurn(icon, lastUpdated)
-  const offline = notice?.kind === 'offline'
+  const offline = notice?.kind === 'offline' && !noticeInBanner
   return (
     <footer className="app-ft">
       <button type="button" className="ft-sync" aria-label="Refresh now" title="Refresh now" onClick={() => { turnNow(); onRefresh() }}>

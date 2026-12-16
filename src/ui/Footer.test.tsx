@@ -37,6 +37,14 @@ describe('AppFooter', () => {
     expect(container).not.toHaveTextContent('Updated')
   })
 
+  it('keeps the time when the header banner already says offline, so it is said once', () => {
+    const { container } = render(<AppFooter {...props({
+      notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' }, noticeInBanner: true,
+    })} />)
+    expect(container).not.toHaveTextContent('Offline')
+    expect(container).toHaveTextContent('Updated')
+  })
+
   it('says when nothing was loaded yet', () => {
     render(<AppFooter {...props({ lastUpdated: null })} />)
     expect(screen.getByText('Not updated yet')).toBeInTheDocument()
