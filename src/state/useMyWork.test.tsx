@@ -89,4 +89,23 @@ describe('useMyWork', () => {
     expect(fetchMineMock).not.toHaveBeenCalled()
     expect(invokeMock).not.toHaveBeenCalledWith('token_get')
   })
+
+  it('derives the auth notice from a stored 401 plus a snapshot (panel)', async () => {
+    files.set('cache.json', new Map<string, unknown>([
+      ['snapshot', { ...result, fetchedAt: '2026-12-16T09:00:00Z' }],
+      ['refreshError', { message: 'Bad credentials', missing: null, status: 401 }],
+    ]))
+    const { result: hook } = renderHook(() => useMyWork('panel'))
+    await waitFor(() => expect(hook.current.state).toMatchObject({ kind: 'ready', notice: { kind: 'auth' } }))
+  })
+
+  it('signOut deletes the token, clears the cache and resets the in-memory state', async () => {
+    const { result: hook } = renderHook(() => useMyWork('main'))
+    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    await act(async () => { await hook.current.signOut() })
+    expect(invokeMock).toHaveBeenCalledWith('token_delete')
+    expect(files.get('cache.json')!.has('snapshot')).toBe(false)
+    expect(hook.current.state.kind).toBe('signed_out')
+    expect(hook.current.lastUpdated).toBeNull()
+  })
 })

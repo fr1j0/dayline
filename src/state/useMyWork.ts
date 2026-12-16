@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { load } from '@tauri-apps/plugin-store'
 import { fetchMine } from '../data/fetchMine'
-import { TokenScopeError } from '../data/graphql'
+import { GithubError, TokenScopeError } from '../data/graphql'
 import type { ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { buildBoard } from '../rules/board'
 import { searchSince } from '../rules/time'
@@ -21,17 +21,18 @@ export interface Snapshot {
   viewer: string; items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]; fetchedAt: string
 }
 /** What the main window tells the panel about the last failed refresh. Never holds the token. */
-interface StoredError { message: string; missing: string[] | null }
+interface StoredError { message: string; missing: string[] | null; status: number | null }
 
 const openCache = () => load(CACHE_FILE, { defaults: {}, autoSave: false })
 
 function toError(e: StoredError | null | undefined): Error | null {
   if (!e) return null
-  return e.missing ? new TokenScopeError(e.missing) : new Error(e.message)
+  if (e.missing) return new TokenScopeError(e.missing)
+  return e.status !== null && e.status !== undefined ? new GithubError(e.message, e.status) : new Error(e.message)
 }
 
-/** Signs out: removes the token and the cached data that belongs to it. */
-export async function signOut(): Promise<void> {
+/** Removes the token and the cached data that belongs to it. */
+async function clearSignedInData(): Promise<void> {
   await invoke('token_delete')
   const cache = await openCache()
   await cache.delete(SNAPSHOT_KEY)
@@ -41,6 +42,7 @@ export async function signOut(): Promise<void> {
 
 export function useMyWork(role: 'main' | 'panel'): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
+  signOut(): Promise<void>
 } {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -87,7 +89,8 @@ export function useMyWork(role: 'main' | 'panel'): {
     setLastError(err)
     try {
       const cache = await openCache()
-      const stored: StoredError = { message: err.message, missing: err instanceof TokenScopeError ? err.missing : null }
+      const stored: StoredError = { message: err.message, missing: err instanceof TokenScopeError ? err.missing : null,
+        status: err instanceof GithubError ? err.status : null }
       await cache.set(ERROR_KEY, stored)
       await cache.save()
     } catch {
@@ -184,6 +187,14 @@ export function useMyWork(role: 'main' | 'panel'): {
     return () => { live = false; unlisten.forEach((u) => u()) }
   }, [role])
 
+  const signOut = useCallback(async () => {
+    await clearSignedInData()
+    snapshotRef.current = null
+    setSnapshot(null)
+    setLastError(null)
+    setHasToken(false)
+  }, [])
+
   const setSettings = useCallback((s: Settings) => {
     const prev = settingsRef.current
     const queryChanged = JSON.stringify(prev.mine) !== JSON.stringify(s.mine) || prev.doneWindowDays !== s.doneWindowDays
@@ -209,5 +220,5 @@ export function useMyWork(role: 'main' | 'panel'): {
     loading: loading || hasToken === null,
   })
 
-  return { state, refresh, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings }
+  return { state, refresh, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut }
 }
