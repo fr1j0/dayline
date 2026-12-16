@@ -249,8 +249,11 @@ async function main() {
     await server?.close().catch(() => {})
   }
   // Ctrl-C closes the browser and the server and removes the built preview, as a finished run does.
+  let interrupted = false
   process.once('SIGINT', () => {
+    interrupted = true
     console.log('\ntest:layout: interrupted, cleaning up.')
+    setTimeout(() => process.exit(130), 3000).unref()
     void cleanUp().finally(() => process.exit(130))
   })
   const failures: string[] = []
@@ -261,6 +264,7 @@ async function main() {
     for (const scale of SCALES) {
       for (const theme of THEMES) {
         for (const scenario of SCENARIOS) {
+          if (interrupted) return
           const label = `${theme} · ${scale}x · ${scenario.view} · ${scenario.name}`
           const problems = await runScenario(browser, server.url, scenario, theme, scale)
           console.log(`${problems.length ? 'FAIL' : 'ok  '} ${label}`)

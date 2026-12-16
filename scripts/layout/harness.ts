@@ -88,9 +88,10 @@ export async function servePreview(): Promise<{ url: string; close(): Promise<vo
   const outDir = mkdtempSync(join(tmpdir(), 'dayline-layout-'))
   const config = { root: ROOT, configFile: join(ROOT, 'vite.config.ts'), logLevel: 'error' as const }
   let server: PreviewServer | undefined
+  // The built preview goes first, so an interrupted close still leaves nothing behind.
   const close = async () => {
-    await server?.close()
     rmSync(outDir, { recursive: true, force: true })
+    await server?.close()
   }
   try {
     await build({ ...config, build: { outDir, emptyOutDir: true, rollupOptions: { input: join(ROOT, 'preview.html') } } })
