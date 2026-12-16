@@ -1054,3 +1054,11 @@ html, body, * { scrollbar-width: none; }
 .st-num { width: 64px; text-align: right; }
 .st-days { display: inline-flex; align-items: center; gap: 8px; color: var(--mt); }
 .st-err { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; color: var(--bad); }
+
+/* StableText: every value a changing label can take, stacked hidden in one cell, so the box keeps the widest
+   and nothing beside it moves. The shown value sits at the start, or the end. */
+.stable { display: inline-grid; }
+.stable > * { grid-area: 1 / 1; white-space: nowrap; }
+.stable-v { visibility: hidden; }
+.stable-shown { justify-self: start; }
+.stable.end > .stable-shown { justify-self: end; }
