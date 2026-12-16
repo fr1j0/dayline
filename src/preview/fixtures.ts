@@ -176,7 +176,7 @@ function marked(cells: Board['cells']): Board['cells'] {
 /** The fixture board as it shows a past day, holding Tuesday's finishes; today or later is today's board. */
 export function boardFor(date: string | null): Board {
   if (date === null || date >= '2026-12-16') return board
-  const day: BoardDay = { date, kind: 'past' }
+  const day: BoardDay = { date }
   const cells = Object.fromEntries(ROW_KINDS.map((row, i) => [row, { ...board.cells[row], done: tuesday[i].done }])) as Board['cells']
   return { ...board, day, cells: marked(cells) }
 }

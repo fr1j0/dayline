@@ -359,7 +359,7 @@ describe('TableView', () => {
 
 describe('TableView on a browsed day', () => {
   it("shows a past day's Done open, named for that day", () => {
-    const b = { ...board({ work: { done: [card(item(3, 'Done work'), 'work', 'done')] } }), day: { date: '2026-12-15', kind: 'past' as const } }
+    const b = { ...board({ work: { done: [card(item(3, 'Done work'), 'work', 'done')] } }), day: { date: '2026-12-15' } }
     render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
     expect(screen.getByRole('button', { name: /^Done on Tuesday/ })).toHaveAttribute('aria-expanded', 'true')
     expect(titles()).toEqual(['#3 Done work'])
@@ -381,7 +381,7 @@ describe('TableView on a browsed day', () => {
           done: [card(item(1, 'Finished'), 'work', 'done')],
         },
       }),
-      day: { date: '2026-12-15', kind: 'past' as const },
+      day: { date: '2026-12-15' },
     }
     const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show sub-issues of #3' }))

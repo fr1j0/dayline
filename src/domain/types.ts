@@ -80,8 +80,8 @@ export interface Card {
   /** Set while browsing a past day: 'now' shows work as it is today, not as it was then. */
   dim?: 'now'
 }
-/** The day the board shows, when it is not today (YYYY-MM-DD, local). Browsing stops at today, so it is always past. */
-export interface BoardDay { date: string; kind: 'past' }
+/** The past day the board shows, when it is not today (YYYY-MM-DD, local); browsing stops at today. */
+export interface BoardDay { date: string }
 export interface Board {
   mode: TimeMode
   cells: Record<RowKind, Record<Lane, Card[]>>

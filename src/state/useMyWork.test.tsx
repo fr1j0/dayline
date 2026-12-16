@@ -334,7 +334,7 @@ describe('useMyWork: browsing days', () => {
     expect(hook.current.browse.day).toBeNull()
     act(() => hook.current.browse.select('2026-12-15'))
     expect(hook.current.browse.day).toBe('2026-12-15')
-    expect(hook.current.state.kind === 'ready' && hook.current.state.board.day).toEqual({ date: '2026-12-15', kind: 'past' })
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board.day).toEqual({ date: '2026-12-15' })
     act(() => hook.current.browse.select('2026-12-16'))
     expect(hook.current.browse.day).toBeNull()
   })

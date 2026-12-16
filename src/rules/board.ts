@@ -110,8 +110,8 @@ export function buildBoard(input: BoardInput): Board {
   const mode = timeMode(projects, filterProjectId, today, doneWindowDays)
   const todayStr = localDate(today)
   // Browsing stops at today: a later day shows today's board.
-  const day: BoardDay | null = input.day && input.day < todayStr ? { date: input.day, kind: 'past' } : null
-  const pastDay = day?.kind === 'past' ? day.date : null
+  const day: BoardDay | null = input.day && input.day < todayStr ? { date: input.day } : null
+  const pastDay = day?.date ?? null
   const metas = new Map(projects.map((p) => [p.id, p]))
   const items = dedupItems(input.items)
   const mineIds = new Set(items.filter((i) => i.reasons.length > 0).map((i) => i.id))

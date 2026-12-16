@@ -22,7 +22,7 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 export function laneName(lane: Lane, board: Board, doneWindowDays: number): string {
   if (lane === 'next') return 'Next'
   if (lane === 'progress') return 'In progress'
-  if (board.day?.kind === 'past') {
+  if (board.day) {
     const [y, m, d] = board.day.date.split('-').map(Number)
     return `Done on ${WEEKDAYS[new Date(y, m - 1, d).getDay()]}`
   }
@@ -115,7 +115,7 @@ export function BoardView({
   }
 
   return (
-    <div className={`board size-${cardSize}${board.day?.kind === 'past' ? ' past-day' : ''}`} ref={root}>
+    <div className={`board size-${cardSize}${board.day ? ' past-day' : ''}`} ref={root}>
       {LANES.map((lane) => {
         const groups = GROUPS.filter((g) => board.cells[g.kind][lane].length > 0)
         const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)

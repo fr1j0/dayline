@@ -175,7 +175,7 @@ describe('BoardView columns and groups', () => {
 
 describe('BoardView on a browsed day', () => {
   it("names a past day's Done column for that day", () => {
-    render(<BoardView board={{ ...board, day: { date: '2026-12-15', kind: 'past' } }} onOpen={() => {}} />)
+    render(<BoardView board={{ ...board, day: { date: '2026-12-15' } }} onOpen={() => {}} />)
     expect(screen.getAllByText('Done on Tuesday').length).toBeGreaterThan(0)
   })
 
@@ -190,7 +190,7 @@ describe('BoardView on a browsed day', () => {
 
 describe('BoardView on a past day', () => {
   it("keeps that day's finishes at full strength", () => {
-    const { container, rerender } = render(<BoardView board={{ ...board, day: { date: '2026-12-15', kind: 'past' } }} onOpen={() => {}} />)
+    const { container, rerender } = render(<BoardView board={{ ...board, day: { date: '2026-12-15' } }} onOpen={() => {}} />)
     expect(container.querySelector('.board')).toHaveClass('past-day')
     rerender(<BoardView board={board} onOpen={() => {}} />)
     expect(container.querySelector('.board')).not.toHaveClass('past-day')

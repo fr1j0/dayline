@@ -312,7 +312,7 @@ describe('buildBoard: a browsed day', () => {
       closed('monday', '2026-12-14T09:00:00Z'),
     ]
     const b = day('2026-12-15', { items })
-    expect(b.day).toEqual({ date: '2026-12-15', kind: 'past' })
+    expect(b.day).toEqual({ date: '2026-12-15' })
     expect(ids(b.cells.work.done)).toEqual(['late', 'early'])
   })
 

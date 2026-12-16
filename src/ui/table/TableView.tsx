@@ -366,7 +366,7 @@ export function TableView({
   const today = new Date(board.generatedAt)
 
   // A past day is about what was done on it, so its Done group opens.
-  const pastDay = board.day?.kind === 'past' ? board.day.date : null
+  const pastDay = board.day?.date ?? null
   useEffect(() => {
     if (pastDay) setFolded((f) => { const next = new Set(f); next.delete('done'); return next })
   }, [pastDay])
