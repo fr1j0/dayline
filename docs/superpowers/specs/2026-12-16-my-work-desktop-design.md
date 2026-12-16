@@ -126,7 +126,12 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Command bar, no sidebar** (decided 2026-12-16 after four layout mockups, `screenshots/layout-*.png`; the user chose option 4 as "gorgeous, engineering oriented and good UX"; it replaces the sidebar decision). The expanded view's content area holds only the columns (or the table), at full width.
     - One bar at the top, "Filter or jump to…" (⌘K, or / to focus). The current options sit inside it as tokens: the view (Board or Table), the project, each active quick filter, the saved view. Each token is removable (Backspace removes the last).
     - Typing shows suggestions grouped as View, Projects, Filters, Views, and Go to (an issue by number or title, which opens it). Arrow keys move, Enter applies, Esc closes the list.
-    - "Save as view" from the bar names the current set of tokens.
+    - **Saving is one click** (user concern 2026-12-16: "hard to save/fav so I don't have to type them all again and remove the defaults"):
+      - A star button at the bar's right end saves the current tokens as a view; the name is typed inline in the bar (Enter saves; a sensible name is pre-filled from the tokens, such as "Acme App, Needs me").
+      - Saved views are favourites shown as one-click chips just under the bar (up to six, reorderable; more go in the Views group of the suggestions). ⌥1 to ⌥9 apply them.
+      - Any saved view can be made **the default**: Dayline opens with it, so there is nothing to remove each time. The built-in default is All projects, no filters, Board. A star chip shows which one is the default.
+      - When the tokens differ from the applied view, the view chip shows "edited" with Save (update) and Revert.
+      - The last-used tokens are also remembered between launches unless a default view is set.
     - Board/Table stays one click away without typing: clicking the view token toggles it; ⌘1 and ⌘2 switch too.
     - The greeting, date, week bar and window controls stay above the bar.
   - Not adopted: "Add issue" (Dayline is read-only for now), and the coloured left edge on cards.
