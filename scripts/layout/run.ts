@@ -43,10 +43,20 @@ const ALLOWED = {
     anchors: /^(heading|card)-/, axes: ['y'],
     reason: 'A notice banner appeared or went, announced (role=status): it may move the board down or back up; never sideways.',
   },
+  collapsedNotice: {
+    anchors: /^(yd-(needs|top|top-t|top-n|top-pill|next-h|settings|more)|refresh)$/, axes: ['y'],
+    reason: 'A notice line appeared or went above the rows, announced (role=status): the rows and the footer move down or '
+      + 'back up as the window fits the line; never sideways, and the header holds.',
+  },
   // Only for data-refresh steps.
   arrived: {
     anchors: /^card-next$/, axes: ['y'],
     reason: 'A refresh landed a new card first in Next: the cards already there move down. The other columns and the frame hold exactly.',
+  },
+  // Only for data-refresh steps, in the collapsed dropdown.
+  rowArrived: {
+    anchors: /^yd-next-h$/, axes: ['y'],
+    reason: 'A refresh put a new row in "Needs you": the rows below it move down. The header, the start-here row and the footer hold exactly.',
   },
 } satisfies Record<string, Allowance>
 
@@ -56,8 +66,10 @@ const EXPECTED: Record<View, string[]> = {
     'brand', 'name', 'date', 'command', 'refresh', 'size', 'keys',
     'heading-next', 'heading-progress', 'heading-done', 'card-next', 'card-progress', 'card-done',
   ],
-  // The collapsed dropdown is about to be replaced; its anchors come with the new one.
-  collapsed: ['refresh'],
+  collapsed: [
+    'yd-brand', 'yd-expand', 'yd-needs', 'yd-top', 'yd-top-t', 'yd-top-n', 'yd-top-pill', 'yd-next-h',
+    'refresh', 'yd-settings', 'yd-more',
+  ],
 }
 
 const BOARD = /^(heading|card)-/
@@ -199,8 +211,40 @@ const SCENARIOS: Scenario[] = [
     view: 'expanded',
     steps: [{ name: 'narrower', act: (p) => p.setViewportSize({ width: 1180, height: 800 }), allow: [ALLOWED.resize] }],
   },
-  // The collapsed dropdown, a smoke test until its replacement brings its own scenarios.
-  { name: 'Collapsed footer Refresh: idle, busy, success, idle', view: 'collapsed', steps: refreshSteps },
+  { name: 'Collapsed Refresh: idle, busy, success, idle; the gear and the count hold', view: 'collapsed', steps: refreshSteps },
+  {
+    name: 'Collapsed hover: the start-here row swaps its number for the open arrow, nothing moves',
+    view: 'collapsed',
+    steps: [
+      { name: 'hover', act: (p) => p.hover('[data-anchor=yd-top]'), until: shows('[data-anchor=yd-top] .yd-go') },
+      { name: 'unhover', act: (p) => p.mouse.move(2, 2) },
+    ],
+  },
+  {
+    name: 'Collapsed keyboard: Down and J move the focus ring down the rows, nothing moves',
+    view: 'collapsed',
+    steps: [
+      { name: 'first', act: (p) => p.keyboard.press('ArrowDown'), until: shows('[data-anchor=yd-top]:focus-visible') },
+      { name: 'second', act: (p) => p.keyboard.press('j'), until: shows('.yd-row:not(.top):focus-visible') },
+      { name: 'back', act: (p) => p.keyboard.press('k'), until: shows('[data-anchor=yd-top]:focus-visible') },
+    ],
+  },
+  {
+    name: 'Collapsed notice: offline shows one line above the rows, which move down on y only',
+    view: 'collapsed',
+    steps: [
+      { name: 'offline', act: harness("notice('offline')"), until: shows('.yd-notice'), allow: [ALLOWED.collapsedNotice] },
+      { name: 'cleared', act: harness('notice(null)'), until: gone('.yd-notice'), allow: [ALLOWED.collapsedNotice] },
+    ],
+  },
+  {
+    name: 'Collapsed data refresh: a new failing item lands first in "Needs you", the rows move down, the frame holds',
+    view: 'collapsed',
+    steps: [{
+      name: 'landed', act: harness("refreshData('needs')"), until: shows('[data-anchor=yd-top][title="Sync stops after the laptop sleeps"]'),
+      allow: [ALLOWED.rowArrived],
+    }],
+  },
 ]
 
 function urlFor(base: string, s: Scenario, theme: Theme): string {
