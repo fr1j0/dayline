@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "token_from_gh_cli",
     "tray_set_attention",
     "dropdown_set_size",
+    "dropdown_resized",
     "dropdown_set_pinned",
     "dropdown_show",
     "app_quit",

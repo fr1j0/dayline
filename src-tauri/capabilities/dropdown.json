@@ -24,6 +24,7 @@
     "allow-token-from-gh-cli",
     "allow-tray-set-attention",
     "allow-dropdown-set-size",
+    "allow-dropdown-resized",
     "allow-dropdown-set-pinned",
     "allow-dropdown-show",
     "allow-app-quit"

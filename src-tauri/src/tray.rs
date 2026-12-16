@@ -59,6 +59,10 @@ pub struct Dropdown {
     tray: Mutex<Option<Area>>,
     /// The size the page last asked for, in points.
     size: Mutex<(f64, f64)>,
+    /// The size Dayline last set the window to, in points: a resize to any other size is the user's.
+    placed: Mutex<Option<(f64, f64)>>,
+    /// Expanded: the user may resize it by its edges.
+    resizable: AtomicBool,
     /// Pinned: stays open when it loses focus.
     pinned: AtomicBool,
 }
@@ -69,6 +73,8 @@ impl Default for Dropdown {
             hidden_at: Mutex::new(None),
             tray: Mutex::new(None),
             size: Mutex::new(COLLAPSED),
+            placed: Mutex::new(None),
+            resizable: AtomicBool::new(false),
             pinned: AtomicBool::new(false),
         }
     }
@@ -119,16 +125,73 @@ pub fn dropdown_top(tray: Area) -> f64 {
     tray.y + tray.height + GAP
 }
 
+/// The smallest the expanded dropdown can be resized to, in points.
+pub const MIN_EXPANDED: (f64, f64) = (820.0, 520.0);
+/// Sizes within this many points are the same: macOS rounds a window's frame.
+const SAME_SIZE: f64 = 1.0;
+
+/// The room under the icon: the widest and tallest the dropdown can be there, inside the work area's margins.
+pub fn room(tray: Area, work: Area) -> (f64, f64) {
+    let top = dropdown_top(tray).max(work.y);
+    ((work.width - 2.0 * MARGIN).max(0.0), (work.y + work.height - MARGIN - top).max(0.0))
+}
+
 /// Where the dropdown goes: its top edge under the icon, centred on it, kept inside the work
 /// area, and shrunk to fit when the asked size is wider or taller than the room there.
 pub fn place(tray: Area, width: f64, height: f64, work: Area) -> Area {
     let top = dropdown_top(tray).max(work.y);
-    let width = width.min(work.width - 2.0 * MARGIN).max(0.0);
-    let height = height.min(work.y + work.height - MARGIN - top).max(0.0);
-    let left = work.x + MARGIN;
-    let right = (work.x + work.width - MARGIN - width).max(left);
-    let x = (tray.x + tray.width / 2.0 - width / 2.0).clamp(left, right);
+    let (room_w, room_h) = room(tray, work);
+    let (width, height) = (width.min(room_w).max(0.0), height.min(room_h).max(0.0));
+    let x = (tray.x + tray.width / 2.0 - width / 2.0).clamp(work.x + MARGIN, right_edge(width, work));
     Area { x, y: top, width, height }
+}
+
+/// The furthest right a dropdown this wide may start, and never left of the work area's margin.
+fn right_edge(width: f64, work: Area) -> f64 {
+    (work.x + work.width - MARGIN - width).max(work.x + MARGIN)
+}
+
+/// The expanded dropdown's size limits, in points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limits {
+    pub min: (f64, f64),
+    pub max: (f64, f64),
+}
+
+/// How far the dropdown may be resized: expanded, from the minimum (or the whole room, when the room is
+/// smaller) up to the room under the icon; collapsed, not at all, since "Your day" fits its content.
+pub fn limits(resizable: bool, tray: Area, work: Area) -> Option<Limits> {
+    if !resizable {
+        return None;
+    }
+    let max = room(tray, work);
+    Some(Limits { min: (MIN_EXPANDED.0.min(max.0), MIN_EXPANDED.1.min(max.1)), max })
+}
+
+/// The expanded size the page asks for, raised to the minimum; `place` then shrinks it to the room.
+pub fn expanded_size(width: f64, height: f64) -> (f64, f64) {
+    (width.max(MIN_EXPANDED.0), height.max(MIN_EXPANDED.1))
+}
+
+/// Where the dropdown goes after the user resized it: its top back under the icon, its size within the
+/// limits, and x where the user left it, only clamped to the work area (a left-edge drag grows it leftward).
+pub fn settle(window: Area, tray: Area, work: Area) -> Area {
+    let Some(Limits { min, max }) = limits(true, tray, work) else { return window };
+    let width = window.width.clamp(min.0, max.0);
+    let height = window.height.clamp(min.1, max.1);
+    let x = window.x.clamp(work.x + MARGIN, right_edge(width, work));
+    Area { x, y: dropdown_top(tray).max(work.y), width, height }
+}
+
+/// Whether the page asks for the expanded size the window already has: the page saving a size the user
+/// dragged to asks for it again, and placing it anew would pull a window grown leftward back under the icon.
+pub fn already_there(was_resizable: bool, was: (f64, f64), resizable: bool, asked: (f64, f64)) -> bool {
+    was_resizable && resizable && !user_resized(Some(was), asked)
+}
+
+/// Whether the window's size is the user's resize, not the one Dayline last placed it at.
+pub fn user_resized(placed: Option<(f64, f64)>, now: (f64, f64)) -> bool {
+    placed.is_none_or(|(w, h)| (w - now.0).abs() > SAME_SIZE || (h - now.1).abs() > SAME_SIZE)
 }
 
 fn icon(attention: bool) -> Image<'static> {
@@ -171,20 +234,51 @@ fn remember_tray<R: Runtime>(app: &AppHandle<R>, clicked: Option<Rect>) {
     }
 }
 
+/// The display holding the remembered tray icon, and the icon in its points.
+fn tray_spot<R: Runtime>(app: &AppHandle<R>) -> Option<(Display, Area)> {
+    let tray = app.state::<Dropdown>().tray.lock().ok().and_then(|t| *t)?;
+    tray_display(tray, &displays(app))
+}
+
+/// Lets the user resize the expanded dropdown by its edges, within the limits under the icon; collapsed, not
+/// at all. Limits are in points, which macOS uses for every display, so mixed scales need no conversion.
+fn apply_limits<R: Runtime>(window: &WebviewWindow<R>, resizable: bool, spot: Option<(Display, Area)>) {
+    if !resizable {
+        let _ = window.set_resizable(false);
+        let _ = window.set_min_size(None::<LogicalSize<f64>>);
+        let _ = window.set_max_size(None::<LogicalSize<f64>>);
+        return;
+    }
+    let limits = spot.and_then(|(d, icon)| limits(true, icon, d.work));
+    let min = limits.map_or(MIN_EXPANDED, |l| l.min);
+    let _ = window.set_max_size(limits.map(|l| LogicalSize::new(l.max.0, l.max.1)));
+    let _ = window.set_min_size(Some(LogicalSize::new(min.0, min.1)));
+    let _ = window.set_resizable(true);
+}
+
+/// Sets the window to `at` and remembers that size as Dayline's own, not a user's resize.
+fn put<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, at: Area) {
+    let _ = window.set_size(LogicalSize::new(at.width, at.height));
+    let _ = window.set_position(LogicalPosition::new(at.x, at.y));
+    if let Ok(mut placed) = app.state::<Dropdown>().placed.lock() {
+        *placed = Some((at.width, at.height));
+    }
+}
+
 /// Sizes the dropdown and anchors it under the tray icon. Without a known icon, it only resizes.
 /// Tauri has no animated resize, so the change snaps.
 fn place_window<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
     let state = app.state::<Dropdown>();
     let (width, height) = state.size.lock().map(|s| *s).unwrap_or(COLLAPSED);
-    let tray = state.tray.lock().ok().and_then(|t| *t);
-    let at = tray.and_then(|t| tray_display(t, &displays(app))).map(|(d, icon)| place(icon, width, height, d.work));
-    match at {
-        Some(a) => {
-            let _ = window.set_size(LogicalSize::new(a.width, a.height));
-            let _ = window.set_position(LogicalPosition::new(a.x, a.y));
-        }
+    let spot = tray_spot(app);
+    apply_limits(window, state.resizable.load(Ordering::Relaxed), spot);
+    match spot.map(|(d, icon)| place(icon, width, height, d.work)) {
+        Some(a) => put(app, window, a),
         None => {
             let _ = window.set_size(LogicalSize::new(width, height));
+            if let Ok(mut placed) = state.placed.lock() {
+                *placed = Some((width, height));
+            }
         }
     }
 }
@@ -282,18 +376,71 @@ pub fn tray_set_attention<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<(),
     tray.set_icon_templated(Some(icon(on))).map_err(|e| e.to_string())
 }
 
-/// The page asks for a size in points: its measured height when collapsed, the full app when expanded.
+/// The page asks for a size in points: its measured height when collapsed, the full app when expanded (its
+/// remembered size, raised to the minimum). Expanded, the user may resize it by its edges; collapsed, not.
 #[tauri::command]
-pub fn dropdown_set_size<R: Runtime>(app: AppHandle<R>, width: f64, height: f64) -> Result<(), String> {
+pub fn dropdown_set_size<R: Runtime>(app: AppHandle<R>, width: f64, height: f64, resizable: bool) -> Result<(), String> {
     if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0) {
         return Err("The dropdown size is not valid".to_string());
     }
-    if let Ok(mut size) = app.state::<Dropdown>().size.lock() {
-        *size = (width, height);
+    let state = app.state::<Dropdown>();
+    let asked = if resizable { expanded_size(width, height) } else { (width, height) };
+    let was_resizable = state.resizable.swap(resizable, Ordering::Relaxed);
+    let Ok(mut size) = state.size.lock() else { return Err("The dropdown size is not readable".to_string()) };
+    let unchanged = already_there(was_resizable, *size, resizable, asked);
+    *size = asked;
+    drop(size);
+    if unchanged {
+        return Ok(());
     }
     let window = app.get_webview_window(DROPDOWN).ok_or("The dropdown is missing")?;
     place_window(&app, &window);
     Ok(())
+}
+
+/// A size in points, sent to the page.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+pub struct Size {
+    pub width: f64,
+    pub height: f64,
+}
+
+/// The page calls this once a resize has settled. A size the user dragged to is kept within the limits, put
+/// back under the icon (top fixed, x clamped to the work area) and remembered for the next show; the page
+/// gets it back to save. Dayline's own resizes, and any resize while collapsed, give nothing.
+#[tauri::command]
+pub fn dropdown_resized<R: Runtime>(app: AppHandle<R>) -> Result<Option<Size>, String> {
+    let state = app.state::<Dropdown>();
+    if !state.resizable.load(Ordering::Relaxed) {
+        return Ok(None);
+    }
+    let window = app.get_webview_window(DROPDOWN).ok_or("The dropdown is missing")?;
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let at = window.outer_position().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
+    let size = window.inner_size().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
+    let placed = state.placed.lock().ok().and_then(|p| *p);
+    if !user_resized(placed, (size.width, size.height)) {
+        return Ok(None);
+    }
+    let now = Area { x: at.x, y: at.y, width: size.width, height: size.height };
+    let settled = match tray_spot(&app) {
+        Some((d, icon)) => settle(now, icon, d.work),
+        None => {
+            let (width, height) = expanded_size(now.width, now.height);
+            Area { width, height, ..now }
+        }
+    };
+    if settled == now {
+        if let Ok(mut placed) = state.placed.lock() {
+            *placed = Some((now.width, now.height));
+        }
+    } else {
+        put(&app, &window, settled);
+    }
+    if let Ok(mut size) = state.size.lock() {
+        *size = (settled.width, settled.height);
+    }
+    Ok(Some(Size { width: settled.width, height: settled.height }))
 }
 
 /// Pinned, the dropdown stays open when it loses focus. Esc still closes it.
@@ -359,6 +506,25 @@ mod tests {
 
         show_dropdown(app.handle(), &dropdown);
         assert_eq!(heard.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn a_resize_while_collapsed_is_not_remembered() {
+        let app = tauri::test::mock_app();
+        app.manage(Dropdown::default());
+        tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
+        dropdown_set_size(app.handle().clone(), 560.0, 470.0, false).unwrap();
+        assert_eq!(dropdown_resized(app.handle().clone()), Ok(None));
+    }
+
+    #[test]
+    fn expanded_a_size_below_the_minimum_is_raised_to_it() {
+        let app = tauri::test::mock_app();
+        app.manage(Dropdown::default());
+        tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
+        dropdown_set_size(app.handle().clone(), 600.0, 400.0, true).unwrap();
+        assert_eq!(*app.state::<Dropdown>().size.lock().unwrap(), (820.0, 520.0));
+        assert!(app.state::<Dropdown>().resizable.load(Ordering::Relaxed));
     }
 
     fn area(x: f64, y: f64, width: f64, height: f64) -> Area {
@@ -471,6 +637,82 @@ mod tests {
     #[test]
     fn an_icon_on_no_known_display_gives_no_place() {
         assert!(tray_display(area(-5000.0, 0.0, 30.0, 24.0), &[laptop()]).is_none());
+    }
+
+    #[test]
+    fn expanded_it_opens_at_a_remembered_size_under_the_icon() {
+        let at = place(area(1000.0, 0.0, 30.0, 24.0), 900.0, 600.0, laptop().work);
+        assert_eq!(at, area(1015.0 - 450.0, 30.0, 900.0, 600.0));
+    }
+
+    #[test]
+    fn a_remembered_size_too_big_for_this_display_shrinks_to_its_work_area() {
+        let at = place(area(1000.0, 0.0, 30.0, 24.0), 1700.0, 1300.0, laptop().work);
+        assert_eq!(at, area(8.0, 30.0, 1512.0 - 16.0, 982.0 - 8.0 - 30.0));
+    }
+
+    #[test]
+    fn an_expanded_size_asked_for_is_never_below_the_minimum() {
+        assert_eq!(expanded_size(500.0, 300.0), (820.0, 520.0));
+        assert_eq!(expanded_size(1300.0, 800.0), (1300.0, 800.0));
+    }
+
+    #[test]
+    fn expanded_it_resizes_from_the_minimum_up_to_the_work_area_less_its_margins() {
+        let l = limits(true, area(1000.0, 0.0, 30.0, 24.0), laptop().work).unwrap();
+        assert_eq!(l, Limits { min: (820.0, 520.0), max: (1512.0 - 16.0, 982.0 - 8.0 - 30.0) });
+    }
+
+    #[test]
+    fn on_a_work_area_smaller_than_the_minimum_the_minimum_is_the_work_area() {
+        let tiny = area(0.0, 24.0, 800.0, 476.0);
+        let l = limits(true, area(700.0, 0.0, 30.0, 24.0), tiny).unwrap();
+        assert_eq!(l, Limits { min: (784.0, 500.0 - 8.0 - 30.0), max: (784.0, 500.0 - 8.0 - 30.0) });
+    }
+
+    #[test]
+    fn collapsed_it_is_not_resizable() {
+        assert_eq!(limits(false, area(1000.0, 0.0, 30.0, 24.0), laptop().work), None);
+    }
+
+    #[test]
+    fn after_a_resize_the_top_goes_back_under_the_icon_and_x_stays_in_the_work_area() {
+        let icon = area(1000.0, 0.0, 30.0, 24.0);
+        // Dragged by its top edge: the top went up into the menu bar.
+        assert_eq!(settle(area(400.0, 10.0, 1000.0, 700.0), icon, laptop().work), area(400.0, 30.0, 1000.0, 700.0));
+        // Grown to the left past the work area's edge.
+        assert_eq!(settle(area(-20.0, 30.0, 1000.0, 700.0), icon, laptop().work), area(8.0, 30.0, 1000.0, 700.0));
+    }
+
+    #[test]
+    fn a_left_edge_drag_keeps_the_window_where_the_user_left_it() {
+        let icon = area(1000.0, 0.0, 30.0, 24.0);
+        let grown = area(300.0, 30.0, 1200.0, 720.0);
+        assert_eq!(settle(grown, icon, laptop().work), grown);
+    }
+
+    #[test]
+    fn a_resize_is_kept_within_the_minimum_and_the_work_area() {
+        let icon = area(1000.0, 0.0, 30.0, 24.0);
+        assert_eq!(settle(area(400.0, 30.0, 600.0, 300.0), icon, laptop().work), area(400.0, 30.0, 820.0, 520.0));
+        assert_eq!(settle(area(8.0, 30.0, 1600.0, 1000.0), icon, laptop().work), area(8.0, 30.0, 1496.0, 944.0));
+    }
+
+    #[test]
+    fn asking_again_for_the_expanded_size_it_has_leaves_it_where_it_is() {
+        assert!(already_there(true, (1240.0, 800.0), true, (1240.0, 800.0)));
+        assert!(!already_there(false, (1240.0, 800.0), true, (1240.0, 800.0)));
+        assert!(!already_there(true, (1240.0, 800.0), true, (1100.0, 720.0)));
+        assert!(!already_there(true, (1240.0, 800.0), false, (560.0, 470.0)));
+        assert!(!already_there(false, (560.0, 470.0), false, (560.0, 470.0)));
+    }
+
+    #[test]
+    fn only_a_size_other_than_the_one_placed_is_the_users_resize() {
+        assert!(!user_resized(Some((1100.0, 720.0)), (1100.0, 720.0)));
+        assert!(!user_resized(Some((1100.0, 720.0)), (1100.5, 719.5)));
+        assert!(user_resized(Some((1100.0, 720.0)), (1180.0, 720.0)));
+        assert!(user_resized(None, (1180.0, 720.0)));
     }
 
     #[test]

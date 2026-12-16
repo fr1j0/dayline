@@ -74,6 +74,7 @@ pub fn run() {
             token::token_from_gh_cli,
             tray::tray_set_attention,
             tray::dropdown_set_size,
+            tray::dropdown_resized,
             tray::dropdown_set_pinned,
             tray::dropdown_show,
             tray::app_quit

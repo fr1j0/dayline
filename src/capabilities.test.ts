@@ -12,4 +12,11 @@ describe('the dropdown capability', () => {
     const events = dropdown.permissions.filter((p) => p.startsWith('core:event:'))
     expect(events.sort()).toEqual(['core:event:allow-listen', 'core:event:allow-unlisten'])
   })
+
+  it('may report a settled resize, and nothing in core:window beyond hide', () => {
+    expect(dropdown.permissions).toContain('allow-dropdown-resized')
+    // macOS resizes the window by its edges itself: the page never drags it or reads its size through core.
+    const windowPerms = dropdown.permissions.filter((p) => p.startsWith('core:window:'))
+    expect(windowPerms).toEqual(['core:window:allow-hide'])
+  })
 })
