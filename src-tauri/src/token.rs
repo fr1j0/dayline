@@ -18,19 +18,31 @@ pub fn parse_gh_output(out: &str) -> Result<String, String> {
     }
 }
 
-#[tauri::command]
-pub fn token_get() -> Option<String> {
-    entry().ok()?.get_password().ok()
+/// `Ok(None)` means signed out; any other Keychain failure is an error, so the
+/// UI does not mistake it for signed out.
+#[tauri::command(async)]
+pub fn token_get() -> Result<Option<String>, String> {
+    match entry()?.get_password() {
+        Ok(t) => Ok(Some(t)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(_) => Err("Could not read the Keychain".to_string()),
+    }
 }
 
-#[tauri::command]
+/// Lets the panel follow sign-in and sign-out without the token entering its webview.
+#[tauri::command(async)]
+pub fn token_exists() -> Result<bool, String> {
+    token_get().map(|t| t.is_some())
+}
+
+#[tauri::command(async)]
 pub fn token_save(token: String) -> Result<(), String> {
     entry()?
         .set_password(token.trim())
         .map_err(|_| "Could not save the token to the Keychain".to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn token_delete() -> Result<(), String> {
     match entry()?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
@@ -40,7 +52,7 @@ pub fn token_delete() -> Result<(), String> {
 
 /// The app's PATH is minimal, so gh is looked up at its usual install paths.
 /// Errors never carry command output, which could contain a token.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn token_from_gh_cli() -> Result<String, String> {
     for path in GH_PATHS {
         if !std::path::Path::new(path).exists() {

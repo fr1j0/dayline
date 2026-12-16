@@ -30,6 +30,15 @@ function toError(e: StoredError | null | undefined): Error | null {
   return e.missing ? new TokenScopeError(e.missing) : new Error(e.message)
 }
 
+/** Signs out: removes the token and the cached data that belongs to it. */
+export async function signOut(): Promise<void> {
+  await invoke('token_delete')
+  const cache = await openCache()
+  await cache.delete(SNAPSHOT_KEY)
+  await cache.delete(ERROR_KEY)
+  await cache.save()
+}
+
 export function useMyWork(role: 'main' | 'panel'): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
 } {
@@ -40,81 +49,135 @@ export function useMyWork(role: 'main' | 'panel'): {
   const [loading, setLoading] = useState(false)
   const settingsRef = useRef(settings)
   const snapshotRef = useRef(snapshot)
+  const ready = useRef(false)
   const inFlight = useRef(false)
-  settingsRef.current = settings
-  snapshotRef.current = snapshot
+  const dirty = useRef(false)
+  const [initialised, setInitialised] = useState(false)
+
+  const fetchOnce = useCallback(async () => {
+    const token = await invoke<string | null>('token_get')
+    setHasToken(token !== null)
+    if (token === null) {
+      setSnapshot(null)
+      snapshotRef.current = null
+      return
+    }
+    const now = new Date()
+    const s = settingsRef.current
+    const since = searchSince(snapshotRef.current?.projects ?? [], now, s.doneWindowDays)
+    const result = await fetchMine(token, s.mine, since)
+    const next: Snapshot = { ...result, fetchedAt: now.toISOString() }
+    snapshotRef.current = next
+    setSnapshot(next)
+    setLastError(null)
+    try {
+      const cache = await openCache()
+      await cache.set(SNAPSHOT_KEY, next)
+      await cache.set(ERROR_KEY, null)
+      await cache.save()
+    } catch {
+      // The fresh result stays in memory; a failed write is not a refresh error.
+      console.warn('Could not write the cache')
+    }
+  }, [])
+
+  const recordError = useCallback(async (e: unknown) => {
+    // Offline mode: the last good snapshot stays, only the error is recorded.
+    const err = e instanceof Error ? e : new Error('Refresh failed')
+    setLastError(err)
+    try {
+      const cache = await openCache()
+      const stored: StoredError = { message: err.message, missing: err instanceof TokenScopeError ? err.missing : null }
+      await cache.set(ERROR_KEY, stored)
+      await cache.save()
+    } catch {
+      console.warn('Could not write the cache')
+    }
+  }, [])
+
+  // Initial load of settings, cache and token presence. Fetching waits for it.
+  const init = useCallback(async () => {
+    try {
+      const [s, cache, exists] = await Promise.all([loadSettings(), openCache(), invoke<boolean>('token_exists')])
+      const snap = (await cache.get<Snapshot>(SNAPSHOT_KEY)) ?? null
+      const err = toError(await cache.get<StoredError | null>(ERROR_KEY))
+      settingsRef.current = s
+      snapshotRef.current = snap
+      setSettingsState(s)
+      setHasToken(exists)
+      setSnapshot(snap)
+      setLastError(err)
+      ready.current = true
+      setInitialised(true)
+      return true
+    } catch (e) {
+      setHasToken(true)
+      setLastError(e instanceof Error ? e : new Error('Could not load Dayline'))
+      return false
+    }
+  }, [])
 
   const refresh = useCallback(() => {
-    if (role !== 'main' || inFlight.current) return
+    if (role !== 'main') return
+    if (inFlight.current) {
+      dirty.current = true
+      return
+    }
     inFlight.current = true
     setLoading(true)
     void (async () => {
-      const cache = await openCache()
       try {
-        const token = await invoke<string | null>('token_get')
-        setHasToken(token !== null)
-        if (token === null) return
-        const now = new Date()
-        const s = settingsRef.current
-        const since = searchSince(snapshotRef.current?.projects ?? [], now, s.doneWindowDays)
-        const result = await fetchMine(token, s.mine, since)
-        const next: Snapshot = { ...result, fetchedAt: now.toISOString() }
-        await cache.set(SNAPSHOT_KEY, next)
-        await cache.set(ERROR_KEY, null)
-        await cache.save()
-        setSnapshot(next)
-        setLastError(null)
-      } catch (e) {
-        // Offline mode: the last good snapshot stays, only the error is recorded.
-        const err = e instanceof Error ? e : new Error('Refresh failed')
-        setLastError(err)
-        const stored: StoredError = { message: err.message, missing: err instanceof TokenScopeError ? err.missing : null }
-        await cache.set(ERROR_KEY, stored)
-        await cache.save()
+        if (!ready.current && !(await init())) return
+        do {
+          dirty.current = false
+          try {
+            await fetchOnce()
+          } catch (e) {
+            await recordError(e)
+          }
+        } while (dirty.current)
       } finally {
         inFlight.current = false
         setLoading(false)
       }
     })()
-  }, [role])
+  }, [role, init, fetchOnce, recordError])
 
-  // Initial load of settings, cache and token presence.
   useEffect(() => {
-    let live = true
-    void (async () => {
-      const [s, cache, token] = await Promise.all([loadSettings(), openCache(), invoke<string | null>('token_get')])
-      if (!live) return
-      setSettingsState(s)
-      setHasToken(token !== null)
-      setSnapshot((await cache.get<Snapshot>(SNAPSHOT_KEY)) ?? null)
-      setLastError(toError(await cache.get<StoredError | null>(ERROR_KEY)))
-      if (role === 'main') refresh()
-    })()
-    return () => { live = false }
-  }, [role, refresh])
+    if (role === 'main') refresh()
+    else void init()
+  }, [role, refresh, init])
 
-  // Main: refresh on a timer and on window focus.
+  // Main: refresh on a timer and on window focus, once the initial load is done.
   useEffect(() => {
-    if (role !== 'main') return
+    if (role !== 'main' || !initialised) return
     const timer = setInterval(refresh, REFRESH_MS)
     window.addEventListener('focus', refresh)
     return () => { clearInterval(timer); window.removeEventListener('focus', refresh) }
-  }, [role, refresh])
+  }, [role, initialised, refresh])
 
   // Both windows follow store changes made by the other window.
   useEffect(() => {
     const unlisten: Array<() => void> = []
     let live = true
     void (async () => {
-      const settingsStore = await load(SETTINGS_FILE, { defaults: {}, autoSave: false })
-      const un1 = await settingsStore.onKeyChange<Partial<Settings>>(SETTINGS_KEY, (v) => setSettingsState(mergeSettings(v)))
-      unlisten.push(un1)
-      if (role === 'panel') {
-        const cache = await openCache()
-        unlisten.push(
-          await cache.onKeyChange<Snapshot>(SNAPSHOT_KEY, (v) => setSnapshot(v ?? null)),
-          await cache.onKeyChange<StoredError | null>(ERROR_KEY, (v) => setLastError(toError(v))),
-        )
+      try {
+        const settingsStore = await load(SETTINGS_FILE, { defaults: {}, autoSave: false })
+        unlisten.push(await settingsStore.onKeyChange<Partial<Settings>>(SETTINGS_KEY, (v) => {
+          const next = mergeSettings(v)
+          settingsRef.current = next
+          setSettingsState(next)
+        }))
+        if (role === 'panel') {
+          const cache = await openCache()
+          const recheckToken = () => { void invoke<boolean>('token_exists').then(setHasToken, () => {}) }
+          unlisten.push(
+            await cache.onKeyChange<Snapshot>(SNAPSHOT_KEY, (v) => { setSnapshot(v ?? null); recheckToken() }),
+            await cache.onKeyChange<StoredError | null>(ERROR_KEY, (v) => { setLastError(toError(v)); recheckToken() }),
+          )
+        }
+      } catch {
+        console.warn('Could not follow store changes')
       }
       if (!live) unlisten.forEach((u) => u())
     })()
@@ -122,9 +185,13 @@ export function useMyWork(role: 'main' | 'panel'): {
   }, [role])
 
   const setSettings = useCallback((s: Settings) => {
+    const prev = settingsRef.current
+    const queryChanged = JSON.stringify(prev.mine) !== JSON.stringify(s.mine) || prev.doneWindowDays !== s.doneWindowDays
+    settingsRef.current = s
     setSettingsState(s)
-    void saveSettings(s)
-  }, [])
+    void saveSettings(s).catch(() => console.warn('Could not save settings'))
+    if (role === 'main' && queryChanged) refresh()
+  }, [role, refresh])
 
   const board = useMemo(() => {
     if (!snapshot) return null

@@ -19,11 +19,26 @@ describe('deriveViewState', () => {
   })
   it('is ready and offline since the cache time when a cache and an error exist', () => {
     expect(deriveViewState({ hasToken: true, cache, lastError: new Error('net'), loading: false }))
-      .toEqual({ kind: 'ready', board, offlineSince: cache.fetchedAt })
+      .toEqual({ kind: 'ready', board, notice: { kind: 'offline', since: cache.fetchedAt } })
+  })
+  it('shows the scope notice, not offline, for a scope error with a cache', () => {
+    expect(deriveViewState({ hasToken: true, cache, lastError: new TokenScopeError(['read:project']), loading: false }))
+      .toEqual({ kind: 'ready', board, notice: { kind: 'scope', missing: ['read:project'] } })
+  })
+  it('shows the auth notice for a 401 with a cache', () => {
+    expect(deriveViewState({ hasToken: true, cache, lastError: new GithubError('Bad credentials', 401), loading: false }))
+      .toEqual({ kind: 'ready', board, notice: { kind: 'auth' } })
+  })
+  it('is an error that cannot retry for a 401 with no cache', () => {
+    expect(deriveViewState({ hasToken: true, cache: null, lastError: new GithubError('Bad credentials', 401), loading: false }))
+      .toEqual({ kind: 'error', message: 'GitHub refused the token. Sign in again.', canRetry: false })
+  })
+  it('is loading, not the old error, while a retry runs', () => {
+    expect(deriveViewState({ hasToken: true, cache: null, lastError: new Error('net'), loading: true })).toEqual({ kind: 'loading' })
   })
   it('is ready online with a cache and no error', () => {
     expect(deriveViewState({ hasToken: true, cache, lastError: null, loading: false }))
-      .toEqual({ kind: 'ready', board, offlineSince: null })
+      .toEqual({ kind: 'ready', board, notice: null })
   })
   it('explains a missing scope without retry', () => {
     expect(deriveViewState({ hasToken: true, cache: null, lastError: new TokenScopeError(['read:project']), loading: false }))

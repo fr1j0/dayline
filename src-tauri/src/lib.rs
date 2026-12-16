@@ -7,6 +7,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             token::token_get,
+            token::token_exists,
             token::token_save,
             token::token_delete,
             token::token_from_gh_cli
