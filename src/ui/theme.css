@@ -121,6 +121,9 @@ button { font: inherit; color: inherit; }
 .ib[aria-pressed=true] { background: var(--acbg); color: var(--ac); }
 .ib:focus-visible { outline: none; box-shadow: var(--focus); }
 .hd-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+/* No saved views and no view tools (the slot the table's Columns menu mounts into): no row, so no empty gap.
+   CSS, not React, decides: the slot must stay mounted for the tools to portal into. */
+.hd-bar:has(> .slot:only-child:empty) { display: none; }
 .tools { display: flex; gap: 8px; align-items: center; }
 .slot { display: contents; }
 /* The keys worth knowing, in the settings menu. */

@@ -71,6 +71,13 @@ describe('Header', () => {
     expect(row.nextElementSibling?.nextElementSibling).toHaveClass('hd-bar')
   })
 
+  it('leaves the chips row holding only the empty tools slot when there are no chips, so CSS can drop it', () => {
+    const { container } = render(<Header {...props()} />)
+    const bar = container.querySelector('.hd-bar')!
+    expect([...bar.children].map((c) => c.className)).toEqual(['slot'])
+    expect(bar.firstElementChild).toBeEmptyDOMElement()
+  })
+
   it('says what Done covers in the week bar tooltip and to screen readers, not in a line of its own', () => {
     const { container } = render(<Header {...props()} />)
     expect(container.querySelector('.sub')).toBeNull()

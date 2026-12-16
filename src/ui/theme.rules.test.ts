@@ -153,3 +153,9 @@ describe('theme.css medium meta', () => {
     }
   })
 })
+
+describe('theme.css chips row', () => {
+  it('takes no room when it holds only the empty tools slot', () => {
+    expect(bodyOf('.hd-bar:has(> .slot:only-child:empty)')).toMatch(/display:\s*none/)
+  })
+})
