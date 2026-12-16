@@ -23,7 +23,7 @@ npm run test:layout   # nothing moves unless the user moved it: anchor rects in 
 cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 ```
 
-`test:layout` builds the dev preview (invented data, no network) and drives it in Chromium's headless shell. Install that once with `npx playwright-core install chromium-headless-shell`, or point `LAYOUT_BROWSER` at a Chromium binary.
+`test:layout` runs on macOS only. It builds the dev preview (invented data, no network) and drives it on a fake clock in Chromium's headless shell, at 1x and 2x, in both themes. It expects the headless shell revision that the pinned `playwright-core` was released with (1248 for 1.64.0): install it once with `npx playwright-core install chromium-headless-shell`, or point `LAYOUT_BROWSER` at a Chromium binary.
 
 ## The token
 
