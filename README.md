@@ -1,7 +1,27 @@
-# Tauri + React + Typescript
+# Dayline
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Your own GitHub Projects work in the macOS menu bar. Dayline is a read-only Tauri 2 app (React and TypeScript). It shows the issues and pull requests assigned to you, plus the reviews asked of you, in three lanes: Next, In progress and Done. A brief at the top says where to start. It refreshes every 5 minutes, when the dropdown opens, and on request. Press ⌘⇧M to open it from anywhere.
 
-## Recommended IDE Setup
+It talks only to the GitHub GraphQL API (`api.github.com/graphql`) and never changes anything on GitHub.
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+## Run and build
+
+You need Node, Rust (through rustup) and the Xcode command-line tools.
+
+```sh
+npm install
+npm run tauri dev     # the app, with hot reload
+npm run tauri build   # a release build under src-tauri/target/release/bundle
+```
+
+Checks:
+
+```sh
+npm test              # Vitest
+npm run typecheck     # the app, plus the Vite and Vitest configs
+cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
+```
+
+## The token
+
+On first launch Dayline asks for a GitHub token. Paste a classic token with the `repo` and `read:project` scopes, or take the one the GitHub CLI (`gh`) already holds. The token is kept only in the macOS Keychain, under service `dayline` and account `github`. It never goes into the settings, the cache or the logs. Signing out deletes it from the Keychain, along with the cached data.
