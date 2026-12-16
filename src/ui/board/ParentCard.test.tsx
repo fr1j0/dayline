@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import type { Card as CardModel, Lane, ParentSummary, WorkItem } from '../../domain/types'
+import octicons from '@primer/octicons'
 import { ParentCard } from './ParentCard'
 
 function item(n: number, over: Partial<WorkItem> = {}): WorkItem {
@@ -74,7 +75,10 @@ describe('ParentCard', () => {
     s.children[2] = { ...s.children[2], checksFailing: true }
     const { container } = render(<ParentCard card={card(s)} onOpen={() => {}} />)
     const row = [...container.querySelectorAll('.kid')].find((r) => r.textContent?.includes('#202'))!
-    expect(within(row as HTMLElement).getByText('Checks').closest('.st')).toHaveClass('bad')
+    const checks = within(row as HTMLElement).getByText('Checks').closest('.st')!
+    expect(checks).toHaveClass('bad')
+    const d = /d="([^"]+)"/.exec(octicons['x-circle'].heights[16]!.path)![1]
+    expect(checks.querySelector('svg path')!.getAttribute('d')).toBe(d)
   })
 
   it('opens the parent, or a child without opening the parent', () => {
@@ -83,7 +87,7 @@ describe('ParentCard', () => {
     fireEvent.click(container.querySelector('.kid')!)
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/202')
-    fireEvent.click(screen.getByText('Component library'))
+    fireEvent.click(screen.getByRole('button', { name: '#1 Component library' }))
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/1')
   })
 })

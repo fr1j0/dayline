@@ -45,13 +45,23 @@ describe('Card', () => {
     expect(done.firstElementChild).toHaveClass('done')
   })
 
-  it('opens the item url on click and on Enter', () => {
+  it('opens the item url from the card or its title button', () => {
     const onOpen = vi.fn()
     const { container } = render(<Card card={card()} onOpen={onOpen} />)
     fireEvent.click(container.firstElementChild!)
-    fireEvent.keyDown(container.firstElementChild!, { key: 'Enter' })
-    expect(onOpen).toHaveBeenNthCalledWith(1, 'https://github.com/acme/app/issues/101')
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/101')
+    fireEvent.click(screen.getByRole('button', { name: '#101 Retry button on the export dialog' }))
     expect(onOpen).toHaveBeenCalledTimes(2)
+  })
+
+  it('names the title button from its content, with no label on the card', () => {
+    const { container } = render(<Card card={card()} onOpen={() => {}} />)
+    const button = screen.getByRole('button', { name: '#101 Retry button on the export dialog' })
+    expect(button).toHaveAttribute('data-card')
+    expect(button).not.toHaveAttribute('aria-label')
+    expect(container.firstElementChild).not.toHaveAttribute('aria-label')
+    expect(container.firstElementChild).not.toHaveAttribute('tabindex')
   })
 
   it('says "No project" without a project', () => {

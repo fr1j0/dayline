@@ -59,7 +59,7 @@ button { font: inherit; color: inherit; }
 }
 .bt.sq { padding: 7px 9px; }
 .bt:hover { background: var(--hover); }
-.bt:focus-visible, .cd:focus-visible, .kid:focus-visible, .more:focus-visible, .upd:focus-visible,
+.bt:focus-visible, .kid:focus-visible, .more:focus-visible, .upd:focus-visible,
 .menu-item:focus-visible, .lnk:focus-visible { outline: none; box-shadow: var(--focus); }
 .upd {
   display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 2px 4px;
@@ -114,14 +114,23 @@ button { font: inherit; color: inherit; }
 .cell.bugs { background: var(--lane-bug); }
 
 /* Cards */
-.cd { background: var(--card); border-radius: 10px; padding: 11px 12px; box-shadow: var(--edge); cursor: default; outline: none; }
+.cd { background: var(--card); border-radius: 10px; padding: 11px 12px; box-shadow: var(--edge); cursor: default; }
+/* The title button is the focus target; the ring goes round the whole card. */
+.tl {
+  display: inline; border: 0; background: none; padding: 0; margin: 0; font: inherit; line-height: inherit;
+  color: inherit; text-align: left; cursor: default; outline: none;
+}
+.cd:has(.tl:focus-visible) { box-shadow: var(--focus); }
 .cd.bug { box-shadow: inset 3px 0 0 var(--bad), var(--edge); }
 .cd.done .tt { opacity: .6; }
 /* Done bugs are no longer a problem, so they lose the red edge. */
 .cd.bug.done { box-shadow: var(--edge); }
-.cd.bug:focus-visible { box-shadow: inset 3px 0 0 var(--bad), var(--focus); }
+.cd.bug:not(.done):has(.tl:focus-visible) { box-shadow: inset 3px 0 0 var(--bad), var(--focus); }
+.cd.bug.done:has(.tl:focus-visible) { box-shadow: var(--focus); }
 .tt { font-size: 13.5px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
 .nm { color: var(--fa); font-weight: 400; margin-right: 6px; }
+/* The real space after the number (0.197em in Instrument Sans) plus this margin keep the 6px gap. */
+.tl .nm { margin-right: calc(6px - .197em); }
 .ft { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 9px; font-size: 12px; }
 .pj { color: var(--mt); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .also { color: var(--fa); margin-left: 8px; }

@@ -30,6 +30,8 @@ export function BoardView({ board, onOpen, doneWindowDays = 7 }: {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
+      // An open popup (the project menu) owns the keyboard.
+      if (document.querySelector('[aria-expanded="true"]')) return
       const key = e.key.toLowerCase()
       if (key !== 'j' && key !== 'k') return
       const cards = [...(grid.current?.querySelectorAll<HTMLElement>('[data-card]') ?? [])]
@@ -38,8 +40,7 @@ export function BoardView({ board, onOpen, doneWindowDays = 7 }: {
       const at = cards.findIndex((c) => c.contains(document.activeElement))
       const next = at < 0 ? (key === 'j' ? 0 : cards.length - 1)
         : Math.min(Math.max(at + (key === 'j' ? 1 : -1), 0), cards.length - 1)
-      cards[next].focus()
-      cards[next].scrollIntoView({ block: 'nearest' })
+      cards[next].focus() // focus() also scrolls the card into view
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import { Icon } from '../Icon'
-import { ProjectTag, SignalText, openProps } from './Card'
+import { CardTitle, ProjectTag, SignalText } from './Card'
 
 const FOLDED = 5
 const ORDER: Record<Lane, number> = { progress: 0, next: 1, done: 2 }
@@ -20,8 +20,8 @@ function ChildRow({ child, onOpen }: { child: Child; onOpen: (url: string) => vo
       type="button" className={child.mine ? 'kid' : 'kid not-mine'} data-lane={lane}
       onClick={(e) => { e.stopPropagation(); onOpen(item.url) }}
     >
-      <LaneMark lane={lane} />
-      <span className="nm">#{item.number}</span>
+      <LaneMark lane={lane} />{' '}
+      <span className="nm">#{item.number}</span>{' '}
       <span className={lane === 'done' ? 'kt dn' : 'kt'}>{item.title}</span>
       {child.checksFailing && (
         <span className="st bad"><Icon name="x-circle" size={12} />Checks</span>
@@ -42,10 +42,10 @@ export function ParentCard({ card, onOpen }: { card: CardModel; onOpen: (url: st
   const classes = ['cd', 'pc', card.isBug && 'bug', card.lane === 'done' && 'done'].filter(Boolean).join(' ')
 
   return (
-    <article className={classes} aria-label={`#${item.number} ${item.title}`} {...openProps(item.url, onOpen)}>
+    <article className={classes} onClick={() => onOpen(item.url)}>
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
-        <div className="tt"><span className="nm">#{item.number}</span>{item.title}</div>
+        <CardTitle number={item.number} title={item.title} />
       </div>
       <div className="pb" aria-hidden="true">
         <i className="d" style={{ flexGrow: s.done }} />

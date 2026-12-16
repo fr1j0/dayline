@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from 'react'
 import type { Card as CardModel, Signal } from '../../domain/types'
 import { Icon, type OcticonName } from '../Icon'
 
@@ -31,27 +30,27 @@ export function ProjectTag({ card }: { card: CardModel }) {
   )
 }
 
-/** Click and Enter open the card's item. */
-export function openProps(url: string, onOpen: (url: string) => void) {
-  return {
-    tabIndex: 0,
-    'data-card': '',
-    onClick: () => onOpen(url),
-    onKeyDown: (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && e.target === e.currentTarget) {
-        e.preventDefault()
-        onOpen(url)
-      }
-    },
-  }
+/**
+ * The title is the card's button: J and K focus it, Enter and Space press it,
+ * and its text (number and title) is its name. A click anywhere on the card
+ * reaches the same handler.
+ */
+export function CardTitle({ number, title }: { number: number; title: string }) {
+  return (
+    <div className="tt">
+      <button type="button" className="tl" data-card="">
+        <span className="nm">#{number}</span>{' '}{title}
+      </button>
+    </div>
+  )
 }
 
 export function Card({ card, onOpen }: { card: CardModel; onOpen: (url: string) => void }) {
   const { item } = card
   const classes = ['cd', card.isBug && 'bug', card.lane === 'done' && 'done'].filter(Boolean).join(' ')
   return (
-    <article className={classes} aria-label={`#${item.number} ${item.title}`} {...openProps(item.url, onOpen)}>
-      <div className="tt"><span className="nm">#{item.number}</span>{item.title}</div>
+    <article className={classes} onClick={() => onOpen(item.url)}>
+      <CardTitle number={item.number} title={item.title} />
       <div className="ft">
         <ProjectTag card={card} />
         {card.signal && <SignalText signal={card.signal} />}

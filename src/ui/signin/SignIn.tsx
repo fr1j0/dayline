@@ -28,10 +28,13 @@ export function SignIn({ onSignedIn }: { onSignedIn(): void }) {
     setError(null)
     try {
       await verifyAndSave(await getToken())
+      setToken('')
       onSignedIn()
     } catch (e) {
       setError(describe(e))
     } finally {
+      // The pasted token never stays in the form, whether it worked or not.
+      if (kind === 'paste') setToken('')
       setBusy(null)
     }
   }
