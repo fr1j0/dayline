@@ -117,6 +117,12 @@ The person this is for wants one place that answers four things at a glance: wha
   - Has an open pull request.
   - A text search over number and title (/ focuses it).
   - Active filters show as removable chips with a "Clear" control; counts in lane and row headers reflect the filtered set.
+- **Visual language from the user's reference mockup** (decided 2026-12-16; reference image kept untracked as `screenshots/ref-user-mockup.png`, as it shows real titles). Dayline stays menu-bar only; the expanded view takes this look, without the reference's sidebar:
+  - **Tinted columns:** each lane has its own soft hue (Next blue, In progress amber, Done green), with matching status pills on cards and a small status legend. Both themes; contrast rules still apply.
+  - **Greeting header:** "Good morning" (afternoon, evening) with the date beside it, the week bar under it, and more air around cards.
+  - **Avatars:** assignees on cards, and the requester on review cards, from GitHub avatar URLs (the CSP allows that image host).
+  - **Saved views:** named views that remember project, filters and board/table, chosen from a "Views" menu in the header with a "Default view". A view can also show a project as its own column, as in the reference.
+  - Not adopted: the sidebar, "Add issue" (Dayline is read-only for now), and the coloured left edge on cards.
 - **Cards are never highlighted with a coloured left-edge stripe or border** (decided 2026-12-16). Bugs show a red bug icon by the number and sit in the tinted Bugs row; projects use a small square colour mark.
 
 ## Proposed (builder's calls, made during brainstorming; the user may override)
