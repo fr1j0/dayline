@@ -199,6 +199,24 @@ describe('useMyWork', () => {
     expect(hook.current.lastUpdated).toBeNull()
   })
 
+  it('drops a fetch that lands after sign-out: no cache write and no notification baseline', async () => {
+    const hook = await loaded()
+    let finish!: () => void
+    fetchMineMock.mockImplementationOnce(() => new Promise((r) => { finish = () => r({ ...result, items: [] }) }))
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    await act(async () => { await hook.current.signOut() })
+    expect(clearProjectCacheMock).toHaveBeenCalled()
+    await act(async () => { finish() })
+    await act(async () => {})
+    expect(files.get('cache.json')!.has('snapshot')).toBe(false)
+    expect(hook.current.state.kind).toBe('signed_out')
+    expect(hook.current.lastUpdated).toBeNull()
+    // Signed in again, the first load is a first load: it sends nothing.
+    await refreshWith(hook, [failing])
+    expect(sendMock).not.toHaveBeenCalled()
+  })
+
   it('exposes the fetched projects for the project filter', async () => {
     const project = { id: 'P1', title: 'Acme App' }
     fetchMineMock.mockResolvedValue({ ...result, projects: [project] })

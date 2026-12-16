@@ -126,6 +126,8 @@ export function useMyWork(): {
   const [browsedDay, setBrowsedDay] = useState<string | null>(null)
   // The earliest day browsed this session: every fetch reaches back to it, so it is fetched once.
   const reachBack = useRef<string | null>(null)
+  // Bumped by each sign-out: a fetch started in an older session is dropped when it lands.
+  const session = useRef(0)
   // When the last fetch finished (ms), for the focus floor.
   const lastFinished = useRef<number | null>(null)
   // Rate-limited until then (ms): nothing is fetched before it, and a retry is set for it.
@@ -157,7 +159,9 @@ export function useMyWork(): {
   }, [])
 
   const fetchOnce = useCallback(async () => {
+    const started = session.current
     const token = await invoke<string | null>('token_get')
+    if (session.current !== started) return
     setHasToken(token !== null)
     if (token === null) {
       setSnapshot(null)
@@ -169,6 +173,8 @@ export function useMyWork(): {
     const doneSince = searchSince(snapshotRef.current?.projects ?? [], now, s.doneWindowDays)
     const since = reachBack.current && reachBack.current < doneSince ? reachBack.current : doneSince
     const result = await fetchMine(token, s.mine, since)
+    // Signed out meanwhile: nothing of it is shown, cached or taken as a baseline.
+    if (session.current !== started) return
     const next: Snapshot = { ...result, fetchedAt: now.toISOString(), since }
     snapshotRef.current = next
     setSnapshot(next)
@@ -239,11 +245,12 @@ export function useMyWork(): {
         if (!ready.current && !(await init())) return
         while (!limited()) {
           dirty.current = false
+          const started = session.current
           try {
             await fetchOnce()
             limitedUntil.current = null
           } catch (e) {
-            await recordError(e)
+            if (session.current === started) await recordError(e)
           }
           lastFinished.current = Date.now()
           if (!dirty.current) break
@@ -272,6 +279,7 @@ export function useMyWork(): {
   }, [initialised, refresh])
 
   const signOut = useCallback(async () => {
+    session.current += 1
     await clearSignedInData()
     clearProjectCache()
     limitedUntil.current = null
