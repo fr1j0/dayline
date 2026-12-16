@@ -1,6 +1,7 @@
 @import '@fontsource/instrument-sans/400.css';
 @import '@fontsource/instrument-sans/500.css';
 @import '@fontsource/instrument-sans/600.css';
+@import '@fontsource/instrument-sans/700.css';
 
 /* Daylight */
 :root {
@@ -14,7 +15,7 @@
   --pop-hover: #EEF1F6;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
-  --rv: #6F40B8; --rvbg: #F1EAFB; --seg-on: #fff;
+  --rv: #6F40B8; --rvbg: #F1EAFB;
   /* Lanes: a soft tint through the column, and the lane's ink on its pills, its name and its legend mark. */
   --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
   --lane-doing: #F7E8CC; --lane-doing-pill: #FBE5BF; --lane-doing-ink: #875000;
@@ -36,7 +37,7 @@
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
   --pop: #2A3242; --pop-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357;
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
-  --rv: #CDB6FF; --rvbg: #33294F; --seg-on: #3A4357;
+  --rv: #CDB6FF; --rvbg: #33294F;
   /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
   --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
   --lane-doing: #26231B; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
@@ -241,7 +242,7 @@ kbd {
 .menu-item:disabled:hover { background: none; }
 .menu-item.danger { color: var(--bad); }
 
-/* Settings menu */
+/* Header and table menus: .filter anchors the popover (the settings menu, the table's column menus) */
 .filter { position: relative; }
 .menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 260px; padding: 6px;

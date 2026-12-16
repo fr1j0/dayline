@@ -52,7 +52,7 @@ function ratio(a: RGBA, b: RGBA): number {
 const TEXT = ['mt', 'fa', 'bad', 'due', 'mrg', 'ok', 'ac', 'rv', 'done-tx', 'done-mt']
 const LANES = ['next', 'doing', 'done']
 const SURFACES = [
-  'bg', 'lane', 'card', 'card-hover', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'pop-hover', 'btn', 'seg-on',
+  'bg', 'lane', 'card', 'card-hover', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'pop-hover', 'btn',
   ...LANES.map((l) => `lane-${l}`),
 ]
 
@@ -123,6 +123,11 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     // Legend marks are not text: 3:1 against the window.
     expect(ratio(ink, c('bg'))).toBeGreaterThanOrEqual(3)
     expect(ratio(c('card'), c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.2)
+  })
+
+  it('the applied view chip and the saved-view token read in accent ink on --acbg, their … icon at 3:1', () => {
+    expect(ratio(c('ac'), c('acbg'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('mt'), c('acbg'))).toBeGreaterThanOrEqual(3)
   })
 
   it("the greeting's hello reads in accent ink on the header and on Your day's tint", () => {
