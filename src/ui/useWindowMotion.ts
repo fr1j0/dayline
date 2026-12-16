@@ -48,12 +48,20 @@ export function useWindowMotion<T extends HTMLElement>(root: RefObject<T | null>
     }
   }, [root])
 
-  // The old view, copied during the render that switches size, before React changes it (React may reuse the
-  // very same node for the new view, so a reference would not do).
-  const was = useRef(expanded)
+  useCrossfade(root, expanded)
+}
+
+/**
+ * Crossfades `root`'s view when `key` changes: the old view, as a ghost laid over the new, fades out as the new
+ * fades in, over --t-med, so the area never shows empty or snaps. Used for collapse/expand and for Board/Table.
+ */
+export function useCrossfade<T extends HTMLElement>(root: RefObject<T | null>, key: unknown): void {
+  // The old view, copied during the render that brings the new key, before React changes it (React may reuse
+  // the very same node for the new view, so a reference would not do).
+  const was = useRef(key)
   const old = useRef<Snapshot | null>(null)
-  if (was.current !== expanded) {
-    was.current = expanded
+  if (was.current !== key) {
+    was.current = key
     const el = root.current?.firstElementChild
     old.current = el instanceof HTMLElement && !reducedMotion() ? snapshot(el) : null
   }
@@ -67,7 +75,7 @@ export function useWindowMotion<T extends HTMLElement>(root: RefObject<T | null>
     if (ghost) restoreScroll(ghost, prev.scrolls)
     if (ghost) fadeGhost(ghost, [{ opacity: 1 }, { opacity: 0 }], MOTION.med)
     ;(now as HTMLElement).animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.med, easing: EASE })
-  }, [expanded, root])
+  }, [key, root])
 }
 
 /** A copy of a view, where it sat, and where its scrollers were scrolled to (a copy starts at the top). */

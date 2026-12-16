@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render } from '@testing-library/react'
 import { useRef } from 'react'
-import { useWindowMotion } from './useWindowMotion'
+import { useCrossfade, useWindowMotion } from './useWindowMotion'
 
 const events = vi.hoisted(() => ({ handlers: new Map<string, Set<() => void>>() }))
 vi.mock('@tauri-apps/api/event', () => ({
@@ -96,6 +96,21 @@ describe('useWindowMotion', () => {
     } finally {
       Object.defineProperty(Element.prototype, 'scrollTop', desc)
     }
+  })
+
+  it('crossfades Board and Table the same way, over --t-med', () => {
+    function Content({ view }: { view: 'board' | 'table' }) {
+      const root = useRef<HTMLDivElement>(null)
+      useCrossfade(root, view)
+      return <div ref={root}>{view === 'board' ? <div className="board">Board</div> : <div className="tw">Table</div>}</div>
+    }
+    const { container, rerender } = render(<Content view="board" />)
+    expect(animate).not.toHaveBeenCalled()
+    rerender(<Content view="table" />)
+    expect(container.querySelector('[data-flip-ghost]')).toHaveTextContent('Board')
+    expect(framesOn('board')[0]).toEqual([{ opacity: 1 }, { opacity: 0 }])
+    expect(framesOn('tw')[0]).toEqual([{ opacity: 0 }, { opacity: 1 }])
+    expect(animate.mock.calls.every((c) => (c[1] as KeyframeAnimationOptions).duration === 200)).toBe(true)
   })
 
   it('stays still under reduced motion', async () => {

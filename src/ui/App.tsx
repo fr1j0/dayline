@@ -22,7 +22,7 @@ import { TableView } from './table/TableView'
 import { nextTheme, useEffectiveTheme } from './theme'
 import { useDaySlide } from './useDaySlide'
 import { useScrollFade } from './useScrollFade'
-import { useWindowMotion } from './useWindowMotion'
+import { useWindowMotion, useCrossfade } from './useWindowMotion'
 import { WindowControls } from './WindowControls'
 import './theme.css'
 
@@ -188,6 +188,8 @@ export default function App() {
   // A day change slides the content a little that way.
   const content = useRef<HTMLDivElement>(null)
   useDaySlide(content, browsedDay, browse.bounds?.today ?? '')
+  // Board and Table crossfade into each other rather than snap.
+  useCrossfade(content, settings.view)
   const browseProps = browse.bounds
     ? {
       day: browse.day, bounds: browse.bounds, loading: browse.loading, failed: browse.failed, onRetry: browse.retry,
