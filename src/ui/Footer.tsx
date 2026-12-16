@@ -30,6 +30,8 @@ export interface RefreshControl {
   phase: RefreshPhase
   /** Bumped by each failed refresh: the button shakes once. */
   failures: number
+  /** Bumped by each refresh asked for while paused: the button shakes once and announces the pause. */
+  refused: number
   run(): void
   /** While GitHub rate-limits: what the button says instead, and it does nothing. */
   paused: string | null
@@ -51,7 +53,7 @@ const SLIDE = { duration: MOTION.med, easing: EASE }
  * 30° as a hint. Under reduced motion only the colour changes; labels swap at once.
  */
 export function RefreshButton({ control, className = 'ft-refresh' }: { control: RefreshControl; className?: string }) {
-  const { phase, failures, run, paused } = control
+  const { phase, failures, refused, run, paused } = control
   const button = useRef<HTMLButtonElement>(null)
   const spin = useRef<HTMLSpanElement>(null)
   const sync = useRef<HTMLSpanElement>(null)
@@ -93,25 +95,37 @@ export function RefreshButton({ control, className = 'ft-refresh' }: { control: 
     leave.animate([{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], SLIDE)
   }, [done])
 
-  // A failure: one small shake, two cycles of ±3px.
-  const seenFailures = useRef(failures)
+  // A failure, or a refresh refused while paused: one small shake, two cycles of ±3px.
+  const shakes = failures + refused
+  const seenShakes = useRef(shakes)
   useEffect(() => {
-    if (seenFailures.current === failures) return
-    seenFailures.current = failures
+    if (seenShakes.current === shakes) return
+    seenShakes.current = shakes
     const el = button.current
     if (!canAnimate(el) || reducedMotion()) return
     el.animate(
       ['0', '3px', '-3px', '3px', '-3px', '0'].map((x) => ({ transform: `translateX(${x})` })),
       { duration: MOTION.slow, easing: EASE },
     )
-  }, [failures])
+  }, [shakes])
+
+  // A refused refresh is answered in words too, politely, so ⌘R is never silent. Each refusal says it again.
+  const [said, setSaid] = useState('')
+  const seenRefused = useRef(refused)
+  useEffect(() => {
+    if (seenRefused.current === refused) return
+    seenRefused.current = refused
+    // The same words twice would not be read again; a trailing no-break space makes each one new.
+    setSaid((was) => (paused === null ? '' : was === paused ? `${paused}\u00a0` : paused))
+  }, [refused, paused])
 
   return (
     <button
       ref={button} type="button" className={done ? `${className} done` : className}
       aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? undefined}
-      title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!paused && !busy) run() }}
+      title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
     >
+      <span className="vh" aria-live="polite">{said}</span>
       <span className="rf-icon" aria-hidden="true">
         <span className="sync-i" ref={spin}><span className="sync-h" ref={sync}><Icon name="sync" size={12} /></span></span>
         <span className="rf-check" ref={check}><Icon name="check" size={12} /></span>

@@ -9,13 +9,18 @@ export type RefreshPhase = 'idle' | 'busy' | 'done'
 /**
  * The Refresh button's state, shared by both footers and ⌘R: busy while the fetch runs (asks meanwhile are
  * ignored), then "Up to date" for 2s; a failure goes straight back, counted so the button can shake once (the
- * offline notice says the rest). Nothing is asked while GitHub rate-limits.
+ * offline notice says the rest). Nothing is asked while GitHub rate-limits; each such ask is counted, so the button
+ * can answer it.
  */
 export function useRefresh(refreshNow: () => Promise<RefreshOutcome>, paused: boolean): {
-  phase: RefreshPhase; failures: number; run(): void
+  phase: RefreshPhase; failures: number
+  /** Bumped by each ask while paused (⌘R or a click): the button shakes and announces the pause. */
+  refused: number
+  run(): void
 } {
   const [phase, setPhase] = useState<RefreshPhase>('idle')
   const [failures, setFailures] = useState(0)
+  const [refused, setRefused] = useState(0)
   const busy = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const alive = useRef(true)
@@ -28,7 +33,11 @@ export function useRefresh(refreshNow: () => Promise<RefreshOutcome>, paused: bo
   }, [])
 
   const run = useCallback(() => {
-    if (busy.current || paused) return
+    if (busy.current) return
+    if (paused) {
+      setRefused((n) => n + 1)
+      return
+    }
     busy.current = true
     if (timer.current) clearTimeout(timer.current)
     setPhase('busy')
@@ -46,5 +55,5 @@ export function useRefresh(refreshNow: () => Promise<RefreshOutcome>, paused: bo
     })
   }, [refreshNow, paused])
 
-  return { phase, failures, run }
+  return { phase, failures, refused, run }
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { AppFooter, pausedLabel, RefreshButton, type AppFooterProps, type RefreshControl } from './Footer'
 
-const control = (over: Partial<RefreshControl> = {}): RefreshControl => ({ phase: 'idle', failures: 0, run: () => {}, paused: null, ...over })
+const control = (over: Partial<RefreshControl> = {}): RefreshControl => ({ phase: 'idle', failures: 0, refused: 0, run: () => {}, paused: null, ...over })
 const props = (over: Partial<AppFooterProps> = {}): AppFooterProps => ({
   refresh: control(), notice: null, cardSize: 'medium', onCardSize: () => {},
   ...over,
@@ -72,7 +72,7 @@ describe('RefreshButton', () => {
     expect(button.querySelector('.rf-check svg')).not.toBeNull()
   })
 
-  it('pauses while GitHub rate-limits, and says until when', () => {
+  it('pauses while GitHub rate-limits, and says until when; a click is passed on, to be refused', () => {
     const run = vi.fn()
     const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
     render(<RefreshButton control={control({ run, paused })} />)
@@ -80,7 +80,16 @@ describe('RefreshButton', () => {
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAttribute('title', paused)
     fireEvent.click(button)
-    expect(run).not.toHaveBeenCalled()
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers a refused refresh (⌘R or a click while paused) by announcing the pause politely', () => {
+    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    const { rerender, container } = render(<RefreshButton control={control({ paused })} />)
+    const live = container.querySelector('[aria-live="polite"]')!
+    expect(live).toHaveTextContent('')
+    rerender(<RefreshButton control={control({ paused, refused: 1 })} />)
+    expect(live).toHaveTextContent(paused)
   })
 
   it('names the pause from the notice', () => {
@@ -209,6 +218,14 @@ describe('RefreshButton motion', () => {
     expect(shake.opts.duration).toBe(280)
   })
 
+  it('shakes once when a refresh is refused while paused, as for a failure', () => {
+    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    const { rerender } = render(<RefreshButton control={control({ paused })} />)
+    rerender(<RefreshButton control={control({ paused, refused: 1 })} />)
+    const [shake] = on('ft-refresh')
+    expect(shake.opts.duration).toBe(280)
+  })
+
   it('under reduced motion: no spin, shake, slide or morph; the label swaps at once', () => {
     reduced = true
     const { rerender, container } = render(button('idle'))
@@ -216,6 +233,7 @@ describe('RefreshButton motion', () => {
     expect(screen.getByRole('button', { name: 'Refreshing…' })).toBeInTheDocument()
     rerender(button('done'))
     rerender(button('idle', 1))
+    rerender(<RefreshButton control={control({ refused: 1 })} />)
     expect(animate).not.toHaveBeenCalled()
     expect(container.querySelector('.rf-out')).toBeNull()
   })

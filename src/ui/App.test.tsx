@@ -443,6 +443,15 @@ describe('the expanded frame', () => {
     expect(refreshNowMock).toHaveBeenCalledTimes(1)
   })
 
+  it('answers ⌘R while rate-limited: nothing is fetched, and the pause is announced', () => {
+    settings = EXPANDED
+    state = { kind: 'ready', board, notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } }
+    const { container } = render(<App />)
+    expect(key('r', { metaKey: true })).toBe(false)
+    expect(refreshNowMock).not.toHaveBeenCalled()
+    expect(container.querySelector('.app-ft [aria-live="polite"]')).toHaveTextContent(/^Refresh paused until/)
+  })
+
   it('offers no Refresh in Your day when the token was refused: Sign in again is the way on', () => {
     settings = DEFAULT_SETTINGS
     state = { kind: 'error', message: 'GitHub refused the token.', canRetry: false }

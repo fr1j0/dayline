@@ -60,12 +60,15 @@ describe('useRefresh', () => {
     expect(fn).toHaveBeenCalledTimes(2)
   })
 
-  it('asks for nothing while paused', () => {
+  it('asks for nothing while paused, but counts the refusal so the button can answer the key or click', () => {
     const r = pending()
     const { result } = renderHook(() => useRefresh(r.fn, true))
+    expect(result.current.refused).toBe(0)
     act(() => result.current.run())
     expect(r.fn).not.toHaveBeenCalled()
     expect(result.current.phase).toBe('idle')
+    expect(result.current.refused).toBe(1)
+    expect(result.current.failures).toBe(0)
   })
 
   it('can refresh again while it still says up to date', async () => {

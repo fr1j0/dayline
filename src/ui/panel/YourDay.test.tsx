@@ -68,7 +68,7 @@ const board = makeBoard([
   card('reviews', 'done', 362, 'Pricing copy', 0),
 ])
 
-const refresh: RefreshControl = { phase: 'idle', failures: 0, run: () => {}, paused: null }
+const refresh: RefreshControl = { phase: 'idle', failures: 0, refused: 0, run: () => {}, paused: null }
 const props = (over: Partial<Parameters<typeof YourDay>[0]> = {}) => ({
   board, onOpen: () => {}, onOpenSettings: () => {}, onQuit: () => {}, now, refresh,
   ...over,

@@ -147,8 +147,8 @@ function usePreviewRefresh(): RefreshControl {
   const fake = useCallback(
     () => new Promise<RefreshOutcome>((resolve) => setTimeout(() => resolve(fail ? 'failed' : 'ok'), 1200)), [fail],
   )
-  const { phase, failures, run } = useRefresh(fake, false)
-  return { phase, failures, run, paused: null }
+  const { phase, failures, refused, run } = useRefresh(fake, false)
+  return { phase, failures, refused, run, paused: null }
 }
 
 function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting: React.ReactNode }) {

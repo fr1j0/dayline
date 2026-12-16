@@ -126,10 +126,10 @@ export default function App() {
     if (outcome !== 'ok') briefManualMissed()
     return outcome
   }, [briefOnManual, briefManualMissed, refreshNow])
-  const { phase: refreshPhase, failures: refreshFailures, run: runRefresh } = useRefresh(refreshAsked, paused !== null)
+  const { phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh } = useRefresh(refreshAsked, paused !== null)
   const refreshControl = useMemo<RefreshControl>(
-    () => ({ phase: refreshPhase, failures: refreshFailures, run: runRefresh, paused }),
-    [refreshPhase, refreshFailures, runRefresh, paused],
+    () => ({ phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh, paused }),
+    [refreshPhase, refreshFailures, refreshRefused, runRefresh, paused],
   )
   useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
