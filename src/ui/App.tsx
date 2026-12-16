@@ -28,6 +28,7 @@ import { useDaySlide } from './useDaySlide'
 import { useScrollFade } from './useScrollFade'
 import { useWindowMotion, useCrossfade } from './useWindowMotion'
 import { useResizeMemory } from './useResizeMemory'
+import { fitHeight } from './fitHeight'
 import { WindowControls } from './WindowControls'
 import './theme.css'
 
@@ -89,9 +90,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
     // so what that list hides is added back: the window asks for the whole, and the screen clamps it.
     const el = root.current
     if (!el) return
-    const hidden = () => [...el.querySelectorAll<HTMLElement>('[data-fit-scroll]')]
-      .reduce((n, s) => n + Math.max(s.scrollHeight - s.clientHeight, 0), 0)
-    const fit = () => ask(COLLAPSED_WIDTH, Math.ceil(el.getBoundingClientRect().height + hidden()), false)
+    const fit = () => ask(COLLAPSED_WIDTH, fitHeight(el), false)
     fit()
     if (typeof ResizeObserver === 'undefined') return
     // The list's own content can grow while the list's box stays capped, so it is watched too, including a
