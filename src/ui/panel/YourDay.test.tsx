@@ -90,6 +90,14 @@ describe('YourDay', () => {
     expect(within(section(/^Needs you/)).getByRole('heading', { level: 2 })).toHaveTextContent('Needs you 4')
   })
 
+  it('counts everything that needs the user in the heading, even past the seven rows shown', () => {
+    const urgent = Array.from({ length: 9 }, (_, i) => card('work', 'next', 700 + i, `Failing task ${i}`, { pulls: [failing] }))
+    render(<YourDay {...props({ board: boardOf(urgent) })} />)
+    expect(within(section(/^Needs you/)).getByRole('heading', { level: 2 })).toHaveTextContent('Needs you 9')
+    expect(allRows()).toHaveLength(7)
+    expect(document.querySelector('.yd-more')).toHaveTextContent('2 more')
+  })
+
   it('makes the first "needs you" row the start-here row, tinted by its signal', () => {
     render(<YourDay {...props()} />)
     const [first, second] = rows(/^Needs you/)

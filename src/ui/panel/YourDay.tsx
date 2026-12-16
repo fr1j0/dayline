@@ -135,7 +135,7 @@ export interface YourDayProps extends FooterProps {
  */
 export function YourDay({ board, onOpen, now: fixedNow, notice = null, ...footer }: YourDayProps) {
   const now = useNow(fixedNow)
-  const { needs, next, rest } = useMemo(() => pickToday(board, now), [board, now])
+  const { needs, next, rest, needsTotal } = useMemo(() => pickToday(board, now), [board, now])
   const fade = useScrollFade<HTMLDivElement>()
   const list = useRef<HTMLDivElement | null>(null)
   useRowKeys(list)
@@ -154,7 +154,7 @@ export function YourDay({ board, onOpen, now: fixedNow, notice = null, ...footer
       <div className="yd-scroll" ref={setList} data-fit-scroll="">
         {needs.length > 0 && (
           <section className="yd-sec" aria-labelledby="yd-needs">
-            <h2 id="yd-needs" data-anchor="yd-needs">Needs you <span className="yd-count">{needs.length}</span></h2>
+            <h2 id="yd-needs" data-anchor="yd-needs">Needs you <span className="yd-count">{needsTotal}</span></h2>
             <ul className="yd-list">
               {needs.map((row, i) => <RowView key={row.card.key} row={row} top={i === 0} onOpen={onOpen} />)}
             </ul>

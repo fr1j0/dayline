@@ -8,8 +8,11 @@ import { dueSignal } from './time'
 export type TodaySignal = { kind: 'failing' } | { kind: 'review' } | { kind: 'late'; days: number } | { kind: 'due_today' }
 /** One row of the dropdown: the card, and its signal in "Needs you" (null in "Up next"). */
 export interface Row { card: Card; signal: TodaySignal | null }
-/** The dropdown's two sections, and how many open items they leave out. */
-export interface Today { needs: Row[]; next: Row[]; rest: number }
+/**
+ * The dropdown's two sections, and how many open items they leave out. `needsTotal` counts everything that needs
+ * the user, shown or not: the heading's count.
+ */
+export interface Today { needs: Row[]; next: Row[]; rest: number; needsTotal: number }
 
 /** The most rows the dropdown shows, across both sections. */
 export const MAX_ROWS = 7
@@ -51,20 +54,25 @@ function needOf(card: Card, now: Date): TodaySignal | null {
  * Done never shows. `rest` counts every other open item.
  */
 export function pickToday(board: Board, now: Date): Today {
-  const open = new Map<string, Card>()
+  // Each item once. In-progress first, so "Up next" keeps this order; an item on the board twice keeps the card
+  // with the stronger signal (a need over none, then the earlier need in ORDER), wherever it sat.
+  const open = new Map<string, Row>()
+  const strength = (r: Row) => (r.signal ? ORDER.length - ORDER.indexOf(r.signal.kind) : 0)
   const take = (lane: Lane) => {
-    for (const row of ROWS) for (const card of board.cells[row][lane]) if (!open.has(card.item.id)) open.set(card.item.id, card)
+    for (const row of ROWS) {
+      for (const card of board.cells[row][lane]) {
+        const candidate: Row = { card, signal: needOf(card, now) }
+        const had = open.get(card.item.id)
+        if (!had || strength(candidate) > strength(had)) open.set(card.item.id, candidate)
+      }
+    }
   }
-  // In-progress first: "Up next" keeps this order.
   take('progress')
   take('next')
 
   const needs: Row[] = []
   const next: Row[] = []
-  for (const card of open.values()) {
-    const signal = needOf(card, now)
-    ;(signal ? needs : next).push({ card, signal })
-  }
+  for (const r of open.values()) (r.signal ? needs : next).push(r)
   const rank = (r: Row) => ORDER.indexOf(r.signal!.kind)
   const days = (r: Row) => (r.signal?.kind === 'late' ? r.signal.days : 0)
   // Sorts are stable, so ties keep board order.
@@ -75,7 +83,9 @@ export function pickToday(board: Board, now: Date): Today {
 
   const shownNeeds = needs.slice(0, MAX_ROWS)
   const shownNext = next.slice(0, MAX_ROWS - shownNeeds.length)
-  return { needs: shownNeeds, next: shownNext, rest: open.size - shownNeeds.length - shownNext.length }
+  return {
+    needs: shownNeeds, next: shownNext, rest: open.size - shownNeeds.length - shownNext.length, needsTotal: needs.length,
+  }
 }
 
 /** Where a card sits in board order: bugs, work, reviews; Next, then In progress. */
@@ -84,7 +94,7 @@ function boardIndex(board: Board, card: Card): number {
   for (const row of ROWS) {
     for (const lane of ['next', 'progress'] as const) {
       for (const c of board.cells[row][lane]) {
-        if (c.item.id === card.item.id) return i
+        if (c === card) return i
         i++
       }
     }

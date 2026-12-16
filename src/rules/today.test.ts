@@ -112,6 +112,7 @@ describe('pickToday', () => {
     expect(t.needs).toHaveLength(MAX_ROWS)
     expect(t.next).toEqual([])
     expect(t.rest).toBe(3)
+    expect(t.needsTotal).toBe(9)
   })
 
   it('shows a parent by its failing or overdue sub-issue', () => {
@@ -134,7 +135,17 @@ describe('pickToday', () => {
       card('work', 'done', 40, { pulls: [pull(41, 'fail')] }),
       card('reviews', 'done', 42, { kind: 'pr' }),
     ]), now)
-    expect(t).toEqual({ needs: [], next: [], rest: 0 })
+    expect(t).toEqual({ needs: [], next: [], rest: 0, needsTotal: 0 })
+  })
+
+  it('keeps the card with the stronger signal when an item is on the board twice', () => {
+    // In progress as plain work, and in Your reviews' Next as a review asked of me.
+    const plain = card('work', 'progress', 60, { kind: 'pr' })
+    const review = card('reviews', 'next', 60, { kind: 'pr' })
+    const t = pickToday(board([plain, review]), now)
+    expect(t.needs.map((r) => [r.card.key, r.signal])).toEqual([['review:I_60', { kind: 'review' }]])
+    expect(t.next).toEqual([])
+    expect(t.needsTotal).toBe(1)
   })
 
   it('shows an item on the board twice once', () => {
@@ -145,7 +156,7 @@ describe('pickToday', () => {
   })
 
   it('is empty on an empty board', () => {
-    expect(pickToday(board([]), now)).toEqual({ needs: [], next: [], rest: 0 })
+    expect(pickToday(board([]), now)).toEqual({ needs: [], next: [], rest: 0, needsTotal: 0 })
   })
 })
 
