@@ -31,7 +31,12 @@ function Harness(over: Partial<CommandBarProps> & { start?: ViewTokens; spy?: (t
 
 const box = () => screen.getByRole('combobox', { name: 'Filter or jump to' })
 const options = () => screen.queryAllByRole('option')
-const groupNames = () => screen.getAllByRole('group').filter((g) => g.getAttribute('aria-labelledby')).map((g) => within(g).getByRole('presentation', { hidden: true }).textContent)
+/** Group names in order, each also reachable by its accessible name (the heading must label it). */
+const groupNames = () => {
+  const names = screen.getAllByRole('group').filter((g) => g.getAttribute('aria-labelledby')).map((g) => within(g).getByRole('presentation', { hidden: true }).textContent ?? '')
+  for (const name of names) expect(screen.getByRole('group', { name })).toBeInTheDocument()
+  return names
+}
 
 describe('fuzzyMatch', () => {
   it('prefers a run at a word start, then inside a word, then scattered letters', () => {

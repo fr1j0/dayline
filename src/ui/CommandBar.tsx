@@ -106,6 +106,8 @@ export function CommandBar(props: CommandBarProps) {
   const root = useRef<HTMLDivElement>(null)
   const listId = useId()
   const optionId = (i: number) => `${listId}-o${i}`
+  // aria-labelledby is a space-separated id list, so a group name like "Go to" is slugged.
+  const groupId = (name: string) => `${listId}-g-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
   const applied = views.find((v) => v.id === appliedViewId) ?? null
   const project = projects.find((p) => p.id === tokens.project) ?? null
@@ -313,8 +315,8 @@ export function CommandBar(props: CommandBarProps) {
         <div className="cmd-pop">
           <div className="cmd-list" role="listbox" id={listId} aria-label="Suggestions">
             {suggestions.map((g) => (
-              <div key={g.name} role="group" aria-labelledby={`${listId}-${g.name}`} className="sg">
-                <div className="sg-h" id={`${listId}-${g.name}`} role="presentation">{g.name}</div>
+              <div key={g.name} role="group" aria-labelledby={groupId(g.name)} className="sg">
+                <div className="sg-h" id={groupId(g.name)} role="presentation">{g.name}</div>
                 {g.list.map((s) => {
                   index += 1
                   const i = index
