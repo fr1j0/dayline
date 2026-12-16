@@ -10,6 +10,28 @@ const css = readFileSync(join(__dirname, 'theme.css'), 'utf8').replace(/\/\*[\s\
 const rules = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]] as const)
 /** A theme block's body; :root sits after the @imports, which the rule list above cannot split from it. */
 const themeBody = (selector: string) => css.slice(css.indexOf(`${selector} {`)).split('}')[0]
+/** The body of an @media block, by its exact query, braces balanced. */
+function mediaBody(query: string): string {
+  const at = css.indexOf(`@media ${query} {`)
+  if (at < 0) return ''
+  let depth = 0
+  for (let i = css.indexOf('{', at); i < css.length; i += 1) {
+    if (css[i] === '{') depth += 1
+    if (css[i] === '}' && (depth -= 1) === 0) return css.slice(css.indexOf('{', at) + 1, i)
+  }
+  return ''
+}
+/**
+ * `selector` sets a transform inside @media (prefers-reduced-motion: no-preference) and nowhere else: an override
+ * under `reduce` would lose to the plain rule's order or specificity, so the movement must not exist there.
+ */
+function transformOnlyWhenMotionWelcome(selector: string): boolean {
+  const welcome = mediaBody('(prefers-reduced-motion: no-preference)')
+  const outside = css.replace(welcome, '')
+  const sets = (text: string) => [...text.matchAll(/([^{}@]+)\{([^{}]*)\}/g)]
+    .some((m) => m[1].split(',').map((x) => x.trim()).includes(selector) && /(^|[;\s])transform:/.test(m[2]))
+  return sets(welcome) && !sets(outside)
+}
 const bodyOf = (selector: string) => rules.filter(([s]) => s.split(',').map((x) => x.trim()).includes(selector)).map(([, b]) => b).join(';')
 
 describe('theme.css spacing', () => {
@@ -152,11 +174,10 @@ describe('theme.css surfaces', () => {
     expect(bodyOf('.cd:hover .cd-go')).toMatch(/visibility:\s*visible/)
   })
 
-  it('keeps cards still under reduced motion', () => {
-    // The global guard stops every transition; cards also drop their lift and press.
+  it('keeps cards still under reduced motion: the lift and press exist only when motion is welcome', () => {
     const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\})\s*\}/.exec(css)?.[1] ?? ''
     expect(reduced).toMatch(/\*, \*::before, \*::after \{[^}]*transition:\s*none !important/)
-    expect(reduced).toMatch(/\.cd:hover, \.cd:active\s*\{[^}]*transform:\s*none/)
+    for (const sel of ['.cd:hover', '.cd:active']) expect(transformOnlyWhenMotionWelcome(sel), sel).toBe(true)
   })
 
   it("keeps the table's ring outside the faded scroller", () => {
@@ -386,15 +407,15 @@ describe('theme.css Refresh button', () => {
     const body = bodyOf('.ft-refresh')
     expect(body).toMatch(/transition:[^;]*transform var\(--t-fast\) var\(--ease\)/)
     expect(body).toMatch(/transition:[^;]*color var\(--t-med\) var\(--ease\)/)
-    expect(bodyOf('.ft-refresh:active')).toMatch(/transform:\s*scale\(\.96\)/)
+    expect(bodyOf('.ft-refresh:not([aria-disabled=true]):active')).toMatch(/transform:\s*scale\(\.96\)/)
     expect(bodyOf('.ft-refresh:not([aria-busy=true]):not(.done):hover .sync-h')).toMatch(/transform:\s*rotate\(30deg\)/)
     expect(bodyOf('.sync-h')).toMatch(/transition:\s*transform var\(--t-fast\) var\(--ease\)/)
     expect(bodyOf('.ft-refresh.done')).toMatch(/color:\s*var\(--ok\)/)
     expect(bodyOf('.ft-refresh:focus-visible')).toMatch(/box-shadow:\s*var\(--focus\)/)
   })
 
-  it('keeps still under reduced motion: no press scale, no hover turn', () => {
-    const reduced = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(css)![1]
-    expect(reduced).toMatch(/\.ft-refresh:active, \.ft-refresh:hover \.sync-h \{ transform: none; \}/)
+  it('keeps still under reduced motion: the press scale and hover turn exist only when motion is welcome', () => {
+    expect(transformOnlyWhenMotionWelcome('.ft-refresh:not([aria-disabled=true]):active')).toBe(true)
+    expect(transformOnlyWhenMotionWelcome('.ft-refresh:not([aria-busy=true]):not(.done):hover .sync-h')).toBe(true)
   })
 })

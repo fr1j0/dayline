@@ -94,9 +94,15 @@
    Motion driven from JS (motion.ts) checks the same preference itself. A pressed card stays put too. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  .cd:hover, .cd:active { transform: none; }
-  .ft-refresh:active, .ft-refresh:hover .sync-h { transform: none; }
 }
+/* Movement that is decoration, not feedback, exists only when motion is welcome: overriding it under reduce would
+   lose to the plain rules' order or specificity, so it is never declared there at all. */
+@media (prefers-reduced-motion: no-preference) {
+  .cd:hover { transform: translateY(-1px); }
+  .cd:active { transform: translateY(0); }
+  .ft-refresh:not([aria-disabled=true]):active { transform: scale(.96); }
+  .ft-refresh:not([aria-busy=true]):not(.done):hover .sync-h { transform: rotate(30deg); }
+  }
 html, body { margin: 0; background: var(--bg); }
 body {
   font-family: 'Instrument Sans', system-ui, sans-serif; color: var(--tx); text-align: left; line-height: 1.5;
@@ -120,7 +126,7 @@ button { font: inherit; color: inherit; }
 }
 
 /* Header: one line (brand, greeting and date, week bar, window controls), then the command bar, then
-   the saved view chips with the table's tools and the update time. */
+   the saved view chips with the table's tools. */
 .hd { margin-bottom: 16px; }
 .hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
 /* The brand word, the greeting and the date share one text baseline; the week bar and controls stay centred. */
@@ -458,8 +464,8 @@ kbd {
   position: relative; background: var(--card); border-radius: var(--r-card); padding: 12px 16px; box-shadow: var(--sh-card);
   cursor: default; transition: box-shadow var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
-.cd:hover { background: var(--card-hover); box-shadow: var(--sh-card-hover); transform: translateY(-1px); --av-ring: var(--card-hover); }
-.cd:active { transform: translateY(0); box-shadow: var(--sh-card); }
+.cd:hover { background: var(--card-hover); box-shadow: var(--sh-card-hover); --av-ring: var(--card-hover); }
+.cd:active { box-shadow: var(--sh-card); }
 /* The title button is the focus target; the ring goes round the whole card. */
 .tl {
   display: inline; border: 0; background: none; padding: 0; margin: 0; font: inherit; line-height: inherit;
@@ -868,8 +874,6 @@ html, body, * { scrollbar-width: none; }
 }
 .ft-refresh:hover { background: var(--hover); color: var(--tx); }
 .yd .ft-refresh:hover { background: var(--yd-hov); }
-.ft-refresh:active { transform: scale(.96); }
-.ft-refresh[aria-disabled=true]:active { transform: none; }
 .ft-refresh.done, .ft-refresh.done:hover { color: var(--ok); }
 .ft-refresh:focus-visible { outline: none; box-shadow: var(--focus); }
 /* The icon's slot holds sync and the check in one cell; the sync icon has its own box, so it turns about its
@@ -881,7 +885,6 @@ html, body, * { scrollbar-width: none; }
 .ft-refresh.done .sync-i { visibility: hidden; }
 .sync-i, .sync-h { display: inline-flex; }
 .sync-h { transition: transform var(--t-fast) var(--ease); }
-.ft-refresh:not([aria-busy=true]):not(.done):hover .sync-h { transform: rotate(30deg); }
 /* The label's leaving and arriving words share one cell while they crossfade. */
 .rf-l { display: inline-grid; }
 .rf-l > * { grid-area: 1 / 1; }
