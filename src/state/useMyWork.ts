@@ -42,7 +42,7 @@ async function clearSignedInData(): Promise<void> {
 
 export function useMyWork(role: 'main' | 'panel'): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
-  signOut(): Promise<void>
+  signOut(): Promise<void>; projects: ProjectMeta[]
 } {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -220,5 +220,8 @@ export function useMyWork(role: 'main' | 'panel'): {
     loading: loading || hasToken === null,
   })
 
-  return { state, refresh, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut }
+  return {
+    state, refresh, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
+    projects: snapshot?.projects ?? [],
+  }
 }

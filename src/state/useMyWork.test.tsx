@@ -108,4 +108,12 @@ describe('useMyWork', () => {
     expect(hook.current.state.kind).toBe('signed_out')
     expect(hook.current.lastUpdated).toBeNull()
   })
+
+  it('exposes the fetched projects for the project filter', async () => {
+    const project = { id: 'P1', title: 'Acme App' }
+    fetchMineMock.mockResolvedValue({ ...result, projects: [project] })
+    const { result: hook } = renderHook(() => useMyWork('main'))
+    expect(hook.current.projects).toEqual([])
+    await waitFor(() => expect(hook.current.projects).toEqual([project]))
+  })
 })

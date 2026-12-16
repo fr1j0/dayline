@@ -1,0 +1,83 @@
+import { useCallback, useEffect, useState } from 'react'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import { useMyWork } from '../state/useMyWork'
+import { BoardView } from './board/BoardView'
+import { Header } from './Header'
+import { SignIn } from './signin/SignIn'
+import './theme.css'
+
+const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
+
+/** The theme in effect: the setting, or the Mac's appearance when it is "system". */
+function useEffectiveTheme(setting: 'system' | 'light' | 'dark'): 'light' | 'dark' {
+  const [systemDark, setSystemDark] = useState(() => darkQuery().matches)
+  useEffect(() => {
+    const q = darkQuery()
+    const onChange = () => setSystemDark(q.matches)
+    q.addEventListener('change', onChange)
+    return () => q.removeEventListener('change', onChange)
+  }, [])
+  const theme = setting === 'system' ? (systemDark ? 'dark' : 'light') : setting
+  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  return theme
+}
+
+function open(url: string) {
+  openUrl(url).catch(() => console.warn('Could not open the link'))
+}
+
+export default function App() {
+  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects } = useMyWork('main')
+  const theme = useEffectiveTheme(settings.theme)
+  // Task 11 replaces the settings stub with the settings view.
+  const [view, setView] = useState<'board' | 'settings'>('board')
+
+  const onFilter = useCallback((id: string | null) => setSettings({ ...settings, filterProjectId: id }), [settings, setSettings])
+  const onToggleTheme = useCallback(
+    () => setSettings({ ...settings, theme: theme === 'dark' ? 'light' : 'dark' }), [settings, setSettings, theme],
+  )
+
+  if (state.kind === 'signed_out') return <SignIn onSignedIn={refresh} />
+
+  if (view === 'settings') {
+    return (
+      <main className="center">
+        <div className="panel">
+          <h1>Settings</h1>
+          <p>Settings arrive in the next version.</p>
+          <button type="button" className="bt wide" onClick={() => setView('board')}>Back to the board</button>
+        </div>
+      </main>
+    )
+  }
+
+  if (state.kind === 'loading') {
+    return <main className="center"><span className="quiet" role="status">Loading your work</span></main>
+  }
+
+  if (state.kind === 'error') {
+    return (
+      <main className="center">
+        <div className="panel">
+          <h1>Dayline could not load your work</h1>
+          <p>{state.message}</p>
+          {state.canRetry
+            ? <button type="button" className="bt primary wide" onClick={refresh}>Try again</button>
+            : <button type="button" className="bt primary wide" onClick={() => void signOut()}>Sign in again</button>}
+        </div>
+      </main>
+    )
+  }
+
+  return (
+    <main className="app">
+      <Header
+        mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId} onFilter={onFilter}
+        doneWindowDays={settings.doneWindowDays} theme={theme} onToggleTheme={onToggleTheme}
+        onOpenSettings={() => setView('settings')} lastUpdated={lastUpdated} onRefresh={refresh}
+        notice={state.notice} onSignIn={() => void signOut()}
+      />
+      <BoardView board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays} />
+    </main>
+  )
+}

@@ -1,0 +1,233 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { ProjectMeta, TimeMode } from '../domain/types'
+import type { ReadyNotice } from '../state/viewState'
+import { Icon } from './Icon'
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+  'November', 'December']
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** "Wednesday, 16 December" */
+export function longDate(d: Date): string {
+  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`
+}
+
+/** "14 Dec" from YYYY-MM-DD */
+function shortDate(date: string): string {
+  const [, m, d] = date.split('-').map(Number)
+  return `${d} ${MONTHS[m - 1].slice(0, 3)}`
+}
+
+/** 24-hour local time, "10:42". */
+export function clockTime(iso: string): string {
+  const d = new Date(iso)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+export function updatedText(iso: string, now: Date): string {
+  const minutes = Math.floor((now.getTime() - Date.parse(iso)) / 60_000)
+  if (minutes < 1) return 'Updated just now'
+  if (minutes < 60) return `Updated ${minutes} min ago`
+  return `Updated at ${clockTime(iso)}`
+}
+
+export function noticeText(notice: ReadyNotice): string {
+  switch (notice.kind) {
+    case 'offline': return `Offline, showing data from ${clockTime(notice.since)}`
+    case 'scope': return "Your token can't read projects. Add the read:project scope."
+    case 'auth': return 'GitHub refused the token. Sign in again.'
+    default: {
+      const _exhaustive: never = notice
+      return _exhaustive
+    }
+  }
+}
+
+function subtitle(mode: TimeMode, projects: ProjectMeta[], filterProjectId: string | null, doneWindowDays: number) {
+  const window = `the last ${doneWindowDays} ${doneWindowDays === 1 ? 'day' : 'days'}`
+  const chosen = projects.find((p) => p.id === filterProjectId)
+  if (mode.kind === 'sprint') {
+    const left = mode.daysLeft === 0 ? 'last day' : `${mode.daysLeft} ${mode.daysLeft === 1 ? 'day' : 'days'} left`
+    return `${mode.title}${chosen ? ` in ${chosen.title}` : ''}, ${left}. Done covers this sprint.`
+  }
+  if (chosen) return `This week in ${chosen.title}. No sprint on this board, so Done covers ${window}.`
+  if (projects.length === 0) return `This week. Done covers ${window}.`
+  const across = `This week across ${projects.length} ${projects.length === 1 ? 'project' : 'projects'}.`
+  return projects.some((p) => p.iteration)
+    ? `${across} Pick a project to follow its sprint. Done covers ${window}.`
+    : `${across} No sprints on these boards, so Done covers ${window}.`
+}
+
+function TimeBar({ mode, today }: { mode: TimeMode; today: Date }) {
+  if (mode.kind === 'sprint') {
+    const total = Math.round((Date.parse(mode.end) - Date.parse(mode.start)) / 86_400_000) + 1
+    const elapsed = total - mode.daysLeft
+    return (
+      <div className="sprint">
+        <div className="sprint-track"><i style={{ flexGrow: elapsed }} /><span style={{ flexGrow: mode.daysLeft }} /></div>
+        <div className="sprint-dates"><span>{shortDate(mode.start)}</span><span>{shortDate(mode.end)}</span></div>
+      </div>
+    )
+  }
+  // On a weekend the whole working week is behind on Saturday and ahead on Sunday.
+  const todayIndex = mode.todayIndex >= 0 ? mode.todayIndex : today.getDay() === 6 ? mode.weekdays.length : -1
+  return (
+    <div className="week">
+      {mode.weekdays.map((day, i) => (
+        <div key={day} className={i < todayIndex ? 'day past' : i === todayIndex ? 'day today' : 'day'}>
+          <i /><span>{day}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const typing = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+
+function ProjectFilter({ projects, value, onChange }: {
+  projects: { id: string; title: string }[]; value: string | null; onChange(id: string | null): void
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+
+  const options = [{ id: null as string | null, title: 'All projects' }, ...projects]
+    .filter((o) => o.title.toLowerCase().includes(query.trim().toLowerCase()))
+  const label = projects.find((p) => p.id === value)?.title ?? 'All projects'
+
+  const show = () => { setQuery(''); setActive(0); setOpen(true) }
+  const close = (refocus: boolean) => { setOpen(false); if (refocus) button.current?.focus() }
+  const choose = (id: string | null) => { onChange(id); close(true) }
+
+  // "/" and "P" open the menu from anywhere in the window.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
+      if (e.key === '/' || e.key === 'p' || e.key === 'P') {
+        e.preventDefault()
+        show()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    search.current?.focus()
+    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) close(false) }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  const onSearchKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(true) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, options.length - 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
+    else if (e.key === 'Enter' && options[active]) { e.preventDefault(); choose(options[active].id) }
+  }
+
+  return (
+    <div className="filter" ref={root}>
+      <button
+        ref={button} type="button" className="bt" aria-haspopup="listbox" aria-expanded={open}
+        onClick={() => (open ? close(false) : show())}
+      >
+        <Icon name="filter" />{label}<Icon name="chevron-down" />
+      </button>
+      {open && (
+        <div className="menu">
+          <div className="menu-search">
+            <Icon name="search" />
+            <input
+              ref={search} value={query} placeholder="Find a project" aria-label="Find a project"
+              onChange={(e) => { setQuery(e.target.value); setActive(0) }} onKeyDown={onSearchKey}
+            />
+          </div>
+          <div role="listbox" aria-label="Projects">
+            {options.map((o, i) => (
+              <button
+                key={o.id ?? 'all'} type="button" role="option" aria-selected={o.id === value}
+                className={i === active ? 'menu-item active' : 'menu-item'}
+                onMouseEnter={() => setActive(i)} onClick={() => choose(o.id)}
+              >
+                <span className="tick">{o.id === value && <Icon name="check" />}</span>
+                <span className="grow">{o.title}</span>
+              </button>
+            ))}
+            {options.length === 0 && <div className="menu-empty">No project matches</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export interface HeaderProps {
+  mode: TimeMode
+  today?: Date
+  projects: ProjectMeta[]
+  filterProjectId: string | null
+  onFilter(id: string | null): void
+  doneWindowDays: number
+  theme: 'light' | 'dark'
+  onToggleTheme(): void
+  onOpenSettings(): void
+  lastUpdated: string | null
+  onRefresh(): void
+  notice: ReadyNotice | null
+  onSignIn(): void
+}
+
+export function Header(props: HeaderProps) {
+  const { mode, projects, filterProjectId, notice, lastUpdated } = props
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(t)
+  }, [])
+  const today = props.today ?? now
+
+  return (
+    <>
+      <header className="hd">
+        <div>
+          <h1 className="h1">{longDate(today)}</h1>
+          <div className="sub">{subtitle(mode, projects, filterProjectId, props.doneWindowDays)}</div>
+          <TimeBar mode={mode} today={today} />
+        </div>
+        <div className="side">
+          <div className="tools">
+            <ProjectFilter projects={projects} value={filterProjectId} onChange={props.onFilter} />
+            <button
+              type="button" className="bt sq" onClick={props.onToggleTheme}
+              aria-label={props.theme === 'dark' ? 'Switch to Daylight' : 'Switch to Night shift'}
+            >
+              <Icon name={props.theme === 'dark' ? 'sun' : 'moon'} />
+            </button>
+            <button type="button" className="bt sq" onClick={props.onOpenSettings} aria-label="Settings">
+              <Icon name="gear" />
+            </button>
+          </div>
+          {lastUpdated && (
+            <button type="button" className="upd" onClick={props.onRefresh} title="Refresh now">
+              <Icon name="sync" size={12} />{updatedText(lastUpdated, now)}
+            </button>
+          )}
+        </div>
+      </header>
+      {notice && (
+        <div className={notice.kind === 'offline' ? 'notice' : 'notice bad'} role="status">
+          <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} />
+          <span className="msg">{noticeText(notice)}</span>
+          {notice.kind === 'auth' && <button type="button" className="bt" onClick={props.onSignIn}>Sign in</button>}
+        </div>
+      )}
+    </>
+  )
+}
