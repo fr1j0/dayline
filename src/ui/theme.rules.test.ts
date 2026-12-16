@@ -220,3 +220,26 @@ describe('theme.css consistency', () => {
     for (const sel of counted) expect(tabular, sel).toContain(sel)
   })
 })
+
+describe('theme.css at any window size', () => {
+  it('widens board columns only up to a 460px card, then centres them and gives the rest to the gutters', () => {
+    const board = bodyOf('.board')
+    expect(board).toMatch(/grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*var\(--col-max\)\)\)/)
+    expect(board).toMatch(/justify-content:\s*center/)
+    // The column's list pads its cards by 8px a side, so a 476px column holds a 460px card.
+    expect(board).toMatch(/--col-max:\s*476px/)
+    expect(bodyOf('.col-list')).toMatch(/padding:\s*2px 8px 8px/)
+  })
+
+  it('lets the date give way first on a narrow header: it truncates, then hides', () => {
+    const date = bodyOf('.hdate')
+    expect(date).toMatch(/flex:\s*1 1 0/)
+    expect(date).toMatch(/container:\s*hdate \/ inline-size/)
+    expect(date).toMatch(/text-overflow:\s*ellipsis/)
+    expect(css).toMatch(/@container hdate \(max-width:\s*\d+px\)\s*\{\s*\.hdate-t\s*\{\s*display:\s*none;?\s*\}\s*\}/)
+  })
+
+  it('gives the table title column the width the others do not take', () => {
+    expect(bodyOf('.tbl td.c-t')).toMatch(/width:\s*100%/)
+  })
+})

@@ -73,7 +73,7 @@ function GreetingSheet({ ui }: { ui: string }) {
             <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
             <span className="brand-rule" aria-hidden="true" />
             <h1 className="h1"><Greeting hello={helloFor(lang)} name="Alex" userLanguage={ui} /></h1>
-            <span className="hdate">Wednesday, 16 December</span>
+            <span className="hdate"><span className="hdate-t">Wednesday, 16 December</span></span>
           </div>
         </header>
       ))}

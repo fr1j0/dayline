@@ -114,7 +114,13 @@ button { font: inherit; color: inherit; }
 .brand .ic { width: 14px; height: 14px; color: var(--ac); }
 .brand-rule { width: 1px; height: 18px; background: var(--btnb); flex-shrink: 0; }
 .h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }
-.hdate { color: var(--mt); font-size: 14px; margin-top: 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The date takes the room the line leaves, so on a narrow window it gives way first: it truncates, then, once
+   too little of it would show, it hides. The greeting, week and controls keep their size. */
+.hdate {
+  flex: 1 1 0; container: hdate / inline-size; color: var(--mt); font-size: 14px; margin-top: 2px; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis;
+}
+@container hdate (max-width: 80px) { .hdate-t { display: none; } }
 .hd-row > .week, .hd-row > .sprint { margin-left: auto; flex-shrink: 0; }
 .week { position: relative; display: flex; gap: 2px; }
 /* The day shown's soft accent plate: one, under the days, gliding to the day chosen (Header.tsx). */
@@ -342,11 +348,14 @@ kbd {
 .day-bar .msg { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .day-bar .db-day { color: var(--tx); font-weight: 600; }
 
-/* The board: three tinted columns, edge to edge, each listing its cards in groups. No row gutter. */
+/* The board: three tinted columns, edge to edge, each listing its cards in groups. No row gutter. The columns
+   share the width up to --col-max, a 460px card plus the list's 8px sides; past that the board centres and the
+   rest goes to its sides, so a large window never stretches cards. */
 /* Relative: a card that leaves fades out where it was, from a stand-in laid over the board (useFlip). */
 .board {
-  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr);
-  gap: 16px;
+  --col-max: 476px;
+  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, var(--col-max)));
+  grid-template-rows: minmax(0, 1fr); justify-content: center; gap: 16px;
 }
 /* A column is its fixed title over its own scrolling list, so a long Next never pushes the others away. */
 .col { border-radius: var(--r-col); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }

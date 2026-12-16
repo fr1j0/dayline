@@ -30,7 +30,7 @@ describe('Header', () => {
   it('greets with a hello and the name, with the date beside it and the brand mark before it', () => {
     const { container } = render(<Header {...props({ today: new Date(2026, 11, 16, 14, 5), greeting: <span>Hola Rowan</span> })} />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Hola Rowan$/)
-    expect(screen.getByText('Wednesday, 16 December')).toHaveClass('hdate')
+    expect(screen.getByText('Wednesday, 16 December').closest('.hdate')).not.toBeNull()
     const brand = container.querySelector('.brand')!
     expect(brand).toHaveTextContent('Dayline')
     const d = /d="([^"]+)"/.exec(octicons['issue-tracks'].heights[16]!.path)![1]
