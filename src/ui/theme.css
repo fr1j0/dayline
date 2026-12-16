@@ -105,12 +105,17 @@ button { font: inherit; color: inherit; }
 .h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }
 .hdate { color: var(--mt); font-size: 14px; margin-top: 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hd-row > .week, .hd-row > .sprint { margin-left: auto; flex-shrink: 0; }
-.week { display: flex; gap: 2px; }
+.week { position: relative; display: flex; gap: 2px; }
+/* The day shown's soft accent plate: one, under the days, gliding to the day chosen (Header.tsx). */
+.day-mark {
+  position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--r-chip); background: var(--acbg);
+  pointer-events: none; transition: transform var(--t-slow) var(--ease);
+}
 /* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. Past and future
    bars are both plain track, the future one paler; only today's is accent, so the bar never reads as
    progress. */
 .day {
-  display: flex; flex-direction: column; gap: 4px; width: 52px; padding: 4px 6px 3px;
+  position: relative; display: flex; flex-direction: column; gap: 4px; width: 52px; padding: 4px 6px 3px;
   border: 0; border-radius: var(--r-chip); background: none; font-size: 11px; line-height: 14px; color: var(--fa);
   text-align: left; cursor: default;
 }
@@ -119,8 +124,7 @@ button { font: inherit; color: inherit; }
 .day.future i { opacity: .5; }
 .day.today i { background: var(--ac); }
 .day.today span { color: var(--tx); font-weight: 600; }
-.day:not(:disabled):hover { background: var(--hover); }
-.day[aria-pressed=true] { background: var(--acbg); }
+.day:not(:disabled):not([aria-pressed=true]):hover { background: var(--hover); }
 .day[aria-pressed=true] span { color: var(--ac); font-weight: 600; }
 .day:disabled span { color: var(--fa); }
 .day:disabled i { opacity: .5; }

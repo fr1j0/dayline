@@ -242,6 +242,22 @@ describe('Header: browsing days', () => {
     expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'false'])
   })
 
+  it('glides one day marker, by transform, to the day shown', () => {
+    const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('day') ? [...this.parentElement!.querySelectorAll('.day')].indexOf(this) * 54 : 0
+    })
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => 52)
+    const { container, rerender } = render(<Header {...props({ browse: browse() })} />)
+    const mark = container.querySelector('.week .day-mark') as HTMLElement
+    expect(mark).toHaveAttribute('aria-hidden', 'true')
+    expect(mark.style.transform).toBe('translateX(108px)')
+    expect(mark.style.width).toBe('52px')
+    rerender(<Header {...props({ browse: browse({ day: '2026-12-15' }) })} />)
+    expect(mark.style.transform).toBe('translateX(54px)')
+    left.mockRestore()
+    width.mockRestore()
+  })
+
   it('selects a day, and today as null', () => {
     const onSelect = vi.fn()
     render(<Header {...props({ browse: browse({ onSelect }) })} />)

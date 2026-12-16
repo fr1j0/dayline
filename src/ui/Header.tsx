@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
 import type { ReadyNotice } from '../state/viewState'
@@ -135,12 +135,40 @@ function DayButton({ day, label, browse }: { day: string; label: string; browse:
 
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
+/**
+ * The day shown's plate: one marker under the days that glides (by transform) to the pressed day. It lands
+ * without gliding the first time.
+ */
+function useDayMark(week: RefObject<HTMLDivElement | null>, mark: RefObject<HTMLSpanElement | null>) {
+  const placed = useRef(false)
+  useLayoutEffect(() => {
+    const m = mark.current
+    const pressed = week.current?.querySelector<HTMLElement>('.day[aria-pressed="true"]')
+    if (!m) return
+    m.hidden = !pressed
+    if (!pressed) return
+    if (!placed.current) m.style.transition = 'none'
+    m.style.transform = `translateX(${pressed.offsetLeft}px)`
+    m.style.width = `${pressed.offsetWidth}px`
+    if (!placed.current) {
+      void m.offsetWidth // commit the first place before the glide comes back
+      m.style.transition = ''
+      placed.current = true
+    }
+  })
+}
+
 /** The week (or sprint) as browsable days; `about` says what Done covers, as its tooltip. */
 function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps; about: string }) {
+  const week = useRef<HTMLDivElement>(null)
+  const mark = useRef<HTMLSpanElement>(null)
+  useDayMark(week, mark)
+  const plate = <span className="day-mark" ref={mark} aria-hidden="true" />
   if (mode.kind === 'sprint') {
     return (
       <div className="sprint">
-        <div className="week" role="group" aria-label="Days" title={about}>
+        <div className="week" role="group" aria-label="Days" title={about} ref={week}>
+          {plate}
           {sprintDays(mode.start, mode.end, browse.bounds.weekends).map((day) => (
             <DayButton key={day} day={day} label={String(dateOf(day).getDate())} browse={browse} />
           ))}
@@ -154,7 +182,8 @@ function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps;
   }
   // The browsed day's week; on a weekend, today's is behind on Saturday and the coming one on Sunday.
   return (
-    <div className="week" role="group" aria-label="Days" title={about}>
+    <div className="week" role="group" aria-label="Days" title={about} ref={week}>
+      {plate}
       {browseWeek(browse.day, browse.bounds).map((day) => {
         const d = dateOf(day)
         return <DayButton key={day} day={day} label={`${SHORT_DAYS[d.getDay()]} ${d.getDate()}`} browse={browse} />

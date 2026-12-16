@@ -19,6 +19,7 @@ import { YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
 import { TableView } from './table/TableView'
 import { nextTheme, useEffectiveTheme } from './theme'
+import { useDaySlide } from './useDaySlide'
 import { useScrollFade } from './useScrollFade'
 import { WindowControls } from './WindowControls'
 import './theme.css'
@@ -178,6 +179,9 @@ export default function App() {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [signedOut, showingDays, browsedDay, selectDay, stepDay])
+  // A day change slides the content a little that way.
+  const content = useRef<HTMLDivElement>(null)
+  useDaySlide(content, browsedDay, browse.bounds?.today ?? '')
   const browseProps = browse.bounds
     ? {
       day: browse.day, bounds: browse.bounds, loading: browse.loading, failed: browse.failed, onRetry: browse.retry,
@@ -312,7 +316,7 @@ export default function App() {
         />
         {signOutFailed && <div className="notice bad" role="alert"><Icon name="alert" /><span className="msg">{SIGN_OUT_FAILED}</span></div>}
         {/* The only part that scrolls: the board's columns each on their own, or the table's rows. */}
-        <div className="content">
+        <div className="content" ref={content}>
           {settings.view === 'table'
             ? (
               <TableView

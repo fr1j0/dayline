@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import type { Board, Card, Lane, RowKind } from '../../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind } from '../../rules/browse'
 import { DayBanner, dateOf, dayName, updatedText, type BrowseProps } from '../Header'
@@ -6,6 +6,7 @@ import { Card as CardView, LANE_TONE, markClass } from '../board/Card'
 import { Greeting } from '../Greeting'
 import { Icon } from '../Icon'
 import { useNow } from '../useNow'
+import { useDaySlide } from '../useDaySlide'
 import { useScrollFade } from '../useScrollFade'
 
 const PER_LANE = 3
@@ -74,6 +75,8 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, g
   const fade = useScrollFade<HTMLDivElement>()
   const browse = given ?? { day: null, bounds: browseBounds(board.mode, now), loading: false, onSelect: () => {} }
   const { today } = browse.bounds
+  const lanesBox = useRef<HTMLDivElement>(null)
+  useDaySlide(lanesBox, browse.day, today)
   const lanes = LANES.map((l) => ({ ...l, ...pickLane(board, l.lane) }))
 
   const legend = new Map<string, Card['project']>()
@@ -110,7 +113,7 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, g
       />
       {/* Header and footer stay put; when the screen is too short for it all, only this part scrolls. */}
       <div className="yd-scroll" ref={fade} data-fit-scroll="">
-        <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'}>
+        <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'} ref={lanesBox}>
           {lanes.map(({ lane, name, cards, more, total }) => (
             <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>
               <div className="ch">

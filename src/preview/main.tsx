@@ -18,6 +18,7 @@ import { SettingsView } from '../ui/settings/SettingsView'
 import { TableView } from '../ui/table/TableView'
 import { WindowControls } from '../ui/WindowControls'
 import { useScrollFade } from '../ui/useScrollFade'
+import { useDaySlide } from '../ui/useDaySlide'
 import type { RowKind } from '../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
@@ -185,6 +186,8 @@ function Preview() {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
   const browse = useBrowse()
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  useDaySlide(contentRef, browse.day, bounds.today)
   const shown = filterBoard(boardFor(browse.day), tokens.filters, { mode: board.mode, today, projectId: filter })
   useEffectiveTheme(theme)
   const kind = params.get('notice')
@@ -232,7 +235,7 @@ function Preview() {
           />
         )}
       />
-      <div className="content">
+      <div className="content" ref={contentRef}>
         {view === 'table'
           ? (
             <TableView
