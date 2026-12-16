@@ -4,6 +4,7 @@ import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { Header } from './Header'
 import { SignIn } from './signin/SignIn'
+import { TableView } from './table/TableView'
 import './theme.css'
 
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
@@ -31,10 +32,15 @@ export default function App() {
   const theme = useEffectiveTheme(settings.theme)
   // Task 11 replaces the settings stub with the settings view.
   const [view, setView] = useState<'board' | 'settings'>('board')
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
 
   const onFilter = useCallback((id: string | null) => setSettings({ ...settings, filterProjectId: id }), [settings, setSettings])
   const onToggleTheme = useCallback(
     () => setSettings({ ...settings, theme: theme === 'dark' ? 'light' : 'dark' }), [settings, setSettings, theme],
+  )
+  const onView = useCallback((v: 'board' | 'table') => setSettings({ ...settings, view: v }), [settings, setSettings])
+  const onHiddenChange = useCallback(
+    (cols: string[]) => setSettings({ ...settings, tableHiddenColumns: cols }), [settings, setSettings],
   )
 
   if (state.kind === 'signed_out') return <SignIn onSignedIn={refresh} />
@@ -76,8 +82,16 @@ export default function App() {
         doneWindowDays={settings.doneWindowDays} theme={theme} onToggleTheme={onToggleTheme}
         onOpenSettings={() => setView('settings')} lastUpdated={lastUpdated} onRefresh={refresh}
         notice={state.notice} onSignIn={() => void signOut()}
+        view={settings.view} onView={onView} toolsSlot={setToolsSlot}
       />
-      <BoardView board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays} />
+      {settings.view === 'table'
+        ? (
+          <TableView
+            board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange} onOpen={open}
+            doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot}
+          />
+        )
+        : <BoardView board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays} />}
     </main>
   )
 }

@@ -1,0 +1,156 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, fireEvent, within } from '@testing-library/react'
+import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, RowKind, WorkItem } from '../../domain/types'
+import { TableView } from './TableView'
+
+const today = new Date(2026, 11, 16, 9, 30)
+
+function values(over: Partial<ProjectValues> = {}): ProjectValues {
+  return {
+    projectId: 'P1', updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null,
+    targetDate: null, priority: null, ...over,
+  }
+}
+
+function item(number: number, title: string, over: Partial<WorkItem> = {}): WorkItem {
+  return {
+    id: `I_${number}`, kind: 'issue', number, repo: 'acme/app', title,
+    url: `https://github.com/acme/app/issues/${number}`, state: 'open', closedReason: null, closedAt: null,
+    updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [], reasons: ['assigned'], projectValues: [values()],
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
+  }
+}
+
+function card(it: WorkItem, row: RowKind, lane: Lane, over: Partial<Card> = {}): Card {
+  return {
+    key: it.id, item: it, row, lane, isBug: row === 'bugs', project: { id: 'P1', title: 'Acme App', colorIndex: 0 },
+    alsoIn: 0, signal: null, parent: null, ...over,
+  }
+}
+
+function board(cells: Partial<Record<RowKind, Partial<Record<Lane, Card[]>>>>): Board {
+  const lanes = (r: RowKind) => ({ next: [], progress: [], done: [], ...cells[r] })
+  return {
+    mode: { kind: 'week', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], todayIndex: 2, doneSince: '2026-12-09' },
+    cells: { bugs: lanes('bugs'), work: lanes('work'), reviews: lanes('reviews') },
+    needsYou: 0, generatedAt: today.toISOString(),
+  }
+}
+
+const noop = () => {}
+const titles = () => screen.queryAllByRole('button', { name: /^#\d+ / }).map((b) => b.textContent)
+const pull = (over: Partial<PullSignal>): PullSignal => ({
+  number: 525, url: 'https://github.com/acme/app/pull/525', state: 'open', isDraft: false, checks: 'none',
+  reviewDecision: null, ...over,
+})
+
+describe('TableView', () => {
+  it('groups In progress, Next, Done in that order, with Done folded to its header and count', () => {
+    const b = board({
+      work: {
+        next: [card(item(1, 'Next work'), 'work', 'next')],
+        progress: [card(item(2, 'Progress work'), 'work', 'progress')],
+        done: [card(item(3, 'Done work'), 'work', 'done'), card(item(4, 'Done too'), 'work', 'done')],
+      },
+    })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const groups = screen.getAllByRole('button', { name: /^(In progress|Next|Done this week)/ })
+    expect(groups.map((g) => g.textContent)).toEqual(['In progress1', 'Next1', 'Done this week2'])
+    expect(groups[2]).toHaveAttribute('aria-expanded', 'false')
+    expect(titles()).toEqual(['#2 Progress work', '#1 Next work'])
+
+    fireEvent.click(groups[2])
+    expect(titles()).toEqual(['#2 Progress work', '#1 Next work', '#3 Done work', '#4 Done too'])
+  })
+
+  it('puts bug rows first within a group', () => {
+    const b = board({
+      work: { next: [card(item(1, 'A task'), 'work', 'next')] },
+      bugs: { next: [card(item(2, 'A bug', { issueType: 'Bug' }), 'bugs', 'next')] },
+    })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    expect(titles()).toEqual(['#2 A bug', '#1 A task'])
+  })
+
+  it('expands a parent row into its indented sub-issue rows', () => {
+    const kids: ParentSummary['children'] = [
+      { item: item(11, 'Child one', { pulls: [pull({ checks: 'fail' })] }), lane: 'progress', mine: true, checksFailing: true },
+      { item: item(12, 'Child two'), lane: 'next', mine: true, checksFailing: false },
+    ]
+    const parent: ParentSummary = { done: 0, progress: 1, next: 1, total: 2, bugCount: 0, unfetched: 0, children: kids }
+    const b = board({ work: { progress: [card(item(10, 'Parent'), 'work', 'progress', { parent })] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    expect(titles()).toEqual(['#10 Parent'])
+
+    const expand = screen.getByRole('button', { name: 'Show sub-issues of #10' })
+    expect(expand).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(expand)
+    expect(expand).toHaveAttribute('aria-expanded', 'true')
+    expect(titles()).toEqual(['#10 Parent', '#11 Child one', '#12 Child two'])
+    const child = screen.getByRole('button', { name: '#11 Child one' }).closest('tr')!
+    expect(child).toHaveClass('child')
+    expect(within(child).getByText('Checks failing')).toHaveClass('bad')
+    expect(child.querySelector('.bad svg')).not.toBeNull()
+  })
+
+  it('sorts by target date ascending with nulls last, then descending', () => {
+    const at = (n: number, date: string | null) => card(item(n, `Item ${n}`, { projectValues: [values({ targetDate: date })] }), 'work', 'next')
+    const b = board({ work: { next: [at(1, null), at(2, '2026-12-30'), at(3, '2026-12-18')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const header = screen.getByRole('button', { name: /Target date/ })
+
+    fireEvent.click(header)
+    expect(header.closest('th')).toHaveAttribute('aria-sort', 'ascending')
+    expect(titles()).toEqual(['#3 Item 3', '#2 Item 2', '#1 Item 1'])
+
+    fireEvent.click(header)
+    expect(header.closest('th')).toHaveAttribute('aria-sort', 'descending')
+    expect(titles()).toEqual(['#2 Item 2', '#3 Item 3', '#1 Item 1'])
+  })
+
+  it('hides hidden columns and toggles them from the Columns menu', () => {
+    const onHiddenChange = vi.fn()
+    const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={['updated']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    expect(screen.queryByRole('columnheader', { name: /Updated/ })).toBeNull()
+    expect(screen.getByRole('columnheader', { name: /Target date/ })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const menu = screen.getByRole('menu', { name: 'Columns' })
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Title' })).toHaveAttribute('aria-disabled', 'true')
+    const updated = within(menu).getByRole('menuitemcheckbox', { name: 'Updated' })
+    expect(updated).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(updated)
+    expect(onHiddenChange).toHaveBeenCalledWith([])
+  })
+
+  it("shows the project's own status option, or No status", () => {
+    const b = board({
+      work: {
+        next: [
+          card(item(1, 'Has status', { projectValues: [values({ status: { fieldName: 'Status', option: 'Ready' } })] }),
+            'work', 'next'),
+          card(item(2, 'Unsorted idea'), 'work', 'next'),
+        ],
+      },
+    })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const row = (n: number) => screen.getByRole('button', { name: new RegExp(`^#${n} `) }).closest('tr')!
+    expect(within(row(1)).getByText('Ready')).toHaveClass('pl')
+    expect(within(row(1)).queryByText('Next')).toBeNull()
+    expect(within(row(2)).getByText('No status')).toHaveClass('fa')
+  })
+
+  it('moves focus through the row titles with J and K, and opens a row on click', () => {
+    const onOpen = vi.fn()
+    const b = board({ work: { next: [card(item(1, 'One'), 'work', 'next'), card(item(2, 'Two'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
+    fireEvent.keyDown(document.body, { key: 'j' })
+    fireEvent.keyDown(document.body, { key: 'j' })
+    expect(document.activeElement).toHaveTextContent('#2 Two')
+    fireEvent.keyDown(document.body, { key: 'k' })
+    expect(document.activeElement).toHaveTextContent('#1 One')
+    fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/2')
+  })
+})

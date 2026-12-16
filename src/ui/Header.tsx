@@ -182,6 +182,23 @@ export interface HeaderProps {
   onRefresh(): void
   notice: ReadyNotice | null
   onSignIn(): void
+  view: 'board' | 'table'
+  onView(view: 'board' | 'table'): void
+  /** Receives the element where the active view puts its own tools (the table's Columns menu). */
+  toolsSlot?: (el: HTMLElement | null) => void
+}
+
+function ViewSwitch({ view, onView }: { view: 'board' | 'table'; onView(view: 'board' | 'table'): void }) {
+  return (
+    <div className="seg" role="group" aria-label="View">
+      <button type="button" aria-pressed={view === 'board'} onClick={() => onView('board')}>
+        <Icon name="project" size={12} />Board
+      </button>
+      <button type="button" aria-pressed={view === 'table'} onClick={() => onView('table')}>
+        <Icon name="table" size={12} />Table
+      </button>
+    </div>
+  )
 }
 
 export function Header(props: HeaderProps) {
@@ -203,7 +220,9 @@ export function Header(props: HeaderProps) {
         </div>
         <div className="side">
           <div className="tools">
+            <ViewSwitch view={props.view} onView={props.onView} />
             <ProjectFilter projects={projects} value={filterProjectId} onChange={props.onFilter} />
+            <span className="slot" ref={props.toolsSlot} />
             <button
               type="button" className="bt sq" onClick={props.onToggleTheme}
               aria-label={props.theme === 'dark' ? 'Switch to Daylight' : 'Switch to Night shift'}

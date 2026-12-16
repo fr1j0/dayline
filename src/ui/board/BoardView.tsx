@@ -11,7 +11,7 @@ const ROWS: { kind: RowKind; label: string; icon: OcticonName }[] = [
   { kind: 'reviews', label: 'Your reviews', icon: 'eye' },
 ]
 
-function laneName(lane: Lane, board: Board, doneWindowDays: number): string {
+export function laneName(lane: Lane, board: Board, doneWindowDays: number): string {
   if (lane === 'next') return 'Next'
   if (lane === 'progress') return 'In progress'
   if (board.mode.kind === 'sprint') return 'Done this sprint'
@@ -21,6 +21,26 @@ function laneName(lane: Lane, board: Board, doneWindowDays: number): string {
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
+/**
+ * J and K step through the `[data-card]` title buttons inside `root`. They stay
+ * quiet while typing, with a modifier held, or while a menu in the app header
+ * (project filter, Columns) is open. Expand buttons elsewhere carry
+ * aria-expanded too, so the check is scoped to the header.
+ */
+export function stepFocus(e: KeyboardEvent, root: HTMLElement | null): void {
+  if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
+  if (document.querySelector('header.hd [aria-expanded="true"]')) return
+  const key = e.key.toLowerCase()
+  if (key !== 'j' && key !== 'k') return
+  const targets = [...(root?.querySelectorAll<HTMLElement>('[data-card]') ?? [])]
+  if (targets.length === 0) return
+  e.preventDefault()
+  const at = targets.findIndex((c) => c.contains(document.activeElement))
+  const next = at < 0 ? (key === 'j' ? 0 : targets.length - 1)
+    : Math.min(Math.max(at + (key === 'j' ? 1 : -1), 0), targets.length - 1)
+  targets[next].focus() // focus() also scrolls the target into view
+}
+
 export function BoardView({ board, onOpen, doneWindowDays = 7 }: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
 }) {
@@ -28,20 +48,7 @@ export function BoardView({ board, onOpen, doneWindowDays = 7 }: {
 
   // J and K move focus through the cards in reading order; Enter on a card opens it.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
-      // An open popup (the project menu) owns the keyboard.
-      if (document.querySelector('[aria-expanded="true"]')) return
-      const key = e.key.toLowerCase()
-      if (key !== 'j' && key !== 'k') return
-      const cards = [...(grid.current?.querySelectorAll<HTMLElement>('[data-card]') ?? [])]
-      if (cards.length === 0) return
-      e.preventDefault()
-      const at = cards.findIndex((c) => c.contains(document.activeElement))
-      const next = at < 0 ? (key === 'j' ? 0 : cards.length - 1)
-        : Math.min(Math.max(at + (key === 'j' ? 1 : -1), 0), cards.length - 1)
-      cards[next].focus() // focus() also scrolls the card into view
-    }
+    const onKey = (e: KeyboardEvent) => stepFocus(e, grid.current)
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [])

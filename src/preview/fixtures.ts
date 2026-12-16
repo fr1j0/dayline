@@ -1,4 +1,6 @@
-import type { Board, Card, Lane, ParentSummary, ProjectMeta, Signal, WorkItem } from '../domain/types'
+import type {
+  Board, Card, Lane, ParentSummary, ProjectMeta, ProjectValues, PullSignal, Signal, WorkItem,
+} from '../domain/types'
 
 // Invented data for the dev preview. Repos, titles and logins are made up.
 export const today = new Date(2026, 11, 16, 9, 30)
@@ -22,6 +24,24 @@ function item(number: number, title: string, over: Partial<WorkItem> = {}): Work
   }
 }
 
+/** One project entry: status option, size, priority, target date. */
+function pv(
+  project: number, status: string | null, size: string | number | null = null, priority: string | null = null,
+  targetDate: string | null = null,
+): ProjectValues[] {
+  return [{
+    projectId: projects[project].id, updatedAt: '2026-12-15T10:00:00Z',
+    status: status ? { fieldName: 'Status', option: status } : null, iterationId: null, size, estimate: null,
+    targetDate, priority,
+  }]
+}
+
+function pr(number: number, checks: PullSignal['checks'], state: PullSignal['state'] = 'open'): PullSignal[] {
+  return [{
+    number, url: `https://github.com/acme/ui/pull/${number}`, state, isDraft: false, checks, reviewDecision: null,
+  }]
+}
+
 function card(
   it: WorkItem, row: Card['row'], lane: Lane, project: Card['project'], signal: Signal | null, over: Partial<Card> = {},
 ): Card {
@@ -30,26 +50,27 @@ function card(
 
 const merged: Signal = { kind: 'merged', text: 'Merged', tone: 'merged' }
 
-const kids: [number, string, Lane, boolean, boolean][] = [
-  [310, 'TextField', 'progress', true, true],
-  [318, 'Page layouts', 'progress', true, false],
-  [319, 'Dialog and sheet', 'progress', true, false],
-  [311, 'Select menu', 'next', true, false],
-  [312, 'Search field', 'next', true, false],
-  [313, 'Checkbox group', 'next', true, false],
-  [314, 'Radio group', 'next', false, false],
-  [315, 'Toggle switch', 'next', true, false],
-  [316, 'Slider', 'next', true, false],
-  [317, 'Date field', 'next', true, false],
-  [320, 'Stepper', 'next', true, false],
-  [321, 'Tooltip', 'next', true, false],
-  [308, 'Button', 'done', true, false],
-  [309, 'Icon button', 'done', true, false],
+const kids: [number, string, Lane, boolean, boolean, Partial<WorkItem>?][] = [
+  [310, 'TextField', 'progress', true, true, { projectValues: pv(1, 'In review', 'M', null, '2026-12-18'), pulls: pr(525, 'fail') }],
+  [318, 'Page layouts', 'progress', true, false, { projectValues: pv(1, 'In progress', 'L', null, '2026-12-23'), pulls: pr(531, 'pending') }],
+  [319, 'Dialog and sheet', 'progress', true, false, { projectValues: pv(1, 'In progress', 'L', null, '2027-01-09') }],
+  [311, 'Select menu', 'next', true, false, { projectValues: pv(1, 'Ready', 'M') }],
+  [312, 'Search field', 'next', true, false, { projectValues: pv(1, 'Ready', 'S') }],
+  [313, 'Checkbox group', 'next', true, false, { projectValues: pv(1, 'Backlog', 'S') }],
+  [314, 'Radio group', 'next', false, false, { projectValues: pv(1, 'Backlog', 'S') }],
+  [315, 'Toggle switch', 'next', true, false, { projectValues: pv(1, 'Backlog', 'S') }],
+  [316, 'Slider', 'next', true, false, { projectValues: pv(1, 'Backlog', 'M') }],
+  [317, 'Date field', 'next', true, false, { projectValues: pv(1, 'Backlog', 'L') }],
+  [320, 'Stepper', 'next', true, false, { projectValues: pv(1, 'Backlog', 'S') }],
+  [321, 'Tooltip', 'next', true, false, { projectValues: pv(1, 'Backlog', 'S') }],
+  [308, 'Button', 'done', true, false, { projectValues: pv(1, 'Done', 'M'), state: 'closed' }],
+  [309, 'Icon button', 'done', true, false, { projectValues: pv(1, 'Done', 'S'), state: 'closed' }],
 ]
 const parent: ParentSummary = {
   done: 2, progress: 3, next: 9, total: 14, bugCount: 0, unfetched: 0,
-  children: kids.map(([n, title, lane, mine, checksFailing]) => ({
-    item: item(n, title, { repo: 'acme/ui', url: `https://github.com/acme/ui/issues/${n}` }), lane, mine, checksFailing,
+  children: kids.map(([n, title, lane, mine, checksFailing, over]) => ({
+    item: item(n, title, { repo: 'acme/ui', url: `https://github.com/acme/ui/issues/${n}`, ...over }), lane, mine,
+    checksFailing,
   })),
 }
 
@@ -59,31 +80,41 @@ export const board: Board = {
   generatedAt: today.toISOString(),
   cells: {
     bugs: {
-      next: [card(item(412, 'Export button stays disabled after an error', { issueType: 'Bug' }), 'bugs', 'next', tag(0),
+      next: [card(item(412, 'Export button stays disabled after an error', {
+        issueType: 'Bug', projectValues: pv(0, 'Ready', 'M', 'High', '2026-12-17'),
+      }), 'bugs', 'next', tag(0),
         { kind: 'due_soon', text: 'Due tomorrow', tone: 'warn' })],
-      progress: [card(item(418, 'Date picker opens on the wrong month after a time zone change', { issueType: 'Bug' }),
+      progress: [card(item(418, 'Date picker opens on the wrong month after a time zone change', {
+        issueType: 'Bug', projectValues: pv(0, 'In progress', 'S', 'High', '2026-12-19'),
+      }),
         'bugs', 'progress', tag(0), { kind: 'size', text: 'Size S', tone: 'muted' })],
-      done: [card(item(340, 'Swipe action gets stuck halfway', { issueType: 'Bug', state: 'closed' }), 'bugs', 'done',
+      done: [card(item(340, 'Swipe action gets stuck halfway', {
+        issueType: 'Bug', state: 'closed', projectValues: pv(0, 'Done', 'S', 'High', '2026-12-11'),
+      }), 'bugs', 'done',
         tag(0), merged)],
     },
     work: {
       next: [
-        card(item(398, 'Onboarding checklist copy'), 'work', 'next', tag(0),
+        card(item(398, 'Onboarding checklist copy', { projectValues: pv(0, 'Ready', 'S', 'Medium', '2026-12-15') }), 'work', 'next', tag(0),
           { kind: 'overdue', text: 'Overdue 1 day', tone: 'bad' }),
-        card(item(401, 'Invite teammates screen'), 'work', 'next', tag(0),
+        card(item(401, 'Invite teammates screen', { projectValues: pv(0, 'Backlog', 'M', 'Medium', '2026-12-18') }), 'work', 'next', tag(0),
           { kind: 'due_soon', text: 'Due Friday', tone: 'warn' }, { alsoIn: 1 }),
         card(item(77, 'Write the release checklist', { repo: 'acme/notes' }), 'work', 'next', null,
           { kind: 'size', text: '2 points', tone: 'muted' }),
       ],
       progress: [
-        card(item(264, 'Component library: form controls', { repo: 'acme/ui', subIssuesTotal: 14 }), 'work', 'progress',
+        card(item(264, 'Component library: form controls', {
+          repo: 'acme/ui', subIssuesTotal: 14, projectValues: pv(1, 'In progress', 'XL', null, '2027-01-29'),
+        }), 'work', 'progress',
           tag(1), { kind: 'checks_failing', text: 'Checks failing on #310', tone: 'bad' }, { parent }),
-        card(item(427, 'Cache project fields between refreshes', { kind: 'pr', repo: 'acme/api' }), 'work', 'progress',
+        card(item(427, 'Cache project fields between refreshes', {
+          kind: 'pr', repo: 'acme/api', projectValues: pv(2, 'In review', 3, 'Low'),
+        }), 'work', 'progress',
           tag(2), { kind: 'awaiting_approval', text: 'Waiting on approval', tone: 'muted' }),
       ],
       done: [
-        card(item(350, 'Empty state translations', { state: 'closed' }), 'work', 'done', tag(0), merged),
-        card(item(359, 'Top bar spec', { state: 'closed', repo: 'acme/ui' }), 'work', 'done', tag(1), merged),
+        card(item(350, 'Empty state translations', { state: 'closed', projectValues: pv(0, 'Done', 'S') }), 'work', 'done', tag(0), merged),
+        card(item(359, 'Top bar spec', { state: 'closed', repo: 'acme/ui', projectValues: pv(1, 'Done', 'M') }), 'work', 'done', tag(1), merged),
       ],
     },
     reviews: {

@@ -4,6 +4,7 @@ import calendar from '@primer/octicons/build/svg/calendar-16.svg?raw'
 import check from '@primer/octicons/build/svg/check-16.svg?raw'
 import chevronDown from '@primer/octicons/build/svg/chevron-down-16.svg?raw'
 import circle from '@primer/octicons/build/svg/circle-16.svg?raw'
+import columns from '@primer/octicons/build/svg/columns-16.svg?raw'
 import clock from '@primer/octicons/build/svg/clock-16.svg?raw'
 import cloudOffline from '@primer/octicons/build/svg/cloud-offline-16.svg?raw'
 import dotFill from '@primer/octicons/build/svg/dot-fill-16.svg?raw'
@@ -11,21 +12,30 @@ import eye from '@primer/octicons/build/svg/eye-16.svg?raw'
 import filter from '@primer/octicons/build/svg/filter-16.svg?raw'
 import gear from '@primer/octicons/build/svg/gear-16.svg?raw'
 import gitMerge from '@primer/octicons/build/svg/git-merge-16.svg?raw'
+import gitPullRequest from '@primer/octicons/build/svg/git-pull-request-16.svg?raw'
+import issueClosed from '@primer/octicons/build/svg/issue-closed-16.svg?raw'
 import issueOpened from '@primer/octicons/build/svg/issue-opened-16.svg?raw'
 import issueTracks from '@primer/octicons/build/svg/issue-tracks-16.svg?raw'
 import key from '@primer/octicons/build/svg/key-16.svg?raw'
 import markGithub from '@primer/octicons/build/svg/mark-github-16.svg?raw'
 import moon from '@primer/octicons/build/svg/moon-16.svg?raw'
+import project from '@primer/octicons/build/svg/project-16.svg?raw'
 import search from '@primer/octicons/build/svg/search-16.svg?raw'
 import sun from '@primer/octicons/build/svg/sun-16.svg?raw'
 import sync from '@primer/octicons/build/svg/sync-16.svg?raw'
+import table from '@primer/octicons/build/svg/table-16.svg?raw'
+import triangleDown from '@primer/octicons/build/svg/triangle-down-16.svg?raw'
+import triangleRight from '@primer/octicons/build/svg/triangle-right-16.svg?raw'
+import triangleUp from '@primer/octicons/build/svg/triangle-up-16.svg?raw'
 import xCircle from '@primer/octicons/build/svg/x-circle-16.svg?raw'
 
 // Only the Octicons the app uses are bundled, as their 16 px drawings.
 const SOURCES = {
-  alert, bug, calendar, check, 'chevron-down': chevronDown, circle, clock, 'cloud-offline': cloudOffline,
-  'dot-fill': dotFill, eye, filter, gear, 'git-merge': gitMerge, 'issue-opened': issueOpened,
-  'issue-tracks': issueTracks, key, 'mark-github': markGithub, moon, search, sun, sync, 'x-circle': xCircle,
+  alert, bug, calendar, check, 'chevron-down': chevronDown, circle, clock, 'cloud-offline': cloudOffline, columns,
+  'dot-fill': dotFill, eye, filter, gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest,
+  'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'mark-github': markGithub,
+  moon, project, search, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
+  'triangle-up': triangleUp, 'x-circle': xCircle,
 }
 
 export type OcticonName = keyof typeof SOURCES

@@ -1,0 +1,416 @@
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, WorkItem } from '../../domain/types'
+import { chooseValues } from '../../rules/projectChoice'
+import { dueSignal } from '../../rules/time'
+import { laneName, stepFocus } from '../board/BoardView'
+import { Icon, type OcticonName } from '../Icon'
+
+export type ColumnId = 'title' | 'project' | 'status' | 'size' | 'priority' | 'target' | 'pull' | 'updated'
+export const COLUMNS: { id: ColumnId; label: string }[] = [
+  { id: 'title', label: 'Title' },
+  { id: 'project', label: 'Project' },
+  { id: 'status', label: 'Status' },
+  { id: 'size', label: 'Size' },
+  { id: 'priority', label: 'Priority' },
+  { id: 'target', label: 'Target date' },
+  { id: 'pull', label: 'Pull request' },
+  { id: 'updated', label: 'Updated' },
+]
+
+const GROUPS: Lane[] = ['progress', 'next', 'done']
+const FOLDED_KIDS = 3
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const REVIEW_STATUS: Record<Lane, string> = { next: 'Review requested', progress: 'Re-review requested', done: 'Reviewed' }
+const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+const PRIORITY_ORDER = ['urgent', 'critical', 'highest', 'high', 'medium', 'low', 'lowest']
+/** Project priority options read as high when they lead the usual scales. */
+const HIGH_PRIORITY = /^(urgent|critical|highest|high|p0)\b/i
+
+/** "Fri 19 Dec" */
+function dayLabel(d: Date): string {
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
+}
+const dateOnly = (ymd: string) => {
+  const [y, m, d] = ymd.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+/** One table row's facts, for a card or for a parent's sub-issue. */
+interface RowData {
+  key: string; item: WorkItem; lane: Lane; values: ProjectValues | null; project: string | null
+  isBug: boolean; review: boolean; from: string | null; checksFailing: boolean
+}
+
+const failing = (item: WorkItem) => item.pulls.some((p) => p.state === 'open' && p.checks === 'fail')
+
+/** The card's own project entry: the one the board chose and named in `card.project`. */
+function cardValues(card: Card): ProjectValues | null {
+  return card.project ? card.item.projectValues.find((v) => v.projectId === card.project!.id) ?? null : null
+}
+
+function cardRow(card: Card): RowData {
+  return {
+    key: card.key, item: card.item, lane: card.lane, values: cardValues(card), project: card.project?.title ?? null,
+    isBug: card.isBug, review: card.row === 'reviews', from: card.signal?.kind === 'from' ? card.signal.text : null,
+    checksFailing: failing(card.item),
+  }
+}
+
+/** A sub-issue reads its entry in the parent's project first, else its own most recent one. */
+function childRow(card: Card, child: ParentSummary['children'][number], titles: Map<string, string>): RowData {
+  const { item } = child
+  const values = item.projectValues.find((v) => v.projectId === card.project?.id) ?? chooseValues(item, null).values
+  return {
+    key: `${card.key}/${item.id}`, item, lane: child.lane, values,
+    project: values ? titles.get(values.projectId) ?? null : null,
+    isBug: false, review: false, from: null, checksFailing: child.checksFailing,
+  }
+}
+
+/** The pull to show: the item itself for a pull request, else its open (failing first) or merged pull. */
+function shownPull(item: WorkItem): PullSignal | null {
+  if (item.kind === 'pr') {
+    return item.pulls.find((p) => p.number === item.number)
+      ?? { number: item.number, url: item.url, state: item.state, isDraft: false, checks: 'none', reviewDecision: null }
+  }
+  const open = item.pulls.filter((p) => p.state === 'open')
+  return open.find((p) => p.checks === 'fail') ?? open[0] ?? item.pulls.find((p) => p.state === 'merged') ?? null
+}
+
+const sizeText = (v: ProjectValues | null): string | null =>
+  v?.size !== null && v?.size !== undefined && v.size !== '' ? String(v.size) : v?.estimate != null ? String(v.estimate) : null
+
+// Sorting -----------------------------------------------------------------------------------------
+
+type SortKey = string | number | null
+type Sort = { column: ColumnId; dir: 'asc' | 'desc' } | null
+
+function rankOf(text: string, order: string[]): SortKey {
+  const i = order.indexOf(text.toLowerCase())
+  return i >= 0 ? i : 100 + text.toLowerCase().charCodeAt(0)
+}
+
+function sortKey(row: RowData, column: ColumnId): SortKey {
+  const v = row.values
+  switch (column) {
+    case 'title': return row.item.title.toLowerCase()
+    case 'project': return row.project?.toLowerCase() ?? null
+    case 'status': return (row.review ? REVIEW_STATUS[row.lane] : v?.status?.option)?.toLowerCase() ?? null
+    case 'size': {
+      const s = sizeText(v)
+      if (s === null) return null
+      return Number.isFinite(Number(s)) ? Number(s) : rankOf(s.toUpperCase(), SIZE_ORDER.map((x) => x.toLowerCase()))
+    }
+    case 'priority': return v?.priority ? rankOf(v.priority, PRIORITY_ORDER) : null
+    case 'target': return v?.targetDate ?? null
+    case 'pull': return shownPull(row.item)?.number ?? null
+    case 'updated': return row.item.updatedAt
+    default: {
+      const _exhaustive: never = column
+      return _exhaustive
+    }
+  }
+}
+
+/** Missing values sit last in both directions. */
+function compare(a: RowData, b: RowData, sort: NonNullable<Sort>): number {
+  const ka = sortKey(a, sort.column)
+  const kb = sortKey(b, sort.column)
+  if (ka === null || kb === null) return ka === kb ? 0 : ka === null ? 1 : -1
+  const c = ka < kb ? -1 : ka > kb ? 1 : 0
+  return sort.dir === 'asc' ? c : -c
+}
+
+// Cells -------------------------------------------------------------------------------------------
+
+const DASH = <span className="fa">—</span>
+
+function rowIcon(row: RowData, isParent: boolean): { name: OcticonName; tone: string } {
+  if (row.review) return { name: 'eye', tone: 'i-rv' }
+  if (row.isBug) return { name: 'bug', tone: 'i-bad' }
+  if (isParent) return { name: 'issue-tracks', tone: 'i-ac' }
+  if (row.item.kind === 'pr') return row.lane === 'done' ? { name: 'git-merge', tone: 'i-mrg' } : { name: 'git-pull-request', tone: 'i-ok' }
+  return row.lane === 'done' ? { name: 'issue-closed', tone: 'i-mrg' } : { name: 'issue-opened', tone: 'i-ok' }
+}
+
+function StatusCell({ row }: { row: RowData }) {
+  if (row.review) return <span className="pl r">{REVIEW_STATUS[row.lane]}</span>
+  const option = row.values?.status?.option
+  if (!option) return <span className="fa">No status</span>
+  const tone = /review/i.test(option) ? 'r' : row.lane === 'progress' ? 'p' : ''
+  return <span className={tone ? `pl ${tone}` : 'pl'}>{option}</span>
+}
+
+function TargetCell({ row, today }: { row: RowData; today: Date }) {
+  const date = row.values?.targetDate
+  if (!date) return DASH
+  const due = row.lane === 'done' ? null : dueSignal(date, today)
+  if (due?.kind === 'overdue') {
+    return <span className="dt over"><Icon name="alert" size={12} />Overdue {due.days} {due.days === 1 ? 'day' : 'days'}</span>
+  }
+  if (due?.kind === 'due_soon') return <span className="dt soon"><Icon name="calendar" size={12} />{dayLabel(dateOnly(date))}</span>
+  return <span className="dt">{dayLabel(dateOnly(date))}</span>
+}
+
+function PullCell({ row }: { row: RowData }) {
+  const p = shownPull(row.item)
+  if (!p) return DASH
+  let state: ReactNode = null
+  if (row.from) state = <span className="prs">{row.from}</span>
+  else if (p.state === 'merged') state = <span className="prs merged">Merged</span>
+  else if (row.checksFailing && p.checks === 'fail') {
+    state = <span className="prs bad"><Icon name="x-circle" size={12} />Checks failing</span>
+  } else if (p.state === 'open' && p.checks === 'pending') state = <span className="prs due">Checks running</span>
+  return <span className="pr"><Icon name="git-pull-request" size={12} />#{p.number}{state}</span>
+}
+
+function Cell({ column, row, today }: { column: Exclude<ColumnId, 'title'>; row: RowData; today: Date }) {
+  const v = row.values
+  switch (column) {
+    case 'project': return row.project ?? <span className="fa">No project</span>
+    case 'status': return <StatusCell row={row} />
+    case 'size': return sizeText(v) ?? DASH
+    case 'priority': {
+      if (!v?.priority) return DASH
+      return <span className={HIGH_PRIORITY.test(v.priority) ? 'pri hi' : 'pri'}>{v.priority}</span>
+    }
+    case 'target': return <TargetCell row={row} today={today} />
+    case 'pull': return <PullCell row={row} />
+    case 'updated': return dayLabel(new Date(row.item.updatedAt))
+    default: {
+      const _exhaustive: never = column
+      return _exhaustive
+    }
+  }
+}
+
+// Columns menu ------------------------------------------------------------------------------------
+
+function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: string[]): void }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+
+  const close = (refocus: boolean) => { setOpen(false); if (refocus) button.current?.focus() }
+  const toggle = (id: ColumnId) =>
+    onChange(hidden.includes(id) ? hidden.filter((c) => c !== id) : [...hidden, id])
+
+  useEffect(() => {
+    if (!open) return
+    list.current?.querySelector<HTMLElement>('[role=menuitemcheckbox]:not([aria-disabled=true])')?.focus()
+    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) close(false) }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  const onMenuKey = (e: ReactKeyboardEvent) => {
+    const items = [...(list.current?.querySelectorAll<HTMLElement>('[role=menuitemcheckbox]') ?? [])]
+    const at = items.indexOf(document.activeElement as HTMLElement)
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(true) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); items[Math.min(at + 1, items.length - 1)]?.focus() }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[Math.max(at - 1, 0)]?.focus() }
+  }
+
+  return (
+    <div className="filter" ref={root}>
+      <button
+        ref={button} type="button" className="bt" aria-haspopup="menu" aria-expanded={open}
+        onClick={() => (open ? close(false) : setOpen(true))}
+      >
+        <Icon name="columns" />Columns
+      </button>
+      {open && (
+        <div className="menu narrow" role="menu" aria-label="Columns" ref={list} onKeyDown={onMenuKey}>
+          {COLUMNS.map((c) => {
+            const fixed = c.id === 'title'
+            const shown = fixed || !hidden.includes(c.id)
+            return (
+              <button
+                key={c.id} type="button" role="menuitemcheckbox" aria-checked={shown} aria-disabled={fixed || undefined}
+                className={fixed ? 'menu-item off' : 'menu-item'} onClick={() => { if (!fixed) toggle(c.id) }}
+              >
+                <span className="tick">{shown && <Icon name="check" />}</span>
+                <span className="grow">{c.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Table -------------------------------------------------------------------------------------------
+
+function ProgressBar({ s }: { s: ParentSummary }) {
+  return (
+    <>
+      <span className="mb" aria-hidden="true">
+        <i className="d" style={{ flexGrow: s.done }} />
+        <i className="p" style={{ flexGrow: s.progress }} />
+        <i className="t" style={{ flexGrow: s.next }} />
+      </span>
+      <span className="mbc">{s.done} of {s.total}</span>
+    </>
+  )
+}
+
+export interface TableViewProps {
+  board: Board
+  hidden: string[]
+  onHiddenChange: (cols: string[]) => void
+  onOpen: (url: string) => void
+  doneWindowDays?: number
+  /** Where the Columns menu goes, normally a slot in the app header. Without one it sits above the table. */
+  menuHost?: HTMLElement | null
+}
+
+export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDays = 7, menuHost }: TableViewProps) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const [folded, setFolded] = useState<Set<Lane>>(() => new Set(['done']))
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  const [allKids, setAllKids] = useState<Set<string>>(() => new Set())
+  const [sort, setSort] = useState<Sort>(null)
+  const today = new Date(board.generatedAt)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => stepFocus(e, wrap.current)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
+  const flip = <T,>(set: Set<T>, key: T) => {
+    const next = new Set(set)
+    if (!next.delete(key)) next.add(key)
+    return next
+  }
+  // Ascending, then descending, then back to the board's own order.
+  const onSort = (column: ColumnId) => setSort((s) =>
+    s?.column !== column ? { column, dir: 'asc' } : s.dir === 'asc' ? { column, dir: 'desc' } : null)
+
+  const columns = COLUMNS.filter((c) => c.id === 'title' || !hidden.includes(c.id))
+  const titles = new Map<string, string>()
+  for (const lanes of Object.values(board.cells)) {
+    for (const cards of Object.values(lanes)) for (const c of cards) if (c.project) titles.set(c.project.id, c.project.title)
+  }
+
+  const renderRow = (row: RowData, opts: { parent?: Card; kid?: boolean } = {}) => {
+    const s = opts.parent?.parent ?? null
+    const open = opts.parent ? expanded.has(opts.parent.key) : false
+    const icon = rowIcon(row, s !== null)
+    const classes = ['row', row.isBug && row.lane !== 'done' && 'bugrow', s && 'parent', opts.kid && 'child',
+      row.lane === 'done' && 'done'].filter(Boolean).join(' ')
+    return (
+      <tr key={row.key} className={classes} onClick={() => onOpen(row.item.url)}>
+        <td className="c-t">
+          <div className="ct">
+            <span className="tw">
+              {s && s.children.length > 0 && (
+                <button
+                  type="button" className="fold" aria-expanded={open}
+                  aria-label={`${open ? 'Hide' : 'Show'} sub-issues of #${row.item.number}`}
+                  onClick={(e) => { e.stopPropagation(); setExpanded(flip(expanded, opts.parent!.key)) }}
+                >
+                  <Icon name={open ? 'triangle-down' : 'triangle-right'} size={12} />
+                </button>
+              )}
+            </span>
+            <Icon name={icon.name} className={icon.tone} />
+            <button type="button" className="tl" data-card="">
+              <span className="nm">#{row.item.number}</span>{' '}{row.item.title}
+            </button>
+            {s && s.total > 0 && <ProgressBar s={s} />}
+          </div>
+        </td>
+        {columns.filter((c) => c.id !== 'title').map((c) => (
+          <td key={c.id}><Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} /></td>
+        ))}
+      </tr>
+    )
+  }
+
+  const renderCard = (card: Card) => {
+    const rows = [renderRow(cardRow(card), { parent: card.parent ? card : undefined })]
+    const s = card.parent
+    if (s && expanded.has(card.key)) {
+      const all = allKids.has(card.key)
+      const kids = all ? s.children : s.children.slice(0, FOLDED_KIDS)
+      rows.push(...kids.map((k) => renderRow(childRow(card, k, titles), { kid: true })))
+      if (s.children.length > FOLDED_KIDS) {
+        const more = s.children.length - FOLDED_KIDS
+        rows.push(
+          <tr key={`${card.key}/more`} className="sub-more">
+            <td colSpan={columns.length}>
+              <button type="button" className="more" onClick={() => setAllKids(flip(allKids, card.key))}>
+                {all ? 'Show fewer sub-issues' : `Show ${more} more ${more === 1 ? 'sub-issue' : 'sub-issues'}`}
+              </button>
+            </td>
+          </tr>,
+        )
+      }
+    }
+    return rows
+  }
+
+  const groupCards = (lane: Lane): Card[] => {
+    const bugs = [...board.cells.bugs[lane]]
+    const rest = [...board.cells.work[lane], ...board.cells.reviews[lane]]
+    if (sort) {
+      const by = (a: Card, b: Card) => compare(cardRow(a), cardRow(b), sort)
+      bugs.sort(by)
+      rest.sort(by)
+    }
+    return [...bugs, ...rest]
+  }
+
+  const menu = <ColumnsMenu hidden={hidden} onChange={onHiddenChange} />
+
+  return (
+    <>
+      {menuHost ? createPortal(menu, menuHost) : <div className="table-tools">{menu}</div>}
+      <div className="tw-wrap" ref={wrap}>
+        <table className="tbl">
+          <thead>
+            <tr>
+              {columns.map((c) => {
+                const dir = sort?.column === c.id ? sort.dir : null
+                return (
+                  <th
+                    key={c.id} className={`h-${c.id}${dir ? ' sorted' : ''}`}
+                    aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}
+                  >
+                    <button type="button" className="sort" onClick={() => onSort(c.id)}>
+                      {c.label}
+                      {dir && <Icon name={dir === 'asc' ? 'triangle-up' : 'triangle-down'} size={12} />}
+                    </button>
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {GROUPS.map((lane) => {
+              const cards = groupCards(lane)
+              const isFolded = folded.has(lane)
+              return [
+                <tr key={`group-${lane}`} className="gr">
+                  <td colSpan={columns.length}>
+                    <button type="button" className="gt" aria-expanded={!isFolded} onClick={() => setFolded(flip(folded, lane))}>
+                      <Icon name={isFolded ? 'triangle-right' : 'triangle-down'} size={12} />
+                      <span className="gn">{laneName(lane, board, doneWindowDays)}</span>
+                      <span className="gc">{cards.length}</span>
+                    </button>
+                  </td>
+                </tr>,
+                ...(isFolded ? [] : cards.flatMap(renderCard)),
+              ]
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}

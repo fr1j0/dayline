@@ -1,14 +1,16 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { useState } from 'react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import type { ReadyNotice } from '../state/viewState'
 import { board, projects, today } from '../preview/fixtures'
 import { BoardView } from './board/BoardView'
+import { TableView } from './table/TableView'
 import { Header, noticeText, type HeaderProps } from './Header'
 
 const props = (over: Partial<HeaderProps> = {}): HeaderProps => ({
   mode: board.mode, today, projects, filterProjectId: null, onFilter: () => {}, doneWindowDays: 7, theme: 'light',
   onToggleTheme: () => {}, onOpenSettings: () => {}, lastUpdated: null, onRefresh: () => {}, notice: null,
-  onSignIn: () => {}, ...over,
+  onSignIn: () => {}, view: 'board', onView: () => {}, ...over,
 })
 
 describe('noticeText', () => {
@@ -41,6 +43,41 @@ describe('Header', () => {
     const first = document.activeElement
     expect(first).toHaveAttribute('data-card')
     fireEvent.click(screen.getByRole('button', { name: /All projects/ }))
+    ;(document.activeElement as HTMLElement).blur()
+    fireEvent.keyDown(document.body, { key: 'j' })
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('switches between Board and Table with a pressed segmented control', () => {
+    const onView = vi.fn()
+    render(<Header {...props({ view: 'table', onView })} />)
+    const group = screen.getByRole('group', { name: 'View' })
+    expect(within(group).getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true')
+    const boardButton = within(group).getByRole('button', { name: 'Board' })
+    expect(boardButton).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(boardButton)
+    expect(onView).toHaveBeenCalledWith('board')
+  })
+
+  it('keeps J and K working while a parent row is expanded in the table', () => {
+    const parent = board.cells.work.progress.find((c) => c.parent)!
+    render(<><Header {...props({ view: 'table' })} />
+      <TableView board={board} hidden={[]} onHiddenChange={() => {}} onOpen={() => {}} /></>)
+    fireEvent.click(screen.getByRole('button', { name: `Show sub-issues of #${parent.item.number}` }))
+    fireEvent.keyDown(document.body, { key: 'j' })
+    expect(document.activeElement).toHaveAttribute('data-card')
+  })
+
+  it('ignores J and K in the table while the Columns menu in the header is open', () => {
+    const Host = () => {
+      const [host, setHost] = useState<HTMLElement | null>(null)
+      return (<><Header {...props({ view: 'table', toolsSlot: setHost })} />
+        <TableView board={board} hidden={[]} onHiddenChange={() => {}} onOpen={() => {}} menuHost={host} /></>)
+    }
+    render(<Host />)
+    const columns = screen.getByRole('button', { name: 'Columns' })
+    expect(columns.closest('header')).not.toBeNull()
+    fireEvent.click(columns)
     ;(document.activeElement as HTMLElement).blur()
     fireEvent.keyDown(document.body, { key: 'j' })
     expect(document.activeElement).toBe(document.body)
