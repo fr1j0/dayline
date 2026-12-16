@@ -42,9 +42,9 @@ describe('quick filters', () => {
     expect(matchesFilter(card({}, { reasons: ['mentioned'] }), 'created', ctx)).toBe(false)
   })
 
-  it('Review requested is a review still waiting, not one already submitted', () => {
+  it('Review requested is a review asked of me now, as the menu-bar dot counts it: not a re-review, not a submitted one', () => {
     expect(matchesFilter(card({ row: 'reviews', lane: 'next' }, { reasons: ['review'] }), 'review', ctx)).toBe(true)
-    expect(matchesFilter(card({ row: 'reviews', lane: 'progress' }, { reasons: ['review'] }), 'review', ctx)).toBe(true)
+    expect(matchesFilter(card({ row: 'reviews', lane: 'progress' }, { reasons: ['review'] }), 'review', ctx)).toBe(false)
     expect(matchesFilter(card({ row: 'reviews', lane: 'done' }, { reasons: ['review'] }), 'review', ctx)).toBe(false)
     expect(matchesFilter(card({}, { reasons: ['assigned'] }), 'review', ctx)).toBe(false)
   })
@@ -55,6 +55,7 @@ describe('quick filters', () => {
     expect(matchesFilter(card({ row: 'reviews', lane: 'next' }, { reasons: ['review'] }), 'needsMe', ctx)).toBe(true)
     expect(matchesFilter(card({ signal: signal('due_soon') }), 'needsMe', ctx)).toBe(false)
     expect(matchesFilter(card({ row: 'reviews', lane: 'done' }, { reasons: ['review'] }), 'needsMe', ctx)).toBe(false)
+    expect(matchesFilter(card({ row: 'reviews', lane: 'progress' }, { reasons: ['review'] }), 'needsMe', ctx)).toBe(false)
   })
 
   it('Bugs only', () => {

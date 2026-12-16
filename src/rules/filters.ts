@@ -34,8 +34,8 @@ export interface FilterContext {
   projectId: string | null
 }
 
-/** A review still waiting on me: asked for, or asked again. Submitted ones sit in Done. */
-const reviewWaiting = (card: Card) => card.item.reasons.includes('review') && card.row === 'reviews' && card.lane !== 'done'
+/** A review asked of me now (Next), the same rule as the menu-bar dot; re-reviews and submitted ones are not. */
+const reviewWaiting = (card: Card) => card.row === 'reviews' && card.lane === 'next'
 
 /** Monday to Sunday of today's week, or the sprint's first and last day. */
 function dueRange(mode: TimeMode, today: Date): [string, string] {
