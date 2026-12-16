@@ -118,8 +118,8 @@ export const OpenMark = () => <Icon name="link-external" size={12} className="cd
 /** What a screen reader hears after a dimmed card's name, saying why it is dimmed. */
 export const DIM_NOTE: Record<NonNullable<CardModel['dim']>, string> = { not_due: 'not due this day', now: 'as it is now' }
 
-/** The card's classes, with `dim` while a browsed day de-emphasises it. */
-export const cardClass = (base: string, card: CardModel) => `${base}${card.dim ? ' dim' : ''}`
+/** The card's classes, with `dim` while a browsed day de-emphasises it and `glow` while it shows it changed. */
+export const cardClass = (base: string, card: CardModel, glow = false) => `${base}${card.dim ? ' dim' : ''}${glow ? ' glow' : ''}`
 
 /** The visually hidden reason a card is dimmed, after its title. */
 export function DimNote({ dim }: { dim: CardModel['dim'] }) {
@@ -232,10 +232,12 @@ export const SIZE_CLASS: Record<CardSize, string> = { small: 'sm', medium: 'md',
  * - Large: the title on up to four lines, the meta row, each pull request, then labels and when it changed.
  * - Compact ("Your day"): the title with the project mark, and one line for the most urgent fact.
  */
-export function Card({ card, onOpen, size = 'medium', today }: {
+export function Card({ card, onOpen, size = 'medium', today, glow = false }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize | 'compact'
   /** For the small card's signal and the large card's "Updated"; the board's own time. */
   today?: Date
+  /** Its state changed with the latest refresh: it glows once. */
+  glow?: boolean
 }) {
   const { item } = card
   const done = card.lane === 'done' ? ' done' : ''
@@ -243,7 +245,7 @@ export function Card({ card, onOpen, size = 'medium', today }: {
   if (size === 'compact') {
     const note = cardNote(card)
     return (
-      <article className={cardClass(`cd compact${done}`, card)} onClick={open}>
+      <article className={cardClass(`cd compact${done}`, card, glow)} data-flip={card.key} onClick={open}>
         <CardTitle
           number={item.number} title={item.title} bug={card.isBug} dim={card.dim} project={card.project}
           lines={note ? 2 : 3}
@@ -256,7 +258,7 @@ export function Card({ card, onOpen, size = 'medium', today }: {
   if (size === 'small') {
     const signal = urgentSignal(card, now)
     return (
-      <article className={cardClass(`cd sm${done}`, card)} onClick={open}>
+      <article className={cardClass(`cd sm${done}`, card, glow)} data-flip={card.key} onClick={open}>
         <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} project={card.project} lines={1} />
         {signal && <UrgentText signal={signal} />}
       </article>
@@ -264,7 +266,7 @@ export function Card({ card, onOpen, size = 'medium', today }: {
   }
   const large = size === 'large'
   return (
-    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}`, card)} onClick={open}>
+    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}`, card, glow)} data-flip={card.key} onClick={open}>
       <OpenMark />
       <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} />
       <CardMeta card={card} />

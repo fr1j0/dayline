@@ -4,6 +4,8 @@ import type { CardSize } from '../../rules/cardSize'
 import { Collapse } from '../Collapse'
 import { inCommandBar } from '../CommandBar'
 import { Icon, type OcticonName } from '../Icon'
+import { useChangedCards } from '../useChangedCards'
+import { useFlip } from '../useFlip'
 import { useScrollFade } from '../useScrollFade'
 import { Card, LANE_TONE } from './Card'
 import { ParentCard } from './ParentCard'
@@ -68,7 +70,7 @@ const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
  */
 export function BoardView({
   board, onOpen, doneWindowDays = 7, foldedGroups = [], onFoldedGroupsChange, filtersActive = false, onClearFilters,
-  cardSize = 'medium',
+  cardSize = 'medium', layoutKey = '', refreshId,
 }: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
   /** How much each card shows. */
@@ -79,8 +81,14 @@ export function BoardView({
   /** Groups folded to their heading; their cards fold away (inert while closing), so J and K pass over them. */
   foldedGroups?: RowKind[]
   onFoldedGroupsChange?: (groups: RowKind[]) => void
+  /** What the board shows (project, filters, view, size): when it changes, cards slide to their new places. */
+  layoutKey?: string
+  /** The refresh the data came from: a new one glows the cards whose state changed. */
+  refreshId?: string | null
 }) {
   const root = useRef<HTMLDivElement>(null)
+  useFlip(root, `${layoutKey}|${cardSize}`)
+  const glowing = useChangedCards(board, refreshId)
   // Each column's list scrolls on its own, its scroll bar hidden; the edge with more cards fades.
   const listFade = useScrollFade<HTMLDivElement>()
 
@@ -116,7 +124,7 @@ export function BoardView({
               <span className="cn">{name(lane)}</span>
               <span className="cc">{itemCount(count)}</span>
             </div>
-            <div className="col-list" ref={listFade}>
+            <div className="col-list" ref={listFade} data-flip-clip="">
               {groups.length === 0 && (filtersActive
                 ? (
                   <p className="col-empty">
@@ -144,8 +152,8 @@ export function BoardView({
                     <Collapse open={!folded}>
                       <div className="cg-cards">
                         {cards.map((card) => card.parent
-                          ? <ParentCard key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} />
-                          : <Card key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} />)}
+                          ? <ParentCard key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} />
+                          : <Card key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} />)}
                       </div>
                     </Collapse>
                   </section>

@@ -325,6 +325,8 @@ export default function App() {
                 board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
                 foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
                 filtersActive={settings.filters.length > 0} onClearFilters={onClearFilters} cardSize={settings.cardSize}
+                layoutKey={`${settings.filterProjectId}|${settings.filters.join(',')}|${settings.appliedViewId}`}
+                refreshId={lastUpdated}
               />
             )}
         </div>

@@ -244,7 +244,7 @@ function Preview() {
             <BoardView
               board={shown} onOpen={(url) => console.info('open', url)} foldedGroups={folded} onFoldedGroupsChange={setFolded}
               filtersActive={tokens.filters.length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [] })}
-              cardSize={cardSize}
+              cardSize={cardSize} layoutKey={`${filter}|${tokens.filters.join(',')}|${applied}`} refreshId={updated}
             />
           )}
       </div>

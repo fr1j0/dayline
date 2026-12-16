@@ -19,6 +19,8 @@
   --pop: #fff; --sh-pop: 0 8px 24px rgba(27,34,48,.14), 0 0 0 1px rgba(27,34,48,.06); --hover: #F2F4F8;
   /* The active row in a popover: --hover is too close to --pop in Night shift. */
   --pop-hover: #EEF1F6;
+  /* The changed-card pulse: the accent, softened. */
+  --glow: rgba(66,85,203,.28);
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
   /* One radius scale, nesting outward: window, column, card, chip, a small control inside a chip or row, the
      smallest (key caps, inline links), and pills. Tiny marks (2-3px) and round avatars are shapes, not the scale. */
@@ -55,7 +57,7 @@
   --sh-window: 0 10px 30px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10);
   --tx: #F3F5F9; --mt: #B7BFCF; --fa: #A9B1C2; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
-  --pop: #2A3242; --sh-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357;
+  --pop: #2A3242; --sh-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357; --glow: rgba(140,203,255,.32);
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
   --key: #2A3244; --keyb: #4A556B;
   --rv: #CDB6FF; --rvbg: #33294F;
@@ -310,7 +312,11 @@ kbd {
 .day-bar .db-day { color: var(--tx); font-weight: 600; }
 
 /* The board: three tinted columns, edge to edge, each listing its cards in groups. No row gutter. */
-.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 16px; }
+/* Relative: a card that leaves fades out where it was, from a stand-in laid over the board (useFlip). */
+.board {
+  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+}
 /* A column is its fixed title over its own scrolling list, so a long Next never pushes the others away. */
 .col { border-radius: var(--r-col); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .col.next, .yd-lane.next { background: var(--lane-next); }
@@ -364,6 +370,9 @@ kbd {
   color: inherit; text-align: left; cursor: default; outline: none;
 }
 .cd:has(.tl:focus-visible) { box-shadow: var(--focus); }
+/* Changed since the last refresh: one soft accent pulse round the card, then its own edge again. */
+.cd.glow { animation: card-glow var(--t-glow) var(--ease) 1; }
+@keyframes card-glow { 35% { box-shadow: var(--sh-card), 0 0 0 4px var(--glow); } }
 .cd-go { position: absolute; top: 14px; right: 12px; color: var(--fa); visibility: hidden; }
 .cd:hover .cd-go { visibility: visible; }
 /* Done titles step down to the done pair, in colour, never by opacity. */

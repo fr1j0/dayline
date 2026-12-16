@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { board } from '../../preview/fixtures'
 import type { Board, ProjectMeta, RowKind, WorkItem } from '../../domain/types'
 import { buildBoard } from '../../rules/board'
@@ -295,5 +295,39 @@ describe('BoardView folding motion', () => {
     fireEvent.keyDown(document.body, { key: 'j' })
     expect(document.activeElement).toHaveTextContent(`#${board.cells.work.next[0].item.number}`)
     expect(container.querySelector('[inert] [data-card]:focus')).toBeNull()
+  })
+})
+
+describe('BoardView motion', () => {
+  const firstKey = board.cells.work.next[0].key
+  /** The fixture board with its first Next card moved to In progress. */
+  const moved = (): Board => {
+    const cells = structuredClone(board.cells)
+    const [card] = cells.work.next.splice(0, 1)
+    cells.work.progress.unshift({ ...card, lane: 'progress' })
+    return { ...board, cells }
+  }
+
+  it('marks every card for the layout animation by its key, and lets each column clip it', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    const cards = [...container.querySelectorAll('article.cd')]
+    expect(cards.length).toBeGreaterThan(5)
+    for (const c of cards) expect(c).toHaveAttribute('data-flip')
+    expect(container.querySelector(`[data-flip="${firstKey}"]`)).not.toBeNull()
+    for (const list of container.querySelectorAll('.col-list')) expect(list).toHaveAttribute('data-flip-clip')
+  })
+
+  it('glows a card whose state changed with a refresh, once, and never on the first load', () => {
+    vi.useFakeTimers()
+    const { container, rerender } = render(<BoardView board={board} onOpen={() => {}} refreshId="r1" />)
+    expect(container.querySelector('.cd.glow')).toBeNull()
+    // The same refresh with other data (a filter, a day) is not a refresh: nothing glows.
+    rerender(<BoardView board={moved()} onOpen={() => {}} refreshId="r1" />)
+    expect(container.querySelector('.cd.glow')).toBeNull()
+    rerender(<BoardView board={board} onOpen={() => {}} refreshId="r2" />)
+    expect([...container.querySelectorAll('.cd.glow')].map((c) => c.getAttribute('data-flip'))).toEqual([firstKey])
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(container.querySelector('.cd.glow')).toBeNull()
+    vi.useRealTimers()
   })
 })

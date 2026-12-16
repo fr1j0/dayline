@@ -53,8 +53,10 @@ function Bar({ s }: { s: ParentSummary }) {
  * A parent issue's card. Small, it is any small card. Medium folds its sub-issues to the progress bar and
  * "2 of 14 done"; the bar opens the list. Large shows the bar, the list open, and the large card's extras.
  */
-export function ParentCard({ card, onOpen, size = 'medium', today }: {
+export function ParentCard({ card, onOpen, size = 'medium', today, glow = false }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize; today?: Date
+  /** Its state changed with the latest refresh: it glows once. */
+  glow?: boolean
 }) {
   const large = size === 'large'
   const [listOpen, setListOpen] = useState(large)
@@ -66,7 +68,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today }: {
     setListOpen(large)
     setAll(false)
   }
-  if (size === 'small') return <Card card={card} onOpen={onOpen} size="small" today={today} />
+  if (size === 'small') return <Card card={card} onOpen={onOpen} size="small" today={today} glow={glow} />
   const s = card.parent!
   const { item } = card
   // Stable sort: in progress, then next, then done; the summary's own order holds within each.
@@ -77,11 +79,11 @@ export function ParentCard({ card, onOpen, size = 'medium', today }: {
   const shown = !listed ? [] : all ? children : first
   // A failing child that is folded away still shows on the card.
   const hiddenFailure = card.signal?.kind === 'checks_failing' && !shown.some((c) => c.checksFailing)
-  const classes = cardClass(`cd pc ${SIZE_CLASS[size]}${card.lane === 'done' ? ' done' : ''}`, card)
+  const classes = cardClass(`cd pc ${SIZE_CLASS[size]}${card.lane === 'done' ? ' done' : ''}`, card, glow)
   const progress = `${s.done} of ${s.total} done`
 
   return (
-    <article className={classes} onClick={() => onOpen(item.url)}>
+    <article className={classes} data-flip={card.key} onClick={() => onOpen(item.url)}>
       <OpenMark />
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
