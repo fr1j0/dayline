@@ -110,6 +110,18 @@ describe('theme.css fixed frame', () => {
     expect(ft).toMatch(/border-top:\s*1px solid var\(--line\)/)
   })
 
+  it("swaps a dropdown row's number for the arrow without hiding it from its accessible name", () => {
+    const hidden = bodyOf('.yd-row:hover .yd-num')
+    expect(hidden).toMatch(/color:\s*transparent/)
+    expect(hidden).not.toMatch(/visibility|display/)
+    expect(bodyOf('.yd-row:hover .yd-go')).toMatch(/visibility:\s*visible/)
+  })
+
+  it('gives the tinted start-here row a hover too, over its tint', () => {
+    // A tint rule would otherwise outrank the plain hover by order.
+    expect(bodyOf('.yd .yd-row.top:hover')).toMatch(/background-image:\s*linear-gradient\(var\(--yd-hov\)/)
+  })
+
   it("keeps inline room in the dropdown's scroller for the rows' edges and their 2px focus ring", () => {
     // A scroller clips both axes once one scrolls: without room, the rings would be cut at the sides.
     const pad = /padding-inline:\s*(\d+)px/.exec(bodyOf('.yd-scroll'))

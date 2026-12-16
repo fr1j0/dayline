@@ -940,6 +940,8 @@ html, body, * { scrollbar-width: none; }
 .yd .yd-row.t-bad { background: var(--badbg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
 .yd .yd-row.t-rv { background: var(--rvbg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rv) 35%, transparent); }
 .yd .yd-row.t-due { background: var(--duebg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--due) 35%, transparent); }
+/* The start-here row keeps its tint on hover, with the panel's hover wash laid over it. */
+.yd .yd-row.top:hover { background-image: linear-gradient(var(--yd-hov), var(--yd-hov)); }
 /* Keyboard focus (J/K, the arrows, Tab): a 2px accent ring, the row's own edge replaced. */
 .yd .yd-row:focus-visible { box-shadow: 0 0 0 2px var(--ac); }
 .yd-ti { display: flex; color: var(--fa); }
@@ -953,7 +955,8 @@ html, body, * { scrollbar-width: none; }
 .yd-n { display: inline-grid; justify-items: end; align-items: center; color: var(--fa); font-size: 11px; font-variant-numeric: tabular-nums; }
 .yd-n > * { grid-area: 1 / 1; display: inline-flex; }
 .yd-go { visibility: hidden; }
-.yd-row:hover .yd-num, .yd-row:focus-visible .yd-num { visibility: hidden; }
+/* The number goes transparent, not hidden, so it stays in the row's accessible name while the arrow shows. */
+.yd-row:hover .yd-num, .yd-row:focus-visible .yd-num { color: transparent; }
 .yd-row:hover .yd-go, .yd-row:focus-visible .yd-go { visibility: visible; }
 .yd-pill {
   display: inline-flex; align-items: center; gap: 4px; height: 17px; padding: 0 8px 0 4px; border-radius: var(--r-pill);

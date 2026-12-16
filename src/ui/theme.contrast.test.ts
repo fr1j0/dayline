@@ -189,6 +189,15 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
       expect(ratio(c('tx'), c(tint)), `${tint} title`).toBeGreaterThanOrEqual(7)
       expect(ratio(c('fa'), c(tint)), `${tint} number`).toBeGreaterThanOrEqual(4.5)
     }
+    // A row under the pointer: "Needs you" titles 7:1 and "Up next" titles 4.5:1 on the hover fill; the start-here
+    // row's title stays 7:1 with the hover wash over its tint.
+    const rowHover = parse(panel['yd-row-hov'])
+    expect(ratio(c('tx'), rowHover)).toBeGreaterThanOrEqual(7)
+    expect(ratio(c('mt'), rowHover)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('fa'), rowHover)).toBeGreaterThanOrEqual(4.5)
+    for (const tint of ['badbg', 'rvbg', 'duebg']) {
+      expect(ratio(c('tx'), over(parse(panel['yd-hov']), c(tint))), `${tint} hover`).toBeGreaterThanOrEqual(7)
+    }
     // The type icons on the card: bug, review and pull request inks at 3:1 at least.
     for (const ink of ['bad', 'rv', 'ok', 'fa']) expect(ratio(c(ink), c('card')), ink).toBeGreaterThanOrEqual(3)
   })
