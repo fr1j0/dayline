@@ -25,7 +25,7 @@ vi.mock('./signin/SignIn', () => ({
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, lastUpdated: null, settings, setSettings: setSettingsMock,
-    signOut: signOutMock, projects: [], browse, goTo: [],
+    signOut: signOutMock, projects: [], browse, goTo: [], name: 'Rowan',
   }),
 }))
 
@@ -61,8 +61,9 @@ beforeEach(() => {
 describe('the collapsed dropdown', () => {
   it('opens on "Your day", not the full board', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Your day' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'View' })).not.toBeInTheDocument()
+    expect(document.querySelector('.yd')).not.toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: /: hello Rowan$/ })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
   it('asks the window for the collapsed width', async () => {
@@ -125,7 +126,7 @@ describe('the expanded dropdown', () => {
   it('shows the Dayline brand mark only when expanded', () => {
     settings = DEFAULT_SETTINGS
     const { container, unmount } = render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Your day' })).toBeInTheDocument()
+    expect(container.querySelector('.yd')).not.toBeNull()
     expect(container.querySelector('.brand')).toBeNull()
     expect(screen.queryByText('Dayline')).toBeNull()
     unmount()

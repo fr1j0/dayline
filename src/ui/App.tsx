@@ -8,6 +8,7 @@ import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
+import { Greeting, useHello } from './Greeting'
 import { ViewChips } from './ViewChips'
 import { Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
@@ -71,7 +72,10 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
-  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects, browse, goTo } = useMyWork()
+  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects, browse, goTo, name } = useMyWork()
+  // One hello for both sizes, picked again each time the dropdown shows.
+  const hello = useHello()
+  const greeting = <Greeting hello={hello} name={name} />
   useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
@@ -221,7 +225,7 @@ export default function App() {
   )
 
   const collapsed = () => {
-    const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon') }
+    const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon'), greeting }
     if (state.kind === 'ready') return <YourDay board={state.board} onOpen={open} browse={browseProps} {...shared} />
     if (state.kind === 'error') {
       // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
@@ -271,7 +275,7 @@ export default function App() {
           doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
           onOpenSettings={openSettings} onQuit={quit} lastUpdated={lastUpdated} onRefresh={refresh}
           notice={state.notice} onSignIn={signInAgain}
-          toolsSlot={setToolsSlot} controls={controls('ib')} browse={browseProps}
+          toolsSlot={setToolsSlot} controls={controls('ib')} browse={browseProps} greeting={greeting}
           bar={(
             <CommandBar
               tokens={tokens} onTokens={onTokens} projects={projects} views={settings.savedViews}

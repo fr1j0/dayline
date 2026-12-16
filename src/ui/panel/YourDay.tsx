@@ -3,6 +3,7 @@ import type { Board, Card, Lane, RowKind } from '../../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind } from '../../rules/browse'
 import { DayBanner, dateOf, dayName, updatedText, type BrowseProps } from '../Header'
 import { Card as CardView, LANE_TONE, markClass } from '../board/Card'
+import { Greeting } from '../Greeting'
 import { Icon } from '../Icon'
 
 const PER_LANE = 3
@@ -72,12 +73,14 @@ export interface YourDayProps extends FooterActions {
   now?: Date
   /** The dropdown's own controls (pin, expand), at the end of the header. */
   controls?: ReactNode
+  /** "<hello> <name>"; without it a hello of its own and no name. */
+  greeting?: ReactNode
   /** The day shown and how to choose another; without it the chips show today's week and do nothing. */
   browse?: BrowseProps
 }
 
 /** The collapsed dropdown: the board in miniature, three cards per lane at most. */
-export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, browse: given, ...actions }: YourDayProps) {
+export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, greeting, browse: given, ...actions }: YourDayProps) {
   const now = useNow(fixedNow)
   const browse = given ?? { day: null, bounds: browseBounds(board.mode, now), loading: false, onSelect: () => {} }
   const { today } = browse.bounds
@@ -89,7 +92,7 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, b
   return (
     <div className="yd">
       <header className="yd-h">
-        <h1>Your day</h1>
+        <h1>{greeting ?? <Greeting name={null} />}</h1>
         <div className="yd-hr">
           <ul className="yd-days" aria-label="This week">
             {browseWeek(browse.day, browse.bounds).map((day) => {
@@ -141,8 +144,8 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, b
 }
 
 /** The collapsed dropdown before the board is ready: loading or failed. */
-export function YourDayMessage({ children, lastUpdated, controls, action, ...actions }: {
-  children: ReactNode; lastUpdated: string | null; controls?: ReactNode
+export function YourDayMessage({ children, lastUpdated, controls, greeting, action, ...actions }: {
+  children: ReactNode; lastUpdated: string | null; controls?: ReactNode; greeting?: ReactNode
   /** What the user can do about it, under the message. */
   action?: ReactNode
 } & FooterActions) {
@@ -150,7 +153,7 @@ export function YourDayMessage({ children, lastUpdated, controls, action, ...act
   return (
     <div className="yd">
       <header className="yd-h">
-        <h1>Your day</h1>
+        <h1>{greeting ?? <Greeting name={null} />}</h1>
         {controls && <div className="yd-ctl">{controls}</div>}
       </header>
       <p className="yd-msg">{children}</p>

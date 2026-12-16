@@ -115,8 +115,12 @@ async function hydrateParents(
 
 export async function fetchMine(
   token: string, mine: MineSettings, doneSince: string, fetchImpl: typeof fetch = fetch,
-): Promise<{ viewer: string; items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[] }> {
-  const { viewer: { login: viewer } } = await gql<{ viewer: { login: string } }>(token, VIEWER_QUERY, {}, fetchImpl)
+): Promise<{
+  viewer: string; viewerName: string | null; items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]
+}> {
+  const { viewer: { login: viewer, name } } = await gql<{ viewer: { login: string; name: string | null } }>(
+    token, VIEWER_QUERY, {}, fetchImpl,
+  )
 
   const plan = searchPlan(mine, doneSince)
   const results = await Promise.all(plan.map((s) =>
@@ -142,5 +146,5 @@ export async function fetchMine(
   }
   const projects = await Promise.all(metas.values())
 
-  return { viewer, items: merged, reviews, projects }
+  return { viewer, viewerName: name ?? null, items: merged, reviews, projects }
 }

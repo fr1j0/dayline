@@ -8,6 +8,7 @@ import type { ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
 import { filterBoard } from '../rules/filters'
+import { firstName } from '../rules/greeting'
 import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
 import { searchSince } from '../rules/time'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
@@ -21,6 +22,8 @@ const ERROR_KEY = 'refreshError'
 /** The raw fetch result. Boards are rebuilt from it, so settings changes need no fetch. */
 export interface Snapshot {
   viewer: string; items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]; fetchedAt: string
+  /** The GitHub profile name; absent in caches written before it was fetched. */
+  viewerName?: string | null
   /** How far back closed work was fetched (YYYY-MM-DD); absent in caches written before it was kept. */
   since?: string
 }
@@ -89,6 +92,8 @@ export function goToItems(snap: Pick<Snapshot, 'items' | 'reviews'> | null): GoT
 export function useMyWork(): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
   signOut(): Promise<void>; projects: ProjectMeta[]; browse: Browse; goTo: GoToItem[]
+  /** The name the greeting uses; null before the first fetch. */
+  name: string | null
 } {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -316,5 +321,6 @@ export function useMyWork(): {
   return {
     state, refresh, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
     projects: snapshot?.projects ?? [], browse, goTo,
+    name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null,
   }
 }

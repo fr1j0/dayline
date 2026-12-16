@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { helloFor, type Hello } from '../rules/greeting'
+import { Greeting, useHello } from './Greeting'
+import { renderHook } from '@testing-library/react'
+
+const h = (lang: string) => helloFor(lang) as Hello
+let reduced = false
+
+beforeEach(() => {
+  reduced = false
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') && reduced, addEventListener() {}, removeEventListener() {} }))
+})
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+const hello = () => screen.getByRole('term')
+const shown = () => hello().querySelector('.hw-in')!
+
+describe('Greeting', () => {
+  it('reads "<hello> <name>", the word in its own lang and the name isolated', () => {
+    const { container } = render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es-ES" /></h1>)
+    // What shows: the hello, one space, the name (the dictionary card is hidden).
+    expect(container.querySelector('.hw')!.textContent + container.querySelector('.hello')!.nextSibling!.textContent
+      + container.querySelector('bdi')!.textContent).toBe('こんにちは Alex')
+    expect(hello()).toHaveAttribute('aria-label', 'Japanese: hello')
+    expect(shown()).toHaveAttribute('lang', 'ja')
+    expect(container.querySelector('bdi')).toHaveTextContent('Alex')
+    expect(hello()).toHaveAttribute('tabindex', '0')
+  })
+
+  it('keeps a right-to-left word inside its own span lang, and the name in a bdi', () => {
+    const { container } = render(<h1><Greeting hello={h('ar')} name="Alex" userLanguage="en-US" /></h1>)
+    const word = container.querySelector('span[lang="ar"]')!
+    expect(word).toHaveTextContent('مرحبا')
+    expect(word).toHaveAttribute('dir', 'rtl')
+    expect(container.querySelector('bdi')!.textContent).toBe('Alex')
+  })
+
+  it('shows the hello alone before the name is known', () => {
+    const { container } = render(<h1><Greeting hello={h('es')} name={null} userLanguage="en" /></h1>)
+    expect(container.querySelector('.hw')).toHaveTextContent(/^Hola$/)
+    expect(container.querySelector('bdi')).toBeNull()
+  })
+
+  it("turns into the user's own hello on hover and focus, and back on leave and blur, keeping its name", () => {
+    render(<h1><Greeting hello={h('zh-Hans')} name="Alex" userLanguage="es-MX" /></h1>)
+    fireEvent.mouseEnter(hello())
+    expect(shown()).toHaveTextContent('Hola')
+    expect(shown()).toHaveAttribute('lang', 'es')
+    expect(hello()).toHaveAttribute('aria-label', 'Mandarin Chinese: hello')
+    fireEvent.mouseLeave(hello())
+    expect(shown()).toHaveTextContent('你好')
+    fireEvent.focus(hello())
+    expect(shown()).toHaveTextContent('Hola')
+    fireEvent.blur(hello())
+    expect(shown()).toHaveTextContent('你好')
+  })
+
+  it('shows English when the picked language is already the user’s', () => {
+    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="th-TH" /></h1>)
+    fireEvent.mouseEnter(hello())
+    expect(shown()).toHaveTextContent('Hello')
+  })
+
+  it('dissolves glyph by glyph, each glyph its own grapheme, with staggered delays', () => {
+    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
+    fireEvent.mouseEnter(hello())
+    const out = [...hello().querySelectorAll<HTMLElement>('.hw-out .g')]
+    expect(out.map((g) => g.textContent)).toEqual(['ส', 'วั', 'ส', 'ดี'])
+    expect(out.map((g) => g.style.animationDelay)).toEqual(['0ms', '18ms', '36ms', '54ms'])
+    const arriving = [...shown().querySelectorAll<HTMLElement>('.g')]
+    expect(arriving.map((g) => g.textContent)).toEqual(['H', 'o', 'l', 'a'])
+    expect(arriving[0].style.animationDelay).toBe('120ms')
+  })
+
+  it('settles back to plain text once the dissolve is over', () => {
+    vi.useFakeTimers()
+    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
+    fireEvent.mouseEnter(hello())
+    act(() => { vi.advanceTimersByTime(600) })
+    expect(hello().querySelector('.hw-out')).toBeNull()
+    expect(shown().querySelector('.g')).toBeNull()
+    expect(shown()).toHaveTextContent('Hola')
+  })
+
+  it('swaps at once under reduced motion', () => {
+    reduced = true
+    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
+    fireEvent.mouseEnter(hello())
+    expect(hello().querySelector('.hw-out')).toBeNull()
+    expect(shown().querySelector('.g')).toBeNull()
+    expect(shown()).toHaveTextContent('Hola')
+  })
+
+  it('opens the dictionary card when the hover is held for 900 ms', () => {
+    vi.useFakeTimers()
+    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
+    const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
+    expect(card).not.toBeVisible()
+    fireEvent.mouseEnter(hello())
+    act(() => { vi.advanceTimersByTime(800) })
+    expect(card).not.toBeVisible()
+    act(() => { vi.advanceTimersByTime(100) })
+    expect(card).toBeVisible()
+    expect(card).toHaveTextContent('สวัสดี')
+    expect(card).toHaveTextContent('Thai')
+    expect(card).toHaveTextContent('sà-wàt-dii')
+    expect(card).toHaveTextContent('sa-WAT-dee')
+    expect(card).toHaveTextContent('interjection')
+    expect(card.querySelector('[lang="th"]')).toHaveTextContent('สวัสดี')
+    fireEvent.mouseLeave(hello())
+    expect(card).not.toBeVisible()
+  })
+
+  it('leaves the romanization out for a Latin-script word', () => {
+    render(<h1><Greeting hello={h('vi')} name="Alex" userLanguage="es" /></h1>)
+    const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
+    expect(card.querySelector('.dict-r')).toBeNull()
+    expect(card).toHaveTextContent('sin CHOW')
+  })
+
+  it('opens the card from the keyboard with ↓ or Enter, and closes it with Esc, which goes no further', () => {
+    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
+    const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
+    hello().focus()
+    fireEvent.keyDown(hello(), { key: 'ArrowDown' })
+    expect(card).toBeVisible()
+    expect(card).toHaveTextContent('konnichiwa')
+    const esc = fireEvent.keyDown(hello(), { key: 'Escape' })
+    expect(esc).toBe(false) // default prevented
+    expect(card).not.toBeVisible()
+    fireEvent.keyDown(hello(), { key: 'Enter' })
+    expect(card).toBeVisible()
+  })
+})
+
+describe('useHello', () => {
+  it('picks a new hello each time the dropdown shows (the window takes focus), never the same twice', () => {
+    const { result } = renderHook(() => useHello('es'))
+    const first = result.current
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    expect(result.current.lang).not.toBe(first.lang)
+    const second = result.current
+    // A re-render alone keeps it.
+    act(() => {})
+    expect(result.current).toBe(second)
+  })
+})

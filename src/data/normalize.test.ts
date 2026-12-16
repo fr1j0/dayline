@@ -274,7 +274,7 @@ describe('fetchMine', () => {
         : query.includes('subIssues(') ? 'subpage' : query.includes('viewer') ? 'viewer' : 'project'
       calls.push({ kind, vars: variables, query })
       let data: unknown
-      if (kind === 'viewer') data = { viewer: { login: 'rowan-dev' } }
+      if (kind === 'viewer') data = { viewer: { login: 'rowan-dev', name: 'Rowan de Vries' } }
       else if (kind === 'project') data = { node: { ...projectMeta.node, id: variables.id } }
       else if (kind === 'parents') data = { nodes: (variables.ids as string[]).map((id) => parentsById.get(id) ?? null) }
       else if (kind === 'subpage') data = { node: { subIssues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [extraSub] } } }
@@ -291,6 +291,8 @@ describe('fetchMine', () => {
   it('pages each search and fetches each project once', async () => {
     const { out, calls } = await run()
     expect(out.viewer).toBe('rowan-dev')
+    expect(out.viewerName).toBe('Rowan de Vries')
+    expect(calls.find((c) => c.kind === 'viewer')!.query).toMatch(/viewer \{ login name \}/)
     expect(calls.filter((c) => c.vars.q === 'is:open assignee:@me').map((c) => c.vars.cursor)).toEqual([null, 'c1'])
     expect(out.items.map((i) => i.id).sort()).toEqual(['I_12', 'I_20', 'I_30', 'I_5', 'PR_50'])
     expect(out.reviews.map((r) => r.pr.number)).toEqual([60, 61, 62, 63])

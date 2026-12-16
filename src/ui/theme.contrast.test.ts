@@ -125,6 +125,11 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('card'), c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.2)
   })
 
+  it("the greeting's hello reads in accent ink on the header and on Your day's tint", () => {
+    expect(ratio(c('ac'), c('bg'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('ac'), panelBg)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it("the day shown in Your day's chips reads on its accent fill", () => {
     expect(ratio(c('card'), c('ac'))).toBeGreaterThanOrEqual(4.5)
   })
@@ -150,7 +155,11 @@ describe('Night shift layering', () => {
 describe('theme.css opacity', () => {
   // Opacity hides a colour from the pairs above, so text is never faded with it. These are the only
   // rules allowed to use it, and none of them paints text: bar segments, avatar photos, a native checkbox.
-  const ALLOWED = ['.day.future i', '.day:disabled i', '.dim .av', '.st-check input:disabled']
+  // The greeting's glyph dissolve is the one text exception: only its transient keyframes fade, and the
+  // words rest at full opacity once it is over.
+  const ALLOWED = [
+    '.day.future i', '.day:disabled i', '.dim .av', '@keyframes hello-out', '@keyframes hello-in', '.st-check input:disabled',
+  ]
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
     .filter((m) => /(^|[;\s])opacity:\s*(0?\.\d+|0)\s*(;|$)/.test(m[2]))
     .map((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim())

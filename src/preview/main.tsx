@@ -4,6 +4,8 @@ import { BoardView } from '../ui/board/BoardView'
 import { Header } from '../ui/Header'
 import { CommandBar } from '../ui/CommandBar'
 import { ViewChips } from '../ui/ViewChips'
+import { Greeting } from '../ui/Greeting'
+import { helloFor, pickHello, type Hello } from '../rules/greeting'
 import {
   filterBoard, knownFilters, moveView, moveViewTo, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
@@ -56,6 +58,26 @@ const SAMPLE_VIEWS: SavedView[] = [
 
 const goTo = Object.values(board.cells).flatMap((lanes) => Object.values(lanes).flat())
   .map((c) => ({ number: c.item.number, title: c.item.title, url: c.item.url, repo: c.item.repo }))
+
+const SHEET = ['es', 'ja', 'th', 'ko', 'hi', 'ar', 'vi', 'sw']
+
+/** ?sheet=greetings: eight greetings stacked in the real header style. */
+function GreetingSheet({ ui }: { ui: string }) {
+  return (
+    <main className="app sheet">
+      {SHEET.map((lang) => (
+        <header key={lang} className="hd">
+          <div className="hd-row">
+            <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
+            <span className="brand-rule" aria-hidden="true" />
+            <h1 className="h1"><Greeting hello={helloFor(lang)} name="Alex" userLanguage={ui} /></h1>
+            <span className="hdate">Wednesday, 16 December</span>
+          </div>
+        </header>
+      ))}
+    </main>
+  )
+}
 
 function ScrollBody({ children }: { children: React.ReactNode }) {
   return <div className="dd-body" ref={useScrollFade<HTMLDivElement>()}>{children}</div>
@@ -114,13 +136,14 @@ function useBrowse(): BrowseProps {
   return { day, bounds, loading: false, onSelect: setDay }
 }
 
-function CollapsedPreview({ browse }: { browse: BrowseProps }) {
+function CollapsedPreview({ browse, greeting }: { browse: BrowseProps; greeting: React.ReactNode }) {
   const [pinned, setPinned] = useState(false)
   const updated = new Date(today.getTime() - 2 * 60_000).toISOString()
   return (
     <Scene>
       <YourDay
         board={boardFor(browse.day)} browse={browse} lastUpdated={updated} now={today} onOpen={(url) => console.info('open', url)}
+        greeting={greeting}
         onOpenSettings={() => console.info('open settings')} onQuit={() => console.info('quit')}
         controls={(
           <WindowControls
@@ -134,7 +157,7 @@ function CollapsedPreview({ browse }: { browse: BrowseProps }) {
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
-// ?notice=offline|scope|auth, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?folded=bugs,reviews, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// ?notice=offline|scope|auth, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table.
 function Preview() {
   const params = new URLSearchParams(location.search)
@@ -165,7 +188,12 @@ function Preview() {
   const kind = params.get('notice')
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind } : null
-  if (dropdown === 'collapsed') return <CollapsedPreview browse={browse} />
+  const ui = params.get('ui') ?? navigator.language
+  const forced = params.get('hello')
+  const [hello] = useState<Hello>(() => (forced && helloFor(forced)) || pickHello(undefined, Math.random, ui))
+  const greeting = <Greeting hello={hello} name="Alex" userLanguage={ui} />
+  if (params.get('sheet') === 'greetings') return <GreetingSheet ui={ui} />
+  if (dropdown === 'collapsed') return <CollapsedPreview browse={browse} greeting={greeting} />
   if (params.get('view') === 'settings') return <SettingsPreview />
 
   const app = (
@@ -174,7 +202,7 @@ function Preview() {
         mode={board.mode} today={today} projects={projects} filterProjectId={filter}
         doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
         onOpenSettings={() => {}} onQuit={() => console.info('quit')} lastUpdated={updated} onRefresh={() => {}} notice={notice} onSignIn={() => {}}
-        toolsSlot={setSlot} browse={browse}
+        toolsSlot={setSlot} browse={browse} greeting={greeting}
         bar={(
           <CommandBar
             tokens={tokens} onTokens={setTokens} projects={projects} views={views} appliedViewId={applied}

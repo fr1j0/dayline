@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
 import type { ReadyNotice } from '../state/viewState'
+import { Greeting } from './Greeting'
 import { Icon, type OcticonName } from './Icon'
 import type { ThemeSetting } from './theme'
 
@@ -13,14 +14,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
 /** "Wednesday, 16 December" */
 export function longDate(d: Date): string {
   return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`
-}
-
-/** By local time: morning from 05:00, afternoon from 12:00, evening from 18:00 until 05:00. */
-export function greeting(d: Date): string {
-  const h = d.getHours()
-  if (h >= 5 && h < 12) return 'Good morning'
-  if (h >= 12 && h < 18) return 'Good afternoon'
-  return 'Good evening'
 }
 
 /** "14 Dec" from YYYY-MM-DD */
@@ -257,6 +250,8 @@ export interface HeaderProps {
   onRefresh(): void
   notice: ReadyNotice | null
   onSignIn(): void
+  /** "<hello> <name>"; without it the header greets with a hello of its own and no name. */
+  greeting?: ReactNode
   /** The command bar, full width under the header row. */
   bar?: ReactNode
   /** Saved view chips, under the bar. */
@@ -293,7 +288,7 @@ export function Header(props: HeaderProps) {
         <div className="hd-row">
           <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
           <span className="brand-rule" aria-hidden="true" />
-          <h1 className="h1">{greeting(today)}</h1>
+          <h1 className="h1">{props.greeting ?? <Greeting name={null} />}</h1>
           <span className="hdate">{longDate(today)}</span>
           <p className="vh">{about}</p>
           <TimeBar mode={mode} browse={browse} about={about} />

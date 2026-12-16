@@ -1,0 +1,154 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  HELLOS, glyphs, isRightToLeft, isTall, localHello, pickHello, revealTimeline, type Hello, type RevealTimeline,
+} from '../rules/greeting'
+
+const CARD_DELAY_MS = 900
+const ENGLISH = HELLOS[0]
+const systemLanguage = () => (typeof navigator === 'undefined' ? 'en' : navigator.language)
+const reducedMotion = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * The hello to show, picked again each time the dropdown shows (the window takes focus), never the same
+ * twice in a row; it stays put while the dropdown is open.
+ */
+export function useHello(userLanguage: string = systemLanguage()): Hello {
+  const [hello, setHello] = useState(() => pickHello(undefined, Math.random, userLanguage))
+  useEffect(() => {
+    const repick = () => setHello((prev) => pickHello(prev.lang, Math.random, userLanguage))
+    window.addEventListener('focus', repick)
+    return () => window.removeEventListener('focus', repick)
+  }, [userLanguage])
+  return hello
+}
+
+/** A word in its own language: its lang, its direction, and a taller line for scripts with stacked marks. */
+function wordProps(h: Hello) {
+  const rtl = isRightToLeft(h.lang)
+  return { lang: h.lang, dir: rtl ? 'rtl' as const : undefined, tall: isTall(h.lang) }
+}
+
+/**
+ * "<hello> <name>": the hello in a random language, in accent ink; the name bold, in primary text.
+ * Hovering or focusing the hello turns it, glyph by glyph, into the user's own hello while the name
+ * glides to the new width; holding the hover (or ↓ / Enter on focus) opens a dictionary-style card.
+ * The accessible name stays "<Language>: hello" throughout, so nothing is re-announced.
+ */
+export function Greeting({ hello: given, name, userLanguage = systemLanguage() }: {
+  /** The picked hello; without one the greeting picks its own. */
+  hello?: Hello
+  /** The first name; null shows the hello alone. */
+  name: string | null
+  /** The user's language, for the hello it turns into; the system language by default. */
+  userLanguage?: string
+}) {
+  const own = useHello(userLanguage)
+  const hello = given ?? own
+  const mine = localHello(userLanguage)
+  const target = mine.word === hello.word ? ENGLISH : mine
+
+  const [revealed, setRevealed] = useState(false)
+  const [card, setCard] = useState(false)
+  const [motion, setMotion] = useState<{ timeline: RevealTimeline; from: Hello } | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const box = useRef<HTMLSpanElement>(null)
+  const inner = useRef<HTMLSpanElement>(null)
+  const lastWidth = useRef<number | null>(null)
+  const cardId = useId()
+
+  const shownWord = revealed ? target : hello
+
+  // A new pick while hidden: back to it, with nothing in flight.
+  useEffect(() => { setRevealed(false); setMotion(null); setCard(false) }, [hello.lang])
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current)
+    if (settle.current) clearTimeout(settle.current)
+  }, [])
+
+  const turn = (to: boolean) => {
+    if (to === revealed) return
+    const from = to ? hello : target
+    const next = to ? target : hello
+    lastWidth.current = box.current?.getBoundingClientRect().width ?? null
+    const timeline = revealTimeline(glyphs(from.word, from.lang), glyphs(next.word, next.lang), reducedMotion())
+    setRevealed(to)
+    if (settle.current) clearTimeout(settle.current)
+    if (!timeline.animate) { setMotion(null); return }
+    setMotion({ timeline, from })
+    settle.current = setTimeout(() => setMotion(null), timeline.total)
+  }
+
+  // FLIP: the box goes from the old word's width to the new one's, so the name glides instead of jumping.
+  useLayoutEffect(() => {
+    const el = box.current
+    const from = lastWidth.current
+    lastWidth.current = null
+    if (!el || from === null || !motion || typeof el.animate !== 'function') return
+    const to = inner.current?.getBoundingClientRect().width ?? from
+    if (Math.abs(to - from) < 0.5) return
+    el.animate([{ width: `${from}px` }, { width: `${to}px` }], {
+      duration: motion.timeline.widthMs, easing: 'cubic-bezier(.2,.7,.2,1)',
+    })
+  }, [revealed, motion])
+
+  const enter = () => {
+    turn(true)
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => setCard(true), CARD_DELAY_MS)
+  }
+  const leave = () => {
+    if (timer.current) clearTimeout(timer.current)
+    setCard(false)
+    turn(false)
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      e.preventDefault()
+      setCard(true)
+    } else if (e.key === 'Escape' && card) {
+      e.preventDefault()
+      e.stopPropagation()
+      setCard(false)
+    }
+  }
+
+  const word = (h: Hello, list: RevealTimeline['in'] | null, className: string) => {
+    const p = wordProps(h)
+    return (
+      <span ref={className === 'hw-in' ? inner : undefined} lang={p.lang} dir={p.dir} className={p.tall ? `${className} tall` : className}>
+        {list ? list.map((g, i) => (
+          <span key={i} className={className === 'hw-in' ? 'g in' : 'g out'} style={{ animationDelay: `${g.delay}ms` }}>{g.glyph}</span>
+        )) : h.word}
+      </span>
+    )
+  }
+  const original = wordProps(hello)
+
+  return (
+    <span className="greet">
+      <dfn
+        role="term" className="hello" tabIndex={0} aria-label={`${hello.language}: hello`} aria-describedby={cardId}
+        onMouseEnter={enter} onMouseLeave={leave} onFocus={() => turn(true)} onBlur={leave} onKeyDown={onKey}
+      >
+        <span className="hw" ref={box} aria-hidden="true">
+          {motion && <span className="hw-out-wrap">{word(motion.from, motion.timeline.out, 'hw-out')}</span>}
+          {word(shownWord, motion ? motion.timeline.in : null, 'hw-in')}
+        </span>
+        <span className="dict" id={cardId} role="tooltip" hidden={!card}>
+          <span className="dict-h">
+            <span className="dict-w" lang={original.lang} dir={original.dir}>{hello.word}</span>
+            <span className="dict-l">{hello.language}</span>
+          </span>
+          <span className="dict-p">
+            {hello.romanized && <><span className="dict-r">{hello.romanized}</span><span className="dict-sep" aria-hidden="true"> · </span></>}
+            <span className="dict-s">{hello.respelling}</span>
+          </span>
+          <span className="dict-pos">interjection</span>
+        </span>
+      </dfn>
+      {name && <>{' '}<bdi className="gname">{name}</bdi></>}
+    </span>
+  )
+}

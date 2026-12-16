@@ -130,4 +130,4 @@ query Project($id: ID!) {
   }
 }`
 
-export const VIEWER_QUERY = `query Viewer { viewer { login } }`
+export const VIEWER_QUERY = `query Viewer { viewer { login name } }`

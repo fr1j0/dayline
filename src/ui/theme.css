@@ -635,6 +635,47 @@ html.dropdown-page body { overflow: hidden; }
 .yd-err { display: block; color: var(--bad); margin-top: 6px; }
 .yd-act { margin: 12px 2px 0; }
 
+/* The greeting: "<hello> <name>". The hello is regular weight in accent ink, the name bold in primary
+   text, the same size; they differ by weight and colour, never by font family, so every script renders
+   in the system font its lang picks. */
+.h1, .yd-h h1 { white-space: nowrap; }
+.h1 { height: 28px; }
+.greet { display: inline; }
+.hello {
+  position: relative; font-style: normal; font-weight: 400; color: var(--ac); letter-spacing: -.01em;
+  border-radius: 6px; outline: none; cursor: default;
+}
+.hello:focus-visible { box-shadow: var(--focus); }
+.gname { font-weight: 700; color: var(--tx); }
+/* The word's box: its width glides between words (FLIP in Greeting.tsx). Tall scripts get room for their marks. */
+.hw { display: inline-block; position: relative; white-space: nowrap; vertical-align: bottom; }
+.hw .tall { line-height: 1.25; }
+.hw-out-wrap { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
+.hw .g { display: inline-block; white-space: pre; }
+/* The glyph dissolve: out left to right, blurring away; in, blurring into focus as it rises 3px. Only these
+   transient keyframes use opacity; a resting word is always at full strength. */
+.hw .g.out { animation: hello-out 200ms ease-in both; }
+.hw .g.in { animation: hello-in 200ms ease-out both; }
+@keyframes hello-out { to { opacity: 0; filter: blur(6px); } }
+@keyframes hello-in { from { opacity: 0; filter: blur(6px); transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .hw .g.out, .hw .g.in { animation: none; }
+}
+/* The dictionary card, held hover or ↓ on focus: the word and its language, how to say it, its part of speech. */
+.dict {
+  position: absolute; left: -10px; top: calc(100% + 8px); z-index: 30; display: flex; flex-direction: column; gap: 2px;
+  min-width: 240px; padding: 12px 14px; border-radius: 10px; background: var(--pop); box-shadow: var(--pop-shadow);
+  font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: normal; color: var(--tx); white-space: nowrap;
+  text-align: left; cursor: default;
+}
+.dict[hidden] { display: none; }
+.dict-h { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+.dict-w { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.dict-l { font-size: 12px; color: var(--mt); }
+.dict-sep { margin: 0 4px; color: var(--fa); }
+.dict-s { color: var(--mt); }
+.dict-pos { font-size: 12px; font-style: italic; font-synthesis: style; color: var(--mt); }
+
 /* Settings: one calm column */
 .settings { min-height: 100vh; padding: 28px 28px 56px; }
 .st-col { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }

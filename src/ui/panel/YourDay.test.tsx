@@ -76,9 +76,14 @@ const lane = (name: string) => screen.getByRole('region', { name })
 const titles = (name: string) => within(lane(name)).queryAllByRole('button').map((b) => b.textContent)
 
 describe('YourDay', () => {
+  it('greets with the hello and the name it is given', () => {
+    render(<YourDay {...props()} greeting={<span>Hola Rowan</span>} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Hola Rowan$/)
+  })
+
   it('shows the heading and the weekdays, with today marked', () => {
     render(<YourDay {...props()} />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your day')
+    expect(screen.getByRole('heading', { level: 1 }).querySelector('.hello')).toHaveAttribute('aria-label', expect.stringMatching(/: hello$/))
     const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('button')
     expect(days.map((d) => d.textContent)).toEqual(['Mo', 'Tu', 'We', 'Th', 'Fr'])
     expect(days.map((d) => d.getAttribute('title'))).toEqual([
