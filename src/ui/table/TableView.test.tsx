@@ -255,6 +255,31 @@ describe('TableView', () => {
     spy.mockRestore()
   })
 
+  it('watches the head itself, so its height follows it whenever it mounts or resizes', () => {
+    let height = 37
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'THEAD' ? height : 0
+    })
+    const watched: { el: Element; fire(): void }[] = []
+    class Watch {
+      constructor(private cb: () => void) {}
+      observe(el: Element) { watched.push({ el, fire: () => this.cb() }) }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', Watch)
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const wrap = container.querySelector('.tw-wrap') as HTMLElement
+    const head = watched.find((w) => w.el.tagName === 'THEAD')
+    expect(head).toBeDefined()
+    expect(wrap.style.getPropertyValue('--hh')).toBe('37px')
+    height = 44
+    head!.fire()
+    expect(wrap.style.getPropertyValue('--hh')).toBe('44px')
+    spy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
   it('puts scope="col" on the column headers', () => {
     render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
     for (const th of screen.getAllByRole('columnheader')) expect(th).toHaveAttribute('scope', 'col')

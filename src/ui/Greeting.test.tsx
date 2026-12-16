@@ -295,3 +295,66 @@ describe('useHello', () => {
     expect(result.current).toBe(first)
   })
 })
+
+describe('Greeting width glide when Caveat lands late', () => {
+  const widths = { box: 40, inner: 60 }
+  let landFonts: () => void
+  let playState: AnimationPlayState
+  const animate = vi.fn()
+
+  beforeEach(() => {
+    widths.box = 40
+    widths.inner = 60
+    playState = 'finished'
+    animate.mockReset()
+    animate.mockImplementation(() => ({ playState, cancel: vi.fn() }))
+    let land!: () => void
+    const ready = new Promise<void>((resolve) => { land = resolve })
+    landFonts = land
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', ready } })
+    Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const width = this.classList.contains('hw') ? widths.box : this.classList.contains('hw-in') ? widths.inner : 0
+      return { width, height: 20, top: 0, left: 0, right: width, bottom: 20, x: 0, y: 0, toJSON() {} } as DOMRect
+    })
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'fonts')
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate')
+    vi.restoreAllMocks()
+  })
+
+  const widthsOf = (call: unknown[]) => (call[0] as { width: string }[]).map((k) => k.width)
+
+  it('glides from the fallback width to the landed one when the font arrives after the glide ended', async () => {
+    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es-ES" /></h1>)
+    fireEvent.mouseEnter(hello())
+    expect(animate).toHaveBeenCalledTimes(1)
+    expect(widthsOf(animate.mock.calls[0])).toEqual(['40px', '60px'])
+    // The glide is over and the box already sits at the landed width; until the font came it was 60px.
+    widths.box = 70
+    widths.inner = 70
+    await act(async () => { landFonts() })
+    expect(animate).toHaveBeenCalledTimes(2)
+    expect(widthsOf(animate.mock.calls[1])).toEqual(['60px', '70px'])
+  })
+
+  it('glides on from where the box is while the first glide is still running', async () => {
+    playState = 'running'
+    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es-ES" /></h1>)
+    fireEvent.mouseEnter(hello())
+    widths.box = 52
+    widths.inner = 70
+    await act(async () => { landFonts() })
+    expect(widthsOf(animate.mock.calls[1])).toEqual(['52px', '70px'])
+  })
+
+  it('moves nothing when the greeting is gone by the time the font lands', async () => {
+    const { unmount } = render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es-ES" /></h1>)
+    fireEvent.mouseEnter(hello())
+    unmount()
+    widths.inner = 70
+    await act(async () => { landFonts() })
+    expect(animate).toHaveBeenCalledTimes(1)
+  })
+})

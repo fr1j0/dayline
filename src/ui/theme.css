@@ -450,7 +450,10 @@ kbd {
 .cd.md .ft { flex-wrap: nowrap; margin-top: 2px; min-height: 18px; }
 /* A narrow medium card keeps the project's colour mark and drops its name (it stays in the tooltip) rather
    than show a lone "A…". The meta's left side is a size container, so it takes what the right side leaves;
-   the name goes once that space can't hold a readable piece of it beside the pill and "+N projects". */
+   the name goes once that space can't hold a readable piece of it beside the pill and "+N projects".
+   Container conditions cannot read custom properties, so the thresholds are numbers, built up at 12px:
+   72 is the mark and its gap (14) plus about seven characters of name with the ellipsis (58); 150 adds a
+   status pill as long as "In review" with its gap (78); 210 adds "+1 project" with its gap (60). */
 .cd.md .ft-l { container: meta / inline-size; }
 @container meta (max-width: 72px) { .pj-n { display: none; } }
 @container meta (max-width: 150px) { .ft-l:is(:has(.spill), :has(.also)) .pj-n { display: none; } }

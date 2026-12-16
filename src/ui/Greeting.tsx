@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { afterFontsLoad } from './fonts'
+import { EASE, MOTION, reducedMotion } from './motion'
 import {
   HELLOS, glyphs, isRightToLeft, isTall, localHello, pickHello, revealTimeline, type Hello, type RevealTimeline,
 } from '../rules/greeting'
@@ -8,8 +9,6 @@ import {
 const CARD_DELAY_MS = 900
 const ENGLISH = HELLOS[0]
 const systemLanguage = () => (typeof navigator === 'undefined' ? 'en' : navigator.language)
-const reducedMotion = () =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** The event the Rust side sends each time it shows the dropdown (tray click, ⌘⇧M, reopening the app). */
 export const DROPDOWN_SHOWN = 'dropdown-shown'
@@ -135,15 +134,19 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
     if (!el || from === null || !motion || typeof el.animate !== 'function') return
     const to = inner.current?.getBoundingClientRect().width ?? from
     if (Math.abs(to - from) < 0.5) return
-    el.animate([{ width: `${from}px` }, { width: `${to}px` }], {
-      duration: motion.timeline.widthMs, easing: 'cubic-bezier(.2,.7,.2,1)',
+    const glide = el.animate([{ width: `${from}px` }, { width: `${to}px` }], {
+      duration: motion.timeline.widthMs, easing: EASE,
     })
-    // Caveat may still be loading: once it lands the word changes width, so glide from where the box is.
+    // Caveat may still be loading: once it lands the word changes width. Mid-glide, it glides on from where
+    // the box is; after the glide, from the width the word had in the fallback font, so it never snaps.
+    // Gone by then (the greeting unmounted), there is nothing to move.
     afterFontsLoad(() => {
-      const now = el.getBoundingClientRect().width
-      const settled = inner.current?.getBoundingClientRect().width ?? now
-      if (Math.abs(settled - to) < 0.5) return
-      el.animate([{ width: `${now}px` }, { width: `${settled}px` }], { duration: 120, easing: 'ease-out' })
+      if (!el.isConnected) return
+      const settled = inner.current?.getBoundingClientRect().width
+      if (settled === undefined || Math.abs(settled - to) < 0.5) return
+      const start = glide.playState === 'running' ? el.getBoundingClientRect().width : to
+      glide.cancel()
+      el.animate([{ width: `${start}px` }, { width: `${settled}px` }], { duration: MOTION.fast, easing: EASE })
     })
   }, [revealed, motion])
 

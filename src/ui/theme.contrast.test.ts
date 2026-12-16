@@ -125,7 +125,7 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('card'), c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.2)
   })
 
-  it('the footer key caps and size track show on the window: their edge at 1.5:1, the pressed size inside it', () => {
+  it('the footer key caps and size track show: their edge at 1.5:1 on the window and on their own fill', () => {
     // Not text: the boundary of a control, against the --bg the footer sits on.
     expect(ratio(c('keyb'), c('bg'))).toBeGreaterThanOrEqual(1.5)
     expect(ratio(c('keyb'), c('key'))).toBeGreaterThanOrEqual(1.5)

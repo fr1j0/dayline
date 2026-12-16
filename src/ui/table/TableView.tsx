@@ -288,19 +288,20 @@ export function TableView({
     wrap.current = el
     const stopX = fadeX(el)
     const stopY = fadeY(el)
-    // The top fade starts under the sticky head, so it never covers the head's hairline: measure the head.
-    const head = el?.querySelector('thead')
-    let observer: ResizeObserver | undefined
-    if (el && head) {
-      const sync = () => el.style.setProperty('--hh', `${head.offsetHeight}px`)
-      sync()
-      if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver(sync)
-        observer.observe(head)
-      }
-    }
-    return () => { stopX?.(); stopY?.(); observer?.disconnect() }
+    return () => { stopX?.(); stopY?.() }
   }, [fadeX, fadeY])
+  // The top fade starts under the sticky head, so it never covers the head's hairline. The head measures
+  // itself into the scroller's --hh whenever it mounts, and again whenever it changes height.
+  const headRef = useCallback((head: HTMLTableSectionElement | null) => {
+    const scroller = head?.closest<HTMLElement>('.tw-wrap')
+    if (!head || !scroller) return
+    const sync = () => scroller.style.setProperty('--hh', `${head.offsetHeight}px`)
+    sync()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(sync)
+    observer.observe(head)
+    return () => observer.disconnect()
+  }, [])
   const [folded, setFolded] = useState<Set<Lane>>(() => new Set(['done']))
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [allKids, setAllKids] = useState<Set<string>>(() => new Set())
@@ -435,7 +436,7 @@ export function TableView({
       <div className="tw">
         <div className="tw-wrap fade-xy" ref={wrapRef}>
           <table className={`tbl size-${cardSize}${pastDay ? ' past-day' : ''}`}>
-            <thead>
+            <thead ref={headRef}>
               <tr>
                 {columns.map((c) => {
                   const dir = sort?.column === c.id ? sort.dir : null
