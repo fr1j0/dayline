@@ -89,16 +89,33 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
     // so what that list hides is added back: the window asks for the whole, and the screen clamps it.
     const el = root.current
     if (!el) return
-    const fit = () => ask(COLLAPSED_WIDTH, fitHeight(el), false)
+    // Asked again only when the height changes: every ask places the window anew.
+    let asked = -1
+    const fit = () => {
+      const h = fitHeight(el)
+      if (h === asked) return
+      asked = h
+      ask(COLLAPSED_WIDTH, h, false)
+    }
     fit()
     if (typeof ResizeObserver === 'undefined') return
-    // The list's own content can grow while the list's box stays capped, so it is watched too, including a
-    // list that appears later (observing an element twice is harmless).
+    // The list and its content are watched too: when the window is short, the panel stays at the window's
+    // height and only the list's box (a notice line above it) or its content (a row or section added inside it)
+    // changes. Observing an element twice is harmless.
     const observer: ResizeObserver = new ResizeObserver(() => { watch(); fit() })
-    const watch = () => { for (const s of el.querySelectorAll('[data-fit-scroll] > *')) observer.observe(s) }
+    const watch = () => {
+      for (const s of el.querySelectorAll('[data-fit-scroll], [data-fit-scroll] > *')) observer.observe(s)
+    }
     observer.observe(el)
     watch()
-    return () => observer.disconnect()
+    // A notice, a section or a row that appears changes the tree before any box: it is refitted at once, and what
+    // it added is watched from then on.
+    const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { watch(); fit() })
+    mutations?.observe(el, { childList: true, subtree: true })
+    return () => {
+      observer.disconnect()
+      mutations?.disconnect()
+    }
     // Keyed on the asked size, not on `expanded` alone: saving a size the user dragged to asks for it again on
     // purpose, so the window and the setting never disagree. Rust ignores a request for the expanded size the
     // window already has (`already_there`), so the re-ask does not move it.

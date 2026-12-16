@@ -82,6 +82,26 @@ describe('the collapsed dropdown', () => {
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', expect.objectContaining({ width: 372 })))
   })
 
+  it('asks for more height when a notice appears, and only when the height changes', async () => {
+    // jsdom lays nothing out: the page is 300pt tall, and a notice line adds 28.
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) { return this.querySelector('.yd-notice') ? 328 : 300 })
+    try {
+      const { rerender } = render(<App />)
+      await waitFor(() => expect(calls('dropdown_set_size').slice(-1)[0]?.[1]).toMatchObject({ height: 300 }))
+      const asked = calls('dropdown_set_size').length
+      state = { kind: 'ready', board, notice: { kind: 'offline', since: '2026-12-16T03:00:00Z' } }
+      rerender(<App />)
+      await waitFor(() => expect(calls('dropdown_set_size').slice(-1)[0]?.[1]).toMatchObject({ height: 328 }))
+      expect(calls('dropdown_set_size')).toHaveLength(asked + 1)
+    } finally {
+      height.mockRestore()
+      vi.unstubAllGlobals()
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+    }
+  })
+
   it('is not resizable, and collapsing keeps the remembered expanded size', async () => {
     settings = { ...DEFAULT_SETTINGS, expanded: true, expandedSize: { w: 1300, h: 860 } }
     render(<App />)
