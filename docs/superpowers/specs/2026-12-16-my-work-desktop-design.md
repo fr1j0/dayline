@@ -101,6 +101,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - Settings opens inside the dropdown. Quit is in the footer.
   - Given up: full screen and ⌘Tab presence. A "Detach to window" control is a possible later addition.
 - **Swimlanes collapse** (decided 2026-12-16): each board row (Bugs, Features and tasks, Your reviews) folds from its row label. A folded row is a slim line with its count per column. Folded rows are remembered between launches.
+- **Weekdays are browsable** (decided 2026-12-16): clicking a day in the week bar (or a chip in "Your day") shows that day, with a "Showing Tuesday · Back to today" bar; Esc returns to today. A past day shows what you finished that day (closed, merged, reviews submitted); in-progress work shows as it is now, because GitHub keeps no per-day status history. Today or a future day shows what's due that day, with the rest dimmed. Arrows step day by day and back into earlier weeks, up to 30 days. Sprint mode browses the sprint's days.
 - **Cards are never highlighted with a coloured left-edge stripe or border** (decided 2026-12-16). Bugs show a red bug icon by the number and sit in the tinted Bugs row; projects use a small square colour mark.
 
 ## Proposed (builder's calls, made during brainstorming; the user may override)
