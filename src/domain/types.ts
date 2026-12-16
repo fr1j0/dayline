@@ -1,0 +1,74 @@
+export type Lane = 'next' | 'progress' | 'done'
+export type RowKind = 'bugs' | 'work' | 'reviews'
+export type MineReason = 'assigned' | 'review' | 'created' | 'mentioned'
+export interface MineSettings { assigned: boolean; reviews: boolean; created: boolean; mentions: boolean }
+
+export interface StatusField { id: string; name: string; options: string[] }
+export interface ProjectMeta {
+  id: string; number: number; title: string; owner: string; url: string
+  colorIndex: number                              // 0..5, stable per project id
+  statusFields: StatusField[]                     // "Status", "Bug Status", ...
+  iteration: { fieldName: string; iterations: Iteration[] } | null
+  size: { fieldName: string; kind: 'points' | 'tshirt' } | null
+  estimateFieldName: string | null
+  targetDateFieldName: string | null
+  priority: { fieldName: string; options: string[] } | null   // option order = priority order
+}
+export interface Iteration { id: string; title: string; startDate: string; durationDays: number }
+export interface ProjectValues {
+  projectId: string; updatedAt: string
+  status: { fieldName: string; option: string } | null
+  iterationId: string | null
+  size: string | number | null; estimate: number | null
+  targetDate: string | null                        // 'YYYY-MM-DD'
+  priority: string | null
+}
+export type ChecksState = 'pass' | 'fail' | 'pending' | 'none'
+export interface PullSignal {
+  number: number; url: string; state: 'open' | 'closed' | 'merged'; isDraft: boolean
+  checks: ChecksState
+  reviewDecision: 'approved' | 'changes_requested' | 'review_required' | null
+}
+export interface WorkItem {
+  id: string; kind: 'issue' | 'pr'; number: number; repo: string; title: string; url: string
+  state: 'open' | 'closed' | 'merged'
+  closedReason: 'completed' | 'not_planned' | 'duplicate' | null
+  closedAt: string | null; updatedAt: string
+  issueType: string | null; labels: string[]
+  reasons: MineReason[]
+  projectValues: ProjectValues[]
+  parentId: string | null
+  subIssues: WorkItem[]                            // one level, shallow (their own subIssues empty)
+  pulls: PullSignal[]                              // linked closing PRs, or self for kind 'pr'
+}
+export interface ReviewItem {
+  pr: WorkItem
+  reviewState: 'requested' | 'rereview' | 'submitted'
+  requestedBy: string | null; submittedAt: string | null
+}
+export interface StatusMappings { [projectId: string]: { [fieldName: string]: { [option: string]: Lane } } }
+
+export type TimeMode =
+  | { kind: 'sprint'; title: string; start: string; end: string; daysLeft: number }
+  | { kind: 'week'; weekdays: string[]; todayIndex: number; doneSince: string }
+
+export type SignalTone = 'bad' | 'warn' | 'muted' | 'merged' | 'ok' | 'review'
+export interface Signal {
+  kind: 'checks_failing' | 'overdue' | 'due_soon' | 'awaiting_approval' | 'subissues' | 'size' | 'merged' | 'approved' | 'from'
+  text: string; tone: SignalTone
+}
+export interface ParentSummary {
+  done: number; progress: number; next: number; total: number; bugCount: number
+  children: { item: WorkItem; lane: Lane; mine: boolean; checksFailing: boolean }[]
+}
+export interface Card {
+  key: string; item: WorkItem; row: RowKind; lane: Lane; isBug: boolean
+  project: { id: string; title: string; colorIndex: number } | null   // null = "No project"
+  alsoIn: number; signal: Signal | null; parent: ParentSummary | null
+}
+export interface Board {
+  mode: TimeMode
+  cells: Record<RowKind, Record<Lane, Card[]>>
+  needsYou: number                                // failing checks + new review requests + overdue (drives tray dot)
+  generatedAt: string
+}
