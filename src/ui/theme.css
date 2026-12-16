@@ -430,7 +430,7 @@ kbd {
 /* Medium, the default: tighter than the large card. One meta line, the project name giving way first. */
 .cd.md { padding: 8px 10px; }
 .cd.md .tt { font-size: 13px; line-height: 18px; padding-right: 14px; }
-.cd.md .ft { flex-wrap: nowrap; margin-top: 6px; min-height: 18px; }
+.cd.md .ft { flex-wrap: nowrap; margin-top: 4px; min-height: 18px; }
 .cd.md .av { width: 18px; height: 18px; }
 .cd.md .cd-go { top: 9px; right: 9px; }
 /* Large: the title on up to four lines, the pull requests, then labels and when it last changed. */
