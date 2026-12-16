@@ -1,0 +1,10 @@
+{
+  "data": null,
+  "errors": [
+    {
+      "type": "INSUFFICIENT_SCOPES",
+      "locations": [{ "line": 5, "column": 7 }],
+      "message": "Your token has not been granted the required scopes to execute this query. The 'projectItems' field requires one of the following scopes: ['read:project'], but your token has only been granted the: ['repo', 'read:org'] scopes. Please modify your token's scopes at: https://github.com/settings/tokens."
+    }
+  ]
+}

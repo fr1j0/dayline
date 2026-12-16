@@ -1,0 +1,52 @@
+const ENDPOINT = 'https://api.github.com/graphql'
+
+export class GithubError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'GithubError'
+    this.status = status
+  }
+}
+
+export class TokenScopeError extends Error {
+  missing: string[]
+  constructor(missing: string[]) {
+    super(`The GitHub token is missing the ${missing.join(', ')} scope${missing.length === 1 ? '' : 's'}.`)
+    this.name = 'TokenScopeError'
+    this.missing = missing
+  }
+}
+
+interface GqlError { type?: string; message?: string }
+
+// GitHub names the needed scopes as "requires one of the following scopes: ['read:project']".
+function missingScopes(errors: GqlError[]): string[] {
+  const found = new Set<string>()
+  for (const e of errors) {
+    const list = /requires one of the following scopes: \[([^\]]*)\]/.exec(e.message ?? '')?.[1] ?? ''
+    for (const m of list.matchAll(/'([^']+)'/g)) found.add(m[1])
+  }
+  return [...found]
+}
+
+export async function gql<T>(
+  token: string, query: string, variables: object, fetchImpl: typeof fetch = fetch,
+): Promise<T> {
+  const res = await fetchImpl(ENDPOINT, {
+    method: 'POST',
+    headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables }),
+  })
+  if (!res.ok) throw new GithubError(`GitHub answered ${res.status} ${res.statusText}`.trim(), res.status)
+
+  const body = (await res.json()) as { data?: T | null; errors?: GqlError[] }
+  const errors = body.errors ?? []
+  if (errors.some((e) => e.type === 'INSUFFICIENT_SCOPES')) {
+    const missing = missingScopes(errors)
+    throw new TokenScopeError(missing.length > 0 ? missing : ['read:project'])
+  }
+  if (errors.length > 0) throw new GithubError(errors.map((e) => e.message ?? 'Unknown error').join('; '), res.status)
+  if (body.data == null) throw new GithubError('GitHub returned no data', res.status)
+  return body.data
+}

@@ -1,0 +1,159 @@
+import type {
+  Board, Card, Lane, ProjectMeta, ProjectValues, ReviewItem, RowKind, StatusMappings, TimeMode, WorkItem,
+} from '../domain/types'
+import { isBug } from './bugs'
+import { placeParent, summarizeParent } from './parents'
+import { chooseValues } from './projectChoice'
+import { pickSignal } from './signal'
+import { laneFor } from './statusMap'
+import { inDoneWindow, timeMode } from './time'
+
+export interface BoardInput {
+  items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]; mappings: StatusMappings
+  filterProjectId: string | null; doneWindowDays: number; today: Date
+}
+
+/**
+ * One item per id. Reasons are merged; a missing parent id or a longer
+ * sub-issue list from a later copy fills in what the first copy lacked.
+ */
+export function dedupItems(items: WorkItem[]): WorkItem[] {
+  const byId = new Map<string, WorkItem>()
+  for (const item of items) {
+    const seen = byId.get(item.id)
+    if (!seen) {
+      byId.set(item.id, item)
+      continue
+    }
+    byId.set(item.id, {
+      ...seen,
+      reasons: [...seen.reasons, ...item.reasons.filter((r) => !seen.reasons.includes(r))],
+      parentId: seen.parentId ?? item.parentId,
+      subIssues: item.subIssues.length > seen.subIssues.length ? item.subIssues : seen.subIssues,
+    })
+  }
+  return [...byId.values()]
+}
+
+const REVIEW_RANK: Record<ReviewItem['reviewState'], number> = { requested: 0, rereview: 1, submitted: 2 }
+const REVIEW_LANE: Record<ReviewItem['reviewState'], Lane> = { requested: 'next', rereview: 'progress', submitted: 'done' }
+
+function dedupReviews(reviews: ReviewItem[]): ReviewItem[] {
+  const byId = new Map<string, ReviewItem>()
+  for (const r of reviews) {
+    const seen = byId.get(r.pr.id)
+    if (!seen || REVIEW_RANK[r.reviewState] < REVIEW_RANK[seen.reviewState]) byId.set(r.pr.id, r)
+  }
+  return [...byId.values()]
+}
+
+/** Done work stays while it closed (or, if still open, last changed) inside the window. */
+function keepDone(item: WorkItem, mode: TimeMode, today: Date): boolean {
+  return inDoneWindow(item.closedAt ?? item.updatedAt, mode, today)
+}
+
+function projectTag(values: ProjectValues | null, metas: Map<string, ProjectMeta>): Card['project'] {
+  const meta = values ? metas.get(values.projectId) : undefined
+  return meta ? { id: meta.id, title: meta.title, colorIndex: meta.colorIndex } : null
+}
+
+function emptyCells(): Board['cells'] {
+  const lanes = (): Record<Lane, Card[]> => ({ next: [], progress: [], done: [] })
+  return { bugs: lanes(), work: lanes(), reviews: lanes() }
+}
+
+/** Next order: sprint start, then priority option index, then target date; missing values last. */
+function nextOrder(metas: Map<string, ProjectMeta>, filterProjectId: string | null) {
+  const keys = (card: Card): [number, number, string] => {
+    const values = chooseValues(card.item, filterProjectId).values
+    const meta = values ? metas.get(values.projectId) : undefined
+    const sprint = meta?.iteration?.iterations.find((i) => i.id === values?.iterationId)
+    const sprintKey = sprint ? Date.parse(sprint.startDate) : Infinity
+    const rank = values?.priority ? meta?.priority?.options.indexOf(values.priority) ?? -1 : -1
+    return [sprintKey, rank < 0 ? Infinity : rank, values?.targetDate ?? '￿']
+  }
+  return (a: Card, b: Card): number => {
+    const [as, ap, at] = keys(a)
+    const [bs, bp, bt] = keys(b)
+    if (as !== bs) return as < bs ? -1 : 1
+    if (ap !== bp) return ap < bp ? -1 : 1
+    return at < bt ? -1 : at > bt ? 1 : 0
+  }
+}
+
+export function buildBoard(input: BoardInput): Board {
+  const { projects, mappings, filterProjectId, doneWindowDays, today } = input
+  const mode = timeMode(projects, filterProjectId, today, doneWindowDays)
+  const metas = new Map(projects.map((p) => [p.id, p]))
+  const items = dedupItems(input.items)
+  const mineIds = new Set(items.filter((i) => i.reasons.length > 0).map((i) => i.id))
+
+  const cells = emptyCells()
+  const workCards: Card[] = []
+
+  const place = (item: WorkItem, values: ProjectValues | null, alsoIn: number, lane: Lane, parent: Card['parent']) => {
+    const bug = isBug(item)
+    workCards.push({
+      key: item.id, item, row: bug ? 'bugs' : 'work', lane, isBug: bug,
+      project: projectTag(values, metas), alsoIn, parent,
+      signal: pickSignal({ item, lane, values, meta: values ? metas.get(values.projectId) ?? null : null, parent, today }),
+    })
+  }
+
+  // The project entry to show, or undefined when the filter leaves the item out.
+  const valuesOf = (item: WorkItem) => {
+    const choice = chooseValues(item, filterProjectId)
+    return filterProjectId !== null && choice.values === null ? undefined : choice
+  }
+
+  // Parent cards first: their sub-issues only get cards of their own when they are bugs.
+  const coveredBy = new Set<string>()
+  for (const item of items) {
+    if (item.subIssues.length === 0) continue
+    const choice = valuesOf(item)
+    if (!choice || laneFor(item, choice.values, mappings) === 'excluded') continue
+    const summary = summarizeParent(item, mineIds, mappings, filterProjectId)
+    const lane = placeParent(summary)
+    if (lane === 'done' && !keepDone(item, mode, today)) continue
+    place(item, choice.values, choice.alsoIn, lane, summary)
+    for (const sub of item.subIssues) coveredBy.add(sub.id)
+  }
+
+  // A pull request that closes an issue on the board is shown through that issue.
+  const closingPulls = new Set(
+    items.filter((i) => i.kind === 'issue').flatMap((i) => i.pulls.map((p) => `${i.repo}#${p.number}`)),
+  )
+
+  for (const item of items) {
+    if (item.subIssues.length > 0 || item.reasons.length === 0) continue
+    if (coveredBy.has(item.id) && !isBug(item)) continue
+    if (item.kind === 'pr' && closingPulls.has(`${item.repo}#${item.number}`)) continue
+    const choice = valuesOf(item)
+    if (!choice) continue
+    const lane = laneFor(item, choice.values, mappings)
+    if (lane === 'excluded' || (lane === 'done' && !keepDone(item, mode, today))) continue
+    place(item, choice.values, choice.alsoIn, lane, null)
+  }
+
+  for (const card of workCards) cells[card.row][card.lane].push(card)
+
+  for (const review of dedupReviews(input.reviews)) {
+    const choice = valuesOf(review.pr)
+    if (!choice) continue
+    const lane = REVIEW_LANE[review.reviewState]
+    if (lane === 'done' && !(review.submittedAt && inDoneWindow(review.submittedAt, mode, today))) continue
+    cells.reviews[lane].push({
+      key: `review:${review.pr.id}`, item: review.pr, row: 'reviews', lane, isBug: false,
+      project: projectTag(choice.values, metas), alsoIn: choice.alsoIn, parent: null,
+      signal: review.requestedBy ? { kind: 'from', text: `From ${review.requestedBy}`, tone: 'review' } : null,
+    })
+  }
+
+  const order = nextOrder(metas, filterProjectId)
+  for (const row of ['bugs', 'work', 'reviews'] as RowKind[]) cells[row].next.sort(order)
+
+  const urgent = workCards.filter((c) => c.signal?.kind === 'checks_failing' || c.signal?.kind === 'overdue').length
+  const requested = cells.reviews.next.length
+
+  return { mode, cells, needsYou: urgent + requested, generatedAt: today.toISOString() }
+}

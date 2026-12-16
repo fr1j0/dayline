@@ -1,0 +1,215 @@
+import { describe, expect, it, vi } from 'vitest'
+import searchIssues from './__fixtures__/search-issues.json'
+import searchReviews from './__fixtures__/search-reviews.json'
+import projectMeta from './__fixtures__/project-meta.json'
+import scopeError from './__fixtures__/scope-error.json'
+import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
+import { GithubError, TokenScopeError, gql } from './graphql'
+import { buildSearchQueries, fetchMine } from './fetchMine'
+
+const byId = (id: string) => normalizeIssues(searchIssues, 'assigned').find((i) => i.id === id)!
+
+describe('normalizeIssues', () => {
+  it('maps type, labels, state and the reason', () => {
+    const bug = byId('I_12')
+    expect(bug).toMatchObject({
+      kind: 'issue', number: 12, repo: 'kiteworks/kite-app', state: 'open', closedReason: null,
+      issueType: 'Bug', labels: ['ui'], reasons: ['assigned'], parentId: 'I_5',
+    })
+    expect(byId('I_20')).toMatchObject({ state: 'closed', closedReason: 'duplicate', issueType: null, labels: ['bug', 'player'] })
+    expect(byId('I_5').subIssues.find((s) => s.id === 'I_13')?.closedReason).toBe('not_planned')
+    expect(byId('I_30').subIssues.find((s) => s.id === 'I_32')?.closedReason).toBe('completed')
+  })
+
+  it('maps project field values by field name', () => {
+    const [kite, ops] = byId('I_12').projectValues
+    expect(kite).toEqual({
+      projectId: 'PVT_kite1', updatedAt: '2026-12-14T09:00:00Z',
+      // A bug with a bug-specific status field uses it.
+      status: { fieldName: 'Bug Status', option: 'Fixing' },
+      iterationId: 'it_b', size: 3, estimate: 2, targetDate: '2026-12-18', priority: 'High',
+    })
+    expect(ops).toEqual({
+      projectId: 'PVT_ops2', updatedAt: '2026-12-02T09:00:00Z',
+      status: { fieldName: 'Status', option: 'Backlog' },
+      iterationId: null, size: 'M', estimate: null, targetDate: null, priority: null,
+    })
+  })
+
+  it('maps sub-issues one level deep', () => {
+    const parent = byId('I_30')
+    expect(parent.subIssues.map((s) => s.id)).toEqual(['I_31', 'I_32'])
+    expect(parent.subIssues[0]).toMatchObject({ parentId: 'I_30', reasons: [], subIssues: [] })
+    expect(parent.subIssues[0].projectValues[0].status).toEqual({ fieldName: 'Status', option: 'Todo' })
+  })
+
+  it('adds a parent that is not in the results, with no reasons', () => {
+    const parent = byId('I_5')
+    expect(parent.reasons).toEqual([])
+    expect(parent.subIssues.map((s) => s.id)).toEqual(['I_12', 'I_13'])
+  })
+
+  it('maps closing pull requests with checks and review decision', () => {
+    expect(byId('I_12').pulls).toEqual([
+      { number: 40, url: 'https://github.com/kiteworks/kite-app/pull/40', state: 'open', isDraft: false, checks: 'fail', reviewDecision: 'review_required' },
+      { number: 41, url: 'https://github.com/kiteworks/kite-app/pull/41', state: 'merged', isDraft: false, checks: 'pass', reviewDecision: 'approved' },
+      { number: 42, url: 'https://github.com/kiteworks/kite-app/pull/42', state: 'closed', isDraft: true, checks: 'pending', reviewDecision: 'changes_requested' },
+      { number: 43, url: 'https://github.com/kiteworks/kite-app/pull/43', state: 'open', isDraft: false, checks: 'fail', reviewDecision: null },
+      { number: 44, url: 'https://github.com/kiteworks/kite-app/pull/44', state: 'open', isDraft: false, checks: 'pending', reviewDecision: null },
+      { number: 45, url: 'https://github.com/kiteworks/kite-app/pull/45', state: 'open', isDraft: false, checks: 'none', reviewDecision: null },
+    ])
+  })
+
+  it('gives a pull request its own pull signal', () => {
+    const pr = normalizeIssues(searchIssues, 'created').find((i) => i.id === 'PR_50')!
+    expect(pr).toMatchObject({ kind: 'pr', state: 'open', reasons: ['created'], repo: 'kiteworks/kite-engine' })
+    expect(pr.pulls).toEqual([
+      { number: 50, url: 'https://github.com/kiteworks/kite-engine/pull/50', state: 'open', isDraft: true, checks: 'pass', reviewDecision: null },
+    ])
+  })
+})
+
+describe('normalizeReviews', () => {
+  const reviews = normalizeReviews(searchReviews, 'rowan-dev')
+  const state = (n: number) => reviews.find((r) => r.pr.number === n)
+
+  it('sets the review state, preferring requested', () => {
+    expect(reviews.map((r) => [r.pr.number, r.reviewState])).toEqual([
+      [60, 'requested'], [61, 'rereview'], [62, 'submitted'], [63, 'submitted'],
+    ])
+  })
+  it('names the author as requester and keeps the latest review time', () => {
+    expect(state(60)).toMatchObject({ requestedBy: 'mira-k', submittedAt: '2026-12-11T09:00:00Z' })
+    expect(state(62)).toMatchObject({ requestedBy: 'mira-k', submittedAt: '2026-12-13T09:00:00Z' })
+    expect(state(62)?.pr).toMatchObject({ kind: 'pr', state: 'merged', reasons: ['review'] })
+    expect(state(62)?.pr.pulls[0].number).toBe(62)
+  })
+  it('skips my own pull requests and ones without my review', () => {
+    expect(state(64)).toBeUndefined()
+    expect(state(65)).toBeUndefined()
+  })
+})
+
+describe('normalizeProject', () => {
+  const p = normalizeProject(projectMeta)
+
+  it('reads the identity of the project', () => {
+    expect(p).toMatchObject({ id: 'PVT_kite1', number: 4, title: 'Kite roadmap', owner: 'kiteworks' })
+  })
+  it('takes Status and "... Status" fields as status fields', () => {
+    expect(p.statusFields).toEqual([
+      { id: 'F_status', name: 'Status', options: ['Todo', 'In progress', 'Done'] },
+      { id: 'F_bugstatus', name: 'Bug Status', options: ['Triage', 'Fixing', 'Fixed'] },
+    ])
+  })
+  it('takes the first iteration field, completed iterations included', () => {
+    expect(p.iteration?.fieldName).toBe('Sprint')
+    expect(p.iteration?.iterations.map((i) => [i.id, i.startDate, i.durationDays])).toEqual([
+      ['it_a', '2026-11-30', 14], ['it_b', '2026-12-14', 14], ['it_c', '2026-12-28', 14],
+    ])
+  })
+  it('prefers points over a T-shirt size, and reads estimate, target date and priority', () => {
+    expect(p.size).toEqual({ fieldName: 'Story points', kind: 'points' })
+    expect(p.estimateFieldName).toBe('Estimate')
+    expect(p.targetDateFieldName).toBe('Target date')
+    expect(p.priority).toEqual({ fieldName: 'Priority', options: ['Urgent', 'High', 'Low'] })
+  })
+  it('falls back to a Size single select, and End date before Due date', () => {
+    const nodes = projectMeta.node.fields.nodes.filter((f) => !['F_points', 'F_target'].includes(f.id))
+    const q = normalizeProject({ node: { ...projectMeta.node, fields: { nodes: [...nodes, { __typename: 'ProjectV2Field', id: 'F_due', name: 'Due date', dataType: 'DATE' }] } } })
+    expect(q.size).toEqual({ fieldName: 'Size', kind: 'tshirt' })
+    expect(q.targetDateFieldName).toBe('End date')
+  })
+  it('gives a stable colour index in 0..5', () => {
+    expect(normalizeProject(projectMeta).colorIndex).toBe(p.colorIndex)
+    expect(p.colorIndex).toBeGreaterThanOrEqual(0)
+    expect(p.colorIndex).toBeLessThanOrEqual(5)
+  })
+})
+
+// The error a promise rejects with; fails the test if it resolves.
+const rejection = (p: Promise<unknown>) =>
+  p.then(
+    () => { throw new Error('expected a rejection') },
+    (e: Error & { missing?: string[]; status?: number }) => e,
+  )
+const respond = (body: unknown, status = 200) =>
+  vi.fn(async () => new Response(JSON.stringify(body), { status }))
+
+describe('gql', () => {
+  it('sends the token as a bearer header to the GraphQL endpoint', async () => {
+    const f = respond({ data: { viewer: { login: 'rowan-dev' } } })
+    await expect(gql('tok', 'query { viewer { login } }', {}, f)).resolves.toEqual({ viewer: { login: 'rowan-dev' } })
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://api.github.com/graphql')
+    expect((init.headers as Record<string, string>).Authorization).toBe('bearer tok')
+  })
+  it('rejects with TokenScopeError naming the missing scope', async () => {
+    const err = await rejection(gql('ghp_FAKE123', 'query {}', {}, respond(scopeError)))
+    expect(err).toBeInstanceOf(TokenScopeError)
+    expect(err.missing).toEqual(['read:project'])
+    expect(err.message).not.toContain('ghp_FAKE123')
+  })
+  it('rejects with GithubError on HTTP 401', async () => {
+    const err = await rejection(gql('tok', 'query {}', {}, respond({ message: 'Bad credentials' }, 401)))
+    expect(err).toBeInstanceOf(GithubError)
+    expect(err.status).toBe(401)
+  })
+  it('rejects with GithubError on other GraphQL errors', async () => {
+    const err = await rejection(gql('tok', 'query {}', {}, respond({ errors: [{ message: 'Field x does not exist' }] })))
+    expect(err).toBeInstanceOf(GithubError)
+    expect(err.message).toContain('Field x does not exist')
+  })
+})
+
+describe('buildSearchQueries', () => {
+  it('builds one search per enabled option, closed ones bounded by the done window', () => {
+    expect(buildSearchQueries({ assigned: true, reviews: true, created: false, mentions: false }, '2026-12-09')).toEqual([
+      'is:open assignee:@me',
+      'is:closed assignee:@me closed:>=2026-12-09',
+      'author:@me is:pr is:open',
+      'author:@me is:pr is:closed closed:>=2026-12-09',
+      'is:pr is:open review-requested:@me',
+      'is:pr reviewed-by:@me updated:>=2026-12-09',
+    ])
+    expect(buildSearchQueries({ assigned: false, reviews: false, created: true, mentions: true }, '2026-12-09')).toEqual([
+      'author:@me is:pr is:open',
+      'author:@me is:pr is:closed closed:>=2026-12-09',
+      'author:@me is:issue is:open',
+      'author:@me is:issue is:closed closed:>=2026-12-09',
+      'mentions:@me is:open',
+    ])
+  })
+})
+
+describe('fetchMine', () => {
+  it('pages each search and fetches each project once', async () => {
+    const page = (nodes: unknown[], next: string | null) =>
+      ({ search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } })
+    const [first, ...rest] = searchIssues.search.nodes
+    const calls: { kind: string; vars: Record<string, unknown> }[] = []
+    const f = vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string)
+      const kind = query.includes('viewer') && !query.includes('search') ? 'viewer'
+        : query.includes('search(') ? 'search' : 'project'
+      calls.push({ kind, vars: variables })
+      let data: unknown
+      if (kind === 'viewer') data = { viewer: { login: 'rowan-dev' } }
+      else if (kind === 'project') data = { node: { ...projectMeta.node, id: variables.id } }
+      else if (variables.q === 'is:open assignee:@me') data = variables.cursor ? page(rest, null) : page([first], 'c1')
+      else if (variables.q.includes('review-requested')) data = searchReviews.requested
+      else if (variables.q.includes('reviewed-by')) data = searchReviews.reviewed
+      else data = page([], null)
+      return new Response(JSON.stringify({ data }))
+    })
+    const out = await fetchMine('tok', { assigned: true, reviews: true, created: false, mentions: false }, '2026-12-09', f as unknown as typeof fetch)
+
+    expect(out.viewer).toBe('rowan-dev')
+    expect(calls.filter((c) => c.vars.q === 'is:open assignee:@me').map((c) => c.vars.cursor)).toEqual([null, 'c1'])
+    expect(out.items.map((i) => i.id).sort()).toEqual(['I_12', 'I_20', 'I_30', 'I_5', 'PR_50'])
+    expect(out.reviews.map((r) => r.pr.number)).toEqual([60, 61, 62, 63])
+    const projectCalls = calls.filter((c) => c.kind === 'project').map((c) => c.vars.id)
+    expect(projectCalls.sort()).toEqual(['PVT_kite1', 'PVT_ops2'])
+    expect(out.projects.map((p) => p.id).sort()).toEqual(['PVT_kite1', 'PVT_ops2'])
+  })
+})
