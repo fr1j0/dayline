@@ -102,6 +102,13 @@ The person this is for wants one place that answers four things at a glance: wha
   - Given up: full screen and ⌘Tab presence. A "Detach to window" control is a possible later addition.
 - **Swimlanes collapse** (decided 2026-12-16): each board row (Bugs, Features and tasks, Your reviews) folds from its row label. A folded row is a slim line with its count per column. Folded rows are remembered between launches.
 - **Weekdays are browsable** (decided 2026-12-16): clicking a day in the week bar (or a chip in "Your day") shows that day, with a "Showing Tuesday · Back to today" bar; Esc returns to today. A past day shows what you finished that day (closed, merged, reviews submitted); in-progress work shows as it is now, because GitHub keeps no per-day status history. Today or a future day shows what's due that day, with the rest dimmed. Arrows step day by day and back into earlier weeks, up to 30 days. Sprint mode browses the sprint's days.
+- **The dropdown opens on a brief** (paradigm chosen 2026-12-16; the user delegated the pick after seeing three concepts, mockups `screenshots/paradigm-*.png`):
+  - The top of "Your day" is a short written brief, two to four sentences in priority order ("Start with #412. It's a bug, and it was due yesterday. Checks failed overnight on PR #525…"). It is set in Newsreader; the rest of the UI stays in Instrument Sans.
+  - Every reference in the brief is live: focusing it opens the item inline with its actions (open on GitHub, open the pull request). The rest of the brief dims while one is open; Esc closes it.
+  - The lanes (Next, Doing, Done) stay below the brief, and expanding the dropdown still gives the full board or table.
+  - Version one writes the brief from rules and sentence templates, with no AI model, so nothing leaves the Mac except the GitHub calls. Every number and reference comes from the data.
+  - The brief is rewritten only when the dropdown opens, never while you're reading it, and says when it was written. It's capped at four sentences; the rest is "Everything else".
+- **Night shift contrast** (decided 2026-12-16): primary text at least 7:1, every other text at least 4.5:1 on every surface it sits on, and cards visibly separated from lanes and background. A test checks the theme's colour pairs.
 - **Cards are never highlighted with a coloured left-edge stripe or border** (decided 2026-12-16). Bugs show a red bug icon by the number and sit in the tinted Bugs row; projects use a small square colour mark.
 
 ## Proposed (builder's calls, made during brainstorming; the user may override)
@@ -173,6 +180,10 @@ The person this is for wants one place that answers four things at a glance: wha
 - App icon. The name is Dayline (chosen by the user on 2026-12-16).
 
 ## Later (not in version one)
+
+- "Ask it" behind ⌘K: a question builds a view made for it (`screenshots/paradigm-2-ask-*.png`). Needs an AI model, opt-in with the user's own API key.
+- AI-written prose for the brief, the same opt-in.
+- A focus moment for one item with live checks, and an end-of-day wrap-up with a standup draft (`screenshots/paradigm-3-moments-*.png`).
 
 - Drag a card to change its status, with write access. Moving back to "Next" when a project has several matching statuses needs a rule.
 - A hosted version for teammates, reusing the data module.
