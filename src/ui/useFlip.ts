@@ -31,9 +31,12 @@ function measure(root: HTMLElement | null): Map<string, Seen> {
 
 /**
  * A stand-in for an element that has left: a copy of it, laid over `host` where the element was, inert and
- * hidden from assistive tech, cut to what its scroller showed. Null when none of it showed.
+ * hidden from assistive tech, cut to what its scroller showed. Null when none of it showed. `at` is the host's
+ * rect; pass it when laying several ghosts, so the host is measured once.
  */
-export function ghostOf(el: HTMLElement, box: Box, clip: Box | null, host: HTMLElement): HTMLElement | null {
+export function ghostOf(
+  el: HTMLElement, box: Box, clip: Box | null, host: HTMLElement, at: Box = host.getBoundingClientRect(),
+): HTMLElement | null {
   const top = clip ? Math.max(clip.top - box.top, 0) : 0
   const bottom = clip ? Math.max(box.top + box.height - (clip.top + clip.height), 0) : 0
   const left = clip ? Math.max(clip.left - box.left, 0) : 0
@@ -47,7 +50,6 @@ export function ghostOf(el: HTMLElement, box: Box, clip: Box | null, host: HTMLE
   ghost.setAttribute('data-flip-ghost', '')
   ghost.setAttribute('aria-hidden', 'true')
   ghost.inert = true
-  const at = host.getBoundingClientRect()
   Object.assign(ghost.style, {
     position: 'absolute', margin: '0', pointerEvents: 'none', zIndex: '1', boxSizing: 'border-box',
     left: `${box.left - at.left}px`, top: `${box.top - at.top}px`, width: `${box.width}px`, height: `${box.height}px`,
@@ -96,9 +98,10 @@ export function useFlip<T extends HTMLElement>(root: RefObject<T | null>, layout
         [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: moveMs, easing: EASE },
       )
     }
+    const at = plan.leave.length ? boxOf(host) : null
     for (const id of plan.leave) {
       const { el, box, clip } = was.get(id)!
-      const ghost = ghostOf(el, box, clip, host)
+      const ghost = ghostOf(el, box, clip, host, at!)
       if (ghost) fadeGhost(ghost, [{ opacity: 1, transform: 'none' }, leaveTo], MOTION.med)
     }
     for (const id of plan.enter) {

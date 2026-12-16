@@ -5,6 +5,7 @@ import type { ViewState } from '../state/viewState'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import type { Browse } from '../state/useMyWork'
 import { browseBounds } from '../rules/browse'
+import { SHORTCUTS } from './shortcuts'
 
 const invokeMock = vi.fn(async (..._a: unknown[]) => undefined)
 const hideMock = vi.fn(async () => undefined)
@@ -589,3 +590,94 @@ describe('browsing days', () => {
   })
 })
 
+
+describe('every key in the shortcut list', () => {
+  const bar = () => screen.getByRole('combobox', { name: 'Filter or jump to' })
+  const cards = () => [...document.querySelectorAll<HTMLElement>('.board [data-card]')]
+  const saved = { id: 'v1', name: 'Release prep', view: 'table' as const, project: null, filters: ['bugs' as const] }
+  /** What pressing each listed key does, seen from outside: a key added to the list without a case here fails. */
+  const PRESS: Record<string, () => void> = {
+    '⌘K': () => {
+      render(<App />)
+      key('k', { metaKey: true })
+      expect(bar()).toHaveFocus()
+    },
+    '/': () => {
+      render(<App />)
+      key('/')
+      expect(bar()).toHaveFocus()
+    },
+    J: () => {
+      render(<App />)
+      key('j')
+      expect(cards()[0]).toHaveFocus()
+      key('j')
+      expect(cards()[1]).toHaveFocus()
+    },
+    K: () => {
+      render(<App />)
+      key('j')
+      key('j')
+      key('k')
+      expect(cards()[0]).toHaveFocus()
+    },
+    '[': () => {
+      render(<App />)
+      key('[')
+      expect(stepMock).toHaveBeenLastCalledWith(-1)
+    },
+    ']': () => {
+      render(<App />)
+      key(']')
+      expect(stepMock).toHaveBeenLastCalledWith(1)
+    },
+    E: () => {
+      render(<App />)
+      key('e')
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, expanded: false })
+    },
+    '⌘1': () => {
+      settings = { ...EXPANDED, view: 'table' }
+      render(<App />)
+      key('1', { code: 'Digit1', metaKey: true })
+      expect(setSettingsMock).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'board' }))
+    },
+    '⌘2': () => {
+      render(<App />)
+      key('2', { code: 'Digit2', metaKey: true })
+      expect(setSettingsMock).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'table' }))
+    },
+    '⌘−': () => {
+      render(<App />)
+      key('-', { code: 'Minus', metaKey: true })
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, cardSize: 'small' })
+    },
+    '⌘=': () => {
+      render(<App />)
+      key('=', { code: 'Equal', metaKey: true })
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, cardSize: 'large' })
+    },
+    '⌥1–9': () => {
+      settings = { ...EXPANDED, savedViews: [saved] }
+      render(<App />)
+      key('¡', { code: 'Digit1', altKey: true })
+      expect(setSettingsMock).toHaveBeenLastCalledWith(expect.objectContaining({ appliedViewId: 'v1', view: 'table' }))
+    },
+    Esc: () => {
+      render(<App />)
+      key('Escape')
+      expect(hideMock).toHaveBeenCalledTimes(1)
+    },
+    '⌘Q': () => {
+      render(<App />)
+      key('q', { metaKey: true })
+      expect(calls('app_quit')).toHaveLength(1)
+    },
+  }
+
+  it.each(SHORTCUTS.flatMap((s) => s.keys.map((k) => [k, s.what] as const)))('%s: %s', (k) => {
+    settings = EXPANDED
+    expect(PRESS[k], `no case for ${k}`).toBeDefined()
+    PRESS[k]()
+  })
+})

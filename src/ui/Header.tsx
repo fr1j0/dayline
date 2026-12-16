@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
 import type { ReadyNotice } from '../state/viewState'
@@ -140,9 +140,9 @@ const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
  * The day shown's plate: one marker under the days that glides (by transform) to the pressed day. It lands
  * without gliding the first time.
  */
-function useDayMark(week: RefObject<HTMLDivElement | null>, mark: RefObject<HTMLSpanElement | null>) {
+function useDayMark(week: RefObject<HTMLDivElement | null>, mark: RefObject<HTMLSpanElement | null>, key: string) {
   const placed = useRef(false)
-  useLayoutEffect(() => {
+  const place = useCallback(() => {
     const m = mark.current
     const pressed = week.current?.querySelector<HTMLElement>('.day[aria-pressed="true"]')
     if (!m) return
@@ -156,21 +156,32 @@ function useDayMark(week: RefObject<HTMLDivElement | null>, mark: RefObject<HTML
       m.style.transition = ''
       placed.current = true
     }
-  })
+  }, [week, mark])
+  // Only a new day or a new set of days moves the plate; a resize of the bar re-places it.
+  useLayoutEffect(place, [key, place])
+  useEffect(() => {
+    const w = week.current
+    if (!w || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => place())
+    observer.observe(w)
+    return () => observer.disconnect()
+  }, [week, place])
 }
 
 /** The week (or sprint) as browsable days; `about` says what Done covers, as its tooltip. */
 function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps; about: string }) {
   const week = useRef<HTMLDivElement>(null)
   const mark = useRef<HTMLSpanElement>(null)
-  useDayMark(week, mark)
+  const days = mode.kind === 'sprint'
+    ? sprintDays(mode.start, mode.end, browse.bounds.weekends) : browseWeek(browse.day, browse.bounds)
+  useDayMark(week, mark, `${browse.day}|${days.join()}`)
   const plate = <span className="day-mark" ref={mark} aria-hidden="true" />
   if (mode.kind === 'sprint') {
     return (
       <div className="sprint">
         <div className="week" role="group" aria-label="Days" title={about} ref={week}>
           {plate}
-          {sprintDays(mode.start, mode.end, browse.bounds.weekends).map((day) => (
+          {days.map((day) => (
             <DayButton key={day} day={day} label={String(dateOf(day).getDate())} browse={browse} />
           ))}
         </div>
@@ -185,7 +196,7 @@ function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps;
   return (
     <div className="week" role="group" aria-label="Days" title={about} ref={week}>
       {plate}
-      {browseWeek(browse.day, browse.bounds).map((day) => {
+      {days.map((day) => {
         const d = dateOf(day)
         return <DayButton key={day} day={day} label={`${SHORT_DAYS[d.getDay()]} ${d.getDate()}`} browse={browse} />
       })}

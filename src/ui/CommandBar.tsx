@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CARD_SIZES, knownSize, type CardSize } from '../rules/cardSize'
 import {
   FILTER_KEYS, FILTER_LABEL, type FilterKey, type SavedView, type ViewTokens,
@@ -226,8 +226,9 @@ export function CommandBar(props: CommandBarProps) {
   }, [open, current])
 
   // One highlight slides to the active option by transform. It lands without sliding when the list opens.
+  // It moves when the list opens, the active option changes or the suggestions change; a resize re-places it.
   const placed = useRef(false)
-  useLayoutEffect(() => {
+  const placeHighlight = useCallback(() => {
     const hl = highlight.current
     if (!open || !hl) { placed.current = false; return }
     const option = document.getElementById(optionId(current))
@@ -241,7 +242,17 @@ export function CommandBar(props: CommandBarProps) {
       hl.style.transition = ''
       placed.current = true
     }
-  })
+  // optionId is stable for the component's life.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, current])
+  useLayoutEffect(placeHighlight, [placeHighlight, suggestions])
+  useEffect(() => {
+    const list = highlight.current?.parentElement
+    if (!open || !list || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => placeHighlight())
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [open, placeHighlight])
 
   const startNaming = () => {
     close()
