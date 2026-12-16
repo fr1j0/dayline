@@ -123,14 +123,12 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Greeting header:** "Good morning" (afternoon, evening) with the date beside it, the week bar under it, and more air around cards.
   - **Avatars:** assignees on cards, and the requester on review cards, from GitHub avatar URLs (the CSP allows that image host).
   - **Saved views:** named views that remember project, filters and board/table, chosen from a "Views" menu in the header with a "Default view". A view can also show a project as its own column, as in the reference.
-  - **Sidebar** (decided 2026-12-16, reversing the earlier "no sidebar"): the expanded view is a left sidebar plus a content area that holds only the columns (or the table). The sidebar carries the options, each showing which is selected:
-    - Dayline mark and name at the top.
-    - View: Board, Table.
-    - Projects: All projects, then each project with its colour mark.
-    - Quick filters (Assigned to me, Created by me, Review requested, Needs me, Bugs only, Due this week, Has an open pull request), as toggles.
-    - Saved views, with Default view.
-    - The status legend at the bottom.
-    The header above the content keeps only the greeting, date, week bar and the window controls (theme, settings, pin, collapse). The sidebar can be hidden (⌘\) to give the columns the full width. Collapsed "Your day" has no sidebar.
+  - **Command bar, no sidebar** (decided 2026-12-16 after four layout mockups, `screenshots/layout-*.png`; the user chose option 4 as "gorgeous, engineering oriented and good UX"; it replaces the sidebar decision). The expanded view's content area holds only the columns (or the table), at full width.
+    - One bar at the top, "Filter or jump to…" (⌘K, or / to focus). The current options sit inside it as tokens: the view (Board or Table), the project, each active quick filter, the saved view. Each token is removable (Backspace removes the last).
+    - Typing shows suggestions grouped as View, Projects, Filters, Views, and Go to (an issue by number or title, which opens it). Arrow keys move, Enter applies, Esc closes the list.
+    - "Save as view" from the bar names the current set of tokens.
+    - Board/Table stays one click away without typing: clicking the view token toggles it; ⌘1 and ⌘2 switch too.
+    - The greeting, date, week bar and window controls stay above the bar.
   - Not adopted: "Add issue" (Dayline is read-only for now), and the coloured left edge on cards.
 - **Cards are never highlighted with a coloured left-edge stripe or border** (decided 2026-12-16). Bugs show a red bug icon by the number and sit in the tinted Bugs row; projects use a small square colour mark.
 
