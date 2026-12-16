@@ -1,0 +1,17 @@
+import { useEffect, useState } from 'react'
+
+const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
+
+/** The theme in effect: the setting, or the Mac's appearance when it is "system". */
+export function useEffectiveTheme(setting: 'system' | 'light' | 'dark'): 'light' | 'dark' {
+  const [systemDark, setSystemDark] = useState(() => darkQuery().matches)
+  useEffect(() => {
+    const q = darkQuery()
+    const onChange = () => setSystemDark(q.matches)
+    q.addEventListener('change', onChange)
+    return () => q.removeEventListener('change', onChange)
+  }, [])
+  const theme = setting === 'system' ? (systemDark ? 'dark' : 'light') : setting
+  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  return theme
+}

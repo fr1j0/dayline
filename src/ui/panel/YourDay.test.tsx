@@ -67,7 +67,8 @@ const board = makeBoard([
 ])
 
 const props = (over: Partial<Parameters<typeof YourDay>[0]> = {}) => ({
-  board, lastUpdated: twoMinAgo, onOpen: () => {}, onOpenMain: () => {}, onQuit: () => {}, now, ...over,
+  board, lastUpdated: twoMinAgo, onOpen: () => {}, onOpenMain: () => {}, onOpenSettings: () => {}, onQuit: () => {}, now,
+  ...over,
 })
 
 const lane = (name: string) => screen.getByRole('region', { name })
@@ -82,6 +83,23 @@ describe('YourDay', () => {
     expect(days.map((d) => d.textContent)).toEqual(['M', 'T', 'W', 'T', 'F'])
     expect(days[2]).toHaveAttribute('aria-current', 'date')
     expect(days.filter((d) => d.hasAttribute('aria-current'))).toHaveLength(1)
+  })
+
+  it("takes today's chip from the board's week", () => {
+    const week: Board = { ...board, mode: { ...board.mode, todayIndex: 1 } as Board['mode'] }
+    render(<YourDay {...props({ board: week })} />)
+    const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('listitem')
+    expect(days[1]).toHaveAttribute('aria-current', 'date')
+    expect(days[0]).toHaveClass('past')
+  })
+
+  it('marks the local weekday during a sprint', () => {
+    const sprint: Board = {
+      ...board, mode: { kind: 'sprint', title: 'Sprint 12', start: '2026-12-07', end: '2026-12-18', daysLeft: 2 },
+    }
+    render(<YourDay {...props({ board: sprint })} />)
+    const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('listitem')
+    expect(days[2]).toHaveAttribute('aria-current', 'date')
   })
 
   it('names the lanes Next, Doing and Done, with Doing as the current lane', () => {
@@ -149,6 +167,13 @@ describe('YourDay', () => {
     expect(onOpenMain).toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline' }))
     expect(onQuit).toHaveBeenCalled()
+  })
+
+  it('opens settings from the gear', () => {
+    const onOpenSettings = vi.fn()
+    render(<YourDay {...props({ onOpenSettings })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(onOpenSettings).toHaveBeenCalled()
   })
 
   it('says when the data was updated', () => {

@@ -4,7 +4,9 @@ import { BoardView } from '../ui/board/BoardView'
 import { Header } from '../ui/Header'
 import { Icon } from '../ui/Icon'
 import { YourDay } from '../ui/panel/YourDay'
+import { SettingsView } from '../ui/settings/SettingsView'
 import { TableView } from '../ui/table/TableView'
+import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import type { ReadyNotice } from '../state/viewState'
 import { board, projects, today } from './fixtures'
 import '../ui/theme.css'
@@ -27,6 +29,27 @@ const PANEL_SCENE = `
   }
 `
 
+// The fixture projects carry no status fields; the settings preview gives them some, all invented.
+const settingsProjects = projects.map((p, i) => ({
+  ...p,
+  statusFields: i === 0
+    ? [
+      { id: 'F_s', name: 'Status', options: ['Backlog', 'Ready', 'In progress', 'In review', 'Shipped'] },
+      { id: 'F_b', name: 'Bug Status', options: ['Triage', 'Fixing', 'Fixed'] },
+    ]
+    : [{ id: `F_${i}`, name: 'Status', options: ['Todo', 'Doing', 'Done'] }],
+}))
+
+function SettingsPreview() {
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  return (
+    <SettingsView
+      settings={settings} projects={settingsProjects} onChange={setSettings} onSignOut={() => console.info('sign out')}
+      onClose={() => console.info('back to board')}
+    />
+  )
+}
+
 function PanelPreview() {
   const now = today
   const updated = new Date(now.getTime() - 2 * 60_000).toISOString()
@@ -36,13 +59,14 @@ function PanelPreview() {
       <div className="bar"><span className="tray"><Icon name="issue-tracks" /><i /></span><span>Wed 16 Dec 11:36</span></div>
       <YourDay
         board={board} lastUpdated={updated} now={now} onOpen={(url) => console.info('open', url)}
-        onOpenMain={() => console.info('open main')} onQuit={() => console.info('quit')}
+        onOpenMain={() => console.info('open main')} onOpenSettings={() => console.info('open settings')}
+        onQuit={() => console.info('quit')}
       />
     </div>
   )
 }
 
-// Dev-only preview with invented data: /preview.html, ?view=table|panel, ?theme=dark, ?notice=offline|scope|auth.
+// Dev-only preview with invented data: /preview.html, ?view=table|panel|settings, ?theme=dark, ?notice=offline|scope|auth.
 function Preview() {
   const params = new URLSearchParams(location.search)
   const [theme, setTheme] = useState<'light' | 'dark'>(params.get('theme') === 'dark' ? 'dark' : 'light')
@@ -57,6 +81,7 @@ function Preview() {
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind } : null
   if (panel) return <PanelPreview />
+  if (params.get('view') === 'settings') return <SettingsPreview />
 
   return (
     <main className="app">

@@ -1,4 +1,5 @@
 import alert from '@primer/octicons/build/svg/alert-16.svg?raw'
+import arrowLeft from '@primer/octicons/build/svg/arrow-left-16.svg?raw'
 import bug from '@primer/octicons/build/svg/bug-16.svg?raw'
 import calendar from '@primer/octicons/build/svg/calendar-16.svg?raw'
 import check from '@primer/octicons/build/svg/check-16.svg?raw'
@@ -32,7 +33,7 @@ import xCircle from '@primer/octicons/build/svg/x-circle-16.svg?raw'
 
 // Only the Octicons the app uses are bundled, as their 16 px drawings.
 const SOURCES = {
-  alert, bug, calendar, check, 'chevron-down': chevronDown, circle, clock, 'cloud-offline': cloudOffline, columns,
+  alert, 'arrow-left': arrowLeft, bug, calendar, check, 'chevron-down': chevronDown, circle, clock, 'cloud-offline': cloudOffline, columns,
   'dot-fill': dotFill, eye, filter, gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'mark-github': markGithub,
   moon, project, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,

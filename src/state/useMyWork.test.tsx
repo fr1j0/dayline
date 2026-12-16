@@ -23,6 +23,14 @@ vi.mock('@tauri-apps/plugin-store', () => ({
   }),
 }))
 vi.mock('../data/fetchMine', () => ({ fetchMine: (...a: unknown[]) => fetchMineMock(...a) }))
+const notify = { granted: true, answer: 'granted' as NotificationPermission }
+const sendMock = vi.fn()
+const requestMock = vi.fn(async () => notify.answer)
+vi.mock('@tauri-apps/plugin-notification', () => ({
+  isPermissionGranted: async () => notify.granted,
+  requestPermission: () => requestMock(),
+  sendNotification: (...a: unknown[]) => sendMock(...a),
+}))
 
 import { useMyWork } from './useMyWork'
 import { DEFAULT_SETTINGS } from './settings'
@@ -37,7 +45,32 @@ beforeEach(() => {
   fetchMineMock.mockReset()
   invokeMock.mockImplementation(async (cmd: string) => (cmd === 'token_exists' ? true : cmd === 'token_get' ? 'tok' : undefined))
   fetchMineMock.mockResolvedValue(result)
+  notify.granted = true
+  notify.answer = 'granted'
+  sendMock.mockReset()
+  requestMock.mockClear()
 })
+
+// Invented: an assigned issue whose closing pull request has failing checks.
+const failing = {
+  id: 'I_310', kind: 'issue', number: 310, repo: 'acme/app', title: 'TextField',
+  url: 'https://github.com/acme/app/issues/310', state: 'open', closedReason: null, closedAt: null,
+  updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
+  parentId: null, subIssues: [], subIssuesTotal: 0,
+  pulls: [{ number: 525, url: 'https://github.com/acme/app/pull/525', state: 'open', isDraft: false, checks: 'fail',
+    reviewDecision: null }],
+}
+
+/** Loads once with an empty board, then refreshes into a board with failing checks. */
+async function loadThenFail(role: 'main' | 'panel' = 'main') {
+  const { result: hook } = renderHook(() => useMyWork(role))
+  await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+  fetchMineMock.mockResolvedValue({ ...result, items: [failing] })
+  act(() => hook.current.refresh())
+  await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+  await new Promise((r) => setTimeout(r, 20))
+  return hook
+}
 
 describe('useMyWork', () => {
   it('does not fetch before settings have loaded, even on focus', async () => {
@@ -115,5 +148,54 @@ describe('useMyWork', () => {
     const { result: hook } = renderHook(() => useMyWork('main'))
     expect(hook.current.projects).toEqual([])
     await waitFor(() => expect(hook.current.projects).toEqual([project]))
+  })
+
+  it('notifies what changed since the last refresh, never on the first load', async () => {
+    fetchMineMock.mockResolvedValue({ ...result, items: [failing] })
+    const { result: hook } = renderHook(() => useMyWork('main'))
+    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(sendMock).not.toHaveBeenCalled()
+
+    fetchMineMock.mockResolvedValue(result)
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    fetchMineMock.mockResolvedValue({ ...result, items: [failing] })
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(sendMock).toHaveBeenCalledTimes(1))
+    expect(sendMock).toHaveBeenCalledWith({ title: 'Checks failed', body: '#310 TextField' })
+  })
+
+  it('asks for permission once when it is not granted, and stays quiet when denied', async () => {
+    notify.granted = false
+    notify.answer = 'denied'
+    await loadThenFail()
+    expect(requestMock).toHaveBeenCalledTimes(1)
+    expect(sendMock).not.toHaveBeenCalled()
+  })
+
+  it('sends once permission is granted on request', async () => {
+    notify.granted = false
+    await loadThenFail()
+    expect(requestMock).toHaveBeenCalledTimes(1)
+    expect(sendMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not notify when "what counts as mine" changed between the two loads', async () => {
+    const { result: hook } = renderHook(() => useMyWork('main'))
+    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    fetchMineMock.mockResolvedValue({ ...result, items: [failing] })
+    act(() => hook.current.setSettings({ ...DEFAULT_SETTINGS, mine: { ...DEFAULT_SETTINGS.mine, created: true } }))
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(sendMock).not.toHaveBeenCalled()
+  })
+
+  it('the panel never notifies', async () => {
+    files.set('cache.json', new Map<string, unknown>([['snapshot', { ...result, items: [failing], fetchedAt: '2026-12-16T09:00:00Z' }]]))
+    const { result: hook } = renderHook(() => useMyWork('panel'))
+    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(sendMock).not.toHaveBeenCalled()
   })
 })

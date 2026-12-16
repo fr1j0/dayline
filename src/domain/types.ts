@@ -70,6 +70,7 @@ export interface Card {
   key: string; item: WorkItem; row: RowKind; lane: Lane; isBug: boolean
   project: { id: string; title: string; colorIndex: number } | null   // null = "No project"
   alsoIn: number; signal: Signal | null; parent: ParentSummary | null
+  requestedBy?: string | null                     // review cards: who asked for the review
 }
 export interface Board {
   mode: TimeMode

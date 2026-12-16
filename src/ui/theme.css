@@ -356,3 +356,40 @@ html.panel-page body { overflow: hidden; }
 .yd .yd-icon { display: inline-flex; padding: 6px; border-radius: 7px; color: var(--mt); }
 .yd .yd-open:hover, .yd .yd-icon:hover { background: var(--yd-hov); }
 .yd-msg { font-size: 13px; color: var(--mt); margin: 0 2px; }
+
+/* Settings: one calm column */
+.settings { min-height: 100vh; padding: 28px 28px 56px; }
+.st-col { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.settings .st-back { align-self: flex-start; }
+.st-back kbd { font-family: inherit; font-size: 11px; font-weight: 400; color: var(--fa); margin-left: 2px; }
+.settings .h1 { margin: 6px 0 2px; }
+.st-sec {
+  margin: 0; min-width: 0; padding: 18px 20px; border: 0; border-radius: 12px; background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 10px;
+}
+/* A fieldset's legend sits on its border; floated, it lays out like the sections' h2. */
+.st-sec > legend, .st-sec > h2 { float: left; width: 100%; padding: 0; margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+.st-sec > legend + * { clear: both; }
+.st-hint { margin: 0; font-size: 13px; color: var(--mt); line-height: 1.45; }
+.st-check { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.st-check.sub { padding-left: 26px; color: var(--mt); }
+.st-check:has(input:disabled) { opacity: .5; }
+.settings input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--ac); }
+.settings input:focus-visible, .settings select:focus-visible { outline: none; box-shadow: var(--focus); }
+.st-project { margin: 6px 0 0; padding: 0; border: 0; min-width: 0; }
+.st-project > legend {
+  padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--fa); text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.st-map, .st-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13.5px; min-height: 34px;
+}
+.st-map + .st-map { border-top: 1px solid var(--line); }
+.st-field { color: var(--fa); margin-right: 8px; }
+.st-select, .st-num {
+  font: inherit; font-size: 13px; color: var(--tx); background: var(--btn); border: 1px solid var(--btnb);
+  border-radius: 8px; padding: 5px 8px;
+}
+.st-select { min-width: 130px; }
+.st-num { width: 64px; text-align: right; }
+.st-days { display: inline-flex; align-items: center; gap: 8px; color: var(--mt); }

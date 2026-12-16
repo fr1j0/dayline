@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { load } from '@tauri-apps/plugin-store'
 import { fetchMine } from '../data/fetchMine'
 import { GithubError, TokenScopeError } from '../data/graphql'
-import type { ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
+import type { Board, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
+import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
 import { searchSince } from '../rules/time'
 import {
@@ -23,12 +25,28 @@ export interface Snapshot {
 /** What the main window tells the panel about the last failed refresh. Never holds the token. */
 interface StoredError { message: string; missing: string[] | null; status: number | null }
 
+/** The board the last refresh notified against, and the query that fetched it. */
+interface NotifyBaseline { board: Board; query: string }
+const queryKey = (s: Settings) => JSON.stringify([s.mine, s.doneWindowDays])
+
 const openCache = () => load(CACHE_FILE, { defaults: {}, autoSave: false })
 
 function toError(e: StoredError | null | undefined): Error | null {
   if (!e) return null
   if (e.missing) return new TokenScopeError(e.missing)
   return e.status !== null && e.status !== undefined ? new GithubError(e.message, e.status) : new Error(e.message)
+}
+
+/** Sends through macOS; asks for permission the first time it is needed, and stays quiet if refused. */
+async function deliver(list: AppNotification[], asked: { current: boolean }): Promise<void> {
+  if (list.length === 0) return
+  let granted = await isPermissionGranted()
+  if (!granted && !asked.current) {
+    asked.current = true
+    granted = (await requestPermission()) === 'granted'
+  }
+  if (!granted) return
+  for (const n of list) sendNotification({ title: n.title, body: n.body })
 }
 
 /** Removes the token and the cached data that belongs to it. */
@@ -55,6 +73,23 @@ export function useMyWork(role: 'main' | 'panel'): {
   const inFlight = useRef(false)
   const dirty = useRef(false)
   const [initialised, setInitialised] = useState(false)
+  // Held in memory only, so the first load after launch has nothing to compare with and sends no burst.
+  const baseline = useRef<NotifyBaseline | null>(null)
+  const askedPermission = useRef(false)
+
+  // Only the main window fetches, so only it notifies. The board covers every project,
+  // whatever the filter, and a board fetched for other "mine" settings is no baseline.
+  const notifyChanges = useCallback((snap: Snapshot, s: Settings, now: Date) => {
+    const board = buildBoard({
+      items: snap.items, reviews: snap.reviews, projects: snap.projects, mappings: s.statusMappings,
+      filterProjectId: null, doneWindowDays: s.doneWindowDays, today: now,
+    })
+    const query = queryKey(s)
+    const prev = baseline.current?.query === query ? baseline.current.board : null
+    baseline.current = { board, query }
+    deliver(diffForNotifications(prev, board, s.notifications), askedPermission)
+      .catch(() => console.warn('Could not send notifications'))
+  }, [])
 
   const fetchOnce = useCallback(async () => {
     const token = await invoke<string | null>('token_get')
@@ -72,6 +107,7 @@ export function useMyWork(role: 'main' | 'panel'): {
     snapshotRef.current = next
     setSnapshot(next)
     setLastError(null)
+    notifyChanges(next, s, now)
     try {
       const cache = await openCache()
       await cache.set(SNAPSHOT_KEY, next)
@@ -81,7 +117,7 @@ export function useMyWork(role: 'main' | 'panel'): {
       // The fresh result stays in memory; a failed write is not a refresh error.
       console.warn('Could not write the cache')
     }
-  }, [])
+  }, [notifyChanges])
 
   const recordError = useCallback(async (e: unknown) => {
     // Offline mode: the last good snapshot stays, only the error is recorded.
@@ -189,6 +225,7 @@ export function useMyWork(role: 'main' | 'panel'): {
 
   const signOut = useCallback(async () => {
     await clearSignedInData()
+    baseline.current = null
     snapshotRef.current = null
     setSnapshot(null)
     setLastError(null)

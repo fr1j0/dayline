@@ -178,6 +178,7 @@ describe('buildBoard: reviews row', () => {
     expect(ids(b.cells.reviews.done)).toEqual(['r-submitted'])
     expect(b.cells.reviews.next[0].signal).toEqual({ kind: 'from', text: 'From Avery', tone: 'review' })
     expect(b.cells.reviews.next[0].row).toBe('reviews')
+    expect(b.cells.reviews.next[0].requestedBy).toBe('Avery')
     expect(b.cells.work.progress).toHaveLength(0)
   })
 })

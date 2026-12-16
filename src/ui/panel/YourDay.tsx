@@ -73,9 +73,21 @@ function useNow(fixed?: Date): Date {
   return fixed ?? now
 }
 
-function Footer({ lastUpdated, now, onOpenMain, onQuit }: {
-  lastUpdated: string | null; now: Date; onOpenMain: () => void; onQuit: () => void
-}) {
+/**
+ * Monday is 0. A week board knows today; a sprint board does not, so the local weekday stands in.
+ * On Saturday the whole working week is behind; on Sunday nothing is marked.
+ */
+function todayChip(board: Board, now: Date): number {
+  if (board.mode.kind === 'week' && board.mode.todayIndex >= 0) return board.mode.todayIndex
+  const dow = now.getDay()
+  return dow === 6 ? DAYS.length : dow - 1
+}
+
+type FooterActions = { onOpenMain: () => void; onOpenSettings: () => void; onQuit: () => void }
+
+function Footer({ lastUpdated, now, onOpenMain, onOpenSettings, onQuit }: {
+  lastUpdated: string | null; now: Date
+} & FooterActions) {
   return (
     <footer className="yd-ft">
       <span className="yd-upd">
@@ -85,6 +97,9 @@ function Footer({ lastUpdated, now, onOpenMain, onQuit }: {
       <button type="button" className="yd-open" onClick={onOpenMain}>
         Open Dayline<kbd>⌘⇧M</kbd>
       </button>
+      <button type="button" className="yd-icon" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
+        <Icon name="gear" size={12} />
+      </button>
       <button type="button" className="yd-icon" aria-label="Quit Dayline" title="Quit Dayline" onClick={onQuit}>
         <Icon name="sign-out" size={12} />
       </button>
@@ -92,19 +107,17 @@ function Footer({ lastUpdated, now, onOpenMain, onQuit }: {
   )
 }
 
-export interface YourDayProps {
+export interface YourDayProps extends FooterActions {
   board: Board
   lastUpdated: string | null
   onOpen: (url: string) => void
-  onOpenMain: () => void
-  onQuit: () => void
   now?: Date
 }
 
 /** The menu-bar panel: the board in miniature, three cards per lane at most. */
-export function YourDay({ board, lastUpdated, onOpen, onOpenMain, onQuit, now: fixedNow }: YourDayProps) {
+export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, ...actions }: YourDayProps) {
   const now = useNow(fixedNow)
-  const today = now.getDay() - 1 // Monday is 0; weekends match no chip
+  const today = todayChip(board, now)
   const lanes = LANES.map((l) => ({ ...l, ...pickLane(board, l.lane) }))
 
   const legend = new Map<string, Card['project']>()
@@ -142,21 +155,21 @@ export function YourDay({ board, lastUpdated, onOpen, onOpenMain, onQuit, now: f
           ))}
         </ul>
       )}
-      <Footer lastUpdated={lastUpdated} now={now} onOpenMain={onOpenMain} onQuit={onQuit} />
+      <Footer lastUpdated={lastUpdated} now={now} {...actions} />
     </div>
   )
 }
 
 /** The panel before the board is ready: signed out, loading or failed. */
-export function YourDayMessage({ children, lastUpdated, onOpenMain, onQuit }: {
-  children: ReactNode; lastUpdated: string | null; onOpenMain: () => void; onQuit: () => void
-}) {
+export function YourDayMessage({ children, lastUpdated, ...actions }: {
+  children: ReactNode; lastUpdated: string | null
+} & FooterActions) {
   const now = useNow()
   return (
     <div className="yd">
       <header className="yd-h"><h1>Your day</h1></header>
       <p className="yd-msg">{children}</p>
-      <Footer lastUpdated={lastUpdated} now={now} onOpenMain={onOpenMain} onQuit={onQuit} />
+      <Footer lastUpdated={lastUpdated} now={now} {...actions} />
     </div>
   )
 }

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use tauri::image::Image;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, PhysicalPosition, Rect, Runtime, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Rect, Runtime, WebviewWindow, WindowEvent};
 use tauri_plugin_positioner::{Position, WindowExt};
 
 const TRAY_ID: &str = "dayline";
@@ -23,10 +23,10 @@ const ICON_ATTENTION: Image<'static> = tauri::include_image!("icons/tray-attenti
 #[derive(Default)]
 pub struct PanelState(Mutex<Option<Instant>>);
 
-/// Whether a tray click should show the panel: not while it is open, and not when
-/// the click itself just closed it (the click blurs the panel before it arrives).
-pub fn should_show(visible: bool, hidden_ago: Option<Duration>) -> bool {
-    !visible && hidden_ago.is_none_or(|ago| ago > REOPEN_GUARD)
+/// Whether a press on the tray icon should show the hidden panel: not when the press
+/// itself just closed it (the press blurs the panel before its event arrives).
+pub fn should_show(hidden_ago: Option<Duration>) -> bool {
+    hidden_ago.is_none_or(|ago| ago > REOPEN_GUARD)
 }
 
 /// The panel's top edge in physical pixels: just below the tray icon.
@@ -40,13 +40,12 @@ fn icon(attention: bool) -> Image<'static> {
 
 fn toggle_panel<R: Runtime>(app: &AppHandle<R>, tray_rect: Rect) {
     let Some(panel) = app.get_webview_window(PANEL) else { return };
-    let visible = panel.is_visible().unwrap_or(false);
-    let hidden_ago = app.state::<PanelState>().0.lock().ok().and_then(|t| t.map(|at| at.elapsed()));
-    if visible {
+    if panel.is_visible().unwrap_or(false) {
         let _ = panel.hide();
         return;
     }
-    if !should_show(visible, hidden_ago) {
+    let hidden_ago = app.state::<PanelState>().0.lock().ok().and_then(|t| t.map(|at| at.elapsed()));
+    if !should_show(hidden_ago) {
         return;
     }
     if panel.move_window(Position::TrayCenter).is_ok() {
@@ -71,7 +70,8 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .on_tray_icon_event(|tray, event| {
             let app = tray.app_handle();
             tauri_plugin_positioner::on_tray_event(app, &event);
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
+            // The panel toggles on press, as macOS status menus do; the blur guard is timed from the press too.
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Down, rect, .. } = event {
                 toggle_panel(app, rect);
             }
         })
@@ -81,7 +81,10 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         #[cfg(target_os = "macos")]
         {
             use window_vibrancy::{NSVisualEffectMaterial, apply_vibrancy};
-            let _ = apply_vibrancy(&panel, NSVisualEffectMaterial::Popover, None, Some(16.0));
+            if let Err(_e) = apply_vibrancy(&panel, NSVisualEffectMaterial::Popover, None, Some(16.0)) {
+                #[cfg(debug_assertions)]
+                eprintln!("Dayline: could not apply the panel's vibrancy: {_e}");
+            }
         }
         let handle = app.clone();
         let window: WebviewWindow<R> = panel.clone();
@@ -116,9 +119,9 @@ pub fn tray_set_attention<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<(),
     tray.set_icon_templated(Some(icon(on))).map_err(|e| e.to_string())
 }
 
-/// Brings the main window forward and closes the panel.
-#[tauri::command]
-pub fn show_main<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+/// Brings the main window forward and closes the panel. Used by the panel, the
+/// global shortcut and the Dock icon.
+pub fn bring_main<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     if let Some(panel) = app.get_webview_window(PANEL) {
         let _ = panel.hide();
     }
@@ -126,6 +129,18 @@ pub fn show_main<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     main.show().map_err(|e| e.to_string())?;
     main.unminimize().map_err(|e| e.to_string())?;
     main.set_focus().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn show_main<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    bring_main(&app)
+}
+
+/// The panel's gear: brings the main window forward and asks it to show the settings.
+#[tauri::command]
+pub fn open_settings<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    bring_main(&app)?;
+    app.emit_to(MAIN, "open-settings", ()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -138,19 +153,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_click_shows_the_hidden_panel() {
-        assert!(should_show(false, None));
-        assert!(should_show(false, Some(Duration::from_secs(2))));
+    fn a_press_shows_the_hidden_panel() {
+        assert!(should_show(None));
+        assert!(should_show(Some(Duration::from_secs(2))));
     }
 
     #[test]
-    fn the_click_that_blurred_the_panel_does_not_reopen_it() {
-        assert!(!should_show(false, Some(Duration::from_millis(80))));
-    }
-
-    #[test]
-    fn an_open_panel_is_not_shown_again() {
-        assert!(!should_show(true, None));
+    fn the_press_that_blurred_the_panel_does_not_reopen_it() {
+        assert!(!should_show(Some(Duration::from_millis(80))));
     }
 
     #[test]

@@ -183,6 +183,7 @@ export function buildBoard(input: BoardInput): Board {
       key: `review:${review.pr.id}`, item: review.pr, row: 'reviews', lane, isBug: false,
       project: projectTag(choice.values, metas), alsoIn: choice.alsoIn, parent: null,
       signal: review.requestedBy ? { kind: 'from', text: `From ${review.requestedBy}`, tone: 'review' } : null,
+      requestedBy: review.requestedBy,
     })
   }
 

@@ -1,28 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { Header } from './Header'
+import { SettingsView } from './settings/SettingsView'
 import { SignIn } from './signin/SignIn'
 import { TableView } from './table/TableView'
+import { useEffectiveTheme } from './theme'
 import './theme.css'
-
-const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
-
-/** The theme in effect: the setting, or the Mac's appearance when it is "system". */
-export function useEffectiveTheme(setting: 'system' | 'light' | 'dark'): 'light' | 'dark' {
-  const [systemDark, setSystemDark] = useState(() => darkQuery().matches)
-  useEffect(() => {
-    const q = darkQuery()
-    const onChange = () => setSystemDark(q.matches)
-    q.addEventListener('change', onChange)
-    return () => q.removeEventListener('change', onChange)
-  }, [])
-  const theme = setting === 'system' ? (systemDark ? 'dark' : 'light') : setting
-  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
-  return theme
-}
 
 function open(url: string) {
   openUrl(url).catch(() => console.warn('Could not open the link'))
@@ -31,7 +18,6 @@ function open(url: string) {
 export default function App() {
   const { state, settings, setSettings, refresh, signOut, lastUpdated, projects } = useMyWork('main')
   const theme = useEffectiveTheme(settings.theme)
-  // Task 11 replaces the settings stub with the settings view.
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
 
@@ -40,6 +26,20 @@ export default function App() {
   useEffect(() => {
     invoke('tray_set_attention', { on: needsYou }).catch(() => console.warn('Could not update the menu-bar icon'))
   }, [needsYou])
+
+  // The panel's gear shows this window and asks it for settings.
+  useEffect(() => {
+    let unlisten: (() => void) | null = null
+    let live = true
+    listen('open-settings', () => setView('settings')).then(
+      (u) => { if (live) unlisten = u; else u() },
+      () => console.warn('Could not follow the panel'),
+    )
+    return () => { live = false; unlisten?.() }
+  }, [])
+
+  const closeSettings = useCallback(() => setView('board'), [])
+  const onSignOut = useCallback(() => { setView('board'); void signOut() }, [signOut])
 
   const onFilter = useCallback((id: string | null) => setSettings({ ...settings, filterProjectId: id }), [settings, setSettings])
   const onToggleTheme = useCallback(
@@ -54,13 +54,9 @@ export default function App() {
 
   if (view === 'settings') {
     return (
-      <main className="center">
-        <div className="panel">
-          <h1>Settings</h1>
-          <p>Settings arrive in the next version.</p>
-          <button type="button" className="bt wide" onClick={() => setView('board')}>Back to the board</button>
-        </div>
-      </main>
+      <SettingsView
+        settings={settings} projects={projects} onChange={setSettings} onSignOut={onSignOut} onClose={closeSettings}
+      />
     )
   }
 
