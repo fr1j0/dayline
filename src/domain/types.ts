@@ -52,6 +52,8 @@ export interface ReviewItem {
   pr: WorkItem
   reviewState: 'requested' | 'rereview' | 'submitted'
   requestedBy: string | null; submittedAt: string | null
+  /** Every review I submitted on it, latest last; absent in caches written before it was kept. */
+  submittedDates?: string[]
 }
 export interface StatusMappings { [projectId: string]: { [fieldName: string]: { [option: string]: Lane } } }
 
@@ -74,10 +76,15 @@ export interface Card {
   project: { id: string; title: string; colorIndex: number } | null   // null = "No project"
   alsoIn: number; signal: Signal | null; parent: ParentSummary | null
   requestedBy?: string | null                     // review cards: who asked for the review
+  /** Set while browsing another day: 'now' shows work as it is today, 'not_due' is not due that day. */
+  dim?: 'now' | 'not_due'
 }
+/** The day the board shows, when it is not today (YYYY-MM-DD, local). */
+export interface BoardDay { date: string; kind: 'past' | 'future' }
 export interface Board {
   mode: TimeMode
   cells: Record<RowKind, Record<Lane, Card[]>>
   needsYou: number                                // failing checks + new review requests + overdue (drives tray dot)
   generatedAt: string
+  day?: BoardDay | null                           // null or absent: today
 }

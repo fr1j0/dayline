@@ -139,3 +139,32 @@ describe('BoardView swimlanes', () => {
     expect(document.activeElement).toHaveTextContent(`#${first.number}`)
   })
 })
+
+describe('BoardView on a browsed day', () => {
+  it("names a past day's Done column for that day", () => {
+    render(<BoardView board={{ ...board, day: { date: '2026-12-15', kind: 'past' } }} onOpen={() => {}} />)
+    expect(screen.getAllByText('Done on Tuesday').length).toBeGreaterThan(0)
+  })
+
+  it("keeps the Done window's name on a future day", () => {
+    render(<BoardView board={{ ...board, day: { date: '2026-12-18', kind: 'future' } }} onOpen={() => {}} />)
+    expect(screen.getAllByText('Done this week').length).toBeGreaterThan(0)
+  })
+
+  it('dims parent cards too', () => {
+    const progress = board.cells.work.progress.map((c) => ({ ...c, dim: 'not_due' as const }))
+    const b = { ...board, cells: { ...board.cells, work: { ...board.cells.work, progress } } }
+    const { container } = render(<BoardView board={b} onOpen={() => {}} />)
+    expect(container.querySelectorAll('article.pc.dim')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /^#264 Component library: form controls, not due this day$/ })).toBeInTheDocument()
+  })
+})
+
+describe('BoardView on a past day', () => {
+  it("keeps that day's finishes at full strength", () => {
+    const { container, rerender } = render(<BoardView board={{ ...board, day: { date: '2026-12-15', kind: 'past' } }} onOpen={() => {}} />)
+    expect(container.querySelector('.grid')).toHaveClass('past-day')
+    rerender(<BoardView board={board} onOpen={() => {}} />)
+    expect(container.querySelector('.grid')).not.toHaveClass('past-day')
+  })
+})

@@ -7,6 +7,7 @@ import { GithubError, TokenScopeError } from '../data/graphql'
 import type { ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
+import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
 import { searchSince } from '../rules/time'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 import { deriveViewState, type ViewState } from './viewState'
@@ -19,6 +20,20 @@ const ERROR_KEY = 'refreshError'
 /** The raw fetch result. Boards are rebuilt from it, so settings changes need no fetch. */
 export interface Snapshot {
   viewer: string; items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]; fetchedAt: string
+  /** How far back closed work was fetched (YYYY-MM-DD); absent in caches written before it was kept. */
+  since?: string
+}
+
+/** The day the board shows. Held in memory only: every launch opens on today. */
+export interface Browse {
+  /** YYYY-MM-DD, local; null is today. */
+  day: string | null
+  /** True while closed work older than the last fetch is on its way. */
+  loading: boolean
+  /** Null until the first board is ready. */
+  bounds: BrowseBounds | null
+  select(day: string | null): void
+  step(dir: -1 | 1): void
 }
 /** The last failed refresh, kept with the cache for the next launch. Never holds the token. */
 interface StoredError { message: string; missing: string[] | null; status: number | null }
@@ -58,7 +73,7 @@ async function clearSignedInData(): Promise<void> {
 
 export function useMyWork(): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
-  signOut(): Promise<void>; projects: ProjectMeta[]
+  signOut(): Promise<void>; projects: ProjectMeta[]; browse: Browse
 } {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -74,6 +89,9 @@ export function useMyWork(): {
   // Held in memory only, so the first load after launch has nothing to compare with and sends no burst.
   const baseline = useRef<NotifyBaseline | null>(null)
   const askedPermission = useRef(false)
+  const [browsedDay, setBrowsedDay] = useState<string | null>(null)
+  // The earliest day browsed this session: every fetch reaches back to it, so it is fetched once.
+  const reachBack = useRef<string | null>(null)
 
   // The board covers every project, whatever the filter, and a board fetched for other
   // "mine" settings is no baseline.
@@ -99,9 +117,10 @@ export function useMyWork(): {
     }
     const now = new Date()
     const s = settingsRef.current
-    const since = searchSince(snapshotRef.current?.projects ?? [], now, s.doneWindowDays)
+    const doneSince = searchSince(snapshotRef.current?.projects ?? [], now, s.doneWindowDays)
+    const since = reachBack.current && reachBack.current < doneSince ? reachBack.current : doneSince
     const result = await fetchMine(token, s.mine, since)
-    const next: Snapshot = { ...result, fetchedAt: now.toISOString() }
+    const next: Snapshot = { ...result, fetchedAt: now.toISOString(), since }
     snapshotRef.current = next
     setSnapshot(next)
     setLastError(null)
@@ -192,6 +211,8 @@ export function useMyWork(): {
   const signOut = useCallback(async () => {
     await clearSignedInData()
     baseline.current = null
+    reachBack.current = null
+    setBrowsedDay(null)
     snapshotRef.current = null
     setSnapshot(null)
     setLastError(null)
@@ -207,7 +228,7 @@ export function useMyWork(): {
     if (queryChanged) refresh()
   }, [refresh])
 
-  const board = useMemo(() => {
+  const todayBoard = useMemo(() => {
     if (!snapshot) return null
     return buildBoard({
       items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
@@ -215,6 +236,42 @@ export function useMyWork(): {
       doneWindowDays: settings.doneWindowDays, today: new Date(),
     })
   }, [snapshot, settings])
+
+  // A day the current board cannot reach (another project's sprint, a new day) falls back to today.
+  const bounds = todayBoard ? browseBounds(todayBoard.mode, new Date()) : null
+  const day = browsedDay && bounds && canBrowse(browsedDay, bounds) && browsedDay !== bounds.today ? browsedDay : null
+
+  const board = useMemo(() => {
+    if (!snapshot || !todayBoard || !day) return todayBoard
+    const shown = buildBoard({
+      items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
+      mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
+      doneWindowDays: settings.doneWindowDays, today: new Date(), day,
+    })
+    // The menu-bar dot is about today, whatever day is shown.
+    return { ...shown, needsYou: todayBoard.needsYou }
+  }, [snapshot, settings, todayBoard, day])
+
+  const covered = snapshot
+    ? snapshot.since ?? searchSince(snapshot.projects, new Date(snapshot.fetchedAt), settings.doneWindowDays)
+    : null
+  const reaching = covered !== null && needsReachBack(day, covered)
+  useEffect(() => {
+    if (!reaching || !day || (reachBack.current !== null && reachBack.current <= day)) return
+    reachBack.current = day
+    refresh()
+  }, [reaching, day, refresh])
+
+  const select = useCallback((d: string | null) => setBrowsedDay(d), [])
+  // Stable, and from the latest state, so quick presses each take a step.
+  const boundsRef = useRef(bounds)
+  boundsRef.current = bounds
+  const step = useCallback((dir: -1 | 1) => setBrowsedDay((prev) => {
+    const b = boundsRef.current
+    if (!b) return prev
+    return stepDay(prev && canBrowse(prev, b) && prev !== b.today ? prev : null, dir, b)
+  }), [])
+  const browse: Browse = { day, loading: reaching && loading, bounds, select, step }
 
   const state = deriveViewState({
     hasToken: hasToken !== false,
@@ -225,6 +282,6 @@ export function useMyWork(): {
 
   return {
     state, refresh, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
-    projects: snapshot?.projects ?? [],
+    projects: snapshot?.projects ?? [], browse,
   }
 }

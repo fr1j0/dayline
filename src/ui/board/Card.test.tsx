@@ -175,4 +175,18 @@ describe('theme.css', () => {
     expect(width).toBe(height)
     expect(rule).not.toMatch(/stretch/)
   })
+
+  it('steps down for a browsed day with a dim class, never opacity, and says why to screen readers', () => {
+    const { container, rerender } = render(<Card card={card({ dim: 'not_due' })} onOpen={() => {}} />)
+    expect(container.querySelector('article')).toHaveClass('dim')
+    expect(screen.getByRole('button')).toHaveAccessibleName('#101 Retry button on the export dialog, not due this day')
+    rerender(<Card card={card({ dim: 'now' })} onOpen={() => {}} />)
+    expect(screen.getByRole('button')).toHaveAccessibleName('#101 Retry button on the export dialog, as it is now')
+    rerender(<Card card={card()} onOpen={() => {}} />)
+    expect(container.querySelector('article')).not.toHaveClass('dim')
+    const rule = css.slice(css.indexOf('.dim {'), css.indexOf('}', css.indexOf('.dim {')))
+    expect(rule).not.toMatch(/opacity/)
+    expect(rule).toMatch(/--tx: var\(--dim-tx\)/)
+  })
 })
+

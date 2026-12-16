@@ -6,6 +6,7 @@ import scopeError from './__fixtures__/scope-error.json'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
 import { GithubError, TokenScopeError, gql } from './graphql'
 import { buildSearchQueries, fetchMine } from './fetchMine'
+import { SEARCH_QUERY } from './queries'
 
 const byId = (id: string) => normalizeIssues(searchIssues, 'assigned').find((i) => i.id === id)!
 
@@ -105,6 +106,22 @@ describe('normalizeReviews', () => {
   it('skips my own pull requests and ones without my review', () => {
     expect(state(64)).toBeUndefined()
     expect(state(65)).toBeUndefined()
+  })
+  it('keeps the time of every review I submitted, oldest first, for browsing past days', () => {
+    // Invented: two reviews of mine out of order, a pending one with no time, and someone else's.
+    const pr = JSON.parse(JSON.stringify(searchReviews.reviewed.search.nodes.find((n: { number?: number }) => n?.number === 62)))
+    pr.reviews.nodes = [
+      { submittedAt: '2026-12-14T09:00:00Z', author: { login: 'rowan-dev' } },
+      { submittedAt: '2026-12-10T09:00:00Z', author: { login: 'rowan-dev' } },
+      { submittedAt: null, author: { login: 'rowan-dev' } },
+      { submittedAt: '2026-12-12T09:00:00Z', author: { login: 'mira-k' } },
+    ]
+    const [r] = normalizeReviews({ requested: null, reviewed: { search: { nodes: [pr] } } }, 'rowan-dev')
+    expect(r.submittedDates).toEqual(['2026-12-10T09:00:00Z', '2026-12-14T09:00:00Z'])
+    expect(r.submittedAt).toBe('2026-12-14T09:00:00Z')
+  })
+  it('asks the search for my recent reviews, not only the last one', () => {
+    expect(SEARCH_QUERY).toMatch(/reviews\(author: \$viewer, last: 10,/)
   })
 })
 

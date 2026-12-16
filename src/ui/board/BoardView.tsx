@@ -11,9 +11,15 @@ const ROWS: { kind: RowKind; label: string; icon: OcticonName }[] = [
   { kind: 'reviews', label: 'Your reviews', icon: 'eye' },
 ]
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
 export function laneName(lane: Lane, board: Board, doneWindowDays: number): string {
   if (lane === 'next') return 'Next'
   if (lane === 'progress') return 'In progress'
+  if (board.day?.kind === 'past') {
+    const [y, m, d] = board.day.date.split('-').map(Number)
+    return `Done on ${WEEKDAYS[new Date(y, m - 1, d).getDay()]}`
+  }
   if (board.mode.kind === 'sprint') return 'Done this sprint'
   return doneWindowDays === 7 ? 'Done this week' : `Done in the last ${doneWindowDays} days`
 }
@@ -78,7 +84,7 @@ export function BoardView({ board, onOpen, doneWindowDays = 7, collapsedRows = [
 
   return (
     <>
-      <div className="grid" ref={grid}>
+      <div className={board.day?.kind === 'past' ? 'grid past-day' : 'grid'} ref={grid}>
         {LANES.map((lane, i) => (
           <div key={`${lane}-tint`} className={`lane-col ${LANE_TONE[lane]}`} style={{ gridRow: '1 / -1', gridColumn: i + 2 }} />
         ))}

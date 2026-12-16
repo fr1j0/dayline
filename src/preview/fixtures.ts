@@ -1,5 +1,6 @@
+import { markDay } from '../rules/browse'
 import type {
-  Board, Card, Lane, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, Signal, WorkItem,
+  Board, BoardDay, Card, Lane, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, Signal, WorkItem,
 } from '../domain/types'
 
 // Invented data for the dev preview. Repos, titles and logins are made up.
@@ -123,7 +124,7 @@ export const board: Board = {
         }), 'work', 'progress',
           tag(1), { kind: 'checks_failing', text: 'Checks failing on #310', tone: 'bad' }, { parent }),
         card(item(427, 'Cache project fields between refreshes', {
-          kind: 'pr', repo: 'acme/api', projectValues: pv(2, 'In review', 3, 'Low'),
+          kind: 'pr', repo: 'acme/api', projectValues: pv(2, 'In review', 3, 'Low', '2026-12-18'),
         }), 'work', 'progress',
           tag(2), { kind: 'awaiting_approval', text: 'Waiting on approval', tone: 'muted' }),
       ],
@@ -141,3 +142,44 @@ export const board: Board = {
     },
   },
 }
+
+// Browsing another day. Tuesday 15 December's finishes, all invented.
+const tuesday: Pick<Board['cells'][keyof Board['cells']], 'done'>[] = [
+  {
+    done: [card(item(405, 'Toast hides behind the keyboard', {
+      issueType: 'Bug', state: 'closed', closedAt: '2026-12-15T08:10:00Z', projectValues: pv(0, 'Done', 'S', 'Medium'),
+    }), 'bugs', 'done', tag(0), merged)],
+  },
+  {
+    done: [
+      card(item(371, 'Retry banner wording', { state: 'closed', closedAt: '2026-12-15T04:20:00Z', projectValues: pv(0, 'Done', 'XS') }),
+        'work', 'done', tag(0), null),
+      card(item(433, 'Paginate the activity feed', {
+        kind: 'pr', state: 'merged', repo: 'acme/api', closedAt: '2026-12-15T10:45:00Z', projectValues: pv(2, 'Done', 2),
+        people: who('jo-park', 'tom-ek'),
+      }), 'work', 'done', tag(2), merged),
+    ],
+  },
+  {
+    done: [card(item(368, 'Rate limiter for search', { kind: 'pr', repo: 'acme/api', people: who('tom-ek') }), 'reviews', 'done',
+      tag(2), { kind: 'approved', text: 'Approved', tone: 'ok' })],
+  },
+]
+
+const ROW_KINDS = ['bugs', 'work', 'reviews'] as const
+function marked(cells: Board['cells'], day: BoardDay): Board['cells'] {
+  return Object.fromEntries(ROW_KINDS.map((row) => [row, {
+    next: markDay(cells[row].next, day), progress: markDay(cells[row].progress, day), done: markDay(cells[row].done, day),
+  }])) as Board['cells']
+}
+
+/** The fixture board as it shows a day: a past one holds Tuesday's finishes, a future one dims what is not due. */
+export function boardFor(date: string | null): Board {
+  if (date === null || date === '2026-12-16') return board
+  const day: BoardDay = { date, kind: date < '2026-12-16' ? 'past' : 'future' }
+  const cells = day.kind === 'past'
+    ? Object.fromEntries(ROW_KINDS.map((row, i) => [row, { ...board.cells[row], done: tuesday[i].done }])) as Board['cells']
+    : board.cells
+  return { ...board, day, cells: marked(cells, day) }
+}
+

@@ -1,17 +1,20 @@
 import type {
-  Board, Card, Lane, ParentSummary, ProjectMeta, ProjectValues, ReviewItem, RowKind, Signal, StatusMappings, TimeMode,
+  Board, BoardDay, Card, Lane, ParentSummary, ProjectMeta, ProjectValues, ReviewItem, RowKind, Signal, StatusMappings, TimeMode,
   WorkItem,
 } from '../domain/types'
+import { finishedOn, markDay } from './browse'
 import { isBug } from './bugs'
 import { placeParent, summarizeParent } from './parents'
 import { chooseValues } from './projectChoice'
 import { pickSignal } from './signal'
 import { laneFor } from './statusMap'
-import { inDoneWindow, timeMode } from './time'
+import { inDoneWindow, localDate, timeMode } from './time'
 
 export interface BoardInput {
   items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]; mappings: StatusMappings
   filterProjectId: string | null; doneWindowDays: number; today: Date
+  /** The day to show (YYYY-MM-DD, local); null, absent or today's date shows today. */
+  day?: string | null
 }
 
 /**
@@ -48,10 +51,17 @@ function dedupReviews(reviews: ReviewItem[]): ReviewItem[] {
   return [...byId.values()]
 }
 
-/** Done work stays while it closed (or, if still open, last changed) inside the window. */
-function keepDone(item: WorkItem, mode: TimeMode, today: Date): boolean {
-  return inDoneWindow(item.closedAt ?? item.updatedAt, mode, today)
+/**
+ * Done work stays while it closed (or, if still open, last changed) inside the
+ * window; on a past day, when it did so that day.
+ */
+function keepDone(item: WorkItem, mode: TimeMode, today: Date, pastDay: string | null): boolean {
+  const at = item.closedAt ?? item.updatedAt
+  return pastDay ? finishedOn(at, pastDay) : inDoneWindow(at, mode, today)
 }
+
+/** Every review I submitted; a cache written before the list was kept has the latest only. */
+const reviewDates = (r: ReviewItem): string[] => r.submittedDates ?? (r.submittedAt ? [r.submittedAt] : [])
 
 function projectTag(values: ProjectValues | null, metas: Map<string, ProjectMeta>): Card['project'] {
   const meta = values ? metas.get(values.projectId) : undefined
@@ -91,6 +101,10 @@ function nextOrder(metas: Map<string, ProjectMeta>, filterProjectId: string | nu
 export function buildBoard(input: BoardInput): Board {
   const { projects, mappings, filterProjectId, doneWindowDays, today } = input
   const mode = timeMode(projects, filterProjectId, today, doneWindowDays)
+  const todayStr = localDate(today)
+  const day: BoardDay | null = input.day && input.day !== todayStr
+    ? { date: input.day, kind: input.day < todayStr ? 'past' : 'future' } : null
+  const pastDay = day?.kind === 'past' ? day.date : null
   const metas = new Map(projects.map((p) => [p.id, p]))
   const items = dedupItems(input.items)
   const mineIds = new Set(items.filter((i) => i.reasons.length > 0).map((i) => i.id))
@@ -124,7 +138,7 @@ export function buildBoard(input: BoardInput): Board {
     if (!choice || laneFor(item, choice.values, mappings) === 'excluded') continue
     const summary = summarizeParent(item, mineIds, mappings, filterProjectId)
     const lane = placeParent(summary)
-    if (lane === 'done' && !keepDone(item, mode, today)) continue
+    if (lane === 'done' && !keepDone(item, mode, today, pastDay)) continue
     candidates.set(item.id, { item, choice, summary, lane })
   }
   const containers = new Map<string, string[]>()
@@ -159,7 +173,7 @@ export function buildBoard(input: BoardInput): Board {
     const choice = valuesOf(item)
     if (!choice) continue
     const lane = laneFor(item, choice.values, mappings)
-    if (lane === 'excluded' || (lane === 'done' && !keepDone(item, mode, today))) continue
+    if (lane === 'excluded' || (lane === 'done' && !keepDone(item, mode, today, pastDay))) continue
     plain.push({ item, choice, lane })
     if (item.kind === 'issue') shown.push(item)
   }
@@ -178,20 +192,31 @@ export function buildBoard(input: BoardInput): Board {
     const choice = valuesOf(review.pr)
     if (!choice) continue
     const lane = REVIEW_LANE[review.reviewState]
-    if (lane === 'done' && !(review.submittedAt && inDoneWindow(review.submittedAt, mode, today))) continue
-    cells.reviews[lane].push({
-      key: `review:${review.pr.id}`, item: review.pr, row: 'reviews', lane, isBug: false,
+    const push = (to: Lane, key: string) => cells.reviews[to].push({
+      key, item: review.pr, row: 'reviews', lane: to, isBug: false,
       project: projectTag(choice.values, metas), alsoIn: choice.alsoIn, parent: null,
       signal: review.requestedBy ? { kind: 'from', text: `From ${review.requestedBy}`, tone: 'review' } : null,
       requestedBy: review.requestedBy,
     })
+    const key = `review:${review.pr.id}`
+    if (pastDay) {
+      // A past day's Done has the reviews submitted that day, whatever has been asked since.
+      if (lane !== 'done') push(lane, key)
+      if (reviewDates(review).some((d) => finishedOn(d, pastDay))) push('done', lane === 'done' ? key : `${key}:done`)
+      continue
+    }
+    if (lane === 'done' && !(review.submittedAt && inDoneWindow(review.submittedAt, mode, today))) continue
+    push(lane, key)
   }
 
   const order = nextOrder(metas, filterProjectId)
-  for (const row of ['bugs', 'work', 'reviews'] as RowKind[]) cells[row].next.sort(order)
+  for (const row of ['bugs', 'work', 'reviews'] as RowKind[]) {
+    cells[row].next.sort(order)
+    if (day) for (const lane of ['next', 'progress', 'done'] as Lane[]) cells[row][lane] = markDay(cells[row][lane], day)
+  }
 
   const urgent = workCards.filter((c) => c.signal?.kind === 'checks_failing' || c.signal?.kind === 'overdue').length
   const requested = cells.reviews.next.length
 
-  return { mode, cells, needsYou: urgent + requested, generatedAt: today.toISOString() }
+  return { mode, cells, needsYou: urgent + requested, generatedAt: today.toISOString(), day }
 }

@@ -261,3 +261,86 @@ describe('buildBoard: needsYou', () => {
     expect(b.generatedAt).toBe(today.toISOString())
   })
 })
+
+describe('buildBoard: a browsed day', () => {
+  const day = (d: string | null, o: { items?: WorkItem[]; reviews?: ReviewItem[] } = {}): Board => buildBoard({
+    items: o.items ?? [], reviews: o.reviews ?? [], projects: [meta()], mappings: {}, filterProjectId: null,
+    doneWindowDays: 7, today, day: d,
+  })
+  const closed = (id: string, closedAt: string, over: Partial<WorkItem> = {}) =>
+    mk({ id, state: 'closed', closedReason: 'completed', closedAt, updatedAt: closedAt, ...over })
+
+  it('is today when the day is today or none', () => {
+    const items = [mk({ id: 'open', projectValues: [vals()] })]
+    expect(day(null, { items }).day).toBeNull()
+    expect(day('2026-12-16', { items }).day).toBeNull()
+    expect(all(day('2026-12-16', { items })).every((c) => c.dim === undefined)).toBe(true)
+  })
+
+  it('on a past day, Done holds what closed that local day, by the +07:00 calendar', () => {
+    const items = [
+      closed('late', '2026-12-15T16:59:00Z'), // 23:59 on Tuesday 15 locally
+      closed('next-day', '2026-12-15T17:00:00Z'), // 00:00 on Wednesday 16
+      closed('early', '2026-12-14T17:30:00Z'), // 00:30 on Tuesday 15
+      closed('monday', '2026-12-14T09:00:00Z'),
+    ]
+    const b = day('2026-12-15', { items })
+    expect(b.day).toEqual({ date: '2026-12-15', kind: 'past' })
+    expect(ids(b.cells.work.done)).toEqual(['late', 'early'])
+  })
+
+  it('reaches days before the done window', () => {
+    const b = day('2026-11-20', { items: [closed('old', '2026-11-20T03:00:00Z')] })
+    expect(ids(b.cells.work.done)).toEqual(['old'])
+  })
+
+  it('counts pull requests merged that day', () => {
+    const merged = prItem({ id: 'pr-m', state: 'merged', closedAt: '2026-12-15T05:00:00Z', updatedAt: '2026-12-15T05:00:00Z' })
+    expect(ids(day('2026-12-15', { items: [merged] }).cells.work.done)).toEqual(['pr-m'])
+    expect(ids(day('2026-12-14', { items: [merged] }).cells.work.done)).toEqual([])
+  })
+
+  it('shows Next and In progress as they are now, dimmed', () => {
+    const b = day('2026-12-15', { items: [mk({ id: 'open' })] })
+    expect(b.cells.work.next.map((c) => [c.item.id, c.dim])).toEqual([['open', 'now']])
+  })
+
+  it('puts reviews submitted that day in Done, by any of my reviews, even on a pull asked again', () => {
+    const reviews = [
+      review('submitted', { submittedAt: '2026-12-16T02:00:00Z', submittedDates: ['2026-12-15T03:00:00Z', '2026-12-16T02:00:00Z'] }),
+      review('requested', {
+        pr: prItem({ id: 'again', number: 8, reasons: ['review'] }),
+        submittedAt: '2026-12-15T04:00:00Z', submittedDates: ['2026-12-15T04:00:00Z'],
+      }),
+      review('rereview', {
+        pr: prItem({ id: 'other', number: 9, reasons: ['review'] }),
+        submittedAt: '2026-12-14T04:00:00Z', submittedDates: ['2026-12-14T04:00:00Z'],
+      }),
+    ]
+    const b = day('2026-12-15', { reviews })
+    expect(ids(b.cells.reviews.done)).toEqual(['r-submitted', 'again'])
+    expect(b.cells.reviews.next.map((c) => [c.item.id, c.dim])).toEqual([['again', 'now']])
+    expect(b.cells.reviews.progress.map((c) => [c.item.id, c.dim])).toEqual([['other', 'now']])
+    // Each card keeps a key of its own.
+    expect(new Set(all(b).map((c) => c.key)).size).toBe(all(b).length)
+  })
+
+  it('falls back to the latest review when a cached review has no list of dates', () => {
+    const b = day('2026-12-15', { reviews: [review('submitted', { submittedAt: '2026-12-15T03:00:00Z' })] })
+    expect(ids(b.cells.reviews.done)).toEqual(['r-submitted'])
+  })
+
+  it('on a future day shows everything, dimming what is not due that day, in the same order', () => {
+    const items = [
+      mk({ id: 'a', projectValues: [vals({ targetDate: '2026-12-18' })] }),
+      mk({ id: 'b', projectValues: [vals({ targetDate: '2026-12-17' })] }),
+      mk({ id: 'c', projectValues: [vals()] }),
+    ]
+    const now = day(null, { items })
+    const fri = day('2026-12-18', { items })
+    expect(fri.day).toEqual({ date: '2026-12-18', kind: 'future' })
+    expect(ids(fri.cells.work.next)).toEqual(ids(now.cells.work.next))
+    expect(Object.fromEntries(fri.cells.work.next.map((c) => [c.item.id, c.dim ?? null])))
+      .toEqual({ a: null, b: 'not_due', c: 'not_due' })
+  })
+})

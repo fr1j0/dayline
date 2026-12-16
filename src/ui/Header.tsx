@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
+import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
 import type { ReadyNotice } from '../state/viewState'
 import { Icon, type OcticonName } from './Icon'
 import type { ThemeSetting } from './theme'
@@ -26,6 +27,37 @@ export function greeting(d: Date): string {
 function shortDate(date: string): string {
   const [, m, d] = date.split('-').map(Number)
   return `${d} ${MONTHS[m - 1].slice(0, 3)}`
+}
+
+/** Local midnight of a YYYY-MM-DD. */
+export function dateOf(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+/** "Tuesday 15 December" */
+export function dayName(day: string): string {
+  const d = dateOf(day)
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
+}
+
+/** The banner while another day is shown: which day, what it holds, and the way back to today. */
+export function DayBanner({ day, today, loading, onBack, className = 'notice day-bar' }: {
+  day: string; today: string; loading: boolean; onBack(): void; className?: string
+}) {
+  const past = dayKind(day, today) === 'past'
+  const date = dateOf(day)
+  const note = past ? (loading ? `Loading ${WEEKDAYS[date.getDay()]}…` : 'In progress shows how things are now.') : null
+  return (
+    <div className={className} role="status">
+      <Icon name={past ? 'history' : 'calendar'} />
+      <span className="msg">
+        <span className="db-day">Showing {longDate(date)}</span>
+        {note && <span className="db-note">{note}</span>}
+      </span>
+      <button type="button" className="bt" onClick={onBack}>Back to today</button>
+    </div>
+  )
 }
 
 /** 24-hour local time, "10:42". */
@@ -68,26 +100,52 @@ function subtitle(mode: TimeMode, projects: ProjectMeta[], filterProjectId: stri
     : `${across} No sprints on these boards, so Done covers ${window}.`
 }
 
-function TimeBar({ mode, today }: { mode: TimeMode; today: Date }) {
+/** What the week bar needs to make its days browsable. */
+export interface BrowseProps {
+  /** YYYY-MM-DD, local; null is today. */
+  day: string | null
+  bounds: BrowseBounds
+  loading: boolean
+  onSelect(day: string | null): void
+}
+
+/** One day of the bar: its bar segment, then its name. Out of reach, it stays but cannot be chosen. */
+function DayButton({ day, label, browse }: { day: string; label: string; browse: BrowseProps }) {
+  const { today } = browse.bounds
+  const kind = dayKind(day, today)
+  return (
+    <button
+      type="button" className={kind === 'past' ? 'day past' : kind === 'today' ? 'day today' : 'day'}
+      aria-pressed={(browse.day ?? today) === day} aria-label={`Show ${dayName(day)}`} disabled={!canBrowse(day, browse.bounds)}
+      onClick={() => browse.onSelect(day === today ? null : day)}
+    >
+      <i /><span>{label}</span>
+    </button>
+  )
+}
+
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+function TimeBar({ mode, browse }: { mode: TimeMode; browse: BrowseProps }) {
   if (mode.kind === 'sprint') {
-    const total = Math.round((Date.parse(mode.end) - Date.parse(mode.start)) / 86_400_000) + 1
-    const elapsed = total - mode.daysLeft
     return (
       <div className="sprint">
-        <div className="sprint-track"><i style={{ flexGrow: elapsed }} /><span style={{ flexGrow: mode.daysLeft }} /></div>
+        <div className="week" role="group" aria-label="Days">
+          {sprintDays(mode.start, mode.end, browse.bounds.weekends).map((day) => (
+            <DayButton key={day} day={day} label={String(dateOf(day).getDate())} browse={browse} />
+          ))}
+        </div>
         <div className="sprint-dates"><span>{shortDate(mode.start)}</span><span>{shortDate(mode.end)}</span></div>
       </div>
     )
   }
-  // On a weekend the whole working week is behind on Saturday and ahead on Sunday.
-  const todayIndex = mode.todayIndex >= 0 ? mode.todayIndex : today.getDay() === 6 ? mode.weekdays.length : -1
+  // The browsed day's week; on a weekend, today's is behind on Saturday and the coming one on Sunday.
   return (
-    <div className="week">
-      {mode.weekdays.map((day, i) => (
-        <div key={day} className={i < todayIndex ? 'day past' : i === todayIndex ? 'day today' : 'day'}>
-          <i /><span>{day}</span>
-        </div>
-      ))}
+    <div className="week" role="group" aria-label="Days">
+      {browseWeek(browse.day, browse.bounds).map((day) => {
+        const d = dateOf(day)
+        return <DayButton key={day} day={day} label={`${SHORT_DAYS[d.getDay()]} ${d.getDate()}`} browse={browse} />
+      })}
     </div>
   )
 }
@@ -198,6 +256,8 @@ export interface HeaderProps {
   toolsSlot?: (el: HTMLElement | null) => void
   /** The dropdown's own controls (pin, collapse), after the settings gear. */
   controls?: ReactNode
+  /** The day shown and how to choose another; without it the bar shows today and its days do nothing. */
+  browse?: BrowseProps
 }
 
 const THEME_MODE: Record<ThemeSetting, { name: string; icon: OcticonName }> = {
@@ -227,6 +287,7 @@ export function Header(props: HeaderProps) {
     return () => clearInterval(t)
   }, [])
   const today = props.today ?? now
+  const browse = props.browse ?? { day: null, bounds: browseBounds(mode, today), loading: false, onSelect: () => {} }
 
   return (
     <>
@@ -239,7 +300,7 @@ export function Header(props: HeaderProps) {
             <span className="hdate">{longDate(today)}</span>
           </div>
           <div className="sub">{subtitle(mode, projects, filterProjectId, props.doneWindowDays)}</div>
-          <TimeBar mode={mode} today={today} />
+          <TimeBar mode={mode} browse={browse} />
         </div>
         <div className="side">
           <div className="tools">
@@ -264,6 +325,11 @@ export function Header(props: HeaderProps) {
           )}
         </div>
       </header>
+      {browse.day && (
+        <DayBanner
+          day={browse.day} today={browse.bounds.today} loading={browse.loading} onBack={() => browse.onSelect(null)}
+        />
+      )}
       {notice && (
         <div className={notice.kind === 'offline' ? 'notice' : 'notice bad'} role="status">
           <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} />

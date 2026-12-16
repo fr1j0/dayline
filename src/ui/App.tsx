@@ -56,7 +56,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
-  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects } = useMyWork()
+  const { state, settings, setSettings, refresh, signOut, lastUpdated, projects, browse } = useMyWork()
   useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
@@ -118,6 +118,35 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [expanded, view, signedOut, toggleExpanded])
 
+  // Browsing days. Esc goes back to today before anything else it does (leaving settings, closing the
+  // dropdown), so this listens first, on the window's capture phase. An open header menu keeps its own Esc
+  // and arrows. Left and right arrows, or [ and ], step a day while the board or "Your day" shows.
+  const { day: browsedDay, select: selectDay, step: stepDay } = browse
+  const showingDays = !signedOut && !(expanded && view === 'settings')
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (signedOut || e.metaKey || e.ctrlKey || e.altKey) return
+      if (document.querySelector('header.hd [aria-expanded="true"]')) return
+      if (e.key === 'Escape') {
+        if (browsedDay === null) return
+        e.preventDefault()
+        e.stopPropagation()
+        selectDay(null)
+        return
+      }
+      if (!showingDays || isTyping(e.target)) return
+      const dir = e.key === 'ArrowLeft' || e.key === '[' ? -1 : e.key === 'ArrowRight' || e.key === ']' ? 1 : 0
+      if (dir === 0) return
+      e.preventDefault()
+      stepDay(dir)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [signedOut, showingDays, browsedDay, selectDay, stepDay])
+  const browseProps = browse.bounds
+    ? { day: browse.day, bounds: browse.bounds, loading: browse.loading, onSelect: selectDay }
+    : undefined
+
   const closeSettings = useCallback(() => setView('board'), [])
   // Signing in again starts by signing out; if the Keychain refuses, the user is told.
   const signInAgain = useCallback(() => {
@@ -140,7 +169,7 @@ export default function App() {
 
   const collapsed = () => {
     const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon') }
-    if (state.kind === 'ready') return <YourDay board={state.board} onOpen={open} {...shared} />
+    if (state.kind === 'ready') return <YourDay board={state.board} onOpen={open} browse={browseProps} {...shared} />
     if (state.kind === 'error') {
       // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
       const action = state.canRetry
@@ -190,6 +219,7 @@ export default function App() {
           onOpenSettings={openSettings} lastUpdated={lastUpdated} onRefresh={refresh}
           notice={state.notice} onSignIn={signInAgain}
           view={settings.view} onView={onView} toolsSlot={setToolsSlot} controls={controls('bt sq')}
+          browse={browseProps}
         />
         {signOutFailed && <div className="notice bad" role="alert"><Icon name="alert" /><span className="msg">{SIGN_OUT_FAILED}</span></div>}
         {settings.view === 'table'

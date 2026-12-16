@@ -207,16 +207,21 @@ export function normalizeReviews(raw: unknown, viewer: string): ReviewItem[] {
   // A review card shows who asked for it: the pull request's author.
   const reviewPr = (pr: RawPullRequest): WorkItem => ({ ...prItem(pr, ['review']), people: people(pr.author ? [pr.author] : []) })
 
-  const latestReview = (pr: RawPullRequest): string | null =>
-    present(pr.reviews).reduce<string | null>(
-      (latest, r) => (r.author?.login === viewer && r.submittedAt && (!latest || r.submittedAt > latest) ? r.submittedAt : latest),
-      null,
-    )
+  // My submitted reviews' times, oldest first; a browsed past day's Done reads them all.
+  const myReviews = (pr: RawPullRequest): string[] =>
+    present(pr.reviews)
+      .filter((r) => r.author?.login === viewer && r.submittedAt)
+      .map((r) => r.submittedAt!)
+      .sort((a, b) => Date.parse(a) - Date.parse(b))
+  const latestReview = (pr: RawPullRequest): string | null => {
+    const times = myReviews(pr)
+    return times.length > 0 ? times[times.length - 1] : null
+  }
 
   for (const pr of pulls(requested)) {
     out.set(pr.id, {
       pr: reviewPr(pr), reviewState: 'requested',
-      requestedBy: pr.author?.login ?? null, submittedAt: latestReview(pr),
+      requestedBy: pr.author?.login ?? null, submittedAt: latestReview(pr), submittedDates: myReviews(pr),
     })
   }
   for (const pr of pulls(reviewed)) {
@@ -227,7 +232,7 @@ export function normalizeReviews(raw: unknown, viewer: string): ReviewItem[] {
     const rereview = pr.state === 'OPEN' && committed !== null && Date.parse(committed) > Date.parse(submittedAt)
     out.set(pr.id, {
       pr: reviewPr(pr), reviewState: rereview ? 'rereview' : 'submitted',
-      requestedBy: pr.author?.login ?? null, submittedAt,
+      requestedBy: pr.author?.login ?? null, submittedAt, submittedDates: myReviews(pr),
     })
   }
   return [...out.values()]

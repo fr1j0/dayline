@@ -70,7 +70,7 @@ query Search($q: String!, $cursor: String, $viewer: String!) {
         labels(first: 10) { nodes { name } }
         ${PROJECT_ITEMS(5, 20)}
         ${LAST_COMMIT}
-        reviews(author: $viewer, last: 1, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
+        reviews(author: $viewer, last: 10, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
           nodes { submittedAt author { login } }
         }
       }

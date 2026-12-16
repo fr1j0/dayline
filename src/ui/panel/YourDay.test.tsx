@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { Board, Card, Lane, RowKind, Signal, WorkItem } from '../../domain/types'
+import { browseBounds } from '../../rules/browse'
 import { YourDay, YourDayMessage } from './YourDay'
 
 // Invented data. Wednesday 16 December 2026, 11:36 in the test zone (+07:00).
@@ -79,17 +80,10 @@ describe('YourDay', () => {
   it('shows the heading and the weekdays, with today marked', () => {
     render(<YourDay {...props()} />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your day')
-    const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('listitem')
+    const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('button')
     expect(days.map((d) => d.textContent)).toEqual(['M', 'T', 'W', 'T', 'F'])
     expect(days[2]).toHaveAttribute('aria-current', 'date')
     expect(days.filter((d) => d.hasAttribute('aria-current'))).toHaveLength(1)
-  })
-
-  it("takes today's chip from the board's week", () => {
-    const week: Board = { ...board, mode: { ...board.mode, todayIndex: 1 } as Board['mode'] }
-    render(<YourDay {...props({ board: week })} />)
-    const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('listitem')
-    expect(days[1]).toHaveAttribute('aria-current', 'date')
     expect(days[0]).toHaveClass('past')
   })
 
@@ -98,8 +92,35 @@ describe('YourDay', () => {
       ...board, mode: { kind: 'sprint', title: 'Sprint 12', start: '2026-12-07', end: '2026-12-18', daysLeft: 2 },
     }
     render(<YourDay {...props({ board: sprint })} />)
-    const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('listitem')
+    const days = within(screen.getByRole('list', { name: 'This week' })).getAllByRole('button')
     expect(days[2]).toHaveAttribute('aria-current', 'date')
+  })
+
+  it('makes the chips choose a day, the shown one pressed', () => {
+    const onSelect = vi.fn()
+    const bounds = browseBounds(board.mode, now)
+    const { rerender } = render(<YourDay {...props({ browse: { day: null, bounds, loading: false, onSelect } })} />)
+    const days = () => within(screen.getByRole('list', { name: 'This week' })).getAllByRole('button')
+    expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'false'])
+    fireEvent.click(screen.getByRole('button', { name: 'Show Tuesday 15 December' }))
+    expect(onSelect).toHaveBeenLastCalledWith('2026-12-15')
+    rerender(<YourDay {...props({ browse: { day: '2026-12-15', bounds, loading: false, onSelect } })} />)
+    expect(days()[1]).toHaveAttribute('aria-pressed', 'true')
+    const bar = screen.getByRole('status')
+    expect(bar).toHaveTextContent('Showing Tuesday, 15 December')
+    expect(bar).toHaveTextContent('In progress shows how things are now.')
+    fireEvent.click(within(bar).getByRole('button', { name: 'Back to today' }))
+    expect(onSelect).toHaveBeenLastCalledWith(null)
+  })
+
+  it('dims the cards the browsed day does not concern, saying why', () => {
+    const dimmed: Board = {
+      ...board, day: { date: '2026-12-18', kind: 'future' },
+      cells: { ...board.cells, work: { ...board.cells.work, next: board.cells.work.next.map((c) => ({ ...c, dim: 'not_due' as const })) } },
+    }
+    const { container } = render(<YourDay {...props({ board: dimmed })} />)
+    expect(container.querySelectorAll('.yd-card.dim').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /^#398 Onboarding copy.*, not due this day$/ })).toBeInTheDocument()
   })
 
   it('names the lanes Next, Doing and Done, each on its lane tint with its name in the lane pill', () => {

@@ -16,6 +16,8 @@
   --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
   --lane-doing: #F7E8CC; --lane-doing-pill: #FBE5BF; --lane-doing-ink: #875000;
   --lane-done: #DCEEE1; --lane-done-pill: #D3EDDC; --lane-done-ink: #1C6B40;
+  /* A browsed day's other work: its text steps down to these (3:1 at least, checked in theme.contrast.test.ts). */
+  --dim-tx: #6B7588; --dim-mt: #717B8D;
   color-scheme: light;
 }
 
@@ -31,6 +33,7 @@
   --lane-next: #18233A; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
   --lane-doing: #2A2214; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
   --lane-done: #13281E; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
+  --dim-tx: #959EAF; --dim-mt: #868FA1;
   color-scheme: dark;
 }
 
@@ -63,15 +66,27 @@ button { font: inherit; color: inherit; }
 .hdate { color: var(--mt); font-size: 16px; margin-top: 4px; }
 .hd .sub { color: var(--mt); font-size: 14px; margin-top: 6px; }
 .week { display: flex; gap: 6px; margin-top: 14px; }
-.day { display: flex; flex-direction: column; gap: 5px; width: 64px; font-size: 11.5px; color: var(--fa); }
+/* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. */
+.day {
+  display: flex; flex-direction: column; gap: 5px; width: 64px; padding: 5px 6px 4px; margin: -5px -6px -4px 0;
+  border: 0; border-radius: 8px; background: none; font-size: 11.5px; line-height: 1.5; color: var(--fa);
+  text-align: left; cursor: default;
+}
+.day:first-child { margin-left: -6px; }
 .day i { height: 6px; border-radius: 3px; background: var(--track); }
 .day.past i { background: var(--ac); opacity: .45; }
 .day.today i { background: var(--ac); }
 .day.today span { color: var(--tx); font-weight: 600; }
-.sprint { display: flex; flex-direction: column; gap: 5px; width: 344px; margin-top: 14px; font-size: 11.5px; color: var(--fa); }
-.sprint-track { display: flex; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
-.sprint-track i { background: var(--ac); border-radius: 3px; }
-.sprint-dates { display: flex; justify-content: space-between; }
+.day:not(:disabled):hover { background: var(--hover); }
+.day[aria-pressed=true] { background: var(--acbg); }
+.day[aria-pressed=true] span { color: var(--ac); font-weight: 600; }
+.day:disabled span { color: var(--fa); }
+.day:disabled i { background: var(--track); opacity: .5; }
+.day:focus-visible { outline: none; box-shadow: var(--focus); }
+.sprint { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; font-size: 11.5px; color: var(--fa); }
+.sprint .week { margin-top: 0; gap: 2px; }
+.sprint .day { width: 34px; text-align: center; }
+.sprint-dates { display: flex; justify-content: space-between; width: 100%; }
 .side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex-shrink: 0; }
 .tools { display: flex; gap: 8px; align-items: center; }
 .slot { display: contents; }
@@ -134,6 +149,11 @@ button { font: inherit; color: inherit; }
 .notice.bad { background: var(--lane-bug); color: var(--bad); font-weight: 500; }
 .notice .msg { flex: 1; }
 .notice .bt { padding: 4px 10px; font-size: 12.5px; }
+/* The day being browsed: which day, what it holds, and the way back. */
+.notice.day-bar { color: var(--mt); }
+.day-bar .ic { color: var(--ac); }
+.day-bar .msg { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.day-bar .db-day { color: var(--tx); font-weight: 600; }
 
 /* Board grid. Grid row 1 holds the column headers, rows 2 to 4 the swimlanes; every item is placed by hand.
    Each column is one tinted surface from its header to its last row. */
@@ -189,6 +209,17 @@ button { font: inherit; color: inherit; }
 }
 .cd:has(.tl:focus-visible) { box-shadow: var(--focus); }
 .cd.done .tt { opacity: .6; }
+/* De-emphasised for the browsed day: every text and mark token steps down to the dim pair, so the
+   contrast test sees the real colours. Photos go grey. */
+.dim {
+  --tx: var(--dim-tx); --mt: var(--dim-mt); --fa: var(--dim-mt); --bad: var(--dim-mt); --due: var(--dim-mt);
+  --ok: var(--dim-mt); --mrg: var(--dim-mt); --rv: var(--dim-mt); --ac: var(--dim-mt);
+  --lane-next-ink: var(--dim-mt); --lane-doing-ink: var(--dim-mt); --lane-done-ink: var(--dim-mt);
+  color: var(--tx);
+}
+.dim .av { filter: grayscale(1); opacity: .55; }
+/* A past day is about what was finished on it: its Done cards keep full strength. */
+.past-day .cd.done .tt, .past-day .yd-card.dn .yd-tt, .past-day tr.done .tl { opacity: 1; }
 /* A bug is marked by its icon before the number, never by a coloured edge. */
 .tl .nb { margin-right: 5px; vertical-align: -1px; }
 .tt { font-size: 13.5px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
@@ -390,12 +421,26 @@ html.dropdown-page body { overflow: hidden; }
 .yd-hr { gap: 10px; }
 .yd .yd-ctl .yd-icon[aria-pressed=true] { color: var(--ac); }
 .yd-days { display: flex; gap: 4px; }
-.yd-days li {
+.yd .yd-days button {
   width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 600; color: var(--fa); background: var(--yd-hov);
+  font-size: 11px; font-weight: 600; color: var(--fa); background: var(--yd-hov); text-align: center;
 }
-.yd-days li.past { color: var(--mt); }
-.yd-days li.now { background: var(--ac); color: var(--card); }
+.yd .yd-days .past { color: var(--mt); }
+.yd .yd-days .now { background: var(--ac); color: var(--card); }
+/* The browsed day, when it is not today: a ring in the accent, today keeping its fill. */
+.yd .yd-days button[aria-pressed=true]:not(.now) { box-shadow: inset 0 0 0 1.5px var(--ac); color: var(--ac); }
+.yd .yd-days button:disabled { opacity: .45; }
+.yd .yd-days button:not(:disabled):not(.now):hover { color: var(--tx); }
+.yd .yd-days button:focus-visible { box-shadow: var(--focus); }
+.yd-bar {
+  display: flex; align-items: center; gap: 8px; margin: -2px 2px 12px; padding: 7px 8px 7px 10px; border-radius: 10px;
+  font-size: 12.5px; color: var(--mt); background: var(--yd-hov);
+}
+.yd-bar .ic { color: var(--ac); }
+.yd-bar .msg { flex: 1; display: flex; flex-direction: column; }
+.yd-bar .db-day { color: var(--tx); font-weight: 600; }
+.yd .yd-bar .bt { padding: 3px 9px; font-size: 12px; background: var(--btn); border: 1px solid var(--btnb); }
+.yd .yd-bar .bt:hover { background: var(--hover); }
 .yd-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .yd-lane { border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .yd-lane.next { background: var(--lane-next); }

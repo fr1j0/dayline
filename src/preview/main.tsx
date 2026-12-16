@@ -11,7 +11,9 @@ import type { RowKind } from '../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import type { ReadyNotice } from '../state/viewState'
-import { board, projects, today } from './fixtures'
+import { browseBounds, stepDay } from '../rules/browse'
+import type { BrowseProps } from '../ui/Header'
+import { board, boardFor, projects, today } from './fixtures'
 import '../ui/theme.css'
 
 // The dropdown on a stand-in for the desktop: the wall, the menu bar with the icon near its right end, and a
@@ -67,13 +69,32 @@ function SettingsPreview() {
   )
 }
 
-function CollapsedPreview() {
+const bounds = browseBounds(board.mode, today)
+const DAY_PARAM: Record<string, string> = { past: '2026-12-15', future: '2026-12-18' }
+
+/** The day the preview shows: ?day=past|future|YYYY-MM-DD, then the week bar, chips and arrows. */
+function useBrowse(): BrowseProps {
+  const asked = new URLSearchParams(location.search).get('day')
+  const [day, setDay] = useState<string | null>(asked ? DAY_PARAM[asked] ?? asked : null)
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDay(null)
+      const dir = e.key === 'ArrowLeft' || e.key === '[' ? -1 : e.key === 'ArrowRight' || e.key === ']' ? 1 : 0
+      if (dir) setDay((d) => stepDay(d, dir, bounds))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return { day, bounds, loading: false, onSelect: setDay }
+}
+
+function CollapsedPreview({ browse }: { browse: BrowseProps }) {
   const [pinned, setPinned] = useState(false)
   const updated = new Date(today.getTime() - 2 * 60_000).toISOString()
   return (
     <Scene>
       <YourDay
-        board={board} lastUpdated={updated} now={today} onOpen={(url) => console.info('open', url)}
+        board={boardFor(browse.day)} browse={browse} lastUpdated={updated} now={today} onOpen={(url) => console.info('open', url)}
         onOpenSettings={() => console.info('open settings')} onQuit={() => console.info('quit')}
         controls={(
           <WindowControls
@@ -87,7 +108,7 @@ function CollapsedPreview() {
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
-// ?notice=offline|scope|auth, ?folded=bugs,reviews. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// ?notice=offline|scope|auth, ?folded=bugs,reviews, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table.
 function Preview() {
   const params = new URLSearchParams(location.search)
@@ -101,11 +122,13 @@ function Preview() {
   const [hidden, setHidden] = useState<string[]>(['updated'])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
+  const browse = useBrowse()
+  const shown = boardFor(browse.day)
   useEffectiveTheme(theme)
   const kind = params.get('notice')
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind } : null
-  if (dropdown === 'collapsed') return <CollapsedPreview />
+  if (dropdown === 'collapsed') return <CollapsedPreview browse={browse} />
   if (params.get('view') === 'settings') return <SettingsPreview />
 
   const app = (
@@ -114,7 +137,7 @@ function Preview() {
         mode={board.mode} today={today} projects={projects} filterProjectId={filter} onFilter={setFilter}
         doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
         onOpenSettings={() => {}} lastUpdated={updated} onRefresh={() => {}} notice={notice} onSignIn={() => {}}
-        view={view} onView={setView} toolsSlot={setSlot}
+        view={view} onView={setView} toolsSlot={setSlot} browse={browse}
         controls={dropdown === 'expanded' && (
           <WindowControls
             expanded pinned={pinned} onPin={() => setPinned(!pinned)} onExpand={() => console.info('collapse')} className="bt sq"
@@ -122,10 +145,10 @@ function Preview() {
         )}
       />
       {view === 'table'
-        ? <TableView board={board} hidden={hidden} onHiddenChange={setHidden} onOpen={(url) => console.info('open', url)} menuHost={slot} />
+        ? <TableView board={shown} hidden={hidden} onHiddenChange={setHidden} onOpen={(url) => console.info('open', url)} menuHost={slot} />
         : (
           <BoardView
-            board={board} onOpen={(url) => console.info('open', url)} collapsedRows={folded} onCollapsedRowsChange={setFolded}
+            board={shown} onOpen={(url) => console.info('open', url)} collapsedRows={folded} onCollapsedRowsChange={setFolded}
           />
         )}
     </main>

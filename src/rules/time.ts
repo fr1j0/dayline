@@ -9,12 +9,12 @@ export function localDate(d: Date): string {
 }
 
 /** Whole-day number of a YYYY-MM-DD string (zone- and DST-independent). */
-function dayNumber(date: string): number {
+export function dayNumber(date: string): number {
   const [y, m, d] = date.split('-').map(Number)
   return Math.round(Date.UTC(y, m - 1, d) / 86_400_000)
 }
 
-function addDays(date: string, days: number): string {
+export function addDays(date: string, days: number): string {
   const t = new Date((dayNumber(date) + days) * 86_400_000)
   return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`
 }

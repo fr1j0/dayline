@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Board, Card, Lane, RowKind } from '../../domain/types'
-import { updatedText } from '../Header'
-import { LANE_TONE } from '../board/Card'
+import { browseBounds, browseWeek, canBrowse, dayKind } from '../../rules/browse'
+import { DayBanner, dateOf, dayName, updatedText, type BrowseProps } from '../Header'
+import { DimNote, LANE_TONE, cardClass } from '../board/Card'
 import { Icon } from '../Icon'
 
 const PER_LANE = 3
@@ -11,7 +12,7 @@ const LANES: { lane: Lane; name: string }[] = [
   { lane: 'progress', name: 'Doing' },
   { lane: 'done', name: 'Done' },
 ]
-const DAYS = [['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday']]
+const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 /** Lower is more urgent: checks failing, overdue, bug, due soon, review, then the rest. */
 function urgency(card: Card): number {
@@ -50,8 +51,8 @@ function PanelCard({ card, onOpen }: { card: Card; onOpen: (url: string) => void
   const n = note(card)
   return (
     <button
-      type="button" className={card.lane === 'done' ? 'yd-card dn' : 'yd-card'} title={`#${card.item.number} ${card.item.title}`}
-      onClick={() => onOpen(card.item.url)}
+      type="button" className={cardClass(card.lane === 'done' ? 'yd-card dn' : 'yd-card', card)}
+      title={`#${card.item.number} ${card.item.title}`} onClick={() => onOpen(card.item.url)}
     >
       <span className="yd-cb">
         <span className="yd-tt">
@@ -60,6 +61,7 @@ function PanelCard({ card, onOpen }: { card: Card; onOpen: (url: string) => void
           <span className="yd-nm">#{card.item.number}</span>{' '}{card.item.title}
         </span>
         {n && <span className={`yd-note ${n.tone}`}>{n.text}</span>}
+        <DimNote dim={card.dim} />
       </span>
     </button>
   )
@@ -76,16 +78,6 @@ function useNow(fixed?: Date): Date {
     return () => { clearInterval(timer); window.removeEventListener('focus', tick) }
   }, [fixed])
   return fixed ?? now
-}
-
-/**
- * Monday is 0. A week board knows today; a sprint board does not, so the local weekday stands in.
- * On Saturday the whole working week is behind; on Sunday nothing is marked.
- */
-function todayChip(board: Board, now: Date): number {
-  if (board.mode.kind === 'week' && board.mode.todayIndex >= 0) return board.mode.todayIndex
-  const dow = now.getDay()
-  return dow === 6 ? DAYS.length : dow - 1
 }
 
 type FooterActions = { onOpenSettings: () => void; onQuit: () => void }
@@ -116,12 +108,15 @@ export interface YourDayProps extends FooterActions {
   now?: Date
   /** The dropdown's own controls (pin, expand), at the end of the header. */
   controls?: ReactNode
+  /** The day shown and how to choose another; without it the chips show today's week and do nothing. */
+  browse?: BrowseProps
 }
 
 /** The collapsed dropdown: the board in miniature, three cards per lane at most. */
-export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, ...actions }: YourDayProps) {
+export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, browse: given, ...actions }: YourDayProps) {
   const now = useNow(fixedNow)
-  const today = todayChip(board, now)
+  const browse = given ?? { day: null, bounds: browseBounds(board.mode, now), loading: false, onSelect: () => {} }
+  const { today } = browse.bounds
   const lanes = LANES.map((l) => ({ ...l, ...pickLane(board, l.lane) }))
 
   const legend = new Map<string, Card['project']>()
@@ -133,19 +128,31 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, .
         <h1>Your day</h1>
         <div className="yd-hr">
           <ul className="yd-days" aria-label="This week">
-            {DAYS.map(([letter, name], i) => (
-              <li
-                key={name} title={name} aria-current={i === today ? 'date' : undefined}
-                className={i === today ? 'now' : i < today ? 'past' : undefined}
-              >
-                {letter}
-              </li>
-            ))}
+            {browseWeek(browse.day, browse.bounds).map((day) => {
+              const kind = dayKind(day, today)
+              return (
+                <li key={day}>
+                  <button
+                    type="button" className={kind === 'today' ? 'now' : kind === 'past' ? 'past' : undefined}
+                    aria-current={kind === 'today' ? 'date' : undefined} aria-pressed={(browse.day ?? today) === day}
+                    aria-label={`Show ${dayName(day)}`} title={dayName(day)} disabled={!canBrowse(day, browse.bounds)}
+                    onClick={() => browse.onSelect(day === today ? null : day)}
+                  >
+                    {LETTERS[dateOf(day).getDay()]}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
           {controls && <div className="yd-ctl">{controls}</div>}
         </div>
       </header>
-      <div className="yd-lanes">
+      {browse.day && (
+        <DayBanner
+          day={browse.day} today={today} loading={browse.loading} onBack={() => browse.onSelect(null)} className="yd-bar"
+        />
+      )}
+      <div className={board.day?.kind === 'past' ? 'yd-lanes past-day' : 'yd-lanes'}>
         {lanes.map(({ lane, name, cards, more }) => (
           <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>
             <h2 id={`yd-${lane}`}><span className={`spill ${LANE_TONE[lane]}`}>{name}</span></h2>

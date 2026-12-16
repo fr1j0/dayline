@@ -6,6 +6,7 @@ import type { ReadyNotice } from '../state/viewState'
 import { board, projects, today } from '../preview/fixtures'
 import { BoardView } from './board/BoardView'
 import { TableView } from './table/TableView'
+import { browseBounds } from '../rules/browse'
 import { Header, greeting, noticeText, type HeaderProps } from './Header'
 
 const props = (over: Partial<HeaderProps> = {}): HeaderProps => ({
@@ -119,5 +120,71 @@ describe('Header', () => {
     ;(document.activeElement as HTMLElement).blur()
     fireEvent.keyDown(document.body, { key: 'j' })
     expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe('Header: browsing days', () => {
+  // The fixtures' today is Wednesday 16 December 2026.
+  const bounds = browseBounds(board.mode, today)
+  const browse = (over: Partial<NonNullable<HeaderProps['browse']>> = {}): HeaderProps['browse'] =>
+    ({ day: null, bounds, loading: false, onSelect: () => {}, ...over })
+  const days = () => within(screen.getByRole('group', { name: 'Days' })).getAllByRole('button')
+
+  it('makes each weekday a button, today pressed', () => {
+    render(<Header {...props({ browse: browse() })} />)
+    expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
+      'Show Monday 14 December', 'Show Tuesday 15 December', 'Show Wednesday 16 December', 'Show Thursday 17 December',
+      'Show Friday 18 December',
+    ])
+    expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'false'])
+  })
+
+  it('selects a day, and today as null', () => {
+    const onSelect = vi.fn()
+    render(<Header {...props({ browse: browse({ onSelect }) })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show Tuesday 15 December' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show Wednesday 16 December' }))
+    expect(onSelect.mock.calls).toEqual([['2026-12-15'], [null]])
+  })
+
+  it("shows the browsed day's week", () => {
+    render(<Header {...props({ browse: browse({ day: '2026-12-09' }) })} />)
+    expect(days()[0]).toHaveAccessibleName('Show Monday 7 December')
+    expect(screen.getByRole('button', { name: 'Show Wednesday 9 December' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('disables days out of reach', () => {
+    render(<Header {...props({ browse: browse({ day: '2026-11-18', bounds: { ...bounds, min: '2026-11-18' } }) })} />)
+    expect(days().map((d) => (d as HTMLButtonElement).disabled)).toEqual([true, true, false, false, false])
+  })
+
+  it('says which past day it shows, what In progress means, and goes back to today', () => {
+    const onSelect = vi.fn()
+    render(<Header {...props({ browse: browse({ day: '2026-12-15', onSelect }) })} />)
+    const bar = screen.getByRole('status')
+    expect(bar).toHaveTextContent('Showing Tuesday, 15 December')
+    expect(bar).toHaveTextContent('In progress shows how things are now.')
+    fireEvent.click(within(bar).getByRole('button', { name: 'Back to today' }))
+    expect(onSelect).toHaveBeenCalledWith(null)
+  })
+
+  it('says it is loading an older day', () => {
+    render(<Header {...props({ browse: browse({ day: '2026-12-01', loading: true }) })} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Tuesday…')
+  })
+
+  it('names a future day without the In progress note', () => {
+    render(<Header {...props({ browse: browse({ day: '2026-12-18' }) })} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Showing Friday, 18 December')
+    expect(screen.getByRole('status')).not.toHaveTextContent('In progress')
+  })
+
+  it("makes a sprint's days buttons, keeping to the sprint", () => {
+    const mode = { kind: 'sprint' as const, title: 'Sprint 12', start: '2026-12-10', end: '2026-12-17', daysLeft: 1 }
+    render(<Header {...props({ mode, browse: browse({ bounds: browseBounds(mode, today) }) })} />)
+    expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
+      'Show Thursday 10 December', 'Show Friday 11 December', 'Show Monday 14 December', 'Show Tuesday 15 December',
+      'Show Wednesday 16 December', 'Show Thursday 17 December',
+    ])
   })
 })

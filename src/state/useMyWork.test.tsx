@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
 
 const files = new Map<string, Map<string, unknown>>()
@@ -218,5 +218,64 @@ describe('useMyWork', () => {
     act(() => hook.current.setSettings(DEFAULT_SETTINGS))
     await refreshWith(hook, [failing])
     expect(sendMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('useMyWork: browsing days', () => {
+  // Wednesday 16 December 2026, 10:00 in the test zone; the 7-day Done window reaches back to the 9th.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('shows a chosen day, and today again as null', async () => {
+    const hook = await loaded()
+    expect(hook.current.browse.day).toBeNull()
+    act(() => hook.current.browse.select('2026-12-15'))
+    expect(hook.current.browse.day).toBe('2026-12-15')
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board.day).toEqual({ date: '2026-12-15', kind: 'past' })
+    act(() => hook.current.browse.select('2026-12-16'))
+    expect(hook.current.browse.day).toBeNull()
+  })
+
+  it('steps with the arrows, within reach', async () => {
+    const hook = await loaded()
+    act(() => hook.current.browse.step(-1))
+    expect(hook.current.browse.day).toBe('2026-12-15')
+    act(() => hook.current.browse.step(1))
+    act(() => hook.current.browse.step(1))
+    act(() => hook.current.browse.step(1))
+    act(() => hook.current.browse.step(1))
+    expect(hook.current.browse.day).toBe('2026-12-18')
+  })
+
+  it('fetches closed work back to a day before the Done window once, saying it is loading meanwhile', async () => {
+    const hook = await loaded()
+    expect(fetchMineMock.mock.calls[0][2]).toBe('2026-12-09')
+    let finish!: () => void
+    fetchMineMock.mockImplementationOnce(() => new Promise((r) => { finish = () => r(result) }))
+    act(() => hook.current.browse.select('2026-12-01'))
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    expect(fetchMineMock.mock.calls[1][2]).toBe('2026-12-01')
+    expect(hook.current.browse.loading).toBe(true)
+    await act(async () => { finish() })
+    await waitFor(() => expect(hook.current.browse.loading).toBe(false))
+    // Days the fetch now covers need nothing more.
+    act(() => hook.current.browse.select('2026-12-02'))
+    act(() => hook.current.browse.select('2026-12-08'))
+    await act(async () => {})
+    expect(fetchMineMock).toHaveBeenCalledTimes(2)
+    // Later refreshes keep reaching back, so the day stays covered.
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
+    expect(fetchMineMock.mock.calls[2][2]).toBe('2026-12-01')
+  })
+
+  it('keeps the menu-bar dot on what needs you today', async () => {
+    const hook = await loaded([failing])
+    const today = hook.current.state.kind === 'ready' ? hook.current.state.board.needsYou : -1
+    act(() => hook.current.browse.select('2026-12-11'))
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board.needsYou).toBe(today)
   })
 })

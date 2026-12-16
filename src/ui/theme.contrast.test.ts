@@ -56,6 +56,11 @@ const SURFACES = [
   ...LANES.map((l) => `lane-${l}`),
 ]
 
+const DIM = ['dim-tx', 'dim-mt']
+const DIM_SURFACES = [
+  'card', 'pcb', 'panel', 'hover', 'grp', 'pill', 'acbg', 'rvbg', ...LANES.map((l) => `lane-${l}-pill`),
+]
+
 const THEMES = [
   { name: 'Daylight', main: tokens(':root'), panel: tokens('.yd') },
   { name: 'Night shift', main: { ...tokens(':root'), ...tokens('[data-theme=dark]') }, panel: { ...tokens('.yd'), ...tokens('[data-theme=dark] .yd') } },
@@ -80,6 +85,19 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
       expect(ratio(c(text), surface)).toBeGreaterThanOrEqual(4.5)
     },
   )
+
+  // De-emphasised cards (a browsed day's other work) re-point their text tokens to these, never an opacity overlay.
+  // They count as incidental text: 3:1 on everything a dimmed card, row or pill can put under them.
+  it.each(DIM.flatMap((t) => DIM_SURFACES.map((s): [string, string] => [t, s])))(
+    '--%s is at least 3:1 on %s', (text, surface) => {
+      expect(ratio(c(text), c(surface))).toBeGreaterThanOrEqual(3)
+    },
+  )
+
+  it.each(DIM)('--%s reads as dimmed beside full-strength text on a card', (text) => {
+    expect(ratio(c(text), c('card'))).toBeLessThanOrEqual(5)
+    expect(ratio(c('mt'), c('card'))).toBeGreaterThan(ratio(c(text), c('card')))
+  })
 
   it('status pills keep their text readable', () => {
     expect(ratio(c('ac'), c('acbg'))).toBeGreaterThanOrEqual(4.5)

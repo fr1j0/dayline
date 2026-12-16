@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import { Icon } from '../Icon'
-import { CardFooter, CardTitle, ProjectTag, SignalText } from './Card'
+import { CardFooter, CardTitle, ProjectTag, SignalText, cardClass } from './Card'
 
 const FOLDED = 5
 const ORDER: Record<Lane, number> = { progress: 0, next: 1, done: 2 }
@@ -43,13 +43,13 @@ export function ParentCard({ card, onOpen, laneLabel }: {
   const shown = open ? children : children.slice(0, FOLDED)
   // A failing child that is folded away still shows on the card.
   const hiddenFailure = card.signal?.kind === 'checks_failing' && !shown.some((c) => c.checksFailing)
-  const classes = card.lane === 'done' ? 'cd pc done' : 'cd pc'
+  const classes = cardClass(card.lane === 'done' ? 'cd pc done' : 'cd pc', card)
 
   return (
     <article className={classes} onClick={() => onOpen(item.url)}>
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
-        <CardTitle number={item.number} title={item.title} bug={card.isBug} />
+        <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} />
       </div>
       <div className="pb" aria-hidden="true">
         <i className="d" style={{ flexGrow: s.done }} />

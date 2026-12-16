@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { board } from '../preview/fixtures'
 import type { ViewState } from '../state/viewState'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
+import type { Browse } from '../state/useMyWork'
+import { browseBounds } from '../rules/browse'
 
 const invokeMock = vi.fn(async (..._a: unknown[]) => undefined)
 const hideMock = vi.fn(async () => undefined)
@@ -14,13 +16,16 @@ const signOutMock = vi.fn(async () => {})
 const refreshMock = vi.fn()
 let settings: Settings = DEFAULT_SETTINGS
 const setSettingsMock = vi.fn((s: Settings) => { settings = s })
+const selectMock = vi.fn()
+const stepMock = vi.fn()
+let browse: Browse
 vi.mock('./signin/SignIn', () => ({
   SignIn: ({ onSignedIn }: { onSignedIn(): void }) => <button type="button" onClick={onSignedIn}>Signed in</button>,
 }))
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, lastUpdated: null, settings, setSettings: setSettingsMock,
-    signOut: signOutMock, projects: [],
+    signOut: signOutMock, projects: [], browse,
   }),
 }))
 
@@ -39,6 +44,9 @@ beforeEach(() => {
   setSettingsMock.mockClear()
   settings = DEFAULT_SETTINGS
   state = { kind: 'ready', board, notice: null }
+  selectMock.mockClear()
+  stepMock.mockClear()
+  browse = { day: null, loading: false, bounds: browseBounds(board.mode, new Date(2026, 11, 16, 10)), select: selectMock, step: stepMock }
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 
@@ -280,3 +288,67 @@ describe('the dropdown window', () => {
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('tray_set_attention', { on: false }))
   })
 })
+
+describe('browsing days', () => {
+  it('chooses a day from the chips in "Your day"', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show Tuesday 15 December' }))
+    expect(selectMock).toHaveBeenCalledWith('2026-12-15')
+  })
+
+  it('chooses a day from the week bar when expanded', () => {
+    settings = EXPANDED
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show Monday 14 December' }))
+    expect(selectMock).toHaveBeenCalledWith('2026-12-14')
+  })
+
+  it('returns to today with Esc before closing the dropdown', () => {
+    browse = { ...browse, day: '2026-12-15' }
+    render(<App />)
+    key('Escape')
+    expect(selectMock).toHaveBeenCalledWith(null)
+    expect(hideMock).not.toHaveBeenCalled()
+  })
+
+  it('returns to today with Esc before leaving settings', () => {
+    browse = { ...browse, day: '2026-12-15' }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    key('Escape')
+    expect(selectMock).toHaveBeenCalledWith(null)
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('closes the dropdown with Esc on today, as before', () => {
+    render(<App />)
+    key('Escape')
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(hideMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('steps a day with the arrows and with [ and ], but not while typing or with a modifier', () => {
+    settings = EXPANDED
+    render(<App />)
+    key('ArrowLeft')
+    key('ArrowRight')
+    key('[')
+    key(']')
+    expect(stepMock.mock.calls).toEqual([[-1], [1], [-1], [1]])
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    key('ArrowLeft', {}, input)
+    key('ArrowLeft', { metaKey: true })
+    expect(stepMock).toHaveBeenCalledTimes(4)
+    input.remove()
+  })
+
+  it('leaves the arrows to an open project menu', () => {
+    settings = EXPANDED
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /All projects/ }))
+    key('ArrowLeft')
+    expect(stepMock).not.toHaveBeenCalled()
+  })
+})
+

@@ -81,17 +81,30 @@ export function ProjectTag({ card }: { card: CardModel }) {
   )
 }
 
+/** What a screen reader hears after a dimmed card's name, saying why it is dimmed. */
+export const DIM_NOTE: Record<NonNullable<CardModel['dim']>, string> = { not_due: 'not due this day', now: 'as it is now' }
+
+/** The card's classes, with `dim` while a browsed day de-emphasises it. */
+export const cardClass = (base: string, card: CardModel) => `${base}${card.dim ? ' dim' : ''}`
+
+/** The visually hidden reason a card is dimmed, after its title. */
+export function DimNote({ dim }: { dim: CardModel['dim'] }) {
+  return dim ? <span className="vh">, {DIM_NOTE[dim]}</span> : null
+}
+
 /**
  * The title is the card's button: J and K focus it, Enter and Space press it,
  * and its text (number and title) is its name. A click anywhere on the card
  * reaches the same handler. A bug shows the bug icon right before its number.
  */
-export function CardTitle({ number, title, bug = false }: { number: number; title: string; bug?: boolean }) {
+export function CardTitle({ number, title, bug = false, dim }: {
+  number: number; title: string; bug?: boolean; dim?: CardModel['dim']
+}) {
   return (
     <div className="tt">
       <button type="button" className="tl" data-card="">
         {bug && <Icon name="bug" size={12} className="i-bad nb" />}
-        <span className="nm">#{number}</span>{' '}{title}
+        <span className="nm">#{number}</span>{' '}{title}<DimNote dim={dim} />
       </button>
     </div>
   )
@@ -104,8 +117,8 @@ export function Card({ card, onOpen, laneLabel }: {
 }) {
   const { item } = card
   return (
-    <article className={card.lane === 'done' ? 'cd done' : 'cd'} onClick={() => onOpen(item.url)}>
-      <CardTitle number={item.number} title={item.title} bug={card.isBug} />
+    <article className={cardClass(card.lane === 'done' ? 'cd done' : 'cd', card)} onClick={() => onOpen(item.url)}>
+      <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} />
       <div className="ft">
         <ProjectTag card={card} />
         {card.signal && <SignalText signal={card.signal} />}

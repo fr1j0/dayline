@@ -16,6 +16,7 @@ import filter from '@primer/octicons/build/svg/filter-16.svg?raw'
 import gear from '@primer/octicons/build/svg/gear-16.svg?raw'
 import gitMerge from '@primer/octicons/build/svg/git-merge-16.svg?raw'
 import gitPullRequest from '@primer/octicons/build/svg/git-pull-request-16.svg?raw'
+import history from '@primer/octicons/build/svg/history-16.svg?raw'
 import issueClosed from '@primer/octicons/build/svg/issue-closed-16.svg?raw'
 import issueOpened from '@primer/octicons/build/svg/issue-opened-16.svg?raw'
 import issueTracks from '@primer/octicons/build/svg/issue-tracks-16.svg?raw'
@@ -41,7 +42,7 @@ import xCircle from '@primer/octicons/build/svg/x-circle-16.svg?raw'
 const SOURCES = {
   alert, 'arrow-left': arrowLeft, bug, calendar, check, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
   circle, clock, 'cloud-offline': cloudOffline, columns, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye, filter,
-  gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest,
+  gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, 'screen-full': screenFull, 'screen-normal': screenNormal, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle,

@@ -4,6 +4,7 @@ import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, WorkI
 import { chooseValues } from '../../rules/projectChoice'
 import { dueSignal } from '../../rules/time'
 import { laneName, stepFocus } from '../board/BoardView'
+import { DimNote } from '../board/Card'
 import { Icon, type OcticonName } from '../Icon'
 
 export type ColumnId = 'title' | 'project' | 'status' | 'size' | 'priority' | 'target' | 'pull' | 'updated'
@@ -41,6 +42,8 @@ const dateOnly = (ymd: string) => {
 interface RowData {
   key: string; item: WorkItem; lane: Lane; values: ProjectValues | null; project: string | null
   isBug: boolean; review: boolean; from: string | null; checksFailing: boolean
+  /** A browsed day's de-emphasis, from the card; a sub-issue follows its parent. */
+  dim: Card['dim']
 }
 
 const failing = (item: WorkItem) => item.pulls.some((p) => p.state === 'open' && p.checks === 'fail')
@@ -54,7 +57,7 @@ function cardRow(card: Card): RowData {
   return {
     key: card.key, item: card.item, lane: card.lane, values: cardValues(card), project: card.project?.title ?? null,
     isBug: card.isBug, review: card.row === 'reviews', from: card.signal?.kind === 'from' ? card.signal.text : null,
-    checksFailing: failing(card.item),
+    checksFailing: failing(card.item), dim: card.dim,
   }
 }
 
@@ -65,7 +68,7 @@ function childRow(card: Card, child: ParentSummary['children'][number], titles: 
   return {
     key: `${card.key}/${item.id}`, item, lane: child.lane, values,
     project: values ? titles.get(values.projectId) ?? null : null,
-    isBug: false, review: false, from: null, checksFailing: child.checksFailing,
+    isBug: false, review: false, from: null, checksFailing: child.checksFailing, dim: card.dim,
   }
 }
 
@@ -277,6 +280,12 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
   const [chosenSort, setSort] = useState<Sort>(null)
   const today = new Date(board.generatedAt)
 
+  // A past day is about what was done on it, so its Done group opens.
+  const pastDay = board.day?.kind === 'past' ? board.day.date : null
+  useEffect(() => {
+    if (pastDay) setFolded((f) => { const next = new Set(f); next.delete('done'); return next })
+  }, [pastDay])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => stepFocus(e, wrap.current)
     document.addEventListener('keydown', onKey)
@@ -304,14 +313,14 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
     const open = opts.parent ? expanded.has(opts.parent.key) : false
     const icon = rowIcon(row, s !== null)
     const classes = ['row', s && 'parent', opts.kid && 'child',
-      row.lane === 'done' && 'done'].filter(Boolean).join(' ')
+      row.lane === 'done' && 'done', row.dim && 'dim'].filter(Boolean).join(' ')
     return (
       <tr key={row.key} className={classes} onClick={() => { if (!window.getSelection()?.toString()) onOpen(row.item.url) }}>
         <td className="c-t">
           <div className="ct">
             <Icon name={icon.name} className={icon.tone} />
             <button type="button" className="tl" data-card="">
-              <span className="nm">#{row.item.number}</span>{' '}{row.item.title}
+              <span className="nm">#{row.item.number}</span>{' '}{row.item.title}<DimNote dim={row.dim} />
             </button>
             {s && s.total > 0 && <ProgressBar s={s} />}
             {/* A chevron beside the progress, so it never reads like a group heading's triangle. */}
@@ -374,7 +383,7 @@ export function TableView({ board, hidden, onHiddenChange, onOpen, doneWindowDay
     <>
       {menuHost ? createPortal(menu, menuHost) : <div className="table-tools">{menu}</div>}
       <div className="tw-wrap" ref={wrap}>
-        <table className="tbl">
+        <table className={pastDay ? 'tbl past-day' : 'tbl'}>
           <thead>
             <tr>
               {columns.map((c) => {
