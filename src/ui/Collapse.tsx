@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-/** The fold's duration in theme.css, plus a little, for when transitionend never comes. */
-const CLOSE_MS = 240
+/** How long a fold takes: theme.css's --fold-ms holds the same number, and a test keeps them equal. */
+export const FOLD_MS = 200
+/** Folded content stays mounted this long, the fold plus a little, so it is never cut off mid-close. */
+export const CLOSE_MS = FOLD_MS + 40
 
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches

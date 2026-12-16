@@ -18,6 +18,8 @@
   /* The active row in a popover: --hover is too close to --pop in Night shift. */
   --pop-hover: #EEF1F6;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
+  /* How long a fold takes; Collapse.tsx's FOLD_MS holds the same number (a test checks they match). */
+  --fold-ms: 200ms;
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
   /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
   --key: #E2E7EF; --keyb: #B4BCC9;
@@ -261,11 +263,11 @@ kbd {
    the wrapper fades; at rest it is fully opaque. The chevron turns with it. */
 .collapse {
   display: grid; grid-template-rows: 0fr; opacity: 0; min-width: 0;
-  transition: grid-template-rows 200ms cubic-bezier(.2, .8, .2, 1), opacity 200ms cubic-bezier(.2, .8, .2, 1);
+  transition: grid-template-rows var(--fold-ms) cubic-bezier(.2, .8, .2, 1), opacity var(--fold-ms) cubic-bezier(.2, .8, .2, 1);
 }
 .collapse.open { grid-template-rows: 1fr; opacity: 1; }
 .collapse-in { min-height: 0; overflow: hidden; min-width: 0; }
-.chev { transition: transform 200ms cubic-bezier(.2, .8, .2, 1); }
+.chev { transition: transform var(--fold-ms) cubic-bezier(.2, .8, .2, 1); }
 [aria-expanded=false] .chev { transform: rotate(-90deg); }
 
 /* Notices */
