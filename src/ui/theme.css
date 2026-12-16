@@ -19,6 +19,8 @@
   --pop-hover: #EEF1F6;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
+  /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
+  --key: #E2E7EF; --keyb: #B4BCC9;
   --rv: #6F40B8; --rvbg: #F1EAFB;
   /* Lanes: a soft tint through the column, and the lane's ink on its pills, its name and its legend mark. */
   --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
@@ -41,6 +43,7 @@
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
   --pop: #2A3242; --pop-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357;
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
+  --key: #2A3244; --keyb: #4A556B;
   --rv: #CDB6FF; --rvbg: #33294F;
   /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
   --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
@@ -691,6 +694,8 @@ html, body, * { scrollbar-width: none; }
 .ft-size button[aria-pressed=true] { background: var(--btn); color: var(--tx); box-shadow: 0 0 0 1px var(--btnb); }
 .ft-sync:focus-visible, .ft-size button:focus-visible { outline: none; box-shadow: var(--focus); }
 .ft-keys { display: inline-flex; gap: 14px; margin-left: 10px; }
+/* The footer sits on the window background, so its key caps and size track carry their own fill and edge. */
+.app-ft kbd, .ft-size { background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); }
 .ft-keys > span { display: inline-flex; align-items: center; gap: 4px; }
 /* Settings: the header stays, the sections scroll. */
 .dd-body .settings { height: 100%; display: flex; flex-direction: column; padding: 0; }

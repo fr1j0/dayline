@@ -52,7 +52,7 @@ function ratio(a: RGBA, b: RGBA): number {
 const TEXT = ['mt', 'fa', 'bad', 'due', 'mrg', 'ok', 'ac', 'rv', 'done-tx', 'done-mt']
 const LANES = ['next', 'doing', 'done']
 const SURFACES = [
-  'bg', 'lane', 'card', 'card-hover', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'pop-hover', 'btn',
+  'bg', 'lane', 'card', 'card-hover', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'pop-hover', 'btn', 'key',
   ...LANES.map((l) => `lane-${l}`),
 ]
 
@@ -123,6 +123,12 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     // Legend marks are not text: 3:1 against the window.
     expect(ratio(ink, c('bg'))).toBeGreaterThanOrEqual(3)
     expect(ratio(c('card'), c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.2)
+  })
+
+  it('the footer key caps and size track show on the window: their edge at 1.5:1, the pressed size inside it', () => {
+    // Not text: the boundary of a control, against the --bg the footer sits on.
+    expect(ratio(c('keyb'), c('bg'))).toBeGreaterThanOrEqual(1.5)
+    expect(ratio(c('keyb'), c('key'))).toBeGreaterThanOrEqual(1.5)
   })
 
   it('the applied view chip and the saved-view token read in accent ink on --acbg, their … icon at 3:1', () => {
