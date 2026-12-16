@@ -104,12 +104,12 @@ describe('writeBrief', () => {
   it('then reviews asked of me, oldest first, saying who asked, combined', () => {
     const b = writeBrief(board([
       card('work', 'next', 5, { due: '2026-12-14' }),
-      card('reviews', 'next', 583, { kind: 'pr', requestedBy: 'aminghk', updatedAt: '2026-12-14T10:00:00Z' }),
-      card('reviews', 'next', 1033, { kind: 'pr', requestedBy: 'savagesem', updatedAt: '2026-12-12T10:00:00Z' }),
+      card('reviews', 'next', 583, { kind: 'pr', requestedBy: 'sam-lee', updatedAt: '2026-12-14T10:00:00Z' }),
+      card('reviews', 'next', 1033, { kind: 'pr', requestedBy: 'mira-k', updatedAt: '2026-12-12T10:00:00Z' }),
     ]), now)
     expect(text(b)).toEqual([
       "Start with #5. It's overdue 2 days.",
-      'Then two reviews are waiting: #1033 from savagesem and #583 from aminghk.',
+      'Then two reviews are waiting: #1033 from mira-k and #583 from sam-lee.',
     ])
   })
 
