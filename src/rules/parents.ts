@@ -1,6 +1,7 @@
 import type { Lane, ParentSummary, StatusMappings, WorkItem } from '../domain/types'
 import { isBug } from './bugs'
 import { chooseValues } from './projectChoice'
+import { failingOpenPull } from './signal'
 import { laneFor } from './statusMap'
 
 const ORDER: Record<Lane, number> = { progress: 0, next: 1, done: 2 }
@@ -21,7 +22,7 @@ export function summarizeParent(
     if (isBug(item) && lane !== 'done') bugCount += 1
     children.push({
       item, lane, mine: mineIds.has(item.id),
-      checksFailing: item.pulls.some((p) => p.state === 'open' && p.checks === 'fail'),
+      checksFailing: failingOpenPull(item) !== null,
     })
   }
   // Array.prototype.sort is stable, so source order holds within each group.

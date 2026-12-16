@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Lane, ParentSummary, ProjectMeta, ProjectValues, PullSignal, WorkItem } from '../domain/types'
-import { pickSignal, sizeLabel } from './signal'
+import type { Card, Lane, ParentSummary, ProjectMeta, ProjectValues, PullSignal, WorkItem } from '../domain/types'
+import { cardTargetDate, cardValues, failingOpenPull, pickSignal, sizeLabel } from './signal'
 
 const today = new Date(2026, 11, 16, 10, 0) // Wednesday
 const mk = (over: Partial<WorkItem> = {}): WorkItem => ({
@@ -92,5 +92,33 @@ describe('sizeLabel', () => {
   it('returns null without values or size', () => {
     expect(sizeLabel(null, null)).toBeNull()
     expect(sizeLabel(vals(), meta())).toBeNull()
+  })
+})
+
+describe('failingOpenPull', () => {
+  it('is the open pull request whose checks fail; closed or passing ones are not', () => {
+    const bad = pull({ number: 12, checks: 'fail' })
+    expect(failingOpenPull(mk({ pulls: [pull({ checks: 'pass' }), bad] }))).toBe(bad)
+    expect(failingOpenPull(mk({ pulls: [pull({ state: 'merged', checks: 'fail' })] }))).toBeNull()
+    expect(failingOpenPull(mk())).toBeNull()
+  })
+})
+
+describe('cardValues and cardTargetDate', () => {
+  const card = (projectId: string | null, item: WorkItem): Card => ({
+    key: item.id, item, row: 'work', lane: 'next', isBug: false, alsoIn: 0, parent: null, signal: null,
+    project: projectId ? { id: projectId, title: 'P', colorIndex: 0 } : null,
+  })
+  const item = mk({ projectValues: [vals({ projectId: 'p1', targetDate: '2026-12-18' }), vals({ projectId: 'p2', targetDate: '2026-12-20' })] })
+
+  it("reads the card's own project", () => {
+    expect(cardValues(card('p2', item))?.projectId).toBe('p2')
+    expect(cardTargetDate(card('p2', item))).toBe('2026-12-20')
+  })
+
+  it('is null without a project or a date there', () => {
+    expect(cardValues(card(null, item))).toBeNull()
+    expect(cardTargetDate(card(null, item))).toBeNull()
+    expect(cardTargetDate(card('p1', mk({ projectValues: [vals()] })))).toBeNull()
   })
 })

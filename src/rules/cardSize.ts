@@ -1,5 +1,5 @@
 import type { Card } from '../domain/types'
-import { dueText } from './signal'
+import { cardTargetDate, dueText, failingOpenPull } from './signal'
 import { dueSignal } from './time'
 
 /** How much each card shows in the expanded view, smallest first. */
@@ -16,11 +16,6 @@ export function knownSize(value: unknown): CardSize {
 export function stepSize(size: CardSize, dir: -1 | 1): CardSize {
   const at = CARD_SIZES.indexOf(size) + dir
   return CARD_SIZES[Math.min(Math.max(at, 0), CARD_SIZES.length - 1)]
-}
-
-/** The target date of the card's own project (YYYY-MM-DD), or null. */
-export function cardTargetDate(card: Card): string | null {
-  return card.item.projectValues.find((v) => v.projectId === card.project?.id)?.targetDate ?? null
 }
 
 export interface UrgentSignal {
@@ -40,7 +35,7 @@ export function urgentSignal(card: Card, today: Date): UrgentSignal | null {
   if (date && due?.kind === 'overdue') return { kind: 'overdue', text: dueText('overdue', due.days, date), tone: 'bad' }
   // The card's own signal covers a parent whose sub-issue fails, and names that sub-issue.
   if (card.signal?.kind === 'checks_failing') return { kind: 'checks_failing', text: card.signal.text, tone: 'bad' }
-  if (card.item.pulls.some((p) => p.state === 'open' && p.checks === 'fail')) {
+  if (failingOpenPull(card.item)) {
     return { kind: 'checks_failing', text: 'Checks failing', tone: 'bad' }
   }
   if (card.row === 'reviews' && card.lane === 'next') return { kind: 'needs_me', text: 'Waiting on you', tone: 'review' }

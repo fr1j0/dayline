@@ -102,12 +102,14 @@ describe('diffForNotifications', () => {
     expect(sent([both], [passing])).toEqual([])
   })
 
-  it('sends nothing when a card is remapped to Done and back', () => {
+  it('counts nothing in Done: work remapped there clears, and needs the user again when it comes back', () => {
     const inDone = { ...fieldFailing, lane: 'done' as const, signal: null }
     const known = after([fieldFailing, copyOverdue])
     const step = diffForNotifications(known, board([inDone, { ...copyOverdue, lane: 'done', signal: null }]), ALL_ON)
     expect(step.notifications).toEqual([])
-    expect(diffForNotifications(step.known, board([fieldFailing, copyOverdue]), ALL_ON).notifications).toEqual([])
+    expect(step.known.size).toBe(0)
+    expect(diffForNotifications(step.known, board([fieldFailing, copyOverdue]), ALL_ON).notifications.map((n) => n.title))
+      .toEqual(['Checks failed', 'Overdue'])
   })
 
   it('notifies again when a condition clears and comes back', () => {

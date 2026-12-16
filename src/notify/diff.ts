@@ -1,4 +1,5 @@
-import type { Board, Card, WorkItem } from '../domain/types'
+import type { Board, WorkItem } from '../domain/types'
+import { cardTargetDate, failingOpenPull } from '../rules/signal'
 import { dueSignal } from '../rules/time'
 import type { Settings } from '../state/settings'
 
@@ -11,30 +12,26 @@ const TITLE: Record<Kind, string> = { checksFailed: 'Checks failed', reviewReque
 interface Condition { id: string; kind: Kind; item: WorkItem; from: string | null }
 
 const label = (item: WorkItem) => `#${item.number} ${item.title}`
-const checksFailing = (item: WorkItem) => item.pulls.some((p) => p.state === 'open' && p.checks === 'fail')
-
-function targetDate(card: Card): string | null {
-  return card.item.projectValues.find((v) => v.projectId === card.project?.id)?.targetDate ?? null
-}
+const checksFailing = (item: WorkItem) => item.state === 'open' && failingOpenPull(item) !== null
 
 /**
  * What needs the user on this board, read from the items themselves rather than
  * from the one signal a card shows, so lane, ranking and status mappings don't matter.
- * Sub-issues of mine shown as rows of a parent card count as their own items.
+ * Sub-issues of mine shown as rows of a parent card count as their own items. Done work needs nothing.
  */
 export function conditionsOf(board: Board): Condition[] {
   const today = new Date(board.generatedAt)
   const byId = new Map<string, Condition>()
   const add = (c: Condition) => byId.set(c.id, c)
   for (const row of ['bugs', 'work'] as const) {
-    for (const card of [...board.cells[row].next, ...board.cells[row].progress, ...board.cells[row].done]) {
+    for (const card of [...board.cells[row].next, ...board.cells[row].progress]) {
       const { item } = card
-      if (item.state === 'open' && checksFailing(item)) add({ id: `${item.id}:checks`, kind: 'checksFailed', item, from: null })
-      if (item.state === 'open' && dueSignal(targetDate(card), today)?.kind === 'overdue') {
+      if (checksFailing(item)) add({ id: `${item.id}:checks`, kind: 'checksFailed', item, from: null })
+      if (item.state === 'open' && dueSignal(cardTargetDate(card), today)?.kind === 'overdue') {
         add({ id: `${item.id}:overdue`, kind: 'overdue', item, from: null })
       }
       for (const child of card.parent?.children ?? []) {
-        if (child.mine && child.item.state === 'open' && checksFailing(child.item)) {
+        if (child.mine && checksFailing(child.item)) {
           add({ id: `${child.item.id}:checks`, kind: 'checksFailed', item: child.item, from: null })
         }
       }

@@ -1,6 +1,6 @@
 import type { Board, Card, Lane, RowKind } from '../domain/types'
-import { cardTargetDate, urgentSignal } from './cardSize'
-import { dueText } from './signal'
+import { urgentSignal } from './cardSize'
+import { cardTargetDate, cardValues, dueText, failingOpenPull } from './signal'
 import { dueSignal, localDate, workingDaysSince } from './time'
 
 /** A card the brief names: its key on the board, its number, and the card as it was when the brief was written. */
@@ -35,8 +35,7 @@ const t = (text: string): SentencePart => ({ text })
 
 /** When the item last moved on its own project, else when it last changed. */
 function movedOn(card: Card): string {
-  const values = card.item.projectValues.find((v) => v.projectId === card.project?.id)
-  return localDate(new Date(values?.updatedAt ?? card.item.updatedAt))
+  return localDate(new Date(cardValues(card)?.updatedAt ?? card.item.updatedAt))
 }
 
 /** "was due yesterday" / "is overdue 3 days", in the app's own due words. */
@@ -63,7 +62,7 @@ function reason(group: Group, e: Entry): string {
     case 'overdue': clause = e.overdue === 1 ? 'it was due yesterday' : `it's ${dueText('overdue', e.overdue, date).toLowerCase()}`; break
     case 'failing':
       clause = item.kind === 'pr' ? 'its checks are failing'
-        : item.pulls.some((p) => p.state === 'open' && p.checks === 'fail') ? 'checks are failing on its pull request'
+        : failingOpenPull(item) ? 'checks are failing on its pull request'
           : 'checks are failing on one of its sub-issues'
       break
     // A login is never capitalised, so it never opens a sentence.

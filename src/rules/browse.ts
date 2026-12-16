@@ -1,4 +1,5 @@
 import type { BoardDay, Card, TimeMode } from '../domain/types'
+import { cardTargetDate } from './signal'
 import { addDays, dayNumber, localDate } from './time'
 
 /** How far back the week bar and the arrows reach. */
@@ -78,11 +79,6 @@ export function needsReachBack(day: string | null, coveredSince: string): boolea
   return day !== null && day < coveredSince
 }
 
-/** The card's target date in the project it shows. */
-function targetOf(card: Card): string | null {
-  return card.item.projectValues.find((v) => v.projectId === card.project?.id)?.targetDate ?? null
-}
-
 /**
  * Dims what the day does not concern, keeping the order. A past day's Next and In
  * progress show work as it is now; on a future day, what is not due that day.
@@ -90,6 +86,6 @@ function targetOf(card: Card): string | null {
 export function markDay(cards: Card[], day: BoardDay): Card[] {
   return cards.map((card) => {
     if (day.kind === 'past') return card.lane === 'done' ? card : { ...card, dim: 'now' }
-    return targetOf(card) === day.date ? card : { ...card, dim: 'not_due' }
+    return cardTargetDate(card) === day.date ? card : { ...card, dim: 'not_due' }
   })
 }

@@ -1,5 +1,18 @@
-import type { Lane, ParentSummary, ProjectMeta, ProjectValues, Signal, WorkItem } from '../domain/types'
+import type { Card, Lane, ParentSummary, ProjectMeta, ProjectValues, PullSignal, Signal, WorkItem } from '../domain/types'
 import { dueSignal } from './time'
+
+/** The item's open pull request whose checks fail, if any. */
+export function failingOpenPull(item: WorkItem): PullSignal | null {
+  return item.pulls.find((p) => p.state === 'open' && p.checks === 'fail') ?? null
+}
+
+/** The item's values in the card's own project, or null. */
+export function cardValues(card: Card): ProjectValues | null {
+  return card.item.projectValues.find((v) => v.projectId === card.project?.id) ?? null
+}
+
+/** The target date of the card's own project (YYYY-MM-DD), or null. */
+export const cardTargetDate = (card: Card): string | null => cardValues(card)?.targetDate ?? null
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -40,7 +53,7 @@ export function pickSignal(args: {
     return null
   }
 
-  if (item.pulls.some((p) => p.state === 'open' && p.checks === 'fail')) {
+  if (failingOpenPull(item)) {
     return { kind: 'checks_failing', text: 'Checks failing', tone: 'bad' }
   }
   const targetDate = values?.targetDate ?? null
