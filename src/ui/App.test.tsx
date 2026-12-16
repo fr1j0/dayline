@@ -11,6 +11,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ hide: hideMock }) }))
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }))
 const signOutMock = vi.fn(async () => {})
+const refreshMock = vi.fn()
 let settings: Settings = DEFAULT_SETTINGS
 const setSettingsMock = vi.fn((s: Settings) => { settings = s })
 vi.mock('./signin/SignIn', () => ({
@@ -18,7 +19,7 @@ vi.mock('./signin/SignIn', () => ({
 }))
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
-    state, refresh: () => {}, lastUpdated: null, settings, setSettings: setSettingsMock,
+    state, refresh: refreshMock, lastUpdated: null, settings, setSettings: setSettingsMock,
     signOut: signOutMock, projects: [],
   }),
 }))
@@ -34,6 +35,7 @@ beforeEach(() => {
   invokeMock.mockClear()
   hideMock.mockClear()
   signOutMock.mockClear()
+  refreshMock.mockClear()
   setSettingsMock.mockClear()
   settings = DEFAULT_SETTINGS
   state = { kind: 'ready', board, notice: null }
@@ -84,6 +86,22 @@ describe('the collapsed dropdown', () => {
     render(<App />)
     expect(screen.getByText('Loading your work.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Expand' })).toBeInTheDocument()
+  })
+
+  it('offers Try again after a failed refresh', () => {
+    state = { kind: 'error', message: 'GitHub could not be reached.', canRetry: true }
+    render(<App />)
+    expect(screen.getByText('GitHub could not be reached.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refreshMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers Sign in again when GitHub refused the token', () => {
+    state = { kind: 'error', message: 'GitHub refused the token. Sign in again.', canRetry: false }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }))
+    expect(signOutMock).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 })
 
@@ -193,11 +211,24 @@ describe('the dropdown window', () => {
     expect(hideMock).toHaveBeenCalledTimes(1)
   })
 
-  it('quits from the footer and with Cmd+Q', () => {
+  it('quits from the footer and with Cmd+Q, but not with another modifier too', () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline' }))
     key('q', { metaKey: true })
     expect(calls('app_quit')).toHaveLength(2)
+    key('Q', { metaKey: true, shiftKey: true })
+    key('q', { metaKey: true, altKey: true })
+    key('q', { metaKey: true, ctrlKey: true })
+    expect(calls('app_quit')).toHaveLength(2)
+  })
+
+  it('stays open on blur while signed out, so a token can be made in the browser, and Esc still closes it', async () => {
+    state = { kind: 'signed_out' }
+    render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_pinned', { pinned: true }))
+    expect(calls('dropdown_set_pinned').some(([, a]) => (a as { pinned: boolean }).pinned === false)).toBe(false)
+    key('Escape')
+    expect(hideMock).toHaveBeenCalledTimes(1)
   })
 
   it('pins from the header, saves it, and tells the window', async () => {

@@ -78,23 +78,38 @@ pub fn should_show(hidden_ago: Option<Duration>) -> bool {
     hidden_ago.is_none_or(|ago| ago > REOPEN_GUARD)
 }
 
+/// Menu-bar heights a status item can have, in points: 22 to 24 on most Macs, about 37 next to a notch.
+const MENU_BAR: (f64, f64) = (22.0, 38.0);
+
+/// How far `value` is outside `[low, high]`.
+fn outside(value: f64, (low, high): (f64, f64)) -> f64 {
+    (low - value).max(value - high).max(0.0)
+}
+
 /// The display holding the tray icon, and the icon in that display's points.
-/// `tray` is in pixels: points times the scale of the display that holds it, which is not known
-/// yet. Read at the wrong scale, the icon may still land on another display, but it is then too
-/// tall for that display's menu bar; so the display whose menu bar the icon fits wins, and the
-/// display holding its centre is the fallback (a menu bar that hides itself leaves no strip).
+///
+/// `tray` is in pixels: points times the scale of the display that holds it, which is not known yet.
+/// Each display whose frame holds the icon's centre, read at that display's scale, is a candidate.
+/// Read at the wrong scale the icon is half or twice its real height, so candidates are ranked by
+/// how far the icon's height is from a menu bar's (that display's own menu-bar height when it shows
+/// one, else the usual range, since a menu bar that hides itself leaves no strip), then by how far
+/// the icon is from the display's top edge. One display is returned, the best.
 pub fn tray_display(tray: Area, displays: &[Display]) -> Option<(Display, Area)> {
-    let read = |d: &Display| {
-        let s = d.scale;
-        (*d, Area { x: tray.x / s, y: tray.y / s, width: tray.width / s, height: tray.height / s })
-    };
-    let holds_centre = |(d, icon): &(Display, Area)| d.bounds.contains(icon.x + icon.width / 2.0, icon.y + icon.height / 2.0);
-    let in_menu_bar = |c: &(Display, Area)| {
-        let (d, icon) = c;
-        holds_centre(c) && icon.y >= d.bounds.y - 1.0 && icon.y + icon.height <= d.work.y + 1.0
-    };
-    let read_all: Vec<(Display, Area)> = displays.iter().map(read).collect();
-    read_all.iter().find(|c| in_menu_bar(c)).or_else(|| read_all.iter().find(|c| holds_centre(c))).copied()
+    displays
+        .iter()
+        .map(|d| {
+            let s = d.scale;
+            (*d, Area { x: tray.x / s, y: tray.y / s, width: tray.width / s, height: tray.height / s })
+        })
+        .filter(|(d, icon)| d.bounds.contains(icon.x + icon.width / 2.0, icon.y + icon.height / 2.0))
+        .map(|(d, icon)| {
+            let bar = d.work.y - d.bounds.y;
+            let range = if bar > 1.0 { (bar.min(MENU_BAR.0), bar.max(MENU_BAR.1)) } else { MENU_BAR };
+            let miss = outside(icon.height, range) + (icon.y - d.bounds.y).abs();
+            (miss, d, icon)
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, d, icon)| (d, icon))
 }
 
 /// The dropdown's top edge: just below the tray icon.
@@ -370,6 +385,23 @@ mod tests {
         let hiding = Display { work: laptop().bounds, ..laptop() };
         let (d, icon) = tray_display(area(2400.0, 0.0, 60.0, 48.0), &[hiding]).unwrap();
         assert_eq!((d, icon), (hiding, area(1200.0, 0.0, 30.0, 24.0)));
+    }
+
+    #[test]
+    fn a_1x_icon_beside_a_2x_laptop_listed_first_picks_the_monitor() {
+        // Read at 2x, the icon lands on the laptop's menu bar too, but at half a menu bar's height.
+        let narrow = Display { bounds: area(1512.0, 0.0, 1680.0, 1050.0), work: area(1512.0, 25.0, 1680.0, 1025.0), scale: 1.0 };
+        let (d, icon) = tray_display(area(2900.0, 0.0, 30.0, 25.0), &[laptop(), narrow]).unwrap();
+        assert_eq!((d, icon), (narrow, area(2900.0, 0.0, 30.0, 25.0)));
+    }
+
+    #[test]
+    fn with_menu_bars_that_hide_themselves_on_two_displays_the_scale_still_decides() {
+        let hiding_laptop = Display { work: laptop().bounds, ..laptop() };
+        let hiding_monitor = Display { bounds: area(1512.0, 0.0, 1680.0, 1050.0), work: area(1512.0, 0.0, 1680.0, 1050.0), scale: 1.0 };
+        let both = [hiding_laptop, hiding_monitor];
+        assert_eq!(tray_display(area(2900.0, 0.0, 30.0, 25.0), &both).unwrap().0, hiding_monitor);
+        assert_eq!(tray_display(area(2400.0, 0.0, 60.0, 48.0), &both).unwrap().0, hiding_laptop);
     }
 
     #[test]

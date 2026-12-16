@@ -167,8 +167,10 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, .
 }
 
 /** The collapsed dropdown before the board is ready: loading or failed. */
-export function YourDayMessage({ children, lastUpdated, controls, ...actions }: {
+export function YourDayMessage({ children, lastUpdated, controls, action, ...actions }: {
   children: ReactNode; lastUpdated: string | null; controls?: ReactNode
+  /** What the user can do about it, under the message. */
+  action?: ReactNode
 } & FooterActions) {
   const now = useNow()
   return (
@@ -178,6 +180,7 @@ export function YourDayMessage({ children, lastUpdated, controls, ...actions }: 
         {controls && <div className="yd-ctl">{controls}</div>}
       </header>
       <p className="yd-msg">{children}</p>
+      {action && <div className="yd-act">{action}</div>}
       <Footer lastUpdated={lastUpdated} now={now} {...actions} />
     </div>
   )

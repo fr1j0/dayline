@@ -1,6 +1,7 @@
 mod token;
 mod tray;
 
+use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -20,9 +21,34 @@ fn register_shortcut<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// A slim app menu. It is never shown (Dayline has no menu bar of its own), but its key equivalents
+/// work while the dropdown has focus: Edit keeps Cmd+V into the token field, and Quit is Cmd+Q.
+/// Leaving out the default Window and app items keeps Cmd+M and Cmd+H from minimising or hiding the
+/// only window.
+fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let dayline = Submenu::with_items(app, "Dayline", true, &[&PredefinedMenuItem::quit(app, Some("Quit Dayline"))?])?;
+    let edit = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+    Menu::with_items(app, &[&dayline, &edit])
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut app = tauri::Builder::default()
+        .menu(app_menu)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
@@ -36,9 +62,6 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            // Menu bar only: no Dock icon, no app menu bar, no Cmd+Tab entry.
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             tray::setup(app.handle())?;
             register_shortcut(app.handle());
             Ok(())
@@ -55,8 +78,14 @@ pub fn run() {
             tray::dropdown_show,
             tray::app_quit
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    // Menu bar only: no Dock icon, no menu bar, no Cmd+Tab entry. Set before the event loop starts;
+    // LSUIElement in Info.plist keeps the Dock icon from flashing at launch.
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    app.run(|_, _| {});
 }
 
 #[cfg(test)]

@@ -42,6 +42,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
       ask(EXPANDED_SIZE.width, EXPANDED_SIZE.height)
       return
     }
+    // The content's own height: the scrolling box around it may have been shrunk to fit the screen.
     const el = root.current
     if (!el) return
     const fit = () => ask(COLLAPSED_WIDTH, Math.ceil(el.getBoundingClientRect().height))
@@ -72,9 +73,11 @@ export default function App() {
     invoke('tray_set_attention', { on: needsYou }).catch(() => console.warn('Could not update the menu-bar icon'))
   }, [needsYou])
 
+  // Signed out, it stays open on blur too, so the user can make a token in the browser and come back.
+  const keepOpen = settings.pinned || signedOut
   useEffect(() => {
-    invoke('dropdown_set_pinned', { pinned: settings.pinned }).catch(() => console.warn('Could not pin Dayline'))
-  }, [settings.pinned])
+    invoke('dropdown_set_pinned', { pinned: keepOpen }).catch(() => console.warn('Could not pin Dayline'))
+  }, [keepOpen])
 
   // Nothing opens at launch, except sign-in: with no token, the dropdown opens once so a token can be pasted.
   const askedForSignIn = useRef(false)
@@ -101,7 +104,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return
-      if (e.metaKey && e.key.toLowerCase() === 'q') {
+      if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'q') {
         e.preventDefault()
         quit()
       } else if (e.key === 'Escape') {
@@ -138,11 +141,19 @@ export default function App() {
   const collapsed = () => {
     const shared = { lastUpdated, onOpenSettings: openSettings, onQuit: quit, controls: controls('yd-icon') }
     if (state.kind === 'ready') return <YourDay board={state.board} onOpen={open} {...shared} />
-    return (
-      <YourDayMessage {...shared}>
-        {state.kind === 'loading' ? 'Loading your work.' : state.kind === 'error' ? state.message : null}
-      </YourDayMessage>
-    )
+    if (state.kind === 'error') {
+      // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
+      const action = state.canRetry
+        ? <button type="button" className="bt" onClick={refresh}>Try again</button>
+        : <button type="button" className="bt" onClick={signInAgain}>Sign in again</button>
+      return (
+        <YourDayMessage {...shared} action={action}>
+          {state.message}
+          {signOutFailed && <span className="yd-err" role="alert">{SIGN_OUT_FAILED}</span>}
+        </YourDayMessage>
+      )
+    }
+    return <YourDayMessage {...shared}>Loading your work.</YourDayMessage>
   }
 
   const full = () => {
@@ -199,19 +210,22 @@ export default function App() {
   }
 
   return (
-    <div ref={root} className="dd">
-      {signedOut
-        ? <div className="dd-sheet"><SignIn onSignedIn={onSignedIn} /></div>
-        : expanded
-          ? (
-            <div className="dd-x">
-              <div className="dd-body">{full()}</div>
-              <footer className="dd-ft">
-                <button type="button" className="dd-quit" onClick={quit}>Quit Dayline<kbd>⌘Q</kbd></button>
-              </footer>
-            </div>
-          )
-          : collapsed()}
+    // The outer box scrolls when the window was shrunk to fit; the inner one is measured.
+    <div className="dd">
+      <div ref={root}>
+        {signedOut
+          ? <div className="dd-sheet"><SignIn onSignedIn={onSignedIn} /></div>
+          : expanded
+            ? (
+              <div className="dd-x">
+                <div className="dd-body">{full()}</div>
+                <footer className="dd-ft">
+                  <button type="button" className="dd-quit" onClick={quit}>Quit Dayline<kbd>⌘Q</kbd></button>
+                </footer>
+              </div>
+            )
+            : collapsed()}
+      </div>
     </div>
   )
 }

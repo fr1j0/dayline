@@ -298,6 +298,8 @@ button { font: inherit; color: inherit; }
    through "Your day"; the expanded app and sign-in sit on the theme's background, with the window's corners. */
 html.dropdown-page, html.dropdown-page body { background: transparent; }
 html.dropdown-page body { overflow: hidden; }
+/* The window may be shrunk to fit a small screen; the content then scrolls inside it. */
+.dd { max-height: 100vh; overflow: auto; }
 .dd-sheet { background: var(--bg); border-radius: 16px; }
 .dd-sheet .center { min-height: 0; }
 .dd-x { height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: 16px; overflow: hidden; }
@@ -385,6 +387,8 @@ html.dropdown-page body { overflow: hidden; }
 .yd .yd-icon { display: inline-flex; padding: 6px; border-radius: 7px; color: var(--mt); }
 .yd .yd-icon:hover { background: var(--yd-hov); }
 .yd-msg { font-size: 13px; color: var(--mt); margin: 0 2px; }
+.yd-err { display: block; color: var(--bad); margin-top: 6px; }
+.yd-act { margin: 12px 2px 0; }
 
 /* Settings: one calm column */
 .settings { min-height: 100vh; padding: 28px 28px 56px; }

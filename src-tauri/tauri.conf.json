@@ -23,7 +23,10 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "resizable": false,
-        "shadow": true
+        "shadow": true,
+        "minimizable": false,
+        "maximizable": false,
+        "closable": false
       }
     ],
     "security": {
