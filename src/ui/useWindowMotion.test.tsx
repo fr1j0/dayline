@@ -60,6 +60,20 @@ describe('useWindowMotion', () => {
     expect(framesOn('dd-x')[0]).toEqual([{ opacity: 0 }, { opacity: 1 }])
   })
 
+  it('grows on a show that only the page sees, through the one show listener, and once for a show sending both', async () => {
+    let visibility: DocumentVisibilityState = 'hidden'
+    const spy = vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+    render(<Window expanded={false} />)
+    await act(async () => {})
+    visibility = 'visible'
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(animate).toHaveBeenCalledTimes(1)
+    // The same show's event, just after, does not grow it twice.
+    act(() => emit('dropdown-shown'))
+    expect(animate).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
+  })
+
   it('does not grow again on a show while the page stayed visible and focused', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     render(<Window expanded={false} />)

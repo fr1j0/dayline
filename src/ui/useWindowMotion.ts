@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
-import { listen } from '@tauri-apps/api/event'
-import { DROPDOWN_SHOWN } from './useOnShow'
+import { useOnShow } from './useOnShow'
 import { canAnimate, EASE, EASE_WINDOW, MOTION, reducedMotion } from './motion'
 import { fadeGhost, ghostOf } from './useFlip'
 
@@ -14,39 +13,35 @@ import { fadeGhost, ghostOf } from './useFlip'
  * There is no close motion: the Rust side hides the window on blur and on a tray click, at once, so the page
  * cannot hold the hide for an animation. Reduced motion stays still.
  *
- * The Rust side announces only shows of a hidden window. As a second guard, a show while the page has stayed
- * visible and focused since the last grow does not grow again: the page notes when it blurs or is hidden.
+ * Shows come from useOnShow, the one show listener. The Rust side announces only shows of a hidden window; as a
+ * second guard, a show while the page has stayed visible and focused since the last grow does not grow again:
+ * the page notes when it blurs or is hidden.
  */
 export function useWindowMotion<T extends HTMLElement>(root: RefObject<T | null>, expanded: boolean): void {
+  // Whether the page has been away (blurred or hidden) since it last grew. It starts away: the first show
+  // follows a launch.
+  const away = useRef(true)
   useEffect(() => {
-    // Whether the page has been away (blurred or hidden) since it last grew. It starts away: the first show
-    // follows a launch.
-    let away = true
-    const leave = () => { away = true }
-    const hidden = () => { if (document.visibilityState === 'hidden') away = true }
+    const leave = () => { away.current = true }
+    const hidden = () => { if (document.visibilityState === 'hidden') away.current = true }
     window.addEventListener('blur', leave)
     document.addEventListener('visibilitychange', hidden)
-    const grow = () => {
-      const stayed = !away && document.visibilityState === 'visible' && document.hasFocus()
-      away = false
-      if (stayed) return
-      const el = root.current
-      if (!canAnimate(el) || reducedMotion()) return
-      el.style.transformOrigin = '50% 0'
-      el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], {
-        duration: MOTION.open, easing: EASE_WINDOW,
-      })
-    }
-    let off: (() => void) | null = null
-    let gone = false
-    listen(DROPDOWN_SHOWN, grow).then((u) => { if (gone) u(); else off = u }).catch(() => {})
     return () => {
-      gone = true
-      off?.()
       window.removeEventListener('blur', leave)
       document.removeEventListener('visibilitychange', hidden)
     }
-  }, [root])
+  }, [])
+  useOnShow(() => {
+    const stayed = !away.current && document.visibilityState === 'visible' && document.hasFocus()
+    away.current = false
+    if (stayed) return
+    const el = root.current
+    if (!canAnimate(el) || reducedMotion()) return
+    el.style.transformOrigin = '50% 0'
+    el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], {
+      duration: MOTION.open, easing: EASE_WINDOW,
+    })
+  })
 
   useCrossfade(root, expanded)
 }
