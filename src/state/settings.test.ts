@@ -26,6 +26,16 @@ describe('DEFAULT_SETTINGS', () => {
     expect(DEFAULT_SETTINGS.pinned).toBe(false)
     expect(DEFAULT_SETTINGS.expanded).toBe(false)
     expect(DEFAULT_SETTINGS.cardSize).toBe('medium')
+    expect(DEFAULT_SETTINGS.expandedSize).toBeNull()
+  })
+})
+
+describe('the expanded size', () => {
+  it('keeps a stored size, raised to the minimum, and reads a malformed one as none', () => {
+    expect(mergeSettings({ expandedSize: { w: 1280, h: 800 } }).expandedSize).toEqual({ w: 1280, h: 800 })
+    expect(mergeSettings({ expandedSize: { w: 500, h: 400 } }).expandedSize).toEqual({ w: 820, h: 520 })
+    expect(mergeSettings({ expandedSize: { w: 'wide', h: 800 } }).expandedSize).toBeNull()
+    expect(mergeSettings({ expanded: true }).expandedSize).toBeNull()
   })
 })
 

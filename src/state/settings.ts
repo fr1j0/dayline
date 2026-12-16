@@ -2,6 +2,7 @@ import { load } from '@tauri-apps/plugin-store'
 import type { MineSettings, RowKind, StatusMappings } from '../domain/types'
 import { knownSize, type CardSize } from '../rules/cardSize'
 import { knownFilters, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
+import { knownExpandedSize, type WindowSize } from '../rules/windowSize'
 
 export interface Settings {
   /** The stored shape's version; older shapes are migrated on load. */
@@ -30,6 +31,8 @@ export interface Settings {
   pinned: boolean
   /** The dropdown shows the full app rather than "Your day"; kept between openings and launches. */
   expanded: boolean
+  /** The expanded dropdown's size, in points, once the user has resized it; null opens at the default. */
+  expandedSize: WindowSize | null
 }
 
 export const SETTINGS_FILE = 'settings.json'
@@ -53,6 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   foldedGroups: [],
   pinned: false,
   expanded: false,
+  expandedSize: null,
 }
 
 type StoredSettings = Partial<Record<string, unknown>> & {
@@ -105,6 +109,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     cardSize: knownSize(stored.cardSize),
     tableHiddenColumns: Array.isArray(plain.tableHiddenColumns)
       ? migrateColumns(plain.tableHiddenColumns) : DEFAULT_SETTINGS.tableHiddenColumns,
+    expandedSize: knownExpandedSize(stored.expandedSize),
     foldedGroups: knownGroups(stored.foldedGroups !== undefined ? stored.foldedGroups : stored.collapsedRows),
     mine: { ...DEFAULT_SETTINGS.mine, ...stored.mine },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...stored.notifications },

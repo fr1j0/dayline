@@ -11,7 +11,9 @@ const invokeMock = vi.fn(async (..._a: unknown[]) => undefined)
 const hideMock = vi.fn(async () => undefined)
 let state: ViewState = { kind: 'ready', board, notice: null }
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock(...a) }))
-vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ hide: hideMock }) }))
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({ hide: hideMock, onResized: async () => () => {} }),
+}))
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }))
 const signOutMock = vi.fn(async () => {})
 const refreshMock = vi.fn()
@@ -72,6 +74,17 @@ describe('the collapsed dropdown', () => {
   it('asks the window for the collapsed width', async () => {
     render(<App />)
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', expect.objectContaining({ width: 560 })))
+  })
+
+  it('is not resizable, and collapsing keeps the remembered expanded size', async () => {
+    settings = { ...DEFAULT_SETTINGS, expanded: true, expandedSize: { w: 1300, h: 860 } }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expandedSize: { w: 1300, h: 860 } })
+    invokeMock.mockClear()
+    render(<App />)
+    await waitFor(() => expect(calls('dropdown_set_size').length).toBeGreaterThan(0))
+    for (const [, args] of calls('dropdown_set_size')) expect(args).toMatchObject({ width: 560, resizable: false })
   })
 
   it('expands from the header button and remembers it', () => {
@@ -156,7 +169,13 @@ describe('the expanded dropdown', () => {
 
   it('asks the window for the full size', async () => {
     render(<App />)
-    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', { width: 1100, height: 720 }))
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', { width: 1100, height: 720, resizable: true }))
+  })
+
+  it('asks for the size the user last resized it to', async () => {
+    settings = { ...EXPANDED, expandedSize: { w: 1300, h: 860 } }
+    render(<App />)
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', { width: 1300, height: 860, resizable: true }))
   })
 
   it('collapses from the header button and with E', () => {

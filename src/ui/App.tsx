@@ -5,6 +5,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import type { RowKind } from '../domain/types'
 import { moveView, moveViewTo, suggestName, withKnownProject, type SavedView, type ViewTokens } from '../rules/filters'
 import { knownSize, type CardSize } from '../rules/cardSize'
+import { expandedRequest, type WindowSize } from '../rules/windowSize'
 import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
@@ -23,12 +24,11 @@ import { nextTheme, useEffectiveTheme } from './theme'
 import { useDaySlide } from './useDaySlide'
 import { useScrollFade } from './useScrollFade'
 import { useWindowMotion, useCrossfade } from './useWindowMotion'
+import { useResizeMemory } from './useResizeMemory'
 import { WindowControls } from './WindowControls'
 import './theme.css'
 
 const SIGN_OUT_FAILED = 'Could not sign out. Try again.'
-/** The full app, in points. The window shrinks it to fit a smaller screen. */
-export const EXPANDED_SIZE = { width: 1100, height: 720 }
 /** "Your day" is this wide; its height follows its content. */
 export const COLLAPSED_WIDTH = 560
 
@@ -53,14 +53,20 @@ function scrollsSideways(t: EventTarget | null): boolean {
   return false
 }
 
-/** Asks the window for the size the page needs: the full app when expanded, else the measured "Your day". */
-function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean) {
+/**
+ * Asks the window for the size the page needs: expanded, the full app at its remembered size (else the default),
+ * resizable by its edges; collapsed, the measured "Your day", not resizable.
+ */
+function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean, stored: WindowSize | null) {
+  const want = expanded ? expandedRequest(stored) : null
+  const width = want?.width
+  const height = want?.height
   useEffect(() => {
-    const ask = (width: number, height: number) => {
-      invoke('dropdown_set_size', { width, height }).catch(() => console.warn('Could not size Dayline'))
+    const ask = (w: number, h: number, resizable: boolean) => {
+      invoke('dropdown_set_size', { width: w, height: h, resizable }).catch(() => console.warn('Could not size Dayline'))
     }
-    if (expanded) {
-      ask(EXPANDED_SIZE.width, EXPANDED_SIZE.height)
+    if (width !== undefined && height !== undefined) {
+      ask(width, height, true)
       return
     }
     // The content's own height. On a short screen "Your day" is capped at the window and its list scrolls,
@@ -69,7 +75,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
     if (!el) return
     const hidden = () => [...el.querySelectorAll<HTMLElement>('[data-fit-scroll]')]
       .reduce((n, s) => n + Math.max(s.scrollHeight - s.clientHeight, 0), 0)
-    const fit = () => ask(COLLAPSED_WIDTH, Math.ceil(el.getBoundingClientRect().height + hidden()))
+    const fit = () => ask(COLLAPSED_WIDTH, Math.ceil(el.getBoundingClientRect().height + hidden()), false)
     fit()
     if (typeof ResizeObserver === 'undefined') return
     // The list's own content can grow while the list's box stays capped, so it is watched too, including a
@@ -79,7 +85,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
     observer.observe(el)
     watch()
     return () => observer.disconnect()
-  }, [root, expanded])
+  }, [root, width, height])
 }
 
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
@@ -99,7 +105,10 @@ export default function App() {
   const signedOut = state.kind === 'signed_out'
   // Sign-in fits the collapsed width, whatever size was last used.
   const expanded = settings.expanded && !signedOut
-  useWindowSize(root, expanded)
+  useWindowSize(root, expanded, settings.expandedSize)
+  // The size the user drags the expanded dropdown to is kept for the next time it expands.
+  const saveSize = useCallback((expandedSize: WindowSize) => setSettings({ ...settings, expandedSize }), [settings, setSettings])
+  useResizeMemory(expanded, settings.expandedSize, saveSize)
   // It grows from the menu bar on each show, and crossfades between Your day and the full app.
   useWindowMotion(root, expanded)
 
