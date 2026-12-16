@@ -22,7 +22,7 @@ interface RawIssue {
   closedAt: string | null; updatedAt: string; repository: { nameWithOwner: string }
   issueType: Named | null; labels: Nodes<Named>; projectItems: Nodes<RawProjectItem>
   closedByPullRequestsReferences: Nodes<RawPull>
-  subIssues?: Nodes<RawIssue>; parent?: RawIssue | null
+  subIssues?: Nodes<RawIssue>; subIssuesSummary?: { total: number }; parent?: RawIssue | null
 }
 interface RawPullRequest {
   __typename: 'PullRequest'
@@ -130,12 +130,15 @@ function issueItem(raw: RawIssue, reasons: MineReason[], parentId: string | null
     state: raw.state === 'CLOSED' ? 'closed' : 'open', closedReason: closedReason(raw.state, raw.stateReason),
     closedAt: raw.closedAt, updatedAt: raw.updatedAt,
     issueType: raw.issueType?.name ?? null, labels: present(raw.labels).map((l) => l.name),
-    reasons, projectValues: [], parentId, subIssues: [],
+    reasons, projectValues: [], parentId, subIssues: [], subIssuesTotal: 0,
     pulls: present(raw.closedByPullRequestsReferences).map(pullSignal),
   }
   const bug = isBug(base)
   base.projectValues = present(raw.projectItems).map((p) => projectValues(p, bug))
-  if (withSubs) base.subIssues = present(raw.subIssues).map((s) => issueItem(s, [], raw.id, false))
+  if (withSubs) {
+    base.subIssues = present(raw.subIssues).map((s) => issueItem(s, [], raw.id, false))
+    base.subIssuesTotal = Math.max(raw.subIssuesSummary?.total ?? 0, base.subIssues.length)
+  }
   return base
 }
 
@@ -145,7 +148,7 @@ function prItem(raw: RawPullRequest, reasons: MineReason[]): WorkItem {
     id: raw.id, kind: 'pr', number: raw.number, repo: raw.repository.nameWithOwner, title: raw.title, url: raw.url,
     state: own.state, closedReason: null, closedAt: raw.closedAt, updatedAt: raw.updatedAt,
     issueType: null, labels: present(raw.labels).map((l) => l.name),
-    reasons, projectValues: [], parentId: null, subIssues: [], pulls: [own],
+    reasons, projectValues: [], parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [own],
   }
   const bug = isBug(base)
   base.projectValues = present(raw.projectItems).map((p) => projectValues(p, bug))

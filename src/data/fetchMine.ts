@@ -2,7 +2,7 @@ import type { MineReason, MineSettings, ProjectMeta, ReviewItem, WorkItem } from
 import { dedupItems } from '../rules/board'
 import { gql } from './graphql'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
-import { PARENTS_QUERY, PROJECT_QUERY, SEARCH_QUERY, VIEWER_QUERY } from './queries'
+import { PARENTS_QUERY, PROJECT_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY } from './queries'
 
 type SearchKind = MineReason | 'requested' | 'reviewed'
 interface Search { q: string; kind: SearchKind }
@@ -25,7 +25,8 @@ function searchPlan(mine: MineSettings, doneSince: string): Search[] {
   if (mine.mentions) plan.push({ q: 'mentions:@me is:open', kind: 'mentioned' })
   if (mine.reviews) {
     plan.push(
-      { q: 'is:pr is:open review-requested:@me', kind: 'requested' },
+      // Direct requests only, unless requests to my teams are wanted too.
+      { q: `is:pr is:open ${mine.teamReviews ? 'review-requested' : 'user-review-requested'}:@me`, kind: 'requested' },
       { q: `is:pr reviewed-by:@me updated:>=${doneSince}`, kind: 'reviewed' },
     )
   }
@@ -52,17 +53,35 @@ async function searchAll(
   return { search: { nodes } }
 }
 
+interface SubIssuePage { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: unknown[] }
 interface LightIssue {
   __typename: 'Issue'; id: string
   subIssuesSummary?: { total: number }; parent?: { id: string } | null
-  subIssues?: unknown
+  subIssues?: SubIssuePage
 }
+interface ParentNode { id: string; subIssuesSummary?: { total: number }; subIssues?: SubIssuePage }
 const PARENT_BATCH = 20
 
+/** Fetches the rest of a parent's sub-issues, page by page, until complete. */
+async function completeSubIssues(token: string, parent: ParentNode, fetchImpl: typeof fetch): Promise<void> {
+  const list = parent.subIssues
+  if (!list) return
+  let { hasNextPage, endCursor } = list.pageInfo
+  while (hasNextPage && endCursor) {
+    const page = await gql<{ node: { subIssues: SubIssuePage } | null }>(
+      token, SUB_ISSUES_PAGE_QUERY, { id: parent.id, cursor: endCursor }, fetchImpl,
+    )
+    if (!page.node) break
+    list.nodes.push(...page.node.subIssues.nodes)
+    ;({ hasNextPage, endCursor } = page.node.subIssues.pageInfo)
+  }
+}
+
 /**
- * Gives each searched issue its sub-issue list and its parent in full (with
- * that parent's sub-issues), the shape normalizeIssues reads. A parent GitHub
- * does not return (no access) is dropped.
+ * Gives each searched issue its complete sub-issue list and its parent in full
+ * (with that parent's sub-issues), the shape normalizeIssues reads. A parent
+ * the token cannot see comes back null (gql accepts NOT_FOUND and FORBIDDEN as
+ * partial data) and is skipped: the issue then has no parent.
  */
 async function hydrateParents(
   token: string, searches: { search: { nodes: unknown[] } }[], fetchImpl: typeof fetch,
@@ -78,12 +97,16 @@ async function hydrateParents(
   const list = [...ids]
   for (let i = 0; i < list.length; i += PARENT_BATCH) batches.push(list.slice(i, i + PARENT_BATCH))
   const pages = await Promise.all(
-    batches.map((b) => gql<{ nodes: ({ id: string; subIssues?: unknown } | null)[] }>(token, PARENTS_QUERY, { ids: b }, fetchImpl)),
+    batches.map((b) => gql<{ nodes: (ParentNode | null)[] }>(token, PARENTS_QUERY, { ids: b }, fetchImpl)),
   )
   const parents = new Map(pages.flatMap((p) => p.nodes).filter((n) => n !== null).map((n) => [n.id, n]))
+  await Promise.all([...parents.values()].map((p) => completeSubIssues(token, p, fetchImpl)))
   for (const issue of issues) {
     const own = parents.get(issue.id)
-    if (own) issue.subIssues = own.subIssues
+    if (own) {
+      issue.subIssues = own.subIssues
+      issue.subIssuesSummary = own.subIssuesSummary
+    }
     if (issue.parent) issue.parent = parents.get(issue.parent.id) ?? null
   }
 }

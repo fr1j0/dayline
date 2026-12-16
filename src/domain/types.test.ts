@@ -7,7 +7,7 @@ describe('domain types', () => {
       id: 'I_1', kind: 'issue', number: 1, repo: 'acme/app', title: 'A task', url: 'https://example.com/1',
       state: 'open', closedReason: null, closedAt: null, updatedAt: '2026-12-16T00:00:00Z',
       issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
-      parentId: null, subIssues: [], pulls: [],
+      parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [],
     }
     expect(item.subIssues.length).toBe(0)
   })

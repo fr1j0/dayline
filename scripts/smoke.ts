@@ -16,7 +16,7 @@ async function main(): Promise<void> {
   const since = new Date(today)
   since.setDate(since.getDate() - DONE_WINDOW_DAYS)
 
-  const mine = { assigned: true, reviews: true, created: false, mentions: false }
+  const mine = { assigned: true, reviews: true, created: false, mentions: false, teamReviews: false }
   const data = await fetchMine(token, mine, localDate(since))
   const board = buildBoard({
     items: data.items, reviews: data.reviews, projects: data.projects, mappings: {},

@@ -6,7 +6,7 @@ const mk = (over: Partial<WorkItem> = {}): WorkItem => ({
   id: 'i', kind: 'issue', number: 1, repo: 'acme/app', title: 't', url: 'u',
   state: 'open', closedReason: null, closedAt: null, updatedAt: '2026-12-01T00:00:00Z',
   issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
-  parentId: 'P', subIssues: [], pulls: [], ...over,
+  parentId: 'P', subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
 })
 const vals = (option: string, projectId = 'p1', updatedAt = '2026-12-01T00:00:00Z'): ProjectValues => ({
   projectId, updatedAt, status: { fieldName: 'Status', option },
@@ -73,7 +73,7 @@ describe('summarizeParent', () => {
   })
   it('returns total 0 with no sub-issues', () => {
     const s = summarizeParent(parentOf([]), new Set(), none)
-    expect(s).toMatchObject({ done: 0, progress: 0, next: 0, total: 0, bugCount: 0, children: [] })
+    expect(s).toMatchObject({ done: 0, progress: 0, next: 0, total: 0, bugCount: 0, unfetched: 0, children: [] })
   })
   it('chooses child values like the board: filtered project, else latest', () => {
     const c = mk({ id: 'x', projectValues: [vals('Done', 'p1', '2026-12-01T00:00:00Z'), vals('Backlog', 'p2', '2026-12-09T00:00:00Z')] })
@@ -85,7 +85,7 @@ describe('summarizeParent', () => {
 
 describe('placeParent', () => {
   const place = (d: number, p: number, nx: number) =>
-    placeParent({ done: d, progress: p, next: nx, total: d + p + nx, bugCount: 0, children: [] })
+    placeParent({ done: d, progress: p, next: nx, total: d + p + nx, bugCount: 0, unfetched: 0, children: [] })
   it('progress when any child is in progress', () => expect(place(2, 3, 9)).toBe('progress'))
   it('done when all done', () => expect(place(4, 0, 0)).toBe('done'))
   it('next when nothing started', () => expect(place(0, 0, 5)).toBe('next'))

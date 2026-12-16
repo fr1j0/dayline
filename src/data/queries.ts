@@ -42,7 +42,7 @@ const SUB_ISSUE = `
   repository { nameWithOwner }
   issueType { name }
   labels(first: 5) { nodes { name } }
-  ${PROJECT_ITEMS(3, 8)}
+  ${PROJECT_ITEMS(3, 20)}
   closedByPullRequestsReferences(first: 3, includeClosedPrs: true) {
     nodes { number url state isDraft reviewDecision ${LAST_COMMIT} }
   }`
@@ -65,7 +65,9 @@ query Search($q: String!, $cursor: String, $viewer: String!) {
         labels(first: 10) { nodes { name } }
         ${PROJECT_ITEMS(5, 20)}
         ${LAST_COMMIT}
-        reviews(author: $viewer, last: 1) { nodes { submittedAt author { login } } }
+        reviews(author: $viewer, last: 1, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
+          nodes { submittedAt author { login } }
+        }
       }
     }
   }
@@ -79,7 +81,18 @@ query Parents($ids: [ID!]!) {
     __typename
     ... on Issue {
       ${ISSUE_CORE(5, 20)}
-      subIssues(first: 50) { nodes { ${SUB_ISSUE} } }
+      subIssuesSummary { total }
+      subIssues(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${SUB_ISSUE} } }
+    }
+  }
+}`
+
+// The next page of one parent's sub-issues.
+export const SUB_ISSUES_PAGE_QUERY = `
+query SubIssues($id: ID!, $cursor: String) {
+  node(id: $id) {
+    ... on Issue {
+      subIssues(first: 50, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { ${SUB_ISSUE} } }
     }
   }
 }`

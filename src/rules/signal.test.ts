@@ -7,7 +7,7 @@ const mk = (over: Partial<WorkItem> = {}): WorkItem => ({
   id: 'i', kind: 'issue', number: 1, repo: 'acme/app', title: 't', url: 'u',
   state: 'open', closedReason: null, closedAt: null, updatedAt: '2026-12-01T00:00:00Z',
   issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
-  parentId: null, subIssues: [], pulls: [], ...over,
+  parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
 })
 const pull = (over: Partial<PullSignal> = {}): PullSignal => ({
   number: 9, url: 'u', state: 'open', isDraft: false, checks: 'none', reviewDecision: null, ...over,
@@ -22,7 +22,7 @@ const meta = (size: ProjectMeta['size'] = null): ProjectMeta => ({
   targetDateFieldName: null, priority: null,
 })
 const parentSummary = (over: Partial<ParentSummary> = {}): ParentSummary => ({
-  done: 2, progress: 3, next: 9, total: 14, bugCount: 0, children: [], ...over,
+  done: 2, progress: 3, next: 9, total: 14, bugCount: 0, unfetched: 0, children: [], ...over,
 })
 const pick = (
   o: { item?: WorkItem; lane?: Lane; values?: ProjectValues | null; meta?: ProjectMeta | null; parent?: ParentSummary | null } = {},

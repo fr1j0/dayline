@@ -3,8 +3,8 @@
     "id": "PVT_kite1",
     "number": 4,
     "title": "Kite roadmap",
-    "url": "https://github.com/orgs/kiteworks/projects/4",
-    "owner": { "login": "kiteworks" },
+    "url": "https://github.com/orgs/acme-corp/projects/4",
+    "owner": { "login": "acme-corp" },
     "fields": {
       "nodes": [
         { "__typename": "ProjectV2Field", "id": "F_title", "name": "Title", "dataType": "TITLE" },

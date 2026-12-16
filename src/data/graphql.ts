@@ -46,7 +46,10 @@ export async function gql<T>(
     const missing = missingScopes(errors)
     throw new TokenScopeError(missing.length > 0 ? missing : ['read:project'])
   }
-  if (errors.length > 0) throw new GithubError(errors.map((e) => e.message ?? 'Unknown error').join('; '), res.status)
+  // A node the token cannot see comes back null with NOT_FOUND or FORBIDDEN
+  // (for example an org with SAML); the rest of the data is still good.
+  const partial = body.data != null && errors.every((e) => e.type === 'NOT_FOUND' || e.type === 'FORBIDDEN')
+  if (errors.length > 0 && !partial) throw new GithubError(errors.map((e) => e.message ?? 'Unknown error').join('; '), res.status)
   if (body.data == null) throw new GithubError('GitHub returned no data', res.status)
   return body.data
 }

@@ -7,7 +7,7 @@ const mk = (over: Partial<WorkItem> = {}): WorkItem => ({
   id: 'i', kind: 'issue', number: 1, repo: 'acme/app', title: 't', url: 'u',
   state: 'open', closedReason: null, closedAt: null, updatedAt: '2026-12-15T00:00:00Z',
   issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
-  parentId: null, subIssues: [], pulls: [], ...over,
+  parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
 })
 const vals = (over: Partial<ProjectValues> = {}): ProjectValues => ({
   projectId: 'p1', updatedAt: '2026-12-01T00:00:00Z', status: null,
@@ -24,9 +24,11 @@ const meta = (over: Partial<ProjectMeta> = {}): ProjectMeta => ({
 })
 const prItem = (over: Partial<WorkItem> = {}): WorkItem => {
   const number = over.number ?? 7
+  const repo = over.repo ?? 'acme/app'
+  const url = over.url ?? `https://github.com/${repo}/pull/${number}`
   return mk({
-    id: `pr${number}`, kind: 'pr', number, reasons: ['created'],
-    pulls: [pull({ number })], ...over,
+    id: `pr${number}`, kind: 'pr', number, repo, url, reasons: ['created'],
+    pulls: [pull({ number, url })], ...over,
   })
 }
 const review = (state: ReviewItem['reviewState'], over: Partial<ReviewItem> = {}): ReviewItem => ({
@@ -86,6 +88,34 @@ describe('buildBoard: parents', () => {
     expect(ids(all(b))).toEqual(['P'])
     const card = b.cells.work.progress[0]
     expect(card.parent?.children.map((c) => [c.item.id, c.mine])).toEqual([['c', true], ['o', false]])
+  })
+  it('shows a parent that is itself a sub-issue only as a row in its parent card', () => {
+    const c = mk({ id: 'c', parentId: 'P' })
+    const P = mk({ id: 'P', parentId: 'G', subIssues: [c] })
+    const G = mk({ id: 'G', subIssues: [{ ...P, subIssues: [], reasons: [] }] })
+    const b = build({ items: [G, P, c] })
+    // P is a row in G's card, not a card. One level further down, c is no
+    // row of any card, so it keeps its own.
+    expect(ids(all(b)).sort()).toEqual(['G', 'c'])
+    expect(b.cells.work.next.find((card) => card.item.id === 'G')?.parent?.children.map((ch) => ch.item.id)).toEqual(['P'])
+  })
+  it('does not place a parent in Done while some sub-issues were not fetched', () => {
+    const closed = Array.from({ length: 50 }, (_, k) =>
+      mk({ id: `d${k}`, reasons: [], state: 'closed', closedReason: 'completed', closedAt: '2026-12-15T00:00:00Z' }))
+    const b = build({ items: [mk({ id: 'P', subIssues: closed, subIssuesTotal: 60 })] })
+    const card = all(b)[0]
+    expect(card.lane).toBe('progress')
+    expect(card.parent?.unfetched).toBe(10)
+  })
+  it('flags a parent whose sub-issue of mine has failing checks', () => {
+    const failing = mk({ id: 'c', number: 31, parentId: 'P', pulls: [pull({ checks: 'fail' })] })
+    const other = mk({ id: 'o', number: 32, reasons: [], parentId: 'P', pulls: [pull({ checks: 'fail' })] })
+    const mine = build({ items: [mk({ id: 'P', subIssues: [failing] }), failing] })
+    expect(all(mine)[0].signal).toEqual({ kind: 'checks_failing', text: 'Checks failing on #31', tone: 'bad' })
+    expect(mine.needsYou).toBe(1)
+    const notMine = build({ items: [mk({ id: 'P', subIssues: [other] })] })
+    expect(all(notMine)[0].signal?.kind).toBe('subissues')
+    expect(notMine.needsYou).toBe(0)
   })
   it('drops a reasonless item that is not a parent card', () => {
     expect(all(build({ items: [mk({ id: 'x', reasons: [] })] }))).toHaveLength(0)
@@ -157,11 +187,30 @@ describe('buildBoard: pull requests', () => {
     const b = build({ items: [prItem()] })
     expect(ids(b.cells.work.progress)).toEqual(['pr7'])
   })
-  it('gives no card to a PR that closes an issue already on the board', () => {
-    const issue = mk({ id: 'a', pulls: [pull({ number: 7 })] })
-    const elsewhere = prItem({ id: 'prX', number: 7, repo: 'acme/other' })
-    const b = build({ items: [issue, prItem(), elsewhere] })
-    expect(ids(all(b)).sort()).toEqual(['a', 'prX'])
+  it('gives no card to a PR that closes an issue on the board, matched by URL across repos', () => {
+    const closer = prItem({ id: 'prX', number: 7, repo: 'acme/other' })
+    const issue = mk({ id: 'a', pulls: [pull({ number: 7, url: closer.url })] })
+    const sameNumber = prItem({ id: 'pr7', number: 7, repo: 'acme/app' })
+    const b = build({ items: [issue, closer, sameNumber] })
+    expect(ids(all(b)).sort()).toEqual(['a', 'pr7'])
+  })
+  it('gives no card to a PR that closes a sub-issue shown inside a parent card', () => {
+    const pr = prItem({ id: 'pr9', number: 9 })
+    const child = mk({ id: 'c', reasons: [], parentId: 'P', pulls: [pull({ number: 9, url: pr.url })] })
+    const b = build({ items: [mk({ id: 'P', subIssues: [child] }), pr] })
+    expect(ids(all(b))).toEqual(['P'])
+  })
+  it('keeps the card of a PR whose closed issue gets no card', () => {
+    const pr = prItem({ id: 'pr8', number: 8 })
+    pr.pulls = [pull({ number: 8, url: pr.url, checks: 'fail' })]
+    const dropped = mk({
+      id: 'np', state: 'closed', closedReason: 'not_planned', closedAt: '2026-12-15T00:00:00Z',
+      pulls: [pull({ number: 8, url: pr.url, checks: 'fail' })],
+    })
+    const b = build({ items: [dropped, pr] })
+    expect(ids(all(b))).toEqual(['pr8'])
+    expect(b.cells.work.progress[0].signal?.kind).toBe('checks_failing')
+    expect(b.needsYou).toBe(1)
   })
 })
 

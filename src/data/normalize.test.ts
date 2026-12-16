@@ -13,7 +13,7 @@ describe('normalizeIssues', () => {
   it('maps type, labels, state and the reason', () => {
     const bug = byId('I_12')
     expect(bug).toMatchObject({
-      kind: 'issue', number: 12, repo: 'kiteworks/kite-app', state: 'open', closedReason: null,
+      kind: 'issue', number: 12, repo: 'acme-corp/kite-app', state: 'open', closedReason: null,
       issueType: 'Bug', labels: ['ui'], reasons: ['assigned'], parentId: 'I_5',
     })
     expect(byId('I_20')).toMatchObject({ state: 'closed', closedReason: 'duplicate', issueType: null, labels: ['bug', 'player'] })
@@ -40,6 +40,7 @@ describe('normalizeIssues', () => {
     const parent = byId('I_30')
     expect(parent.subIssues.map((s) => s.id)).toEqual(['I_31', 'I_32'])
     expect(parent.subIssues[0]).toMatchObject({ parentId: 'I_30', reasons: [], subIssues: [] })
+    expect(parent.subIssuesTotal).toBe(2)
     expect(parent.subIssues[0].projectValues[0].status).toEqual({ fieldName: 'Status', option: 'Todo' })
   })
 
@@ -51,20 +52,20 @@ describe('normalizeIssues', () => {
 
   it('maps closing pull requests with checks and review decision', () => {
     expect(byId('I_12').pulls).toEqual([
-      { number: 40, url: 'https://github.com/kiteworks/kite-app/pull/40', state: 'open', isDraft: false, checks: 'fail', reviewDecision: 'review_required' },
-      { number: 41, url: 'https://github.com/kiteworks/kite-app/pull/41', state: 'merged', isDraft: false, checks: 'pass', reviewDecision: 'approved' },
-      { number: 42, url: 'https://github.com/kiteworks/kite-app/pull/42', state: 'closed', isDraft: true, checks: 'pending', reviewDecision: 'changes_requested' },
-      { number: 43, url: 'https://github.com/kiteworks/kite-app/pull/43', state: 'open', isDraft: false, checks: 'fail', reviewDecision: null },
-      { number: 44, url: 'https://github.com/kiteworks/kite-app/pull/44', state: 'open', isDraft: false, checks: 'pending', reviewDecision: null },
-      { number: 45, url: 'https://github.com/kiteworks/kite-app/pull/45', state: 'open', isDraft: false, checks: 'none', reviewDecision: null },
+      { number: 40, url: 'https://github.com/acme-corp/kite-app/pull/40', state: 'open', isDraft: false, checks: 'fail', reviewDecision: 'review_required' },
+      { number: 41, url: 'https://github.com/acme-corp/kite-app/pull/41', state: 'merged', isDraft: false, checks: 'pass', reviewDecision: 'approved' },
+      { number: 42, url: 'https://github.com/acme-corp/kite-app/pull/42', state: 'closed', isDraft: true, checks: 'pending', reviewDecision: 'changes_requested' },
+      { number: 43, url: 'https://github.com/acme-corp/kite-app/pull/43', state: 'open', isDraft: false, checks: 'fail', reviewDecision: null },
+      { number: 44, url: 'https://github.com/acme-corp/kite-app/pull/44', state: 'open', isDraft: false, checks: 'pending', reviewDecision: null },
+      { number: 45, url: 'https://github.com/acme-corp/kite-app/pull/45', state: 'open', isDraft: false, checks: 'none', reviewDecision: null },
     ])
   })
 
   it('gives a pull request its own pull signal', () => {
     const pr = normalizeIssues(searchIssues, 'created').find((i) => i.id === 'PR_50')!
-    expect(pr).toMatchObject({ kind: 'pr', state: 'open', reasons: ['created'], repo: 'kiteworks/kite-engine' })
+    expect(pr).toMatchObject({ kind: 'pr', state: 'open', reasons: ['created'], repo: 'acme-corp/kite-engine' })
     expect(pr.pulls).toEqual([
-      { number: 50, url: 'https://github.com/kiteworks/kite-engine/pull/50', state: 'open', isDraft: true, checks: 'pass', reviewDecision: null },
+      { number: 50, url: 'https://github.com/acme-corp/kite-engine/pull/50', state: 'open', isDraft: true, checks: 'pass', reviewDecision: null },
     ])
   })
 })
@@ -94,7 +95,7 @@ describe('normalizeProject', () => {
   const p = normalizeProject(projectMeta)
 
   it('reads the identity of the project', () => {
-    expect(p).toMatchObject({ id: 'PVT_kite1', number: 4, title: 'Kite roadmap', owner: 'kiteworks' })
+    expect(p).toMatchObject({ id: 'PVT_kite1', number: 4, title: 'Kite roadmap', owner: 'acme-corp' })
   })
   it('takes Status and "... Status" fields as status fields', () => {
     expect(p.statusFields).toEqual([
@@ -155,6 +156,15 @@ describe('gql', () => {
     expect(err).toBeInstanceOf(GithubError)
     expect(err.status).toBe(401)
   })
+  it('accepts partial data when every error is NOT_FOUND or FORBIDDEN', async () => {
+    const body = {
+      data: { nodes: [null, { id: 'I_1' }] },
+      errors: [{ type: 'NOT_FOUND', message: 'Could not resolve' }, { type: 'FORBIDDEN', message: 'SAML enforcement' }],
+    }
+    await expect(gql('tok', 'query {}', {}, respond(body))).resolves.toEqual({ nodes: [null, { id: 'I_1' }] })
+    const mixed = { ...body, errors: [...body.errors, { type: 'MAX_NODE_LIMIT_EXCEEDED', message: 'Too many nodes' }] }
+    expect(await rejection(gql('tok', 'query {}', {}, respond(mixed)))).toBeInstanceOf(GithubError)
+  })
   it('rejects with GithubError on other GraphQL errors', async () => {
     const err = await rejection(gql('tok', 'query {}', {}, respond({ errors: [{ message: 'Field x does not exist' }] })))
     expect(err).toBeInstanceOf(GithubError)
@@ -164,21 +174,26 @@ describe('gql', () => {
 
 describe('buildSearchQueries', () => {
   it('builds one search per enabled option, closed ones bounded by the done window', () => {
-    expect(buildSearchQueries({ assigned: true, reviews: true, created: false, mentions: false }, '2026-12-09')).toEqual([
+    expect(buildSearchQueries({ assigned: true, reviews: true, created: false, mentions: false, teamReviews: false }, '2026-12-09')).toEqual([
       'is:open assignee:@me',
       'is:closed assignee:@me closed:>=2026-12-09',
       'author:@me is:pr is:open',
       'author:@me is:pr is:closed closed:>=2026-12-09',
-      'is:pr is:open review-requested:@me',
+      'is:pr is:open user-review-requested:@me',
       'is:pr reviewed-by:@me updated:>=2026-12-09',
     ])
-    expect(buildSearchQueries({ assigned: false, reviews: false, created: true, mentions: true }, '2026-12-09')).toEqual([
+    expect(buildSearchQueries({ assigned: false, reviews: false, created: true, mentions: true, teamReviews: true }, '2026-12-09')).toEqual([
       'author:@me is:pr is:open',
       'author:@me is:pr is:closed closed:>=2026-12-09',
       'author:@me is:issue is:open',
       'author:@me is:issue is:closed closed:>=2026-12-09',
       'mentions:@me is:open',
     ])
+  })
+  it('includes team review requests only when asked', () => {
+    const q = buildSearchQueries({ assigned: false, reviews: true, created: false, mentions: false, teamReviews: true }, '2026-12-09')
+    expect(q).toContain('is:pr is:open review-requested:@me')
+    expect(q).not.toContain('is:pr is:open user-review-requested:@me')
   })
 })
 
@@ -191,9 +206,15 @@ describe('fetchMine', () => {
     ...rest,
     ...(rest.__typename === 'Issue' ? { subIssuesSummary: { total: subIssues?.nodes.length ?? 0 }, parent: parent ? { id: parent.id } : null } : {}),
   }))
+  // I_30's first page of sub-issues is not the last: one more comes from a follow-up page.
+  const i30 = full.find((n) => n.id === 'I_30')!
+  const extraSub = { ...(i30.subIssues!.nodes[0] as object), id: 'I_33', number: 33 }
   const parentsById = new Map<string, unknown>([
-    ['I_30', { __typename: 'Issue', ...full.find((n) => n.id === 'I_30') }],
-    ['I_5', { __typename: 'Issue', ...full.find((n) => n.id === 'I_12')!.parent }],
+    ['I_30', { ...i30, subIssuesSummary: { total: 3 }, subIssues: { pageInfo: { hasNextPage: true, endCursor: 's1' }, nodes: i30.subIssues!.nodes } }],
+    ['I_5', (() => {
+      const p5 = full.find((n) => n.id === 'I_12')!.parent as Node
+      return { ...p5, subIssuesSummary: { total: 2 }, subIssues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: p5.subIssues!.nodes } }
+    })()],
   ])
   const page = (nodes: unknown[], next: string | null) =>
     ({ search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } })
@@ -203,19 +224,20 @@ describe('fetchMine', () => {
     const f = vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
       const kind = query.includes('search(') ? 'search' : query.includes('nodes(ids') ? 'parents'
-        : query.includes('viewer') ? 'viewer' : 'project'
+        : query.includes('subIssues(') ? 'subpage' : query.includes('viewer') ? 'viewer' : 'project'
       calls.push({ kind, vars: variables })
       let data: unknown
       if (kind === 'viewer') data = { viewer: { login: 'rowan-dev' } }
       else if (kind === 'project') data = { node: { ...projectMeta.node, id: variables.id } }
       else if (kind === 'parents') data = { nodes: (variables.ids as string[]).map((id) => parentsById.get(id) ?? null) }
+      else if (kind === 'subpage') data = { node: { subIssues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [extraSub] } } }
       else if (variables.q === 'is:open assignee:@me') data = variables.cursor ? page(light.slice(1), null) : page(light.slice(0, 1), 'c1')
       else if (variables.q.includes('review-requested')) data = searchReviews.requested
       else if (variables.q.includes('reviewed-by')) data = searchReviews.reviewed
       else data = page([], null)
       return new Response(JSON.stringify({ data }))
     })
-    const out = await fetchMine('tok', { assigned: true, reviews: true, created: false, mentions: false }, '2026-12-09', f as unknown as typeof fetch)
+    const out = await fetchMine('tok', { assigned: true, reviews: true, created: false, mentions: false, teamReviews: false }, '2026-12-09', f as unknown as typeof fetch)
     return { out, calls }
   }
 
@@ -236,7 +258,10 @@ describe('fetchMine', () => {
     expect(batches).toHaveLength(1)
     expect((batches[0].vars.ids as string[]).sort()).toEqual(['I_30', 'I_5'])
     const item = (id: string) => out.items.find((i) => i.id === id)!
-    expect(item('I_30').subIssues.map((s) => s.id)).toEqual(['I_31', 'I_32'])
+    expect(item('I_30').subIssues.map((s) => s.id)).toEqual(['I_31', 'I_32', 'I_33'])
+    expect(item('I_30').subIssuesTotal).toBe(3)
+    const pages = calls.filter((c) => c.kind === 'subpage')
+    expect(pages.map((c) => [c.vars.id, c.vars.cursor])).toEqual([['I_30', 's1']])
     expect(item('I_12')).toMatchObject({ parentId: 'I_5', subIssues: [] })
     expect(item('I_5')).toMatchObject({ reasons: [], title: 'Sync rework' })
     expect(item('I_5').subIssues.map((s) => s.id)).toEqual(['I_12', 'I_13'])

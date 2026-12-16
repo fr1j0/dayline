@@ -10,7 +10,7 @@ const item = (projectValues: ProjectValues[]): WorkItem => ({
   id: 'i1', kind: 'issue', number: 1, repo: 'acme/app', title: 't', url: 'u',
   state: 'open', closedReason: null, closedAt: null, updatedAt: '2026-12-01T00:00:00Z',
   issueType: null, labels: [], reasons: ['assigned'], projectValues,
-  parentId: null, subIssues: [], pulls: [],
+  parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [],
 })
 
 describe('chooseValues', () => {

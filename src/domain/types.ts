@@ -1,7 +1,10 @@
 export type Lane = 'next' | 'progress' | 'done'
 export type RowKind = 'bugs' | 'work' | 'reviews'
 export type MineReason = 'assigned' | 'review' | 'created' | 'mentioned'
-export interface MineSettings { assigned: boolean; reviews: boolean; created: boolean; mentions: boolean }
+export interface MineSettings {
+  assigned: boolean; reviews: boolean; created: boolean; mentions: boolean
+  teamReviews: boolean                            // also review requests made to my teams (default off)
+}
 
 export interface StatusField { id: string; name: string; options: string[] }
 export interface ProjectMeta {
@@ -39,6 +42,7 @@ export interface WorkItem {
   projectValues: ProjectValues[]
   parentId: string | null
   subIssues: WorkItem[]                            // one level, shallow (their own subIssues empty)
+  subIssuesTotal: number                           // GitHub's count; above subIssues.length when not all were fetched
   pulls: PullSignal[]                              // linked closing PRs, or self for kind 'pr'
 }
 export interface ReviewItem {
@@ -59,6 +63,7 @@ export interface Signal {
 }
 export interface ParentSummary {
   done: number; progress: number; next: number; total: number; bugCount: number
+  unfetched: number                               // sub-issues GitHub has that were not fetched
   children: { item: WorkItem; lane: Lane; mine: boolean; checksFailing: boolean }[]
 }
 export interface Card {

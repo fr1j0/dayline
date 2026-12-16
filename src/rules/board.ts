@@ -1,5 +1,6 @@
 import type {
-  Board, Card, Lane, ProjectMeta, ProjectValues, ReviewItem, RowKind, StatusMappings, TimeMode, WorkItem,
+  Board, Card, Lane, ParentSummary, ProjectMeta, ProjectValues, ReviewItem, RowKind, Signal, StatusMappings, TimeMode,
+  WorkItem,
 } from '../domain/types'
 import { isBug } from './bugs'
 import { placeParent, summarizeParent } from './parents'
@@ -57,6 +58,12 @@ function projectTag(values: ProjectValues | null, metas: Map<string, ProjectMeta
   return meta ? { id: meta.id, title: meta.title, colorIndex: meta.colorIndex } : null
 }
 
+/** A parent card flags failing checks on a sub-issue of mine. */
+function parentSignal(summary: ParentSummary): Signal | null {
+  const failing = summary.children.find((c) => c.mine && c.checksFailing)
+  return failing ? { kind: 'checks_failing', text: `Checks failing on #${failing.item.number}`, tone: 'bad' } : null
+}
+
 function emptyCells(): Board['cells'] {
   const lanes = (): Record<Lane, Card[]> => ({ next: [], progress: [], done: [] })
   return { bugs: lanes(), work: lanes(), reviews: lanes() }
@@ -91,12 +98,15 @@ export function buildBoard(input: BoardInput): Board {
   const cells = emptyCells()
   const workCards: Card[] = []
 
-  const place = (item: WorkItem, values: ProjectValues | null, alsoIn: number, lane: Lane, parent: Card['parent']) => {
+  const place = (
+    item: WorkItem, values: ProjectValues | null, alsoIn: number, lane: Lane,
+    parent: Card['parent'], override: Signal | null = null,
+  ) => {
     const bug = isBug(item)
     workCards.push({
       key: item.id, item, row: bug ? 'bugs' : 'work', lane, isBug: bug,
       project: projectTag(values, metas), alsoIn, parent,
-      signal: pickSignal({ item, lane, values, meta: values ? metas.get(values.projectId) ?? null : null, parent, today }),
+      signal: override ?? pickSignal({ item, lane, values, meta: values ? metas.get(values.projectId) ?? null : null, parent, today }),
     })
   }
 
@@ -106,8 +116,8 @@ export function buildBoard(input: BoardInput): Board {
     return filterProjectId !== null && choice.values === null ? undefined : choice
   }
 
-  // Parent cards first: their sub-issues only get cards of their own when they are bugs.
-  const coveredBy = new Set<string>()
+  // Parents that may get a card, with their summary and lane.
+  const candidates = new Map<string, { item: WorkItem; choice: NonNullable<ReturnType<typeof valuesOf>>; summary: ParentSummary; lane: Lane }>()
   for (const item of items) {
     if (item.subIssues.length === 0) continue
     const choice = valuesOf(item)
@@ -115,23 +125,50 @@ export function buildBoard(input: BoardInput): Board {
     const summary = summarizeParent(item, mineIds, mappings, filterProjectId)
     const lane = placeParent(summary)
     if (lane === 'done' && !keepDone(item, mode, today)) continue
-    place(item, choice.values, choice.alsoIn, lane, summary)
-    for (const sub of item.subIssues) coveredBy.add(sub.id)
+    candidates.set(item.id, { item, choice, summary, lane })
+  }
+  const containers = new Map<string, string[]>()
+  for (const { item } of candidates.values()) {
+    for (const sub of item.subIssues) containers.set(sub.id, [...(containers.get(sub.id) ?? []), item.id])
+  }
+  // A parent card covers its sub-issues: they show as its rows, not as cards,
+  // unless they are bugs. A parent covered by another parent card is one of its
+  // rows too; one level down, its own sub-issues are covered by nothing.
+  const placed = new Map<string, boolean>()
+  const isPlaced = (id: string): boolean => {
+    const known = placed.get(id)
+    if (known !== undefined) return known
+    const item = candidates.get(id)!.item
+    const result = isBug(item) || !(containers.get(id) ?? []).some((c) => isPlaced(c))
+    placed.set(id, result)
+    return result
+  }
+  const covered = new Set<string>()
+  const shown: WorkItem[] = []
+  for (const [id, { item, choice, summary, lane }] of candidates) {
+    if (!isPlaced(id)) continue
+    place(item, choice.values, choice.alsoIn, lane, summary, parentSignal(summary))
+    shown.push(item, ...summary.children.map((c) => c.item))
+    for (const sub of item.subIssues) covered.add(sub.id)
   }
 
-  // A pull request that closes an issue on the board is shown through that issue.
-  const closingPulls = new Set(
-    items.filter((i) => i.kind === 'issue').flatMap((i) => i.pulls.map((p) => `${i.repo}#${p.number}`)),
-  )
-
+  const plain: { item: WorkItem; choice: NonNullable<ReturnType<typeof valuesOf>>; lane: Lane }[] = []
   for (const item of items) {
     if (item.subIssues.length > 0 || item.reasons.length === 0) continue
-    if (coveredBy.has(item.id) && !isBug(item)) continue
-    if (item.kind === 'pr' && closingPulls.has(`${item.repo}#${item.number}`)) continue
+    if (covered.has(item.id) && !isBug(item)) continue
     const choice = valuesOf(item)
     if (!choice) continue
     const lane = laneFor(item, choice.values, mappings)
     if (lane === 'excluded' || (lane === 'done' && !keepDone(item, mode, today))) continue
+    plain.push({ item, choice, lane })
+    if (item.kind === 'issue') shown.push(item)
+  }
+
+  // A pull request that closes an issue shown on the board (as a card or as a
+  // row in a parent card) is shown through that issue.
+  const closingPulls = new Set(shown.filter((i) => i.kind === 'issue').flatMap((i) => i.pulls.map((p) => p.url)))
+  for (const { item, choice, lane } of plain) {
+    if (item.kind === 'pr' && closingPulls.has(item.url)) continue
     place(item, choice.values, choice.alsoIn, lane, null)
   }
 
