@@ -100,6 +100,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - A pin keeps the dropdown open while you work elsewhere (opening an issue in the browser would otherwise close it).
   - Settings opens inside the dropdown. Quit is in the footer.
   - Given up: full screen and ⌘Tab presence. A "Detach to window" control is a possible later addition.
+- **Swimlanes collapse** (decided 2026-12-16): each board row (Bugs, Features and tasks, Your reviews) folds from its row label. A folded row is a slim line with its count per column. Folded rows are remembered between launches.
 - **Cards are never highlighted with a coloured left-edge stripe or border** (decided 2026-12-16). Bugs show a red bug icon by the number and sit in the tinted Bugs row; projects use a small square colour mark.
 
 ## Proposed (builder's calls, made during brainstorming; the user may override)
