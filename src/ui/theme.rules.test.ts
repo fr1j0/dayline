@@ -285,3 +285,57 @@ describe('theme.css at any window size', () => {
     expect(bodyOf('.dd-x .app-ft')).toMatch(/padding-inline:\s*max\(16px,\s*calc\(16px \+ \(100% - var\(--frame-max\)\) \/ 2\)\)/)
   })
 })
+
+describe('theme.css folded group tiles', () => {
+  const cghRules = rules.filter(([sel]) => /\.cgh\b/.test(sel))
+
+  it('never sets a group label in the danger or review ink: only the icon carries the meaning colour', () => {
+    expect(cghRules.length).toBeGreaterThan(3)
+    for (const [sel, body] of cghRules) {
+      if (/\.gi\b|\.gsum|\.st\b/.test(sel)) continue
+      expect(body, sel).not.toMatch(/color:\s*var\(--(bad|rv)\)/)
+    }
+    expect(bodyOf('.cgh.bugs .gi')).toMatch(/color:\s*var\(--bad\)/)
+    expect(bodyOf('.cgh.reviews .gi')).toMatch(/color:\s*var\(--rv\)/)
+    expect(bodyOf('.cgh .gn')).toMatch(/color:\s*var\(--(tx|mt)\)/)
+    expect(bodyOf('.cg.folded .cgh .gn')).toMatch(/color:\s*var\(--tx\)/)
+  })
+
+  it('sets the count in a small muted pill right after the label', () => {
+    const pill = bodyOf('.cgh .gc')
+    expect(pill).toMatch(/background:\s*var\(--pill\)/)
+    expect(pill).toMatch(/color:\s*var\(--mt\)/)
+    expect(pill).toMatch(/border-radius:\s*var\(--r-pill\)/)
+  })
+
+  it('draws a folded group as a tile on the card surface, with a stack edge below and the card hover', () => {
+    const tile = bodyOf('.cg.folded .cgh')
+    expect(tile).toMatch(/background:\s*var\(--card\)/)
+    expect(tile).toMatch(/border-radius:\s*var\(--r-card\)/)
+    // The card's own shadow, then one sheet peeking 3px below, inset 6px each side, with a 1px edge.
+    expect(tile).toMatch(/box-shadow:\s*var\(--sh-card\),\s*0 9px 0 -6px var\(--card\),\s*0 9px 0 -5px var\(--btnb\)/)
+    const hover = bodyOf('.cg.folded .cgh:hover')
+    expect(hover).toMatch(/background:\s*var\(--card-hover\)/)
+    expect(hover).toMatch(/box-shadow:\s*var\(--sh-card-hover\),\s*0 9px 0 -6px var\(--card-hover\),\s*0 9px 0 -5px var\(--btnb\)/)
+    expect(bodyOf('.cg.folded .cgh:focus-visible')).toMatch(/box-shadow:\s*var\(--focus\)/)
+  })
+
+  it('fades the tile surface in over --t-med as the group folds; the open heading has none', () => {
+    const head = bodyOf('.cgh')
+    expect(head).toMatch(/background:\s*none/)
+    expect(head).toMatch(/transition:[^;]*background-color var\(--t-med\) var\(--ease\)/)
+    expect(head).toMatch(/transition:[^;]*box-shadow var\(--t-med\) var\(--ease\)/)
+  })
+
+  it('puts the summary on its own line under the label, the chevron at the end of the first', () => {
+    expect(bodyOf('.cgh')).toMatch(/display:\s*grid/)
+    expect(bodyOf('.cgh .gsum')).toMatch(/grid-(row|area):\s*2/)
+    expect(bodyOf('.cgh .gf')).toMatch(/grid-column:\s*3/)
+  })
+
+  it('turns the chevron down when open and right when folded, over the fold time', () => {
+    expect(bodyOf('.chev')).toMatch(/transition:\s*transform var\(--fold-ms\) var\(--ease\)/)
+    expect(bodyOf('[aria-expanded=false] .chev')).toMatch(/transform:\s*rotate\(-90deg\)/)
+    expect(css).toMatch(/--fold-ms:\s*var\(--t-med\)/)
+  })
+})

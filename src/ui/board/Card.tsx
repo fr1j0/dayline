@@ -162,8 +162,8 @@ const URGENT_ICON: Record<UrgentSignal['kind'], OcticonName> = {
 }
 const URGENT_TONE: Record<UrgentSignal['tone'], string> = { bad: 'bad', warn: 'due', review: 'rv' }
 
-/** A small card's one signal: the most urgent fact, if any. */
-function UrgentText({ signal }: { signal: UrgentSignal }) {
+/** A small card's one signal, the most urgent fact; also each part of a folded group's summary. */
+export function UrgentText({ signal }: { signal: UrgentSignal }) {
   return <span className={`st ${URGENT_TONE[signal.tone]}`}><Icon name={URGENT_ICON[signal.kind]} size={12} />{signal.text}</span>
 }
 

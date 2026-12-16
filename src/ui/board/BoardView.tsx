@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react'
 import type { Board, Lane, RowKind } from '../../domain/types'
-import type { CardSize } from '../../rules/cardSize'
+import { foldSummary, type CardSize } from '../../rules/cardSize'
 import { Collapse } from '../Collapse'
 import { inCommandBar } from '../CommandBar'
 import { Icon, type OcticonName } from '../Icon'
 import { useChangedCards } from '../useChangedCards'
 import { useFlip } from '../useFlip'
 import { useScrollFade } from '../useScrollFade'
-import { Card, LANE_TONE } from './Card'
+import { Card, LANE_TONE, UrgentText } from './Card'
 import { ParentCard } from './ParentCard'
 
 const LANES: Lane[] = ['next', 'progress', 'done']
@@ -66,7 +66,8 @@ const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
 /**
  * The board: three tinted columns (Next, In progress, Done), each listing its cards in groups (Bugs,
  * Features and tasks, Your reviews) under a small heading. Empty groups are left out. A group folds
- * from any of its headings, in every column at once, down to the heading line.
+ * from any of its headings, in every column at once, down to a tile on the card surface that sums up what
+ * its cards still need.
  */
 export function BoardView({
   board, onOpen, doneWindowDays = 7, foldedGroups = [], onFoldedGroupsChange, filtersActive = false, onClearFilters,
@@ -136,6 +137,8 @@ export function BoardView({
               {groups.map((group) => {
                 const cards = board.cells[group.kind][lane]
                 const folded = foldedGroups.includes(group.kind)
+                // Folded, the tile says what its cards still need, from their own signals; nothing, one line.
+                const summary = folded ? foldSummary(cards, today) : []
                 return (
                   <section
                     key={group.kind} className={folded ? 'cg folded' : 'cg'} data-group={group.kind}
@@ -147,6 +150,17 @@ export function BoardView({
                     >
                       <Icon name={group.icon} size={12} className="gi" />
                       <span className="gl"><span className="gn">{group.label}</span>{' '}<span className="gc">{cards.length}</span></span>
+                      {summary.length > 0 && (
+                        <span className="gsum">
+                          {summary.map((part) => (
+                            <span key={part.kind} className="gsum-i">
+                              {/* The comma is for the heading's name; the flex box drops the space on screen. */}
+                              <span className="vh">,</span>{' '}
+                              <UrgentText signal={part} />
+                            </span>
+                          ))}
+                        </span>
+                      )}
                       <Icon name="chevron-down" size={12} className="gf chev" />
                     </button>
                     <Collapse open={!folded}>

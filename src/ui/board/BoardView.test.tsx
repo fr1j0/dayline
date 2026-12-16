@@ -17,9 +17,10 @@ function Folding({ b = board }: { b?: Board }) {
 }
 
 const column = (name: string) => screen.getByRole('region', { name })
-const groupButtons = (name: string) => screen.getAllByRole('button', { name: new RegExp(`^${name} \\d+$`) })
+// A folded heading's name goes on with what still needs attention ("Bugs 1, Due tomorrow").
+const groupButtons = (name: string) => screen.getAllByRole('button', { name: new RegExp(`^${name} \\d+(,|$)`) })
 const groupButton = (col: string, name: string) =>
-  within(column(col)).getByRole('button', { name: new RegExp(`^${name} \\d+$`) })
+  within(column(col)).getByRole('button', { name: new RegExp(`^${name} \\d+(,|$)`) })
 
 describe('BoardView columns and groups', () => {
   it('shows three tinted columns, each named in its lane colour with a muted count', () => {
@@ -277,6 +278,43 @@ describe('BoardView scrolling', () => {
   it('has no status legend: the column titles and group headings carry the meaning', () => {
     render(<BoardView board={board} onOpen={() => {}} />)
     expect(screen.queryByRole('list', { name: 'Status legend' })).toBeNull()
+  })
+})
+
+describe('BoardView folded tiles', () => {
+  const folded = () => render(<BoardView board={board} onOpen={() => {}} foldedGroups={['bugs', 'work', 'reviews']} onFoldedGroupsChange={() => {}} />)
+
+  it('sums up what still needs attention on a second line, each part with its own ink and icon', () => {
+    folded()
+    const head = groupButton('Next', 'Features and tasks')
+    const parts = [...head.querySelectorAll('.gsum .st')]
+    expect(parts.map((p) => p.textContent)).toEqual(['1 overdue', 'Due Friday'])
+    expect(parts.map((p) => p.className)).toEqual(['st bad', 'st due'])
+    for (const p of parts) expect(p.querySelector('svg')).not.toBeNull()
+    expect(groupButton('In progress', 'Features and tasks').querySelector('.gsum')).toHaveTextContent('1 failing checks')
+  })
+
+  it('adds the summary to the heading\'s name, and keeps it a single line when nothing needs attention', () => {
+    folded()
+    expect(groupButton('Next', 'Features and tasks')).toHaveAccessibleName(
+      `Features and tasks ${board.cells.work.next.length}, 1 overdue, Due Friday`,
+    )
+    const done = groupButton('Done this week', 'Features and tasks')
+    expect(done.querySelector('.gsum')).toBeNull()
+    expect(done).toHaveAccessibleName(`Features and tasks ${board.cells.work.done.length}`)
+  })
+
+  it('shows no summary while the group is open', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    expect(container.querySelector('.gsum')).toBeNull()
+  })
+
+  it('marks the folded group for its tile, and keeps the chevron last, turning with the state', () => {
+    folded()
+    const head = groupButton('Next', 'Bugs')
+    expect(head.closest('.cg')).toHaveClass('folded')
+    expect(head).toHaveAttribute('aria-expanded', 'false')
+    expect(head.lastElementChild).toHaveClass('chev')
   })
 })
 

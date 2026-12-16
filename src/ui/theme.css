@@ -398,16 +398,43 @@ kbd {
 /* Except past the table's right edge, where that room would make the table scroll sideways by 6px. */
 .tbl td:last-child .collapse-in { margin-right: 0; padding-right: 0; }
 .cgh {
-  display: flex; align-items: center; gap: 8px; width: 100%; margin: 2px 0 -2px; padding: 4px 8px; border: 0;
-  border-radius: var(--r-ctl); background: none; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--mt);
-  text-align: left; cursor: default;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 4px;
+  width: 100%; margin: 2px 0 -2px; padding: 4px 8px; border: 0; border-radius: var(--r-ctl); background: none;
+  font-size: 12px; font-weight: 600; line-height: 16px; color: var(--mt); text-align: left; cursor: default;
+  transition: background-color var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease), border-radius var(--t-med) var(--ease);
 }
-.cgh:hover { color: var(--tx); }
-.cgh.bugs { color: var(--bad); }
-.cgh.reviews { color: var(--rv); }
-.cgh .gc { font-weight: 500; }
-.cgh .gf { margin-left: auto; color: var(--fa); }
+/* The icon keeps the group's meaning colour; the label is always plain text ink, a heading and not a warning. */
+.cgh .gi { color: var(--mt); }
+.cgh.bugs .gi { color: var(--bad); }
+.cgh.reviews .gi { color: var(--rv); }
+.cgh .gl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cgh .gn { color: var(--mt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cgh:hover .gn { color: var(--tx); }
+.cgh .gc {
+  margin: 0; padding: 0 4px; min-width: 16px; border-radius: var(--r-pill); background: var(--pill); color: var(--mt);
+  font-size: 11px; font-weight: 600; line-height: 16px; text-align: center;
+}
+.cgh .gf { grid-column: 3; grid-row: 1; color: var(--fa); }
 .cgh:focus-visible { outline: none; box-shadow: var(--focus); }
+/* Folded, the heading becomes a tile on the card surface. One sheet peeks 3px out under it, inset 6px each side,
+   with a 1px edge: drawn as two offset shadows, so it rides the tile's own radius. It is a depth cue, decorative
+   (not a control boundary), and so not held to the 1.5:1 non-text minimum; the tile's own edge carries that. */
+.cg.folded .cgh {
+  margin: 0; padding: 8px 12px; border-radius: var(--r-card); background: var(--card);
+  box-shadow: var(--sh-card), 0 9px 0 -6px var(--card), 0 9px 0 -5px var(--btnb);
+}
+.cg.folded .cgh:hover {
+  background: var(--card-hover);
+  box-shadow: var(--sh-card-hover), 0 9px 0 -6px var(--card-hover), 0 9px 0 -5px var(--btnb);
+}
+.cg.folded .cgh:focus-visible { box-shadow: var(--focus); }
+.cg.folded .cgh .gn { color: var(--tx); }
+/* What the folded cards still need, under the label: each part in its own ink with its icon. */
+.cgh .gsum {
+  grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0;
+  font-size: 12px; font-weight: 500; line-height: 16px;
+}
+.cgh .gsum-i { display: flex; }
 
 /* Cards: one card, two sizes. Hover lifts it and shows where a click goes, pressing nudges it, and the
    title button's focus rings the whole card. */

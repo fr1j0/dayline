@@ -127,6 +127,25 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('card'), c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.2)
   })
 
+  // A folded group's tile: the card surface at rest and hovered. Its label, count pill and summary inks read on it,
+  // its icons (non-text) show at 3:1, and the tile stands off every lane. The stack edge under it is decorative.
+  it.each(['card', 'card-hover'])("a folded group's tile reads on --%s", (surface) => {
+    const tile = c(surface)
+    expect(ratio(c('tx'), tile)).toBeGreaterThanOrEqual(7)
+    expect(ratio(c('mt'), c('pill'))).toBeGreaterThanOrEqual(4.5)
+    for (const ink of ['bad', 'due', 'rv']) expect(ratio(c(ink), tile), ink).toBeGreaterThanOrEqual(4.5)
+    for (const icon of ['bad', 'rv', 'mt']) expect(ratio(c(icon), tile), icon).toBeGreaterThanOrEqual(3)
+    for (const lane of LANES) expect(ratio(tile, c(`lane-${lane}`)), lane).toBeGreaterThanOrEqual(1.2)
+  })
+
+  it("an open group's heading reads on each lane: label and pill count 4.5:1, icons 3:1", () => {
+    for (const lane of LANES) {
+      const tint = c(`lane-${lane}`)
+      expect(ratio(c('mt'), tint), lane).toBeGreaterThanOrEqual(4.5)
+      for (const icon of ['bad', 'rv', 'mt']) expect(ratio(c(icon), tint), `${icon} on ${lane}`).toBeGreaterThanOrEqual(3)
+    }
+  })
+
   it('the footer key caps and size track show: their edge at 1.5:1 on the window and on their own fill', () => {
     // Not text: the boundary of a control, against the --bg the footer sits on.
     expect(ratio(c('keyb'), c('bg'))).toBeGreaterThanOrEqual(1.5)
