@@ -246,6 +246,40 @@ describe('useBrief', () => {
     expect(briefText(result.current.brief!)).toEqual(['Nothing is on fire. Next up is #398.'])
   })
 
+  it('rewrites on the refresh a manual refresh brings, at any time after a show, unless a reference is open', async () => {
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: first() } })
+    await act(async () => {})
+    time += 60_000
+    act(() => result.current.manual())
+    rerender({ b: refreshed() })
+    expect(briefText(result.current.brief!)).toEqual(["Start with #401. It's due today."])
+    // Only the refresh it asked for: the next one leaves the brief alone.
+    rerender({ b: later() })
+    expect(briefText(result.current.brief!)).toEqual(["Start with #401. It's due today."])
+    // With a reference open, a manual refresh keeps the text the user is reading.
+    const box = document.createElement('div')
+    box.className = 'bf'
+    box.setAttribute('data-open', '')
+    document.body.append(box)
+    try {
+      act(() => result.current.manual())
+      rerender({ b: first() })
+      expect(briefText(result.current.brief!)).toEqual(["Start with #401. It's due today."])
+    } finally {
+      box.remove()
+    }
+  })
+
+  it('still takes the refresh landing within 5 seconds of a show when a manual one is asked too', async () => {
+    const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: first() } })
+    await act(async () => {})
+    act(() => emit('dropdown-shown'))
+    act(() => result.current.manual())
+    time += 1_000
+    rerender({ b: refreshed() })
+    expect(briefText(result.current.brief!)).toEqual(["Start with #401. It's due today."])
+  })
+
   it('writes only from today\'s board: a show while browsing another day keeps the last brief', async () => {
     const { result, rerender } = renderHook(({ b }) => useBrief(b, clock), { initialProps: { b: first() } })
     await act(async () => {})

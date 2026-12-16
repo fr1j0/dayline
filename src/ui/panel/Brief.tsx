@@ -15,7 +15,11 @@ export const SHOW_REFRESH_MS = 5000
  * put until the next show, so it never changes while it is being read. Only today's board writes one: a show
  * while another day is browsed keeps the last brief. `opened` is called when a reference opens.
  */
-export function useBrief(board: Board | null, clock: () => Date = () => new Date()): { brief: Brief | null; opened: () => void } {
+export function useBrief(board: Board | null, clock: () => Date = () => new Date()): {
+  brief: Brief | null; opened: () => void
+  /** A refresh the user asked for is on its way: the board it brings rewrites the brief, unless an item is open. */
+  manual: () => void
+} {
   const latest = useRef(board)
   latest.current = board
   const now = useRef(clock)
@@ -35,9 +39,18 @@ export function useBrief(board: Board | null, clock: () => Date = () => new Date
     shownAt.current = now.current().getTime()
   })
   const seen = useRef(board)
+  const asked = useRef(false)
   useEffect(() => {
     if (seen.current === board) return
     seen.current = board
+    if (asked.current) {
+      asked.current = false
+      shownAt.current = null
+      if (briefCardOpen()) return
+      const next = write(board)
+      if (next) setBrief(next)
+      return
+    }
     const at = shownAt.current
     if (at === null) return
     shownAt.current = null // only the first refresh after a show
@@ -47,7 +60,8 @@ export function useBrief(board: Board | null, clock: () => Date = () => new Date
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [board])
   const opened = useCallback(() => { shownAt.current = null }, [])
-  return { brief, opened }
+  const manual = useCallback(() => { asked.current = true }, [])
+  return { brief, opened, manual }
 }
 
 /** Whether the brief has an item open inline; its Esc closes that before anything else. */
