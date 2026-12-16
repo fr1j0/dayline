@@ -670,6 +670,49 @@ describe('browsing days', () => {
     }
   })
 
+  describe('a manual refresh and the brief', () => {
+    const none = () => ({ next: [], progress: [], done: [] })
+    const emptied = { ...board, cells: { bugs: none(), work: none(), reviews: none() } }
+    const briefNow = () => screen.getByRole('region', { name: 'Brief' }).textContent
+    /** Click Refresh, let it settle with `outcome`, then a later board (the timer's) arrives. */
+    async function refreshThenTimerBoard(outcome: () => Promise<'ok' | 'failed' | 'paused'>) {
+      refreshNowMock.mockImplementationOnce(outcome as never)
+      const { rerender } = render(<App />)
+      const before = briefNow()
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Refresh/ })).not.toHaveAttribute('aria-busy'))
+      await act(async () => {})
+      yourDay = emptied
+      state = { kind: 'ready', board: emptied, notice: null }
+      rerender(<App />)
+      return before
+    }
+
+    it('rewrites the brief from the board a landed refresh brings', async () => {
+      refreshNowMock.mockImplementationOnce(async () => {
+        yourDay = emptied
+        state = { kind: 'ready', board: emptied, notice: null }
+        return 'ok'
+      })
+      const { rerender } = render(<App />)
+      const before = briefNow()
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+      await screen.findByRole('button', { name: 'Up to date' })
+      rerender(<App />)
+      expect(briefNow()).not.toBe(before)
+    })
+
+    it('leaves the brief alone when the refresh failed and a timer board comes later', async () => {
+      const before = await refreshThenTimerBoard(async () => 'failed')
+      expect(briefNow()).toBe(before)
+    })
+
+    it('leaves the brief alone when the refresh threw and a timer board comes later', async () => {
+      const before = await refreshThenTimerBoard(async () => { throw new Error('network') })
+      expect(briefNow()).toBe(before)
+    })
+  })
+
   it('shows the brief only collapsed', () => {
     const { rerender } = render(<App />)
     expect(screen.getByRole('region', { name: 'Brief' })).toBeInTheDocument()

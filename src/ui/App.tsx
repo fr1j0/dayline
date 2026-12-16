@@ -8,7 +8,7 @@ import { knownSize, type CardSize } from '../rules/cardSize'
 import { clockTime } from '../rules/time'
 import { expandedRequest, type WindowSize } from '../rules/windowSize'
 import type { Settings } from '../state/settings'
-import { useMyWork } from '../state/useMyWork'
+import { useMyWork, type RefreshOutcome } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
 import { AppFooter, pausedLabel, type RefreshControl } from './Footer'
@@ -121,10 +121,14 @@ export default function App() {
   const paused = state.kind === 'ready' ? pausedLabel(state.notice) : null
   const refreshAsked = useCallback(async () => {
     briefOnManual()
-    const outcome = await refreshNow()
-    // Only a refresh that landed brought a board; after a failed or paused one, the next timer board is not it.
-    if (outcome !== 'ok') briefManualMissed()
-    return outcome
+    let outcome: RefreshOutcome = 'failed'
+    try {
+      outcome = await refreshNow()
+      return outcome
+    } finally {
+      // Only a refresh that landed brought a board; after a failed, paused or thrown one, the next timer board is not it.
+      if (outcome !== 'ok') briefManualMissed()
+    }
   }, [briefOnManual, briefManualMissed, refreshNow])
   const { phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh } = useRefresh(refreshAsked, paused !== null)
   const refreshControl = useMemo<RefreshControl>(
