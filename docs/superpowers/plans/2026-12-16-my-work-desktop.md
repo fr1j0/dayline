@@ -1,8 +1,8 @@
-# My Work Desktop App Implementation Plan
+# Dayline Desktop App Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A personal macOS app that shows everything that's yours across GitHub Projects. The main window has a board and a table; a menu-bar panel called "Your day" gives a quick look. It's read-only and fed by the GitHub GraphQL API.
+**Goal:** Dayline, a personal macOS app that shows everything that's yours across GitHub Projects. The main window has a board and a table; a menu-bar panel called "Your day" gives a quick look. It's read-only and fed by the GitHub GraphQL API.
 
 **Architecture:** Tauri 2 shell (Rust) for the Keychain, tray, panel window, notifications and global shortcut. React and TypeScript UI. Three layers:
 - `src/data/` fetches from GitHub and normalises into domain types.
@@ -24,7 +24,7 @@ Nothing in `src/rules/` imports React, Tauri or `fetch`.
 
 - **Read-only:** no GraphQL mutation anywhere in the codebase. Clicking an item opens its GitHub URL in the browser.
 - **Data goes only to GitHub:** `api.github.com/graphql` is the only network host. No analytics, no crash reporting, no remote fonts. Fonts are bundled.
-- **Token:** stored only in the macOS Keychain (service `my-work`, account `github`). It's never written to settings, the cache, logs or the console.
+- **Token:** stored only in the macOS Keychain (service `dayline`, account `github`). It's never written to settings, the cache, logs or the console.
 - **Icons:** Octicons inline SVG only. No emoji or Unicode symbols used as icons (✓ ✕ ▾ ● ◆ and so on) in any UI string. The one exception is macOS key glyphs in shortcut hints (⌘ ⇧), which are text, not icons.
 - **Themes:** Daylight and Night shift, following the macOS appearance, with a manual override in settings. Token values come from the mockup sources in `.superpowers/brainstorm/*/content/final-board.html` (`.mk` is light, `.mk.dark` is dark).
 - **Typeface:** Instrument Sans, weights 400, 500 and 600.
@@ -413,7 +413,7 @@ The rules come together in one assembler, fed by the data layer. They ship toget
   - Rust: `parse_gh_output("gho_abc\n")` returns `"gho_abc"`, and empty output returns `Err`.
 - [ ] **Step 2: Run** `npx vitest run src/state` and `cargo test --manifest-path src-tauri/Cargo.toml`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
-  - `token.rs` uses `keyring::Entry::new("my-work", "github")`. `token_from_gh_cli` runs `gh auth token` via `std::process::Command`, trying `/opt/homebrew/bin/gh` then `/usr/local/bin/gh`, because the app's PATH is minimal.
+  - `token.rs` uses `keyring::Entry::new("dayline", "github")`. `token_from_gh_cli` runs `gh auth token` via `std::process::Command`, trying `/opt/homebrew/bin/gh` then `/usr/local/bin/gh`, because the app's PATH is minimal.
   - `useMyWork`:
     - Keeps the last good `{board, fetchedAt}` in the store file `cache.json`. It holds board data only, never the token.
     - Refreshes on mount, every 300000 ms, on `window` focus, and on `refresh()`.
@@ -505,7 +505,7 @@ The rules come together in one assembler, fed by the data layer. They ship toget
   - Each lane shows at most 3 cards, picked from all rows (bugs, work, reviews) by urgency: checks failing, overdue, bug, due soon, review, then the rest. When there are more, the lane shows `'+N more'` with the exact count.
   - The legend lists each project present, with its colour mark.
   - No element shows a lane total count as a large number (assert there's no `.count-tile`; the user rejected count tiles).
-  - The footer contains `'Open My Work'` with the shortcut hint `'⌘⇧M'`, `'Updated 2 min ago'` (for `lastUpdated` 2 minutes before `now`), and a Quit button.
+  - The footer contains `'Open Dayline'` with the shortcut hint `'⌘⇧M'`, `'Updated 2 min ago'` (for `lastUpdated` 2 minutes before `now`), and a Quit button.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement** following `screenshots/panel-day-light.png` and `panel-day-dark.png`.
   - The panel page sets a transparent body so the vibrancy shows.
@@ -544,7 +544,7 @@ The rules come together in one assembler, fed by the data layer. They ship toget
     - "Sign out" calls `onSignOut`, which deletes the Keychain token.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.** Send notifications with `sendNotification` from `@tauri-apps/plugin-notification`. Request permission on first need.
-- [ ] **Step 4: Run** `npm test && npm run typecheck && cargo test --manifest-path src-tauri/Cargo.toml`. Expected: all PASS. Then `npm run tauri build` produces `My Work.app` under `src-tauri/target/release/bundle/macos/`.
+- [ ] **Step 4: Run** `npm test && npm run typecheck && cargo test --manifest-path src-tauri/Cargo.toml`. Expected: all PASS. Then `npm run tauri build` produces `Dayline.app` under `src-tauri/target/release/bundle/macos/`.
 - [ ] **Step 5: Final check.**
   - Open the built app.
   - Sign in with the GitHub CLI login.

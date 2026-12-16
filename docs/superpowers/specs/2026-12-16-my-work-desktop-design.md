@@ -1,4 +1,4 @@
-# My Work: a desktop app for your own work across GitHub Projects
+# Dayline: a desktop app for your own work across GitHub Projects
 
 Date: 2026-12-16. Status: approved by the user on 2026-12-16.
 
@@ -90,7 +90,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Project colours:** each project has a thin colour mark on its cards, with a legend below the lanes. There are no per-project sections.
   - **Lane length:** each lane shows its most urgent three items, then "+N more".
   - **Numbers stay quiet.** The user rejected big count tiles and metric bars.
-  - **Footer:** settings, "Updated 2 min ago", "Open My Work ⌘⇧M", and Quit.
+  - **Footer:** settings, "Updated 2 min ago", "Open Dayline ⌘⇧M", and Quit.
   - **Appearance:** it follows the Mac's light or dark appearance (Daylight or Night shift) with native vibrancy.
   - The user first said "iOS widget"; they meant this kind of quick look, not an iPhone widget.
 
@@ -162,7 +162,7 @@ The person this is for wants one place that answers four things at a glance: wha
 - Keyboard shortcuts inside the app (J/K to move, Enter to open, / to search, P to switch project, as in the Night shift mockup).
 - Window size, minimum size, and the responsive rules for narrow windows.
 - Empty states and error wording, written in the app's plain voice.
-- App name and icon. "My Work" is a placeholder.
+- App icon. The name is Dayline (chosen by the user on 2026-12-16).
 
 ## Later (not in version one)
 
