@@ -188,10 +188,17 @@ const REVIEW_TITLES = ['Retry the flaky upload test', 'Bump the date library', '
   'Log slow queries', 'Drop the old feature flag', 'Rename the sync worker']
 
 /**
- * The board after a refresh that landed more work: seven more reviews at the foot of each lane, so every count
- * changes (to two digits) while each column's first card stays where it was. The layout guard's data refresh.
+ * The board after a refresh that landed more work, for the layout guard. 'more': seven more reviews at the foot of
+ * each lane, so every count changes (to two digits) while each column's first card stays where it was. 'top': a new
+ * bug, shaped like the first one, lands first in Next and pushes the column's cards down.
  */
-export function refreshedBoard(): Board {
+export function refreshedBoard(kind: 'more' | 'top' = 'more'): Board {
+  if (kind === 'top') {
+    const [first, ...rest] = board.cells.bugs.next
+    const url = first.item.url.replace(/\d+$/, '499')
+    const arrived: Card = { ...first, key: 'I_499', item: { ...first.item, id: 'I_499', number: 499, url } }
+    return { ...board, cells: { ...board.cells, bugs: { ...board.cells.bugs, next: [arrived, first, ...rest] } } }
+  }
   const more = (lane: Lane, from: number) => REVIEW_TITLES.map((title, i) => card(
     item(from + i, title, { kind: 'pr', repo: 'acme/api', people: who('sam-lee') }), 'reviews', lane, tag(2),
     { kind: 'from', text: 'From sam-lee', tone: 'review' },

@@ -182,15 +182,16 @@ function Preview() {
   const [theme, setTheme] = useState<ThemeSetting>(asked === 'dark' || asked === 'light' ? asked : 'system')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [kind, setKind] = useState(params.get('notice'))
-  const [refreshed, setRefreshed] = useState(false)
+  const [refreshed, setRefreshed] = useState<'more' | 'top' | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
       : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() } : null
   const refresh = usePreviewRefresh(pausedLabel(notice))
-  // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh with new counts.
+  // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh: with new counts
+  // ('more'), or with a new card first in Next ('top').
   React.useEffect(() => {
-    if (params.has('harness')) Object.assign(window, { harness: { notice: setKind, refreshData: () => setRefreshed(true) } })
+    if (params.has('harness')) Object.assign(window, { harness: { notice: setKind, refreshData: (kind: 'more' | 'top' = 'more') => setRefreshed(kind) } })
   }, [])
   const [tokens, setTokens] = useState<ViewTokens>(() => ({
     view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
@@ -213,7 +214,7 @@ function Preview() {
   const browse = useBrowse()
   const contentRef = React.useRef<HTMLDivElement>(null)
   useDaySlide(contentRef, browse.day, bounds.today)
-  const data = refreshed ? refreshedBoard() : boardFor(browse.day)
+  const data = refreshed ? refreshedBoard(refreshed) : boardFor(browse.day)
   const shown = filterBoard(data, tokens.filters, { mode: board.mode, today, projectId: filter })
   useEffectiveTheme(theme)
   const ui = params.get('ui') ?? navigator.language
@@ -271,7 +272,7 @@ function Preview() {
               board={shown} onOpen={(url) => console.info('open', url)} foldedGroups={folded} onFoldedGroupsChange={setFolded}
               filtersActive={tokens.filters.length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [] })}
               cardSize={cardSize} layoutKey={`${filter}|${tokens.filters.join(',')}|${applied}`}
-              refreshId={refreshed ? `${updated}+1` : updated}
+              refreshId={refreshed ? `${updated}+${refreshed}` : updated}
             />
           )}
       </div>
