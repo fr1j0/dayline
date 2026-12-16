@@ -56,6 +56,19 @@ describe('writeBrief', () => {
     expect(b.writtenAt).toBe(now)
   })
 
+  it('names a parent whose sub-issue of mine is overdue, saying which and how overdue', () => {
+    const parent = card('work', 'progress', 400)
+    const sub = card('work', 'next', 31, { due: '2026-12-14' }).item
+    const withSub: Card = {
+      ...parent, signal: { kind: 'overdue', text: '#31 overdue 2 days', tone: 'bad' },
+      parent: { done: 0, progress: 0, next: 1, total: 1, bugCount: 0, unfetched: 0,
+        children: [{ item: sub, lane: 'next', mine: true, checksFailing: false, targetDate: '2026-12-14' }] },
+    }
+    expect(text(writeBrief(board([withSub]), now))[0]).toBe('Start with #400. Its sub-issue #31 is overdue 2 days.')
+    const b = writeBrief(board([card('bugs', 'next', 412, { due: '2026-12-15', bug: true }), withSub]), now)
+    expect(text(b)[1]).toBe('Then #400, whose sub-issue #31 is overdue 2 days.')
+  })
+
   it('names how overdue a non-bug is in the app\'s own words', () => {
     const b = writeBrief(board([card('work', 'progress', 7, { due: '2026-12-13' })]), now)
     expect(text(b)).toEqual(["Start with #7. It's overdue 3 days."])

@@ -119,6 +119,20 @@ describe('diffForNotifications', () => {
       .toEqual(['Checks failed'])
   })
 
+  it('tells when a sub-issue of mine shown in a parent card becomes overdue, and only an open one of mine', () => {
+    const sub = (targetDate: string, over: Partial<WorkItem> = {}) => item(412, 'Empty state art', { projectValues: due(targetDate), ...over })
+    const parentWith = (child: WorkItem, mine = true) => ({
+      ...card('work', 'progress', item(400, 'Onboarding')),
+      parent: { done: 0, progress: 0, next: 1, total: 1, bugCount: 0, unfetched: 0,
+        children: [{ item: child, lane: 'next' as const, mine, checksFailing: false, targetDate: child.projectValues[0].targetDate }] },
+    })
+    expect(sent([parentWith(sub('2026-12-20'))], [parentWith(sub('2026-12-14'))])).toEqual([
+      { title: 'Overdue', body: '#412 Empty state art', url: 'https://github.com/acme/app/issues/412' },
+    ])
+    expect(sent([], [parentWith(sub('2026-12-14'), false)])).toEqual([])
+    expect(sent([], [parentWith(sub('2026-12-14', { state: 'closed' }))])).toEqual([])
+  })
+
   it('remembers conditions while their preference is off, so turning it on sends no backlog', () => {
     const off = diffForNotifications(after([field]), board([fieldFailing]), { ...ALL_ON, checksFailed: false })
     expect(off.notifications).toEqual([])

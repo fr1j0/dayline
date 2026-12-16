@@ -18,7 +18,7 @@ function summary(over: Partial<ParentSummary> = {}): ParentSummary {
   const lanes: Lane[] = ['done', 'next', 'progress', 'done', 'next', 'progress', 'next', 'progress',
     'next', 'next', 'next', 'next', 'next', 'next']
   const children = lanes.map((lane, i) => ({
-    item: item(200 + i), lane, mine: i !== 4, checksFailing: false,
+    item: item(200 + i), lane, mine: i !== 4, checksFailing: false, targetDate: null,
   }))
   return { done: 2, progress: 3, next: 9, total: 14, bugCount: 0, unfetched: 0, children, ...over }
 }

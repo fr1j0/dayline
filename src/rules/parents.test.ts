@@ -81,6 +81,15 @@ describe('summarizeParent', () => {
     expect(summarizeParent(parentOf([c]), new Set(), none, 'p1').children[0].lane).toBe('done')
     expect(summarizeParent(parentOf([c]), new Set(), none, 'zz').children[0].lane).toBe('next')
   })
+  it("keeps each child's target date, from the same project values as its lane", () => {
+    const c = mk({ id: 'x', projectValues: [
+      { ...vals('Backlog', 'p1', '2026-12-01T00:00:00Z'), targetDate: '2026-12-14' },
+      { ...vals('Backlog', 'p2', '2026-12-09T00:00:00Z'), targetDate: '2026-12-20' },
+    ] })
+    expect(summarizeParent(parentOf([c]), new Set(), none).children[0].targetDate).toBe('2026-12-20')
+    expect(summarizeParent(parentOf([c]), new Set(), none, 'p1').children[0].targetDate).toBe('2026-12-14')
+    expect(summarizeParent(parentOf([mk({ id: 'y' })]), new Set(), none).children[0].targetDate).toBeNull()
+  })
 })
 
 describe('placeParent', () => {

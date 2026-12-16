@@ -4,7 +4,7 @@ import type {
 } from '../domain/types'
 import { finishedOn, markDay } from './browse'
 import { isBug } from './bugs'
-import { placeParent, summarizeParent } from './parents'
+import { overdueChild, placeParent, summarizeParent } from './parents'
 import { chooseValues } from './projectChoice'
 import { pickSignal } from './signal'
 import { laneFor } from './statusMap'
@@ -68,10 +68,17 @@ function projectTag(values: ProjectValues | null, metas: Map<string, ProjectMeta
   return meta ? { id: meta.id, title: meta.title, colorIndex: meta.colorIndex } : null
 }
 
-/** A parent card flags failing checks on a sub-issue of mine. */
-function parentSignal(summary: ParentSummary): Signal | null {
+/**
+ * A parent card's signal: failing checks on a sub-issue of mine, then its own failing checks or overdue date,
+ * then the most overdue open sub-issue of mine; otherwise its own.
+ */
+function parentSignal(summary: ParentSummary, own: Signal | null, today: Date): Signal | null {
   const failing = summary.children.find((c) => c.mine && c.checksFailing)
-  return failing ? { kind: 'checks_failing', text: `Checks failing on #${failing.item.number}`, tone: 'bad' } : null
+  if (failing) return { kind: 'checks_failing', text: `Checks failing on #${failing.item.number}`, tone: 'bad' }
+  if (own?.kind === 'checks_failing' || own?.kind === 'overdue') return own
+  const late = overdueChild(summary, today)
+  if (late) return { kind: 'overdue', text: `#${late.item.number} overdue ${late.days} ${late.days === 1 ? 'day' : 'days'}`, tone: 'bad' }
+  return own
 }
 
 function emptyCells(): Board['cells'] {
@@ -112,15 +119,13 @@ export function buildBoard(input: BoardInput): Board {
   const cells = emptyCells()
   const workCards: Card[] = []
 
-  const place = (
-    item: WorkItem, values: ProjectValues | null, alsoIn: number, lane: Lane,
-    parent: Card['parent'], override: Signal | null = null,
-  ) => {
+  const place = (item: WorkItem, values: ProjectValues | null, alsoIn: number, lane: Lane, parent: Card['parent']) => {
     const bug = isBug(item)
+    const own = pickSignal({ item, lane, values, meta: values ? metas.get(values.projectId) ?? null : null, parent, today })
     workCards.push({
       key: item.id, item, row: bug ? 'bugs' : 'work', lane, isBug: bug,
       project: projectTag(values, metas), alsoIn, parent,
-      signal: override ?? pickSignal({ item, lane, values, meta: values ? metas.get(values.projectId) ?? null : null, parent, today }),
+      signal: parent ? parentSignal(parent, own, today) : own,
     })
   }
 
@@ -161,7 +166,7 @@ export function buildBoard(input: BoardInput): Board {
   const shown: WorkItem[] = []
   for (const [id, { item, choice, summary, lane }] of candidates) {
     if (!isPlaced(id)) continue
-    place(item, choice.values, choice.alsoIn, lane, summary, parentSignal(summary))
+    place(item, choice.values, choice.alsoIn, lane, summary)
     shown.push(item, ...summary.children.map((c) => c.item))
     for (const sub of item.subIssues) covered.add(sub.id)
   }

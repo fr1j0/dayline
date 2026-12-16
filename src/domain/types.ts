@@ -69,7 +69,8 @@ export interface Signal {
 export interface ParentSummary {
   done: number; progress: number; next: number; total: number; bugCount: number
   unfetched: number                               // sub-issues GitHub has that were not fetched
-  children: { item: WorkItem; lane: Lane; mine: boolean; checksFailing: boolean }[]
+  /** `targetDate` comes from the same project values as the child's lane. */
+  children: { item: WorkItem; lane: Lane; mine: boolean; checksFailing: boolean; targetDate: string | null }[]
 }
 export interface Card {
   key: string; item: WorkItem; row: RowKind; lane: Lane; isBug: boolean

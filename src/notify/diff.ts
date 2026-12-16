@@ -31,8 +31,10 @@ export function conditionsOf(board: Board): Condition[] {
         add({ id: `${item.id}:overdue`, kind: 'overdue', item, from: null })
       }
       for (const child of card.parent?.children ?? []) {
-        if (child.mine && checksFailing(child.item)) {
-          add({ id: `${child.item.id}:checks`, kind: 'checksFailed', item: child.item, from: null })
+        if (!child.mine) continue
+        if (checksFailing(child.item)) add({ id: `${child.item.id}:checks`, kind: 'checksFailed', item: child.item, from: null })
+        if (child.item.state === 'open' && child.lane !== 'done' && dueSignal(child.targetDate, today)?.kind === 'overdue') {
+          add({ id: `${child.item.id}:overdue`, kind: 'overdue', item: child.item, from: null })
         }
       }
     }

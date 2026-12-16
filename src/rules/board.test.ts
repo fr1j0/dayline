@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Board, Card, ProjectMeta, ProjectValues, PullSignal, ReviewItem, WorkItem } from '../domain/types'
 import { buildBoard } from './board'
+import { matchesFilter } from './filters'
 
 const today = new Date(2026, 11, 16, 10, 0) // Wednesday; done window starts 2026-12-09
 const mk = (over: Partial<WorkItem> = {}): WorkItem => ({
@@ -116,6 +117,32 @@ describe('buildBoard: parents', () => {
     const notMine = build({ items: [mk({ id: 'P', subIssues: [other] })] })
     expect(all(notMine)[0].signal?.kind).toBe('subissues')
     expect(notMine.needsYou).toBe(0)
+  })
+  it('flags a parent whose open sub-issue of mine is overdue, below failing checks', () => {
+    const late = (id: string, number: number, targetDate: string, over: Partial<WorkItem> = {}) =>
+      mk({ id, number, parentId: 'P', projectValues: [vals({ targetDate })], ...over })
+    const two = late('c', 31, '2026-12-14')
+    const one = late('d', 32, '2026-12-15')
+    const b = build({ items: [mk({ id: 'P', subIssues: [one, two] }), one, two] })
+    expect(all(b)[0].signal).toEqual({ kind: 'overdue', text: '#31 overdue 2 days', tone: 'bad' })
+    // The menu-bar dot and Needs me see it.
+    expect(b.needsYou).toBe(1)
+    expect(matchesFilter(all(b)[0], 'needsMe', { mode: b.mode, today, projectId: null })).toBe(true)
+    const single = build({ items: [mk({ id: 'P', subIssues: [one] }), one] })
+    expect(all(single)[0].signal?.text).toBe('#32 overdue 1 day')
+    // Failing checks on a sub-issue of mine come first.
+    const failing = late('f', 33, '2026-12-20', { pulls: [pull({ checks: 'fail' })] })
+    const both = build({ items: [mk({ id: 'P', subIssues: [two, failing] }), two, failing] })
+    expect(all(both)[0].signal?.text).toBe('Checks failing on #33')
+    // Not mine, or closed: nothing.
+    const others = late('o', 34, '2026-12-14', { reasons: [] })
+    const closed = late('x', 35, '2026-12-14', { state: 'closed', closedReason: 'completed', closedAt: '2026-12-15T00:00:00Z' })
+    expect(all(build({ items: [mk({ id: 'P', subIssues: [others, closed] }), closed] }))[0].signal?.kind).toBe('subissues')
+  })
+  it("keeps a parent's own failing checks over a sub-issue's overdue date", () => {
+    const late = mk({ id: 'c', number: 31, parentId: 'P', projectValues: [vals({ targetDate: '2026-12-14' })] })
+    const P = mk({ id: 'P', subIssues: [late], pulls: [pull({ checks: 'fail' })] })
+    expect(all(build({ items: [P, late] }))[0].signal?.text).toBe('Checks failing')
   })
   it('drops a reasonless item that is not a parent card', () => {
     expect(all(build({ items: [mk({ id: 'x', reasons: [] })] }))).toHaveLength(0)

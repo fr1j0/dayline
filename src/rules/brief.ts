@@ -1,5 +1,6 @@
 import type { Board, Card, Lane, RowKind } from '../domain/types'
 import { urgentSignal } from './cardSize'
+import { overdueChild } from './parents'
 import { cardTargetDate, cardValues, dueText, failingOpenPull } from './signal'
 import { dueSignal, localDate, workingDaysSince } from './time'
 
@@ -27,7 +28,8 @@ const LEADS = ['Then', 'After that,', 'Also,']
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 const count = (n: number) => COUNT[n] ?? String(n)
 
-type Entry = { card: Card; overdue: number; due: number; stale: number }
+/** `sub` is the number of the overdue sub-issue of mine a parent is named for, else null. */
+type Entry = { card: Card; overdue: number; due: number; stale: number; sub: number | null }
 type Group = 'overdue' | 'failing' | 'reviews' | 'due' | 'stale'
 
 const ref = (card: Card): SentencePart => ({ ref: { key: card.key, number: card.item.number, card } })
@@ -59,7 +61,10 @@ function reason(group: Group, e: Entry): string {
   const item = e.card.item
   let clause: string
   switch (group) {
-    case 'overdue': clause = e.overdue === 1 ? 'it was due yesterday' : `it's ${dueText('overdue', e.overdue, date).toLowerCase()}`; break
+    case 'overdue':
+      clause = e.sub !== null ? `its sub-issue #${e.sub} ${overdueWords(e.overdue, date)}`
+        : e.overdue === 1 ? 'it was due yesterday' : `it's ${dueText('overdue', e.overdue, date).toLowerCase()}`
+      break
     case 'failing':
       clause = item.kind === 'pr' ? 'its checks are failing'
         : failingOpenPull(item) ? 'checks are failing on its pull request'
@@ -80,10 +85,16 @@ function groupSentence(group: Group, items: Entry[], lead: string, more: boolean
   const moreWord = more ? 'more ' : ''
   switch (group) {
     case 'overdue':
-      if (n === 1) return [t(`${lead} `), ref(items[0].card), t(`, which ${overdueWords(items[0].overdue, cardTargetDate(items[0].card) ?? '')}.`)]
+      if (n === 1) {
+        const e = items[0]
+        const whose = e.sub !== null ? `whose sub-issue #${e.sub}` : 'which'
+        return [t(`${lead} `), ref(e.card), t(`, ${whose} ${overdueWords(e.overdue, cardTargetDate(e.card) ?? '')}.`)]
+      }
       return [
         t(`${lead} ${count(n)} ${moreWord}are overdue: `),
-        ...list(items.map((e) => [ref(e.card), t(` (${e.overdue} ${e.overdue === 1 ? 'day' : 'days'})`)])), t('.'),
+        ...list(items.map((e) => [
+          ref(e.card), t(` (${e.sub !== null ? `#${e.sub}, ` : ''}${e.overdue} ${e.overdue === 1 ? 'day' : 'days'})`),
+        ])), t('.'),
       ]
     case 'failing':
       if (n === 1) return [t(`${lead} fix the checks on `), ref(items[0].card), t('.')]
@@ -133,8 +144,11 @@ export function writeBrief(board: Board, now: Date, opts: BriefOptions = {}): Br
   for (const card of open) {
     const signal = urgentSignal(card, now)
     const due = dueSignal(cardTargetDate(card), now)
-    const entry: Entry = { card, overdue: 0, due: 0, stale: 0 }
-    if (signal?.kind === 'overdue' && due) groups.overdue.push({ ...entry, overdue: due.days })
+    const entry: Entry = { card, overdue: 0, due: 0, stale: 0, sub: null }
+    // A parent overdue only through a sub-issue of mine is named for that sub-issue.
+    const late = signal?.kind === 'overdue' && due?.kind !== 'overdue' && card.parent ? overdueChild(card.parent, now) : null
+    if (signal?.kind === 'overdue' && due?.kind === 'overdue') groups.overdue.push({ ...entry, overdue: due.days })
+    else if (late) groups.overdue.push({ ...entry, overdue: late.days, sub: late.item.number })
     else if (signal?.kind === 'checks_failing') groups.failing.push(entry)
     else if (signal?.kind === 'needs_me') groups.reviews.push(entry)
     else if (signal?.kind === 'due_soon' && due && due.days <= 1) groups.due.push({ ...entry, due: due.days })

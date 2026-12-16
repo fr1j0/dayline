@@ -88,8 +88,8 @@ describe('TableView', () => {
 
   it('expands a parent row into its indented sub-issue rows', () => {
     const kids: ParentSummary['children'] = [
-      { item: item(11, 'Child one', { pulls: [pull({ checks: 'fail' })] }), lane: 'progress', mine: true, checksFailing: true },
-      { item: item(12, 'Child two'), lane: 'next', mine: true, checksFailing: false },
+      { item: item(11, 'Child one', { pulls: [pull({ checks: 'fail' })] }), lane: 'progress', mine: true, checksFailing: true, targetDate: null },
+      { item: item(12, 'Child two'), lane: 'next', mine: true, checksFailing: false, targetDate: null },
     ]
     const parent: ParentSummary = { done: 0, progress: 1, next: 1, total: 2, bugCount: 0, unfetched: 0, children: kids }
     const b = board({ work: { progress: [card(item(10, 'Parent'), 'work', 'progress', { parent })] } })
@@ -213,8 +213,8 @@ describe('TableView', () => {
 
     it('keeps sub-issue rows directly under their parent while sorted', () => {
       const kids: ParentSummary['children'] = [
-        { item: item(11, 'Child one', { projectValues: [values({ targetDate: '2027-02-01' })] }), lane: 'next', mine: true, checksFailing: false },
-        { item: item(12, 'Child two', { projectValues: [values({ targetDate: '2026-12-17' })] }), lane: 'next', mine: true, checksFailing: false },
+        { item: item(11, 'Child one', { projectValues: [values({ targetDate: '2027-02-01' })] }), lane: 'next', mine: true, checksFailing: false, targetDate: '2027-02-01' },
+        { item: item(12, 'Child two', { projectValues: [values({ targetDate: '2026-12-17' })] }), lane: 'next', mine: true, checksFailing: false, targetDate: '2026-12-17' },
       ]
       const parent: ParentSummary = { done: 0, progress: 0, next: 2, total: 2, bugCount: 0, unfetched: 0, children: kids }
       const b = board({ work: { next: [at(1, '2026-12-20'), at(10, '2026-12-25', 'work', { parent }), at(3, '2026-12-18')] } })
@@ -369,7 +369,7 @@ describe('TableView on a browsed day', () => {
     const kid = item(31, 'Kid')
     const parent: ParentSummary = {
       done: 0, progress: 0, next: 1, total: 1, bugCount: 0, unfetched: 0,
-      children: [{ item: kid, lane: 'next', mine: true, checksFailing: false }],
+      children: [{ item: kid, lane: 'next', mine: true, checksFailing: false, targetDate: null }],
     }
     const b = {
       ...board({

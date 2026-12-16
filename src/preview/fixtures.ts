@@ -83,7 +83,7 @@ const parent: ParentSummary = {
   done: 2, progress: 3, next: 9, total: 14, bugCount: 0, unfetched: 0,
   children: kids.map(([n, title, lane, mine, checksFailing, over]) => ({
     item: item(n, title, { repo: 'acme/ui', url: `https://github.com/acme/ui/issues/${n}`, ...over }), lane, mine,
-    checksFailing,
+    checksFailing, targetDate: over?.projectValues?.[0]?.targetDate ?? null,
   })),
 }
 
