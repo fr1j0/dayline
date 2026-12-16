@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import type { ProjectValues, PullSignal, StatusMappings, WorkItem } from '../domain/types'
+import { guessLane, laneFor } from './statusMap'
+
+const item = (over: Partial<WorkItem> = {}): WorkItem => ({
+  id: 'i1', kind: 'issue', number: 1, repo: 'acme/app', title: 't', url: 'u',
+  state: 'open', closedReason: null, closedAt: null, updatedAt: '2026-12-01T00:00:00Z',
+  issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
+  parentId: null, subIssues: [], pulls: [], ...over,
+})
+const values = (option: string | null): ProjectValues => ({
+  projectId: 'p1', updatedAt: '2026-12-01T00:00:00Z',
+  status: option === null ? null : { fieldName: 'Status', option },
+  iterationId: null, size: null, estimate: null, targetDate: null, priority: null,
+})
+const pr = (state: PullSignal['state'], isDraft = false): PullSignal => ({
+  number: 9, url: 'u', state, isDraft, checks: 'none', reviewDecision: null,
+})
+const none: StatusMappings = {}
+
+describe('guessLane', () => {
+  it.each([['Done'], ['Closed'], ['Shipped'], ['done'], ['SHIPPED']])('%s is done', (o) => {
+    expect(guessLane(o)).toBe('done')
+  })
+  it.each([['In progress'], ['In review'], ['Doing'], ['doing']])('%s is progress', (o) => {
+    expect(guessLane(o)).toBe('progress')
+  })
+  it.each([['Backlog'], ['Ready'], ['Todo'], ['']])('"%s" is next', (o) => {
+    expect(guessLane(o)).toBe('next')
+  })
+})
+
+describe('laneFor', () => {
+  it('closed as completed is done whatever the status', () => {
+    expect(laneFor(item({ state: 'closed', closedReason: 'completed' }), values('Ready'), none)).toBe('done')
+  })
+  it('closed as not planned or duplicate is excluded', () => {
+    expect(laneFor(item({ state: 'closed', closedReason: 'not_planned' }), values('Done'), none)).toBe('excluded')
+    expect(laneFor(item({ state: 'closed', closedReason: 'duplicate' }), values('Done'), none)).toBe('excluded')
+  })
+  it('a saved mapping wins', () => {
+    const m: StatusMappings = { p1: { Status: { Ready: 'progress' } } }
+    expect(laneFor(item(), values('Ready'), m)).toBe('progress')
+  })
+  it('an option missing from the saved mapping falls back to guessLane', () => {
+    const m: StatusMappings = { p1: { Status: { Ready: 'progress' } } }
+    expect(laneFor(item(), values('Blocked'), m)).toBe('next')
+    expect(laneFor(item(), values('In review'), m)).toBe('progress')
+  })
+  it('uses guessLane when there is no mapping at all', () => {
+    expect(laneFor(item(), values('Doing'), none)).toBe('progress')
+  })
+  it('status null is next', () => {
+    expect(laneFor(item(), values(null), none)).toBe('next')
+  })
+  it('no project values: open linked PR is progress, otherwise next', () => {
+    expect(laneFor(item({ pulls: [pr('open')] }), null, none)).toBe('progress')
+    expect(laneFor(item(), null, none)).toBe('next')
+  })
+  it('a merged PR item is done', () => {
+    expect(laneFor(item({ kind: 'pr', state: 'merged', pulls: [pr('merged')] }), null, none)).toBe('done')
+  })
+  it('an open or draft PR item is progress', () => {
+    expect(laneFor(item({ kind: 'pr', pulls: [pr('open')] }), null, none)).toBe('progress')
+    expect(laneFor(item({ kind: 'pr', pulls: [pr('open', true)] }), null, none)).toBe('progress')
+  })
+  it('R3: a PR closed without merging is excluded, never done', () => {
+    expect(laneFor(item({ kind: 'pr', state: 'closed', closedReason: null, pulls: [pr('closed')] }), null, none)).toBe('excluded')
+  })
+  it('an open issue whose linked PR is merged keeps its status lane', () => {
+    expect(laneFor(item({ pulls: [pr('merged')] }), values('Ready'), none)).toBe('next')
+  })
+})
