@@ -35,14 +35,14 @@ describe('ParentCard', () => {
   it('has the meta row of any card, its people at the end and no pill repeating the column', () => {
     const c = card(summary())
     c.item = { ...c.item, people: [{ login: 'ana-r', avatarUrl: 'data:image/svg+xml,a' }] }
-    const { container } = render(<ParentCard card={c} onOpen={() => {}} />)
+    const { container } = render(<ParentCard card={c} onOpen={() => {}} size="large" />)
     expect(container.querySelector('.ft .ft-r')!.lastElementChild).toHaveClass('avs')
     expect(screen.getByRole('img', { name: 'ana-r' })).toHaveAttribute('title', 'ana-r')
     expect(container.querySelector('.spill')).toBeNull()
   })
 
   it('marks each sub-issue by its lane with a distinct icon, and names the bar on hover', () => {
-    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} />)
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
     const path = (name: string) => /d="([^"]+)"/.exec(octicons[name as keyof typeof octicons].heights[16]!.path)![1]
     const mark = (lane: string) => container.querySelector(`.kid[data-lane="${lane}"] .km path`)!.getAttribute('d')
     expect(mark('progress')).toBe(path('dot-fill'))
@@ -53,16 +53,16 @@ describe('ParentCard', () => {
   })
 
   it('shows the progress text and a three-part bar', () => {
-    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} />)
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
     expect(screen.getByText('2 of 14 done')).toBeInTheDocument()
     const segments = container.querySelectorAll('.pb > i')
     expect([...segments].map((s) => (s as HTMLElement).style.flexGrow)).toEqual(['2', '3', '9'])
   })
 
-  it('lists the first five children, in progress first, then reveals all', () => {
-    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} />)
+  it('large: lists the first eight children, in progress first, then reveals all', () => {
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
     let rows = container.querySelectorAll('.kid')
-    expect(rows).toHaveLength(5)
+    expect(rows).toHaveLength(8)
     expect([...rows].slice(0, 3).map((r) => r.getAttribute('data-lane'))).toEqual(['progress', 'progress', 'progress'])
     expect(rows[3].getAttribute('data-lane')).toBe('next')
     fireEvent.click(screen.getByRole('button', { name: 'Show all 14' }))
@@ -72,7 +72,7 @@ describe('ParentCard', () => {
   })
 
   it('greys out children that are not mine', () => {
-    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} />)
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
     fireEvent.click(screen.getByRole('button', { name: 'Show all 14' }))
     const notMine = container.querySelectorAll('.kid.not-mine')
     expect(notMine).toHaveLength(1)
@@ -80,20 +80,20 @@ describe('ParentCard', () => {
   })
 
   it('shows the bug count with a bug icon', () => {
-    render(<ParentCard card={card(summary({ bugCount: 1 }))} onOpen={() => {}} />)
+    render(<ParentCard card={card(summary({ bugCount: 1 }))} onOpen={() => {}} size="large" />)
     const bugs = screen.getByText('1 bug').closest('.st')!
     expect(bugs.querySelector('svg')).not.toBeNull()
   })
 
   it('says how many sub-issues were not loaded', () => {
-    render(<ParentCard card={card(summary({ unfetched: 3 }))} onOpen={() => {}} />)
+    render(<ParentCard card={card(summary({ unfetched: 3 }))} onOpen={() => {}} size="large" />)
     expect(screen.getByText('3 not loaded')).toBeInTheDocument()
   })
 
   it('marks a child with failing checks', () => {
     const s = summary()
     s.children[2] = { ...s.children[2], checksFailing: true }
-    const { container } = render(<ParentCard card={card(s)} onOpen={() => {}} />)
+    const { container } = render(<ParentCard card={card(s)} onOpen={() => {}} size="large" />)
     const row = [...container.querySelectorAll('.kid')].find((r) => r.textContent?.includes('#202'))!
     const checks = within(row as HTMLElement).getByText('Checks').closest('.st')!
     expect(checks).toHaveClass('bad')
@@ -103,11 +103,40 @@ describe('ParentCard', () => {
 
   it('opens the parent, or a child without opening the parent', () => {
     const onOpen = vi.fn()
-    const { container } = render(<ParentCard card={card(summary())} onOpen={onOpen} />)
+    const { container } = render(<ParentCard card={card(summary())} onOpen={onOpen} size="large" />)
     fireEvent.click(container.querySelector('.kid')!)
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/202')
     fireEvent.click(screen.getByRole('button', { name: '#1 Component library' }))
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/1')
+  })
+
+  it('medium (the default): folds the list to its bar and "2 of 14 done"; the bar opens it', () => {
+    const onOpen = vi.fn()
+    const { container } = render(<ParentCard card={card(summary())} onOpen={onOpen} />)
+    expect(container.firstElementChild).toHaveClass('md')
+    expect(container.querySelector('.kids')).toBeNull()
+    const bar = screen.getByRole('button', { name: 'Sub-issues: 2 of 14 done' })
+    expect(bar).toHaveAttribute('aria-expanded', 'false')
+    expect(bar).toHaveTextContent('2 of 14 done')
+    expect(bar.querySelectorAll('.pb > i')).toHaveLength(3)
+    fireEvent.click(bar)
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(bar).toHaveAttribute('aria-expanded', 'true')
+    expect(container.querySelectorAll('.kid')).toHaveLength(8)
+    fireEvent.click(bar)
+    expect(container.querySelector('.kids')).toBeNull()
+  })
+
+  it('medium: keeps one meta line, without repeating "2 of 14 done" there', () => {
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} />)
+    expect(container.querySelectorAll('.ft')).toHaveLength(1)
+    expect(container.querySelector('.ft')).not.toHaveTextContent('2 of 14 done')
+  })
+
+  it('small: one line, with no bar or list', () => {
+    const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} size="small" />)
+    expect(container.firstElementChild).toHaveClass('sm')
+    for (const gone of ['.pb', '.kids', '.ft']) expect(container.querySelector(gone)).toBeNull()
   })
 })

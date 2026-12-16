@@ -74,3 +74,14 @@ export function searchSince(projects: ProjectMeta[], today: Date, doneWindowDays
   }
   return since
 }
+
+/** How long ago an item changed, for a large card: "Updated 12 min ago", "Updated 3h ago", "Updated 2 days ago". */
+export function updatedAgo(iso: string, now: Date): string {
+  const minutes = Math.floor((now.getTime() - Date.parse(iso)) / 60_000)
+  if (minutes < 1) return 'Updated just now'
+  if (minutes < 60) return `Updated ${minutes} min ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `Updated ${hours}h ago`
+  const days = Math.floor(hours / 24)
+  return `Updated ${days} ${days === 1 ? 'day' : 'days'} ago`
+}

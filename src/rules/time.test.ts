@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { timeMode, inDoneWindow, dueSignal, localDate, searchSince } from './time'
+import { timeMode, inDoneWindow, dueSignal, localDate, searchSince, updatedAgo } from './time'
 import type { ProjectMeta } from '../domain/types'
 
 function project(id: string, withIteration: boolean): ProjectMeta {
@@ -98,5 +98,16 @@ describe('searchSince', () => {
     a.iteration!.iterations[0].startDate = '2026-12-05'
     b.iteration!.iterations[0].startDate = '2026-12-03'
     expect(searchSince([a, b], wed, 7)).toBe('2026-12-03')
+  })
+})
+
+describe('updatedAgo', () => {
+  const now = new Date('2026-12-16T10:00:00Z')
+  it('says minutes, then hours, then days', () => {
+    expect(updatedAgo('2026-12-16T09:59:40Z', now)).toBe('Updated just now')
+    expect(updatedAgo('2026-12-16T09:48:00Z', now)).toBe('Updated 12 min ago')
+    expect(updatedAgo('2026-12-16T07:00:00Z', now)).toBe('Updated 3h ago')
+    expect(updatedAgo('2026-12-15T09:00:00Z', now)).toBe('Updated 1 day ago')
+    expect(updatedAgo('2026-12-11T09:00:00Z', now)).toBe('Updated 5 days ago')
   })
 })

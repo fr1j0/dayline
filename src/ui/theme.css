@@ -408,6 +408,40 @@ kbd {
 .yd .cd .tl:focus-visible { box-shadow: none; }
 .cd.compact .pm { margin-right: 6px; vertical-align: 1px; }
 .cd.compact .tl .nm { margin-right: calc(4px - .197em); }
+/* The board's three card sizes. Clamped titles keep the whole title in their tooltip. */
+.cd.sm .tl, .cd.md .tl, .cd.lg .tl { display: block; width: 100%; }
+.cd.sm .tc, .cd.md .tc, .cd.lg .tc { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.tc.l4 { -webkit-line-clamp: 4; line-clamp: 4; }
+/* Small: one line, about 34px: mark, bug icon, number, the title cut with an ellipsis, then one signal. */
+.cd.sm { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 7px 10px; }
+.cd.sm .tt { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 20px; padding-right: 0; }
+.cd.sm .tc.l1 { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.cd.sm .pm { margin-right: 6px; vertical-align: 1px; }
+.cd.sm .st { font-size: 12px; line-height: 16px; }
+.rv { color: var(--rv); }
+/* Medium, the default: tighter than the large card. One meta line, the project name giving way first. */
+.cd.md { padding: 8px 10px; }
+.cd.md .tt { font-size: 13px; line-height: 18px; padding-right: 14px; }
+.cd.md .ft { flex-wrap: nowrap; margin-top: 6px; min-height: 18px; }
+.cd.md .av { width: 18px; height: 18px; }
+.cd.md .cd-go { top: 9px; right: 9px; }
+/* Large: the title on up to four lines, the pull requests, then labels and when it last changed. */
+.prl { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 2px; }
+.prl-b {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 0; border: 0; background: none; border-radius: 4px;
+  font-size: 12px; line-height: 18px; color: var(--mt); text-align: left; cursor: default; white-space: nowrap; overflow: hidden;
+}
+.prl-b .nm { margin-right: 0; }
+.prl-b:hover .nm { color: var(--tx); }
+.prl-b:focus-visible { outline: none; box-shadow: var(--focus); }
+.lg-ft { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; line-height: 16px; }
+.lbls { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.lbl { padding: 1px 7px; border-radius: 6px; background: var(--pill); color: var(--mt); white-space: nowrap; }
+.lbl-more { color: var(--mt); }
+.cd-upd { margin-left: auto; color: var(--mt); white-space: nowrap; }
+/* The space between cards follows the size. */
+.board.size-small .cg { gap: 4px; }
+.board.size-medium .cg, .board.size-medium .col { gap: 6px; }
 .cd-note { display: block; margin-top: 3px; font-size: 12px; line-height: 16px; color: var(--mt); }
 .cd-note.bad { color: var(--bad); font-weight: 500; }
 .cd-note.due { color: var(--due); font-weight: 500; }
@@ -423,6 +457,17 @@ kbd {
 .pb .p { background: var(--ac); }
 .pb .t { background: var(--track); }
 .pc .ft { margin-top: 8px; }
+/* Medium folds the sub-issues into the bar and its count; the bar is the button that opens them. */
+.pb-b {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 2px 0; border: 0;
+  background: none; border-radius: 4px; font-size: 12px; line-height: 16px; color: var(--mt); cursor: default;
+}
+.pb-b .pb { flex: 1; margin-top: 0; }
+.pb-b:hover .pb-t { color: var(--tx); }
+.pb-b:focus-visible { outline: none; box-shadow: var(--focus); }
+.pb-t { white-space: nowrap; }
+.pc.md .ft { margin-top: 6px; }
+.pc.md .kids { margin-top: 6px; padding-top: 4px; }
 .kids { margin-top: 10px; border-top: 1px solid var(--sep); padding-top: 6px; }
 .kid {
   display: flex; gap: 8px; align-items: center; width: 100%; font-size: 13px; padding: 4px 0;

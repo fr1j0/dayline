@@ -231,3 +231,18 @@ describe('BoardView with filters', () => {
     expect(column('Done this week')).toHaveTextContent(/^Done this week0 itemsNothing here$/)
   })
 })
+
+describe('BoardView card sizes', () => {
+  it('renders every card at the chosen size, medium by default, and spaces them to match', () => {
+    const { container, rerender } = render(<BoardView board={board} onOpen={() => {}} />)
+    const cards = () => [...container.querySelectorAll('article.cd')]
+    expect(container.querySelector('.board')).toHaveClass('size-medium')
+    expect(cards().every((c) => c.classList.contains('md'))).toBe(true)
+    for (const [size, cls] of [['small', 'sm'], ['large', 'lg']] as const) {
+      rerender(<BoardView board={board} onOpen={() => {}} cardSize={size} />)
+      expect(container.querySelector('.board')).toHaveClass(`size-${size}`)
+      expect(cards().length).toBeGreaterThan(0)
+      expect(cards().every((c) => c.classList.contains(cls))).toBe(true)
+    }
+  })
+})

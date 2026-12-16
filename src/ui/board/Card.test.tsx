@@ -51,7 +51,8 @@ describe('Card', () => {
   it('shows a bug with the bug icon right before its number, not an accent class', () => {
     for (const lane of ['next', 'done'] as const) {
       const { container, unmount } = render(<Card card={card({ isBug: true, row: 'bugs', lane })} onOpen={() => {}} />)
-      const title = container.querySelector('[data-card]')!
+      // The clamp box inside the title button holds its text.
+      const title = container.querySelector('[data-card] .tc')!
       expect(title.firstElementChild?.tagName.toLowerCase()).toBe('svg')
       expect(title.firstElementChild).toHaveClass('i-bad')
       expect(title.firstElementChild?.nextElementSibling).toHaveTextContent('#101')
@@ -274,3 +275,84 @@ describe('theme.css', () => {
   })
 })
 
+
+describe('Card sizes', () => {
+  const today = new Date('2026-12-16T10:00:00Z')
+  const people = [{ login: 'ana-r', avatarUrl: 'data:image/svg+xml,a' }]
+  const failingPull = {
+    number: 9, url: 'https://github.com/acme/app/pull/9', state: 'open' as const, isDraft: false, checks: 'fail' as const,
+    reviewDecision: 'changes_requested' as const,
+  }
+  const rich = () => card({
+    isBug: true, row: 'bugs', signal: { kind: 'checks_failing', text: 'Checks failing', tone: 'bad' },
+    item: item({
+      people, labels: ['ui', 'export'], pulls: [failingPull], updatedAt: '2026-12-16T07:00:00Z',
+      projectValues: [{
+        projectId: 'P1', updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null,
+        targetDate: '2026-12-14', priority: null,
+      }],
+    }),
+  })
+
+  it('small: one line of mark, bug icon, number and title, and the most urgent signal; nothing else', () => {
+    const { container } = render(<Card card={rich()} onOpen={() => {}} size="small" today={today} />)
+    const cd = container.firstElementChild!
+    expect(cd).toHaveClass('cd', 'sm')
+    const title = cd.querySelector('[data-card]')!
+    expect(title.querySelector('.pm.c0')).not.toBeNull()
+    expect(title.querySelector('.tc.l1')).not.toBeNull()
+    expect(title).toHaveAttribute('title', '#101 Retry button on the export dialog')
+    // Overdue beats the failing checks the card's own signal names.
+    expect(cd.querySelector('.st')).toHaveTextContent('Overdue 2 days')
+    expect(cd.querySelectorAll('.st')).toHaveLength(1)
+    for (const gone of ['.pj', '.spill', '.avs', '.ft', '.lbls', '.prl', '.cd-upd']) expect(cd.querySelector(gone)).toBeNull()
+  })
+
+  it('small: no signal line when nothing is urgent', () => {
+    const { container } = render(<Card card={card()} onOpen={() => {}} size="small" today={today} />)
+    expect(container.querySelector('.st')).toBeNull()
+  })
+
+  it('medium (the default): two title lines, one meta line with project, signal and avatars, no extras', () => {
+    const { container } = render(<Card card={rich()} onOpen={() => {}} today={today} />)
+    const cd = container.firstElementChild!
+    expect(cd).toHaveClass('cd', 'md')
+    expect(cd.querySelector('.tc.l2')).not.toBeNull()
+    expect(cd.querySelectorAll('.ft')).toHaveLength(1)
+    expect(cd.querySelector('.ft .pj')).toHaveTextContent('Acme App')
+    expect(cd.querySelector('.ft .st')).toHaveTextContent('Checks failing')
+    expect(cd.querySelector('.ft .avs')).not.toBeNull()
+    for (const gone of ['.lbls', '.prl', '.cd-upd']) expect(cd.querySelector(gone)).toBeNull()
+  })
+
+  it('large: four title lines, the meta row, labels, each pull request with checks and review, and when it changed', () => {
+    const onOpen = vi.fn()
+    const { container } = render(<Card card={rich()} onOpen={onOpen} size="large" today={today} />)
+    const cd = container.firstElementChild!
+    expect(cd).toHaveClass('cd', 'lg')
+    expect(cd.querySelector('.tc.l4')).not.toBeNull()
+    expect(cd.querySelector('.ft .pj')).not.toBeNull()
+    expect([...cd.querySelectorAll('.lbl')].map((l) => l.textContent)).toEqual(['ui', 'export'])
+    const pr = screen.getByRole('button', { name: /#9/ })
+    expect(pr).toHaveTextContent('Checks failing')
+    expect(pr).toHaveTextContent('Changes requested')
+    fireEvent.click(pr)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/pull/9')
+    expect(cd.querySelector('.cd-upd')).toHaveTextContent('Updated 3h ago')
+  })
+
+  it('large: leaves out the label row and pull lines when the item has none', () => {
+    const { container } = render(<Card card={card()} onOpen={() => {}} size="large" today={today} />)
+    expect(container.querySelector('.lbls')).toBeNull()
+    expect(container.querySelector('.prl')).toBeNull()
+  })
+
+  it('sets the medium card tighter in the stylesheet: 8px 10px padding, 13px title, 18px avatars, one meta line', () => {
+    expect(css).toMatch(/\.cd\.md \{[^}]*padding: 8px 10px/)
+    expect(css).toMatch(/\.cd\.md \.tt \{[^}]*font-size: 13px/)
+    expect(css).toMatch(/\.cd\.md \.av \{[^}]*width: 18px; height: 18px/)
+    expect(css).toMatch(/\.cd\.md \.ft \{[^}]*flex-wrap: nowrap/)
+    expect(css).toMatch(/\.cd\.sm \{[^}]*min-height: 34px/)
+  })
+})

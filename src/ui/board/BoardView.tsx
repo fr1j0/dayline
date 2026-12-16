@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Board, Lane, RowKind } from '../../domain/types'
+import type { CardSize } from '../../rules/cardSize'
 import { inCommandBar } from '../CommandBar'
 import { Icon, type OcticonName } from '../Icon'
 import { Card, LANE_TONE } from './Card'
@@ -61,8 +62,11 @@ const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
  */
 export function BoardView({
   board, onOpen, doneWindowDays = 7, foldedGroups = [], onFoldedGroupsChange, filtersActive = false, onClearFilters,
+  cardSize = 'medium',
 }: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
+  /** How much each card shows. */
+  cardSize?: CardSize
   /** Quick filters are on: an empty column says so, with a way to clear them. */
   filtersActive?: boolean
   onClearFilters?: () => void
@@ -80,6 +84,7 @@ export function BoardView({
   }, [])
 
   const name = (lane: Lane) => laneName(lane, board, doneWindowDays)
+  const today = new Date(board.generatedAt)
   const toggle = (kind: RowKind) => {
     const folding = !foldedGroups.includes(kind)
     // A focused card is about to go; the heading of its own group, in its column, keeps the focus there.
@@ -94,7 +99,7 @@ export function BoardView({
 
   return (
     <>
-      <div className={board.day?.kind === 'past' ? 'board past-day' : 'board'} ref={root}>
+      <div className={`board size-${cardSize}${board.day?.kind === 'past' ? ' past-day' : ''}`} ref={root}>
         {LANES.map((lane) => {
           const groups = GROUPS.filter((g) => board.cells[g.kind][lane].length > 0)
           const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)
@@ -129,8 +134,8 @@ export function BoardView({
                       <Icon name={folded ? 'chevron-right' : 'chevron-down'} size={12} className="gf" />
                     </button>
                     {!folded && cards.map((card) => card.parent
-                      ? <ParentCard key={card.key} card={card} onOpen={onOpen} />
-                      : <Card key={card.key} card={card} onOpen={onOpen} />)}
+                      ? <ParentCard key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} />
+                      : <Card key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} />)}
                   </section>
                 )
               })}
