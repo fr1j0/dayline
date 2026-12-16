@@ -365,7 +365,7 @@ describe('TableView on a browsed day', () => {
     expect(titles()).toEqual(['#3 Done work'])
   })
 
-  it('dims the rows not due that day, sub-issues with their parent, in the same order', () => {
+  it("dims a past day's open rows as they are now, sub-issues with their parent, in the same order", () => {
     const kid = item(31, 'Kid')
     const parent: ParentSummary = {
       done: 0, progress: 0, next: 1, total: 1, bugCount: 0, unfetched: 0,
@@ -375,20 +375,22 @@ describe('TableView on a browsed day', () => {
       ...board({
         work: {
           next: [
-            card(item(1, 'Due', { projectValues: [values({ targetDate: '2026-12-18' })] }), 'work', 'next'),
-            card(item(2, 'Not due'), 'work', 'next', { dim: 'not_due' }),
-            card(item(3, 'Parent', { subIssuesTotal: 1 }), 'work', 'next', { dim: 'not_due', parent }),
+            card(item(2, 'Open'), 'work', 'next', { dim: 'now' }),
+            card(item(3, 'Parent', { subIssuesTotal: 1 }), 'work', 'next', { dim: 'now', parent }),
           ],
+          done: [card(item(1, 'Finished'), 'work', 'done')],
         },
       }),
-      day: { date: '2026-12-18', kind: 'future' as const },
+      day: { date: '2026-12-15', kind: 'past' as const },
     }
     const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show sub-issues of #3' }))
-    expect(screen.getByRole('button', { name: '#2 Not due, not due this day' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '#1 Due' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '#2 Open, as it is now' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '#1 Finished' })).toBeInTheDocument()
     const rows = [...container.querySelectorAll('tr.row')]
-    expect(rows.map((r) => r.classList.contains('dim'))).toEqual([false, true, true, true])
+    expect(rows.map((r) => [r.textContent?.match(/#\d+/)?.[0], r.classList.contains('dim')])).toEqual([
+      ['#2', true], ['#3', true], ['#31', true], ['#1', false],
+    ])
   })
 
   it('scrolls its rows up and down in the same scroller, fading the bottom, the head staying put', () => {

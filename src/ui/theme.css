@@ -150,7 +150,7 @@ button { font: inherit; color: inherit; }
 }
 /* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. Past and future
    bars are both plain track, the future one paler; only today's is accent, so the bar never reads as
-   progress. */
+   progress. A day after today cannot be chosen (aria-disabled): its name in --fa, its bar paler, no hover. */
 .day {
   position: relative; display: flex; flex-direction: column; gap: 4px; width: 52px; padding: 4px 8px 4px;
   border: 0; border-radius: var(--r-chip); background: none; font-size: 11px; line-height: 14px; color: var(--fa);
@@ -161,9 +161,9 @@ button { font: inherit; color: inherit; }
 .day.future i { opacity: .5; }
 .day.today i { background: var(--ac); }
 .day.today span { color: var(--tx); font-weight: 600; }
-.day:not(:disabled):not([aria-pressed=true]):hover { background: var(--hover); }
+.day:not(:disabled):not([aria-disabled=true]):not([aria-pressed=true]):hover { background: var(--hover); }
 .day[aria-pressed=true] span { color: var(--day-ink); font-weight: 600; }
-.day:disabled span { color: var(--fa); }
+.day:disabled span, .day[aria-disabled=true] span { color: var(--fa); }
 .day:disabled i { opacity: .5; }
 .day:focus-visible { outline: none; box-shadow: var(--focus); }
 .sprint { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--fa); }

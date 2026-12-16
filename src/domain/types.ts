@@ -77,11 +77,11 @@ export interface Card {
   project: { id: string; title: string; colorIndex: number } | null   // null = "No project"
   alsoIn: number; signal: Signal | null; parent: ParentSummary | null
   requestedBy?: string | null                     // review cards: who asked for the review
-  /** Set while browsing another day: 'now' shows work as it is today, 'not_due' is not due that day. */
-  dim?: 'now' | 'not_due'
+  /** Set while browsing a past day: 'now' shows work as it is today, not as it was then. */
+  dim?: 'now'
 }
-/** The day the board shows, when it is not today (YYYY-MM-DD, local). */
-export interface BoardDay { date: string; kind: 'past' | 'future' }
+/** The day the board shows, when it is not today (YYYY-MM-DD, local). Browsing stops at today, so it is always past. */
+export interface BoardDay { date: string; kind: 'past' }
 export interface Board {
   mode: TimeMode
   cells: Record<RowKind, Record<Lane, Card[]>>

@@ -211,6 +211,19 @@ const SCENARIOS: Scenario[] = [
     view: 'expanded',
     steps: [{ name: 'narrower', act: (p) => p.setViewportSize({ width: 1180, height: 800 }), allow: [ALLOWED.resize] }],
   },
+  {
+    // Browsing stops at today: the days after it show but cannot be chosen, so the arrow leaves today shown and no
+    // banner comes in.
+    name: 'Week bar: Right on today moves nothing',
+    view: 'expanded',
+    steps: [{
+      name: 'right', act: (p) => p.keyboard.press('ArrowRight'),
+      until: async (p, timeout) => {
+        await shows('.week .day.today[aria-pressed=true]')(p, timeout)
+        if (await p.$('.day-bar')) throw new Error('a day banner appeared')
+      },
+    }],
+  },
   { name: 'Collapsed Refresh: idle, busy, success, idle; the gear and the count hold', view: 'collapsed', steps: refreshSteps },
   {
     name: 'Collapsed hover: the start-here row swaps its number for the open arrow, nothing moves',

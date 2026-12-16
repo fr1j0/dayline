@@ -179,17 +179,12 @@ describe('BoardView on a browsed day', () => {
     expect(screen.getAllByText('Done on Tuesday').length).toBeGreaterThan(0)
   })
 
-  it("keeps the Done window's name on a future day", () => {
-    render(<BoardView board={{ ...board, day: { date: '2026-12-18', kind: 'future' } }} onOpen={() => {}} />)
-    expect(screen.getAllByText('Done this week').length).toBeGreaterThan(0)
-  })
-
   it('dims parent cards too', () => {
-    const progress = board.cells.work.progress.map((c) => ({ ...c, dim: 'not_due' as const }))
+    const progress = board.cells.work.progress.map((c) => ({ ...c, dim: 'now' as const }))
     const b = { ...board, cells: { ...board.cells, work: { ...board.cells.work, progress } } }
     const { container } = render(<BoardView board={b} onOpen={() => {}} />)
     expect(container.querySelectorAll('article.pc.dim')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: /^#264 Component library: form controls, not due this day$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^#264 Component library: form controls, as it is now$/ })).toBeInTheDocument()
   })
 })
 

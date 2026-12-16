@@ -208,10 +208,8 @@ describe('theme.css', () => {
   })
 
   it('steps down for a browsed day with a dim class, never opacity, and says why to screen readers', () => {
-    const { container, rerender } = render(<Card card={card({ dim: 'not_due' })} onOpen={() => {}} />)
+    const { container, rerender } = render(<Card card={card({ dim: 'now' })} onOpen={() => {}} />)
     expect(container.querySelector('article')).toHaveClass('dim')
-    expect(screen.getByRole('button')).toHaveAccessibleName('#101 Retry button on the export dialog, not due this day')
-    rerender(<Card card={card({ dim: 'now' })} onOpen={() => {}} />)
     expect(screen.getByRole('button')).toHaveAccessibleName('#101 Retry button on the export dialog, as it is now')
     rerender(<Card card={card()} onOpen={() => {}} />)
     expect(container.querySelector('article')).not.toHaveClass('dim')

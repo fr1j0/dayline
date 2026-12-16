@@ -109,8 +109,8 @@ export function buildBoard(input: BoardInput): Board {
   const { projects, mappings, filterProjectId, doneWindowDays, today } = input
   const mode = timeMode(projects, filterProjectId, today, doneWindowDays)
   const todayStr = localDate(today)
-  const day: BoardDay | null = input.day && input.day !== todayStr
-    ? { date: input.day, kind: input.day < todayStr ? 'past' : 'future' } : null
+  // Browsing stops at today: a later day shows today's board.
+  const day: BoardDay | null = input.day && input.day < todayStr ? { date: input.day, kind: 'past' } : null
   const pastDay = day?.kind === 'past' ? day.date : null
   const metas = new Map(projects.map((p) => [p.id, p]))
   const items = dedupItems(input.items)
@@ -221,7 +221,7 @@ export function buildBoard(input: BoardInput): Board {
   const order = nextOrder(metas, filterProjectId)
   for (const row of ['bugs', 'work', 'reviews'] as RowKind[]) {
     cells[row].next.sort(order)
-    if (day) for (const lane of ['next', 'progress', 'done'] as Lane[]) cells[row][lane] = markDay(cells[row][lane], day)
+    if (day) for (const lane of ['next', 'progress', 'done'] as Lane[]) cells[row][lane] = markDay(cells[row][lane])
   }
 
   const urgent = workCards.filter((c) => c.signal?.kind === 'checks_failing' || c.signal?.kind === 'overdue').length

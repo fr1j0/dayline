@@ -207,6 +207,12 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('day-ink'), c('day-pl'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('ac'), c('day-pl'))).toBeGreaterThanOrEqual(3)
   })
+
+  // A week bar day after today, or out of reach, is disabled: WCAG 1.4.3 exempts inactive controls from 4.5:1.
+  // Its name still keeps to --fa, never an opacity, so it stays legible: at least 3:1 on the header.
+  it("the week bar's disabled day names stay legible on the header", () => {
+    expect(ratio(c('fa'), c('bg'))).toBeGreaterThanOrEqual(3)
+  })
 })
 
 describe('Night shift layering', () => {

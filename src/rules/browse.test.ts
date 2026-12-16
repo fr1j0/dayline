@@ -10,21 +10,22 @@ const week: TimeMode = { kind: 'week', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'F
 const sprint = (start: string, end: string): TimeMode => ({ kind: 'sprint', title: 'Sprint 12', start, end, daysLeft: 0 })
 
 describe('browseBounds', () => {
-  it('reaches back 30 days and forward to the end of the working week', () => {
-    expect(browseBounds(week, wed)).toEqual({ today: '2026-12-16', min: '2026-11-16', max: '2026-12-18', weekends: false })
+  it('reaches back 30 days and stops at today', () => {
+    expect(browseBounds(week, wed)).toEqual({ today: '2026-12-16', min: '2026-11-16', max: '2026-12-16', weekends: false })
   })
 
-  it('stops at today on a Saturday, the working week being behind', () => {
+  it('stops at today on a Saturday and on a Sunday', () => {
     expect(browseBounds(week, new Date(2026, 11, 19, 10)).max).toBe('2026-12-19')
+    expect(browseBounds(week, new Date(2026, 11, 20, 10)).max).toBe('2026-12-20')
   })
 
-  it('looks at the coming week on a Sunday', () => {
-    expect(browseBounds(week, new Date(2026, 11, 20, 10)).max).toBe('2026-12-25')
-  })
-
-  it("keeps to the sprint's days in sprint mode", () => {
+  it("keeps to the sprint's days in sprint mode, stopping at today", () => {
     expect(browseBounds(sprint('2026-12-07', '2026-12-18'), wed))
-      .toEqual({ today: '2026-12-16', min: '2026-12-07', max: '2026-12-18', weekends: false })
+      .toEqual({ today: '2026-12-16', min: '2026-12-07', max: '2026-12-16', weekends: false })
+  })
+
+  it('stops at today in a sprint that already ended', () => {
+    expect(browseBounds(sprint('2026-12-01', '2026-12-11'), wed).max).toBe('2026-12-16')
   })
 
   it('still reaches back only 30 days in a long sprint', () => {
@@ -42,16 +43,15 @@ describe('stepDay', () => {
   it('steps one weekday at a time, and back to today as null', () => {
     expect(stepDay(null, -1, b)).toBe('2026-12-15')
     expect(stepDay('2026-12-15', 1, b)).toBeNull()
-    expect(stepDay(null, 1, b)).toBe('2026-12-17')
+  })
+
+  it('does not step past today', () => {
+    expect(stepDay(null, 1, b)).toBeNull()
   })
 
   it('skips the weekend in both directions', () => {
     expect(stepDay('2026-12-14', -1, b)).toBe('2026-12-11')
     expect(stepDay('2026-12-11', 1, b)).toBe('2026-12-14')
-  })
-
-  it('stops at the end of the current week', () => {
-    expect(stepDay('2026-12-18', 1, b)).toBe('2026-12-18')
   })
 
   it('stops at the 30-day limit', () => {
@@ -70,8 +70,7 @@ describe('stepDay', () => {
   it("browses only the sprint's days in sprint mode", () => {
     const s = browseBounds(sprint('2026-12-14', '2026-12-17'), wed)
     expect(stepDay('2026-12-14', -1, s)).toBe('2026-12-14')
-    expect(stepDay('2026-12-17', 1, s)).toBe('2026-12-17')
-    expect(stepDay(null, 1, s)).toBe('2026-12-17')
+    expect(stepDay(null, 1, s)).toBeNull()
   })
 
   it('steps through weekends when the sprint includes them', () => {
@@ -82,8 +81,10 @@ describe('stepDay', () => {
 
 describe('canBrowse', () => {
   const b = browseBounds(week, wed)
-  it('allows weekdays within reach, and today always', () => {
-    expect(canBrowse('2026-12-18', b)).toBe(true)
+  it('allows weekdays within reach, and today always, but no day after today', () => {
+    expect(canBrowse('2026-12-15', b)).toBe(true)
+    expect(canBrowse('2026-12-17', b)).toBe(false)
+    expect(canBrowse('2026-12-18', b)).toBe(false)
     expect(canBrowse('2026-12-21', b)).toBe(false)
     expect(canBrowse('2026-11-13', b)).toBe(false)
     expect(canBrowse('2026-12-13', b)).toBe(false)
@@ -155,15 +156,9 @@ describe('markDay', () => {
     },
   })
 
-  it('on a future day, dims what is not due that day and keeps the order', () => {
-    const cards = [card('a', 'next', '2026-12-18'), card('b', 'next', '2026-12-17'), card('c', 'next', null)]
-    const out = markDay(cards, { date: '2026-12-18', kind: 'future' })
-    expect(out.map((c) => [c.key, c.dim ?? null])).toEqual([['a', null], ['b', 'not_due'], ['c', 'not_due']])
-  })
-
-  it('on a past day, dims Next and In progress as they are now, and leaves Done', () => {
+  it('dims Next and In progress as they are now, leaves Done, and keeps the order', () => {
     const cards = [card('a', 'next', '2026-12-15'), card('b', 'progress', null), card('c', 'done', null)]
-    const out = markDay(cards, { date: '2026-12-15', kind: 'past' })
-    expect(out.map((c) => c.dim ?? null)).toEqual(['now', 'now', null])
+    const out = markDay(cards)
+    expect(out.map((c) => [c.key, c.dim ?? null])).toEqual([['a', 'now'], ['b', 'now'], ['c', null]])
   })
 })

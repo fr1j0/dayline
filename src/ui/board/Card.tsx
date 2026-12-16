@@ -115,7 +115,7 @@ export function CardMeta({ card, signals }: { card: CardModel; signals?: ReactNo
 export const OpenMark = () => <Icon name="link-external" size={12} className="cd-go" />
 
 /** What a screen reader hears after a dimmed card's name, saying why it is dimmed. */
-export const DIM_NOTE: Record<NonNullable<CardModel['dim']>, string> = { not_due: 'not due this day', now: 'as it is now' }
+export const DIM_NOTE: Record<NonNullable<CardModel['dim']>, string> = { now: 'as it is now' }
 
 /** The card's classes, with `dim` while a browsed day de-emphasises it and `glow` while it shows it changed. */
 export const cardClass = (base: string, card: CardModel, glow = false) => `${base}${card.dim ? ' dim' : ''}${glow ? ' glow' : ''}`

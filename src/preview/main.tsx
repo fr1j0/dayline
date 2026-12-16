@@ -25,7 +25,7 @@ import type { Board, RowKind } from '../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import type { ReadyNotice } from '../state/viewState'
-import { browseBounds, stepDay } from '../rules/browse'
+import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
 import { board, boardFor, projects, refreshedBoard, today } from './fixtures'
 import '../ui/theme.css'
@@ -119,12 +119,14 @@ function SettingsPreview() {
 }
 
 const bounds = browseBounds(board.mode, today)
-const DAY_PARAM: Record<string, string> = { past: '2026-12-15', future: '2026-12-18' }
+const DAY_PARAM: Record<string, string> = { past: '2026-12-15' }
 
-/** The day the preview shows: ?day=past|future|YYYY-MM-DD, then the week bar, chips and arrows. */
+/** The day the preview shows: ?day=past|YYYY-MM-DD, then the week bar, chips and arrows. */
 function useBrowse(): BrowseProps {
-  const asked = new URLSearchParams(location.search).get('day')
-  const [day, setDay] = useState<string | null>(asked ? DAY_PARAM[asked] ?? asked : null)
+  const param = new URLSearchParams(location.search).get('day')
+  const asked = param ? DAY_PARAM[param] ?? param : null
+  // A day out of reach (after today, or too far back) shows today, as the app does.
+  const [day, setDay] = useState<string | null>(asked && asked !== bounds.today && canBrowse(asked, bounds) ? asked : null)
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target
@@ -163,7 +165,7 @@ function CollapsedPreview({ board: shown, notice, refresh }: { board: Board; not
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
-// ?notice=offline|scope|auth|rate, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|future|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// ?notice=offline|scope|auth|rate, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table.
 function Preview() {
   const params = new URLSearchParams(location.search)

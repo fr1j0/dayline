@@ -43,22 +43,19 @@ export function DayBanner({ day, today, loading, failed = false, onRetry, onBack
   day: string | null; today: string; loading: boolean; failed?: boolean; onRetry?(): void; onBack(): void
   className?: string
 }) {
-  if (!day) return <div role="status" />
-  const past = dayKind(day, today) === 'past'
+  // Browsing stops at today, so a day shown here is always a past one.
+  if (!day || day >= today) return <div role="status" />
   const date = dateOf(day)
   const weekday = WEEKDAYS[date.getDay()]
-  const note = !past ? null
-    : loading ? `Loading ${weekday}…`
-      : failed ? `Couldn't load ${weekday}.`
-        : 'In progress shows how things are now.'
+  const note = loading ? `Loading ${weekday}…` : failed ? `Couldn't load ${weekday}.` : 'In progress shows how things are now.'
   return (
     <div className={className} role="status">
-      <Icon name={past ? 'history' : 'calendar'} />
+      <Icon name="history" />
       <span className="msg">
         <span className="db-day">Showing {longDate(date)}</span>
-        {note && <span className="db-note">{note}</span>}
+        <span className="db-note">{note}</span>
       </span>
-      {past && failed && !loading && onRetry && <button type="button" className="bt" onClick={onRetry}>Try again</button>}
+      {failed && !loading && onRetry && <button type="button" className="bt" onClick={onRetry}>Try again</button>}
       <button type="button" className="bt" onClick={onBack}>Back to today</button>
     </div>
   )
@@ -108,15 +105,22 @@ export interface BrowseProps {
   onSelect(day: string | null): void
 }
 
-/** One day of the bar: its bar segment, then its name. Out of reach, it stays but cannot be chosen. */
+/**
+ * One day of the bar: its bar segment, then its name. Out of reach, it stays but cannot be chosen. A day after
+ * today keeps the week's shape but has nothing to show (GitHub keeps no forecast beyond due dates): it is
+ * aria-disabled, out of the tab order, and says so in its tooltip, which a natively disabled button may not show.
+ */
 function DayButton({ day, label, browse }: { day: string; label: string; browse: BrowseProps }) {
   const { today } = browse.bounds
   const kind = dayKind(day, today)
+  const ahead = kind === 'future'
   return (
     <button
       type="button" className={`day ${kind}`}
-      aria-pressed={(browse.day ?? today) === day} aria-label={`Show ${dayName(day)}`} disabled={!canBrowse(day, browse.bounds)}
-      onClick={() => browse.onSelect(day === today ? null : day)}
+      aria-pressed={(browse.day ?? today) === day} aria-label={`Show ${dayName(day)}`}
+      disabled={!ahead && !canBrowse(day, browse.bounds)}
+      aria-disabled={ahead || undefined} tabIndex={ahead ? -1 : undefined} title={ahead ? 'Nothing to show yet' : undefined}
+      onClick={ahead ? undefined : () => browse.onSelect(day === today ? null : day)}
     >
       <i /><span>{label}</span>
     </button>

@@ -357,18 +357,14 @@ describe('buildBoard: a browsed day', () => {
     expect(ids(b.cells.reviews.done)).toEqual(['r-submitted'])
   })
 
-  it('on a future day shows everything, dimming what is not due that day, in the same order', () => {
+  it("shows today's board for a day after today, browsing stopping at today", () => {
     const items = [
       mk({ id: 'a', projectValues: [vals({ targetDate: '2026-12-18' })] }),
-      mk({ id: 'b', projectValues: [vals({ targetDate: '2026-12-17' })] }),
-      mk({ id: 'c', projectValues: [vals()] }),
+      mk({ id: 'b', projectValues: [vals()] }),
     ]
-    const now = day(null, { items })
     const fri = day('2026-12-18', { items })
-    expect(fri.day).toEqual({ date: '2026-12-18', kind: 'future' })
-    expect(ids(fri.cells.work.next)).toEqual(ids(now.cells.work.next))
-    expect(Object.fromEntries(fri.cells.work.next.map((c) => [c.item.id, c.dim ?? null])))
-      .toEqual({ a: null, b: 'not_due', c: 'not_due' })
+    expect(fri).toEqual(day(null, { items }))
+    expect(fri.day).toBeNull()
   })
 })
 

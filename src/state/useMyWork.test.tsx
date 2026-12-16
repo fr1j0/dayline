@@ -339,15 +339,22 @@ describe('useMyWork: browsing days', () => {
     expect(hook.current.browse.day).toBeNull()
   })
 
-  it('steps with the arrows, within reach', async () => {
+  it('steps back with the arrows, and forward no further than today', async () => {
     const hook = await loaded()
+    act(() => hook.current.browse.step(1))
+    expect(hook.current.browse.day).toBeNull()
     act(() => hook.current.browse.step(-1))
     expect(hook.current.browse.day).toBe('2026-12-15')
     act(() => hook.current.browse.step(1))
     act(() => hook.current.browse.step(1))
-    act(() => hook.current.browse.step(1))
-    act(() => hook.current.browse.step(1))
-    expect(hook.current.browse.day).toBe('2026-12-18')
+    expect(hook.current.browse.day).toBeNull()
+  })
+
+  it('shows today for a day after today', async () => {
+    const hook = await loaded()
+    act(() => hook.current.browse.select('2026-12-18'))
+    expect(hook.current.browse.day).toBeNull()
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board.day).toBeNull()
   })
 
   it('fetches closed work back to a day before the Done window once, saying it is loading meanwhile', async () => {

@@ -1,11 +1,13 @@
-import type { BoardDay, Card, TimeMode } from '../domain/types'
-import { cardTargetDate } from './signal'
+import type { Card, TimeMode } from '../domain/types'
 import { addDays, dayNumber, localDate } from './time'
 
 /** How far back the week bar and the arrows reach. */
 export const BROWSE_BACK_DAYS = 30
 
-/** The days that can be shown: today always, the rest within min..max, weekends only when they count. */
+/**
+ * The days that can be shown: today always, the rest within min..max, weekends only when they count. max is
+ * always today: GitHub keeps nothing about a day still to come beyond due dates, which the cards already show.
+ */
 export interface BrowseBounds { today: string; min: string; max: string; weekends: boolean }
 
 /** 0 Sunday .. 6 Saturday, for a YYYY-MM-DD. */
@@ -27,12 +29,10 @@ export function browseBounds(mode: TimeMode, now: Date): BrowseBounds {
   if (mode.kind === 'sprint') {
     // GitHub iterations carry no working-days setting: a sprint that starts on a weekend is taken to work weekends.
     return {
-      today, min: mode.start > reach ? mode.start : reach, max: mode.end < today ? today : mode.end,
-      weekends: isWeekend(mode.start),
+      today, min: mode.start > reach ? mode.start : reach, max: today, weekends: isWeekend(mode.start),
     }
   }
-  const friday = addDays(monday(today), 4)
-  return { today, min: reach, max: friday > today ? friday : today, weekends: false }
+  return { today, min: reach, max: today, weekends: false }
 }
 
 export function canBrowse(day: string, b: BrowseBounds): boolean {
@@ -80,12 +80,9 @@ export function needsReachBack(day: string | null, coveredSince: string): boolea
 }
 
 /**
- * Dims what the day does not concern, keeping the order. A past day's Next and In
- * progress show work as it is now; on a future day, what is not due that day.
+ * A past day, keeping the order: its Done holds what finished that day, while Next and In progress
+ * show work as it is now, dimmed, because GitHub keeps no per-day status history.
  */
-export function markDay(cards: Card[], day: BoardDay): Card[] {
-  return cards.map((card) => {
-    if (day.kind === 'past') return card.lane === 'done' ? card : { ...card, dim: 'now' }
-    return cardTargetDate(card) === day.date ? card : { ...card, dim: 'not_due' }
-  })
+export function markDay(cards: Card[]): Card[] {
+  return cards.map((card) => (card.lane === 'done' ? card : { ...card, dim: 'now' }))
 }

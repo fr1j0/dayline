@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
@@ -8,6 +11,9 @@ import { BoardView } from './board/BoardView'
 import { TableView } from './table/TableView'
 import { browseBounds } from '../rules/browse'
 import { Header, noticeText, type HeaderProps } from './Header'
+
+// Vitest leaves CSS imports empty, so the theme is read from disk.
+const css = readFileSync(join(__dirname, 'theme.css'), 'utf8')
 
 const props = (over: Partial<HeaderProps> = {}): HeaderProps => ({
   mode: board.mode, today, projects, filterProjectId: null, doneWindowDays: 7, theme: 'system',
@@ -301,19 +307,44 @@ describe('Header: browsing days', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading Tuesday…')
   })
 
-  it('names a future day without the In progress note', () => {
-    render(<Header {...props({ browse: browse({ day: '2026-12-18' }) })} />)
-    expect(screen.getByRole('status')).toHaveTextContent('Showing Friday, 18 December')
-    expect(screen.getByRole('status')).not.toHaveTextContent('In progress')
+  it('keeps the days after today in the bar, disabled: not focusable, "Nothing to show yet", a click does nothing', () => {
+    const onSelect = vi.fn()
+    render(<Header {...props({ browse: browse({ onSelect }) })} />)
+    expect(days().map((d) => d.getAttribute('aria-disabled'))).toEqual([null, null, null, 'true', 'true'])
+    for (const day of days().slice(3)) {
+      expect(day).toHaveAttribute('tabindex', '-1')
+      expect(day).toHaveAttribute('title', 'Nothing to show yet')
+      fireEvent.click(day)
+    }
+    expect(onSelect).not.toHaveBeenCalled()
+    for (const day of days().slice(0, 3)) {
+      expect(day).not.toHaveAttribute('tabindex')
+      expect(day).not.toHaveAttribute('title')
+    }
   })
 
-  it("makes a sprint's days buttons, keeping to the sprint", () => {
+  it('shows no banner for a day after today', () => {
+    render(<Header {...props({ browse: browse({ day: '2026-12-18' }) })} />)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('styles a day after today in a colour token, with no hover and no faded text', () => {
+    const disabled = css.slice(css.indexOf('.day[aria-disabled=true] span {'))
+    expect(disabled.slice(0, disabled.indexOf('}'))).toMatch(/color: var\(--fa\)/)
+    expect(css).toMatch(/\.day:not\(:disabled\):not\(\[aria-disabled=true\]\):not\(\[aria-pressed=true\]\):hover/)
+  })
+
+  it("makes a sprint's days buttons, keeping to the sprint, its days after today disabled", () => {
     const mode = { kind: 'sprint' as const, title: 'Sprint 12', start: '2026-12-10', end: '2026-12-17', daysLeft: 1 }
-    render(<Header {...props({ mode, browse: browse({ bounds: browseBounds(mode, today) }) })} />)
+    const onSelect = vi.fn()
+    render(<Header {...props({ mode, browse: browse({ bounds: browseBounds(mode, today), onSelect }) })} />)
     expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
       'Show Thursday 10 December', 'Show Friday 11 December', 'Show Monday 14 December', 'Show Tuesday 15 December',
       'Show Wednesday 16 December', 'Show Thursday 17 December',
     ])
+    expect(days().map((d) => d.getAttribute('aria-disabled'))).toEqual([null, null, null, null, null, 'true'])
+    fireEvent.click(days()[5])
+    expect(onSelect).not.toHaveBeenCalled()
   })
 })
 
