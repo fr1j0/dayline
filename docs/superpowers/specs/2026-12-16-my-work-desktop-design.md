@@ -135,7 +135,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Loading:** skeleton cards shaped like the real ones, with a slow shimmer. Empty columns get a calm one-line message and no illustration.
   - **Settings, menus and the dictionary card** open with the same popover motion.
   - **Visual consistency:**
-    - one radius scale (window 16, column 14, card 10, chip 8, pill 999);
+    - one radius scale (window 16, column 14, card 10, chip 8, control 6, key cap 5, small marks 4, pill 999);
     - one shadow scale (card, popover, window), soft and Mac-like;
     - an 8px spacing rhythm;
     - tabular numbers for counts and times;
