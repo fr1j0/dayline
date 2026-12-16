@@ -25,7 +25,7 @@ export interface Allowance {
   reason: string
 }
 
-/** The Chromium to drive: $LAYOUT_BROWSER, Playwright's own, or the newest headless shell in Playwright's cache. */
+/** The Chromium to drive: $LAYOUT_BROWSER, the newest headless shell in Playwright's cache, or Playwright's own. */
 export function resolveBrowser(): string {
   const tried: string[] = []
   const given = process.env.LAYOUT_BROWSER
@@ -33,21 +33,23 @@ export function resolveBrowser(): string {
     if (existsSync(given)) return given
     tried.push(`$LAYOUT_BROWSER (${given})`)
   }
-  try {
-    const own = chromium.executablePath()
-    if (own && existsSync(own)) return own
-    if (own) tried.push(own)
-  } catch { /* Playwright knows no browser for this platform; look in the cache. */ }
   const cache = process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), 'Library/Caches/ms-playwright')
   const shells = existsSync(cache)
     ? readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell-'))
       .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]))
     : []
   for (const dir of shells) {
-    const bin = join(cache, dir, 'chrome-headless-shell-mac-arm64', 'chrome-headless-shell')
-    if (existsSync(bin)) return bin
-    tried.push(bin)
+    for (const arch of ['arm64', 'x64']) {
+      const bin = join(cache, dir, `chrome-headless-shell-mac-${arch}`, 'chrome-headless-shell')
+      if (existsSync(bin)) return bin
+      tried.push(bin)
+    }
   }
+  try {
+    const own = chromium.executablePath()
+    if (own && existsSync(own)) return own
+    if (own) tried.push(own)
+  } catch { /* Playwright knows no browser for this platform. */ }
   throw new Error(
     'test:layout found no Chromium. Install one with `npx playwright-core install chromium-headless-shell`, '
     + `or point LAYOUT_BROWSER at a Chromium binary. Tried: ${tried.join(', ') || cache}`,
@@ -77,8 +79,8 @@ export async function servePreview(): Promise<{ url: string; close(): Promise<vo
   }
 }
 
-export async function launch(): Promise<Browser> {
-  return chromium.launch({ executablePath: resolveBrowser(), headless: true })
+export async function launch(executablePath: string): Promise<Browser> {
+  return chromium.launch({ executablePath, headless: true })
 }
 
 /** The fixed clock: Wednesday 16 December 2026, 09:30 in Bangkok, the fixtures' own morning. */

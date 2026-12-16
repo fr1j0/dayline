@@ -2,7 +2,7 @@
 // no GitHub) through the things that change by themselves, and fails when an anchor moves more than 0.5px.
 // To add a scenario: append to SCENARIOS (and its anchors to EXPECTED, if the view is new).
 import type { Page } from 'playwright-core'
-import { AXES, launch, openPage, runStep, servePreview, type Allowance, type Move, type Step } from './harness'
+import { AXES, launch, openPage, resolveBrowser, runStep, servePreview, type Allowance, type Move, type Step } from './harness'
 
 const THEMES = ['light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
@@ -187,10 +187,18 @@ const px = (n: number) => `${Math.round(n * 100) / 100}px`
 const describe = (m: Move) => `${m.phase}: ${m.anchor} moved on ${m.axis}, ${px(m.before)} to ${px(m.after)}`
 
 async function main() {
+  let executable: string
+  try {
+    executable = resolveBrowser()
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : e)
+    process.exitCode = 1
+    return
+  }
   const server = await servePreview()
   const failures: string[] = []
   try {
-    const browser = await launch()
+    const browser = await launch(executable)
     try {
       for (const theme of THEMES) {
         for (const scenario of SCENARIOS) {
