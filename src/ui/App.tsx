@@ -17,6 +17,7 @@ import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
 import { YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
+import { SkeletonBoard, SkeletonDay } from './Skeleton'
 import { TableView } from './table/TableView'
 import { nextTheme, useEffectiveTheme } from './theme'
 import { useDaySlide } from './useDaySlide'
@@ -266,7 +267,7 @@ export default function App() {
         </YourDayMessage>
       )
     }
-    return <YourDayMessage {...shared}>Loading your work.</YourDayMessage>
+    return <YourDayMessage {...shared} plain><SkeletonDay /></YourDayMessage>
   }
 
   const full = () => {
@@ -278,7 +279,20 @@ export default function App() {
       )
     }
     if (state.kind === 'loading') {
-      return <main className="center"><span className="quiet" role="status">Loading your work</span></main>
+      // The frame as it will be, with the board's shape in bones until the first load lands.
+      return (
+        <main className="app">
+          <header className="hd">
+            <div className="hd-row">
+              <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
+              <span className="brand-rule" aria-hidden="true" />
+              <h1 className="h1">{greeting}</h1>
+              <div className="wc">{controls('ib')}</div>
+            </div>
+          </header>
+          <div className="content"><SkeletonBoard /></div>
+        </main>
+      )
     }
     if (state.kind === 'error') {
       return (

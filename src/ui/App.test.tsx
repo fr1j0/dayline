@@ -100,11 +100,25 @@ describe('the collapsed dropdown', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
   })
 
-  it('shows a message, with the controls, until the board is ready', () => {
+  it('shows skeleton lanes, with the controls, until the board is ready', () => {
     state = { kind: 'loading' }
-    render(<App />)
-    expect(screen.getByText('Loading your work.')).toBeInTheDocument()
+    const { container } = render(<App />)
+    expect(screen.getByRole('status', { name: 'Loading your work' })).toBeInTheDocument()
+    expect(container.querySelectorAll('.yd .sk-card').length).toBeGreaterThanOrEqual(3)
+    expect(screen.queryByText(/Loading your work\./)).toBeNull()
     expect(screen.getByRole('button', { name: 'Expand' })).toBeInTheDocument()
+  })
+
+  it('shows a skeleton board, shaped like medium cards, on first load when expanded', () => {
+    state = { kind: 'loading' }
+    settings = EXPANDED
+    const { container } = render(<App />)
+    expect(screen.getByRole('status', { name: 'Loading your work' })).toBeInTheDocument()
+    const cols = container.querySelectorAll('.board .col')
+    expect(cols).toHaveLength(3)
+    for (const col of cols) expect(col.querySelectorAll('.sk-card.md').length).toBeGreaterThan(0)
+    // Nothing in it is announced or focusable but the status.
+    expect(container.querySelector('.board [tabindex], .board button')).toBeNull()
   })
 
   it('offers Try again after a failed refresh', () => {

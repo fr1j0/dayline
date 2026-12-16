@@ -21,6 +21,8 @@
   --pop-hover: #EEF1F6;
   /* The changed-card pulse: the accent, softened. */
   --glow: rgba(66,85,203,.28);
+  /* Loading bones and their sweep. */
+  --sk: #E3E8EF; --sk-hi: rgba(255,255,255,.6);
   /* Tints behind a failing and a running checks pill. */
   --badbg: #FBEAEC; --duebg: #FBF0D6;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
@@ -63,6 +65,7 @@
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
   --pop: #2A3242; --sh-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357; --glow: rgba(140,203,255,.32);
   --badbg: #43222A; --duebg: #3A2F15;
+  --sk: #3A4357; --sk-hi: rgba(255,255,255,.06);
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
   --key: #2A3244; --keyb: #4A556B; --key-pop: #3A4459; --keyb-pop: #64718A;
   --rv: #CDB6FF; --rvbg: #33294F;
@@ -675,6 +678,27 @@ kbd {
 .mb .p { background: var(--ac); }
 .mb .t { background: var(--track); }
 .mbc { color: var(--fa); font-size: 12px; font-weight: 400; margin-left: 1px; }
+
+/* Loading: bones shaped like the real cards, a low-contrast sweep crossing each slowly. */
+.sk-card {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; border-radius: var(--r-card);
+  background: var(--card); box-shadow: var(--sh-card);
+}
+.sk-card.md { padding: 10px 10px 8px; }
+.sk-card.compact { padding: 9px 10px; gap: 6px; box-shadow: var(--yd-edge, var(--sh-card)); }
+.sk-card::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--sk-hi), transparent);
+  animation: sk-sweep var(--t-shimmer) var(--ease) infinite;
+}
+@keyframes sk-sweep { to { transform: translateX(100%); } }
+.sk-line { display: block; height: 10px; border-radius: var(--r-xs); background: var(--sk); }
+.sk-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.sk-mark { width: 8px; height: 8px; border-radius: 2px; background: var(--sk); }
+.sk-short { width: 72px; height: 8px; }
+.sk-av { width: 18px; height: 18px; border-radius: 50%; background: var(--sk); margin-left: auto; }
+.sk-board .col-list { overflow: hidden; }
+.sk-day .yd-lane { gap: 6px; }
 
 /* Full-window states */
 .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 28px; }

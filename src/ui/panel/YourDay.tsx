@@ -142,9 +142,11 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, g
   )
 }
 
-/** The collapsed dropdown before the board is ready: loading or failed. */
-export function YourDayMessage({ children, lastUpdated, controls, greeting, action, ...actions }: {
+/** The collapsed dropdown before the board is ready: failed, or (`children` a skeleton) loading. */
+export function YourDayMessage({ children, lastUpdated, controls, greeting, action, plain = false, ...actions }: {
   children: ReactNode; lastUpdated: string | null; controls?: ReactNode; greeting?: ReactNode
+  /** `children` is laid out as it is, not as a line of text (the loading skeleton). */
+  plain?: boolean
   /** What the user can do about it, under the message. */
   action?: ReactNode
 } & FooterActions) {
@@ -155,7 +157,7 @@ export function YourDayMessage({ children, lastUpdated, controls, greeting, acti
         <h1>{greeting ?? <Greeting name={null} />}</h1>
         {controls && <div className="yd-ctl">{controls}</div>}
       </header>
-      <p className="yd-msg">{children}</p>
+      {plain ? children : <p className="yd-msg">{children}</p>}
       {action && <div className="yd-act">{action}</div>}
       <Footer lastUpdated={lastUpdated} now={now} {...actions} />
     </div>
