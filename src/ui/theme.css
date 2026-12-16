@@ -692,7 +692,7 @@ kbd {
 .sk-card::after {
   content: ''; position: absolute; inset: 0; transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, var(--sk-hi), transparent);
-  animation: sk-sweep var(--t-shimmer) var(--ease) infinite;
+  animation: sk-sweep var(--t-shimmer) linear infinite;
 }
 @keyframes sk-sweep { to { transform: translateX(100%); } }
 .sk-line { display: block; height: 10px; border-radius: var(--r-xs); background: var(--sk); }

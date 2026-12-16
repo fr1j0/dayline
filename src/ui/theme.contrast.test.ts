@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -133,6 +133,13 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('keyb'), c('key'))).toBeGreaterThanOrEqual(1.5)
   })
 
+  // The caps also sit on buttons and fields (--btn: the bar's ⌘K, Back to board in settings) and on Your
+  // day's tint (its Quit, at rest and hovered).
+  it.each([['btn'], ['panel tint'], ['panel lane']])('key caps keep their 1.5:1 edge on %s', (name) => {
+    const surface = name === 'btn' ? c('btn') : name === 'panel tint' ? panelBg : panelLane
+    expect(ratio(c('keyb'), surface)).toBeGreaterThanOrEqual(1.5)
+  })
+
   it('key caps on a popover stand apart from it: a distinct fill and a 1.5:1 edge, on the surface and its active row', () => {
     for (const surface of ['pop', 'pop-hover']) {
       expect(ratio(c('keyb-pop'), c(surface)), surface).toBeGreaterThanOrEqual(1.5)
@@ -197,6 +204,23 @@ describe('theme.css opacity', () => {
 
   it('fades nothing but the allowed non-text things', () => {
     expect(rules).toEqual(ALLOWED)
+  })
+
+  // Transient opacity driven from script (Web Animations), which the scan above cannot see. Each one runs for
+  // at most --t-slow, ends at full opacity (or removes its ghost), and is skipped under reduced motion:
+  // - useDaySlide: a day change slides the content in from .4.
+  // - useFlip: an arriving card or token fades in; a leaving one's ghost fades out (the bar's tokens too).
+  // - useWindowMotion: the dropdown's open fade, and useCrossfade's ghost out and new view in (collapse and
+  //   expand, Board and Table).
+  const JS_ALLOWED = ['CommandBar.tsx', 'useDaySlide.ts', 'useFlip.ts', 'useWindowMotion.ts']
+  it('fades from script only in the named transient motions', () => {
+    const dir = __dirname
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+      .filter((f) => /opacity:\s*(0|0?\.\d+)\b/.test(readFileSync(join(dir, f), 'utf8')))
+      .map((f) => f.split('/').pop()!)
+      .sort()
+    expect(files).toEqual(JS_ALLOWED)
   })
 })
 

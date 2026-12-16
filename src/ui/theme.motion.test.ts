@@ -38,6 +38,10 @@ describe('motion tokens', () => {
     expect(literal).toEqual([])
   })
 
+  it('sweeps the skeleton shimmer at a constant speed, as a loop should', () => {
+    expect(declarations).toContainEqual(['animation', 'sk-sweep var(--t-shimmer) linear infinite'])
+  })
+
   it('makes every transition and animation instant under reduced motion, with one global guard', () => {
     const media = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\})\s*\}/g)].map((m) => m[1])
     const guard = media.find((m) => /\*,\s*\*::before,\s*\*::after\s*\{/.test(m))
