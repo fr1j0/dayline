@@ -52,7 +52,7 @@ function ratio(a: RGBA, b: RGBA): number {
 const TEXT = ['mt', 'fa', 'bad', 'due', 'mrg', 'ok', 'ac', 'rv', 'done-tx', 'done-mt']
 const LANES = ['next', 'doing', 'done']
 const SURFACES = [
-  'bg', 'lane', 'card', 'card-hover', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'pop-hover', 'btn', 'key',
+  'bg', 'lane', 'card', 'card-hover', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'pop-hover', 'btn', 'key', 'key-pop',
   ...LANES.map((l) => `lane-${l}`),
 ]
 
@@ -131,6 +131,14 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     // Not text: the boundary of a control, against the --bg the footer sits on.
     expect(ratio(c('keyb'), c('bg'))).toBeGreaterThanOrEqual(1.5)
     expect(ratio(c('keyb'), c('key'))).toBeGreaterThanOrEqual(1.5)
+  })
+
+  it('key caps on a popover stand apart from it: a distinct fill and a 1.5:1 edge, on the surface and its active row', () => {
+    for (const surface of ['pop', 'pop-hover']) {
+      expect(ratio(c('keyb-pop'), c(surface)), surface).toBeGreaterThanOrEqual(1.5)
+      expect(ratio(c('keyb-pop'), c('key-pop')), surface).toBeGreaterThanOrEqual(1.5)
+    }
+    expect(ratio(c('key-pop'), c('pop'))).toBeGreaterThanOrEqual(1.05)
   })
 
   it('the applied view chip and the saved-view token read in accent ink on --acbg, their … icon at 3:1', () => {

@@ -4,17 +4,14 @@ import type { ReadyNotice } from '../state/viewState'
 import { isTyping } from './CommandBar'
 import { noticeText, updatedText } from './Header'
 import { Icon } from './Icon'
+import { SHORTCUTS } from './shortcuts'
 import { useNow } from './useNow'
 
 const SIZE_LETTER: Record<CardSize, string> = { small: 'S', medium: 'M', large: 'L' }
 const SIZE_NAME: Record<CardSize, string> = { small: 'Small cards', medium: 'Medium cards', large: 'Large cards' }
 
-/** Hints, not buttons: the settings menu lists them too. */
-const HINTS: { keys: string[]; what: string }[] = [
-  { keys: ['⌘K'], what: 'Filter' },
-  { keys: ['J', 'K'], what: 'Move' },
-  { keys: ['⌘Q'], what: 'Quit' },
-]
+/** Hints, not buttons: the shortcuts with a short label, from the list the settings menu shows too. */
+const HINTS = SHORTCUTS.filter((s) => s.short)
 
 /** ⌘− smaller, ⌘= (or ⌘+) larger, from the main keys or the numpad; 0 for any other key. */
 export function sizeStep(e: KeyboardEvent): -1 | 1 | 0 {
@@ -77,7 +74,7 @@ export function AppFooter({ lastUpdated, onRefresh, notice, cardSize, onCardSize
       </div>
       <span className="ft-keys">
         {HINTS.map((h) => (
-          <span key={h.what}>{h.keys.map((k, i) => <span key={k}>{i > 0 && ' '}<kbd>{k}</kbd></span>)} {h.what}</span>
+          <span key={h.what}>{h.keys.map((k, i) => <span key={k}>{i > 0 && ' '}<kbd>{k}</kbd></span>)} {h.short}</span>
         ))}
       </span>
     </footer>

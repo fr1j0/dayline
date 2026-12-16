@@ -4,6 +4,7 @@ import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBo
 import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
 import { Icon, type OcticonName } from './Icon'
+import { SHORTCUTS } from './shortcuts'
 import type { ThemeSetting } from './theme'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -192,16 +193,8 @@ function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps;
   )
 }
 
-const KEYS: { keys: string[]; what: string }[] = [
-  { keys: ['J', 'K'], what: 'Next and previous card' },
-  { keys: ['[', ']'], what: 'Another day, or the arrow keys' },
-  { keys: ['E'], what: 'Expand or collapse' },
-  { keys: ['⌘K', '/'], what: 'Filter or jump to' },
-  { keys: ['⌘1', '⌘2'], what: 'Board or table' },
-  { keys: ['⌥1–9'], what: 'Apply a saved view' },
-  { keys: ['⌘−', '⌘='], what: 'Size' },
-  { keys: ['Esc'], what: 'Back to today, then close' },
-]
+/** The settings menu's list of keys worth knowing. */
+const KEYS = SHORTCUTS.filter((s) => s.menu)
 
 /** The gear: Settings, the keys worth knowing, and Quit. */
 function SettingsMenu({ onOpenSettings, onQuit }: { onOpenSettings(): void; onQuit?(): void }) {

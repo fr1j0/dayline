@@ -26,7 +26,7 @@
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
   /* One radius scale, nesting outward: window, column, card, chip, a small control inside a chip or row, the
      smallest (key caps, inline links), and pills. Tiny marks (2-3px) and round avatars are shapes, not the scale. */
-  --r-window: 16px; --r-col: 14px; --r-card: 10px; --r-chip: 8px; --r-ctl: 6px; --r-xs: 4px; --r-pill: 999px;
+  --r-window: 16px; --r-col: 14px; --r-card: 10px; --r-chip: 8px; --r-ctl: 6px; --r-xs: 4px; --r-key: 5px; --r-pill: 999px;
   /* Motion: the only durations and curves in the file; motion.ts holds the same numbers (a test checks they
      match). Fast for hover and press, med for folds, popovers and tokens, slow for layout. */
   --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-open: 180ms; --t-glow: 900ms; --t-spin: 600ms; --t-shimmer: 1600ms;
@@ -38,6 +38,8 @@
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
   /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
   --key: #E2E7EF; --keyb: #B4BCC9;
+  /* The same caps on a popover's surface. */
+  --key-pop: #EEF1F6; --keyb-pop: #B4BCC9;
   --rv: #6F40B8; --rvbg: #F1EAFB;
   /* Lanes: a soft tint through the column, and the lane's ink on its pills, its name and its legend mark. */
   --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
@@ -62,7 +64,7 @@
   --pop: #2A3242; --sh-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357; --glow: rgba(140,203,255,.32);
   --badbg: #43222A; --duebg: #3A2F15;
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
-  --key: #2A3244; --keyb: #4A556B;
+  --key: #2A3244; --keyb: #4A556B; --key-pop: #3A4459; --keyb-pop: #64718A;
   --rv: #CDB6FF; --rvbg: #33294F;
   /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
   --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
@@ -157,10 +159,14 @@ button { font: inherit; color: inherit; }
 .menu-keys { list-style: none; margin: 4px 0; padding: 6px 8px; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep); }
 .menu-keys li { display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 22px; color: var(--mt); }
 .menu-keys .keys { width: 64px; flex-shrink: 0; }
+/* Key caps: one style everywhere, a fill and a 1px edge from --key and --keyb. Surfaces whose own colour
+   would swallow the cap (popovers) re-point those two. */
 kbd {
-  display: inline-block; min-width: 18px; padding: 0 4px; border-radius: var(--r-xs); background: var(--pill);
-  font-family: inherit; font-size: 11px; line-height: 16px; text-align: center; color: var(--mt);
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: var(--r-key); background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb);
+  font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; color: var(--mt); white-space: nowrap;
 }
+.menu, .cmd-pop, .dict { --key: var(--key-pop); --keyb: var(--keyb-pop); }
 .menu-item kbd { margin-left: auto; }
 
 .bt {
@@ -208,7 +214,7 @@ kbd {
 }
 .cmd-view:hover { background: var(--hover); color: var(--tx); }
 .cmd-star { flex-shrink: 0; }
-.cmd-k { flex-shrink: 0; margin: 0 4px 0 2px; box-shadow: inset 0 0 0 1px var(--btnb); }
+.cmd-k { flex-shrink: 0; margin: 0 4px 0 2px; }
 .cmd-hint { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding-right: 6px; font-size: 12px; color: var(--fa); }
 .tok-x:focus-visible, .cmd-view:focus-visible { outline: none; box-shadow: var(--focus); }
 .cmd-pop {
@@ -766,7 +772,7 @@ html, body, * { scrollbar-width: none; }
 .ft-sync:focus-visible, .ft-size button:focus-visible { outline: none; box-shadow: var(--focus); }
 .ft-keys { display: inline-flex; gap: 14px; margin-left: 10px; }
 /* The footer sits on the window background, so its key caps and size track carry their own fill and edge. */
-.app-ft kbd, .ft-size { background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); }
+.ft-size { background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); }
 .ft-keys > span { display: inline-flex; align-items: center; gap: 4px; }
 /* Settings: the header stays, the sections scroll. */
 .dd-body .settings { height: 100%; display: flex; flex-direction: column; padding: 0; }
@@ -894,7 +900,7 @@ html, body, * { scrollbar-width: none; }
 .settings { min-height: 100vh; padding: 28px 28px 56px; }
 .st-col { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .settings .st-back { align-self: flex-start; }
-.st-back kbd { font-family: inherit; font-size: 11px; font-weight: 400; color: var(--fa); margin-left: 2px; }
+.st-back kbd { margin-left: 2px; }
 .settings .h1 { margin: 6px 0 2px; }
 .st-sec {
   margin: 0; min-width: 0; padding: 18px 20px; border: 0; border-radius: var(--r-col); background: var(--panel);

@@ -16,7 +16,7 @@ describe('AppFooter', () => {
     expect(footer).toHaveTextContent('Updated 2 min ago')
     expect(screen.getByRole('button', { name: 'Refresh now' })).toBeInTheDocument()
     const hints = [...footer.querySelectorAll('.ft-keys > span')].map((h) => h.textContent)
-    expect(hints).toEqual(['⌘K Filter', 'J K Move', '⌘Q Quit'])
+    expect(hints).toEqual(['⌘K / Filter', 'J K Move', '⌘Q Quit'])
     expect(footer.querySelectorAll('.ft-keys kbd').length).toBeGreaterThanOrEqual(4)
     // Hints, not buttons.
     expect(footer.querySelector('.ft-keys button')).toBeNull()
