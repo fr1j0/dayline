@@ -18,6 +18,11 @@ export function stepSize(size: CardSize, dir: -1 | 1): CardSize {
   return CARD_SIZES[Math.min(Math.max(at, 0), CARD_SIZES.length - 1)]
 }
 
+/** The target date of the card's own project (YYYY-MM-DD), or null. */
+export function cardTargetDate(card: Card): string | null {
+  return card.item.projectValues.find((v) => v.projectId === card.project?.id)?.targetDate ?? null
+}
+
 export interface UrgentSignal {
   kind: 'overdue' | 'checks_failing' | 'needs_me' | 'due_soon'
   text: string
@@ -30,7 +35,7 @@ export interface UrgentSignal {
  */
 export function urgentSignal(card: Card, today: Date): UrgentSignal | null {
   if (card.lane === 'done') return null
-  const date = card.item.projectValues.find((v) => v.projectId === card.project?.id)?.targetDate ?? null
+  const date = cardTargetDate(card)
   const due = dueSignal(date, today)
   if (date && due?.kind === 'overdue') return { kind: 'overdue', text: dueText('overdue', due.days, date), tone: 'bad' }
   // The card's own signal covers a parent whose sub-issue fails, and names that sub-issue.

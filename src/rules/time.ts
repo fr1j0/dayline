@@ -19,6 +19,17 @@ export function addDays(date: string, days: number): string {
   return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`
 }
 
+/** Weekdays after `date` (YYYY-MM-DD, local) up to and including today's local date. */
+export function workingDaysSince(date: string, today: Date): number {
+  let count = 0
+  // Day 0 (1970-01-01) was a Thursday: (n + 4) % 7 is 0 on Sunday.
+  for (let n = dayNumber(date) + 1; n <= dayNumber(localDate(today)); n += 1) {
+    const dow = (n + 4) % 7
+    if (dow !== 0 && dow !== 6) count += 1
+  }
+  return count
+}
+
 export function timeMode(
   projects: ProjectMeta[], filterProjectId: string | null, today: Date, doneWindowDays: number,
 ): TimeMode {
