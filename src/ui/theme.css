@@ -547,12 +547,12 @@ kbd {
    through "Your day"; the expanded app and sign-in sit on the theme's background, with the window's corners. */
 html.dropdown-page, html.dropdown-page body { background: transparent; }
 html.dropdown-page body { overflow: hidden; }
-/* The window may be shrunk to fit a small screen; the content then scrolls inside it. Scroll bars are
-   hidden, so they never take space or shift the content; the edge with more content fades instead
-   (useScrollFade sets the classes). */
+/* No system scroll bar anywhere: whatever scrolls, now or later, scrolls without one, so a bar never takes
+   space or shifts the content. Where it matters the edge with more content fades instead (useScrollFade
+   sets the classes). The window may be shrunk to fit a small screen; the content then scrolls inside it. */
+html, body, * { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .dd { max-height: 100vh; overflow: auto; }
-.dd, .dd-body, .tw-wrap, .cmd-list { scrollbar-width: none; }
-.dd::-webkit-scrollbar, .dd-body::-webkit-scrollbar, .tw-wrap::-webkit-scrollbar, .cmd-list::-webkit-scrollbar { width: 0; height: 0; }
 .more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .more-above { -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
 .more-above.more-below {

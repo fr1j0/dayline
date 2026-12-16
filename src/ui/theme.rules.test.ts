@@ -18,12 +18,12 @@ describe('theme.css type scale', () => {
 })
 
 describe('theme.css scrolling', () => {
-  const SCROLLERS = ['.dd', '.dd-body', '.tw-wrap']
-
-  it.each(SCROLLERS)('%s hides its native scroll bar, so nothing shifts when overflow starts', (selector) => {
-    expect(bodyOf(selector)).toMatch(/scrollbar-width:\s*none/)
-    expect(bodyOf(`${selector}::-webkit-scrollbar`)).toMatch(/width:\s*0/)
-    expect(bodyOf(`${selector}::-webkit-scrollbar`)).toMatch(/height:\s*0/)
+  it('hides the system scroll bar everywhere, so nothing that scrolls, now or later, shows one', () => {
+    for (const selector of ['html', 'body', '*']) expect(bodyOf(selector)).toMatch(/scrollbar-width:\s*none/)
+    const webkit = bodyOf('*::-webkit-scrollbar')
+    expect(webkit).toMatch(/display:\s*none/)
+    expect(webkit).toMatch(/width:\s*0/)
+    expect(webkit).toMatch(/height:\s*0/)
   })
 
   it('fades the edge that has more content, with a mask and no coloured bar', () => {
