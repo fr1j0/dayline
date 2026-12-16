@@ -109,6 +109,14 @@ The person this is for wants one place that answers four things at a glance: wha
   - Version one writes the brief from rules and sentence templates, with no AI model, so nothing leaves the Mac except the GitHub calls. Every number and reference comes from the data.
   - The brief is rewritten only when the dropdown opens, never while you're reading it, and says when it was written. It's capped at four sentences; the rest is "Everything else".
 - **Night shift contrast** (decided 2026-12-16): primary text at least 7:1, every other text at least 4.5:1 on every surface it sits on, and cards visibly separated from lanes and background. A test checks the theme's colour pairs.
+- **Quick filters** (decided 2026-12-16), next to the project filter, on board and table, combinable, remembered between launches:
+  - Why it's mine: Assigned to me, Created by me, Review requested (from each item's reasons).
+  - Needs me: failing checks, overdue, or a review waiting on you.
+  - Bugs only.
+  - Due this week (or this sprint).
+  - Has an open pull request.
+  - A text search over number and title (/ focuses it).
+  - Active filters show as removable chips with a "Clear" control; counts in lane and row headers reflect the filtered set.
 - **Cards are never highlighted with a coloured left-edge stripe or border** (decided 2026-12-16). Bugs show a red bug icon by the number and sit in the tinted Bugs row; projects use a small square colour mark.
 
 ## Proposed (builder's calls, made during brainstorming; the user may override)
