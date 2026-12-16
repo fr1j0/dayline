@@ -257,6 +257,11 @@ describe('YourDay', () => {
     expect(run).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves Refresh out of the message footer when only signing in again can help', () => {
+    render(<YourDayMessage onOpenSettings={() => {}} onQuit={() => {}} refresh={refresh} refreshable={false}>Sign in again.</YourDayMessage>)
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull()
+  })
+
   it('has the same Refresh in the message footer', () => {
     render(<YourDayMessage onOpenSettings={() => {}} onQuit={() => {}} refresh={refresh}>Loading your work.</YourDayMessage>)
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument()

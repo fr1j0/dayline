@@ -44,10 +44,10 @@ export function pickLane(board: Board, lane: Lane, limit = PER_LANE): { cards: C
 
 type FooterActions = { onOpenSettings: () => void; onQuit: () => void; refresh: RefreshControl }
 
-function Footer({ onOpenSettings, onQuit, refresh }: FooterActions) {
+function Footer({ onOpenSettings, onQuit, refresh, refreshable = true }: FooterActions & { refreshable?: boolean }) {
   return (
     <footer className="yd-ft">
-      <RefreshButton control={refresh} className="ft-refresh yd-refresh" />
+      {refreshable ? <RefreshButton control={refresh} className="ft-refresh yd-refresh" /> : <span className="yd-gap" />}
       <button type="button" className="yd-icon" aria-label="Settings" title="Settings" onClick={onOpenSettings}>
         <Icon name="gear" size={12} />
       </button>
@@ -163,12 +163,14 @@ export function YourDay({
 }
 
 /** The collapsed dropdown before the board is ready: failed, or (`children` a skeleton) loading. */
-export function YourDayMessage({ children, controls, greeting, action, plain = false, ...actions }: {
+export function YourDayMessage({ children, controls, greeting, action, plain = false, refreshable = true, ...actions }: {
   children: ReactNode; controls?: ReactNode; greeting?: ReactNode
   /** `children` is laid out as it is, not as a line of text (the loading skeleton). */
   plain?: boolean
   /** What the user can do about it, under the message. */
   action?: ReactNode
+  /** False when a refresh cannot help (the token was refused): the footer leaves Refresh out. */
+  refreshable?: boolean
 } & FooterActions) {
   return (
     <div className="yd">
@@ -178,7 +180,7 @@ export function YourDayMessage({ children, controls, greeting, action, plain = f
       </header>
       {plain ? children : <p className="yd-msg">{children}</p>}
       {action && <div className="yd-act">{action}</div>}
-      <Footer {...actions} />
+      <Footer {...actions} refreshable={refreshable} />
     </div>
   )
 }

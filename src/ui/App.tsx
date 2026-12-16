@@ -317,7 +317,7 @@ export default function App() {
         ? <TryAgain className="bt" retryAt={state.retryAt} onRetry={refresh} />
         : <button type="button" className="bt" onClick={signInAgain}>Sign in again</button>
       return (
-        <YourDayMessage {...shared} action={action}>
+        <YourDayMessage {...shared} action={action} refreshable={state.canRetry}>
           {state.message}
           {signOutFailed && <span className="yd-err" role="alert">{SIGN_OUT_FAILED}</span>}
         </YourDayMessage>

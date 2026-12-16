@@ -995,6 +995,7 @@ html, body, * { scrollbar-width: none; }
   display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--yd-line); margin-top: 12px; padding-top: 12px;
   font-size: 12px; color: var(--mt);
 }
+.yd .yd-gap { margin-right: auto; }
 .yd .yd-refresh { margin-right: auto; padding: 4px 8px; border-radius: var(--r-chip); }
 .yd .yd-icon { display: inline-flex; padding: 4px; border-radius: var(--r-chip); color: var(--mt); }
 .yd .yd-icon:hover { background: var(--yd-hov); }

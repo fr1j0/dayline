@@ -443,6 +443,14 @@ describe('the expanded frame', () => {
     expect(refreshNowMock).toHaveBeenCalledTimes(1)
   })
 
+  it('offers no Refresh in Your day when the token was refused: Sign in again is the way on', () => {
+    settings = DEFAULT_SETTINGS
+    state = { kind: 'error', message: 'GitHub refused the token.', canRetry: false }
+    render(<App />)
+    expect(screen.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull()
+  })
+
   it('holds the button while rate-limited, asking for nothing', () => {
     settings = EXPANDED
     state = { kind: 'ready', board, notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } }
