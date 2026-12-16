@@ -106,6 +106,18 @@ describe('the collapsed dropdown', () => {
 })
 
 describe('the expanded dropdown', () => {
+  it('shows the Dayline brand mark only when expanded', () => {
+    settings = DEFAULT_SETTINGS
+    const { container, unmount } = render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Your day' })).toBeInTheDocument()
+    expect(container.querySelector('.brand')).toBeNull()
+    expect(screen.queryByText('Dayline')).toBeNull()
+    unmount()
+    settings = EXPANDED
+    const expanded = render(<App />)
+    expect(expanded.container.querySelector('.brand')).toHaveTextContent('Dayline')
+  })
+
   beforeEach(() => { settings = EXPANDED })
 
   it('asks the window for the full size', async () => {

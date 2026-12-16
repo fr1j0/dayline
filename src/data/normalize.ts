@@ -38,9 +38,9 @@ interface RawSearch { search: { nodes: (RawIssue | RawPullRequest | { __typename
 const present = <T>(list: Nodes<T> | null | undefined): T[] =>
   (list?.nodes ?? []).filter((n): n is T => n !== null)
 
-/** People with an avatar URL; GitHub always sends one, so a person without it is left out. */
+/** People with an https avatar URL; GitHub always sends one, so anyone else is left out. */
 const people = (list: RawPerson[]): Person[] =>
-  list.filter((p) => p.avatarUrl).map((p) => ({ login: p.login, avatarUrl: p.avatarUrl! }))
+  list.filter((p) => p.avatarUrl?.startsWith('https://')).map((p) => ({ login: p.login, avatarUrl: p.avatarUrl! }))
 
 // Field-name rules, shared with normalizeProject so values and meta agree.
 const lower = (s: string) => s.trim().toLowerCase()

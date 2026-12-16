@@ -30,6 +30,11 @@ describe('normalizeIssues', () => {
     expect(byId('I_20').people).toEqual([])
   })
 
+  it('keeps only https avatars, leaving out anyone whose avatar URL is not https', () => {
+    // PR_50 also lists lee-w (http) and kai-m (a javascript: URL).
+    expect(byId('PR_50').people.map((p) => p.login)).toEqual(['tam-o'])
+  })
+
   it('maps project field values by field name', () => {
     const [kite, ops] = byId('I_12').projectValues
     expect(kite).toEqual({

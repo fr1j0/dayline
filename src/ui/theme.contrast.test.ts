@@ -68,9 +68,7 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
   const panelLane = over(parse(panel['yd-hov']), panelBg)
   const surfaces: [string, RGBA][] = [
     ...SURFACES.map((s): [string, RGBA] => [s, c(s)]),
-    ['panel tint', panelBg], ['panel lane', panelLane], ['panel lane (current)', c('acbg')],
-    // The Bugs row's band is translucent over each column's tint.
-    ...LANES.map((l): [string, RGBA] => [`bug band on lane-${l}`, over(c('bug-band'), c(`lane-${l}`))]),
+    ['panel tint', panelBg], ['panel lane', panelLane],
   ]
 
   it.each(surfaces)('primary text is at least 7:1 on %s', (_, surface) => {
@@ -102,10 +100,12 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('card'), c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.2)
   })
 
-  it.each(LANES)('the Bugs band stands out on the %s lane, and cards stand out on it', (lane) => {
-    const band = over(c('bug-band'), c(`lane-${lane}`))
-    expect(ratio(band, c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.1)
-    expect(ratio(c('card'), band)).toBeGreaterThanOrEqual(1.1)
+  it('cards stand clear of the Bugs band', () => {
+    expect(ratio(c('card'), c('lane-bug'))).toBeGreaterThanOrEqual(1.15)
+  })
+
+  it.each(LANES)('the Bugs band stands out on the %s lane', (lane) => {
+    expect(ratio(c('lane-bug'), c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.1)
   })
 })
 

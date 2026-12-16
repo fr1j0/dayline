@@ -4,7 +4,7 @@
 
 /* Daylight */
 :root {
-  --bg: #EEF1F6; --lane: #E4E8EF; --lane-bug: #F7E5E8; --card: #fff;
+  --bg: #EEF1F6; --lane: #E4E8EF; --lane-bug: #F2D5DA; --card: #fff;
   --edge: 0 1px 2px rgba(27,34,48,.06), 0 0 0 1px rgba(27,34,48,.05);
   --tx: #1B2230; --mt: #4F5B6E; --fa: #556075; --btn: #fff; --btnb: #DCE2EB; --ac: #4255CB;
   --bad: #B42D41; --mrg: #6449C2; --ok: #1A6A3F; --track: #D5DBE5; --due: #7F5600; --sep: #EEF1F6; --pcb: #F8F9FC;
@@ -16,23 +16,21 @@
   --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
   --lane-doing: #F7E8CC; --lane-doing-pill: #FBE5BF; --lane-doing-ink: #875000;
   --lane-done: #DCEEE1; --lane-done-pill: #D3EDDC; --lane-done-ink: #1C6B40;
-  --bug-band: rgba(200,40,63,.08);
   color-scheme: light;
 }
 
 /* Night shift: darkest background, lanes a step up, cards clearly lighter with a 1px edge. Text pairs are checked in theme.contrast.test.ts. */
 [data-theme=dark] {
-  --bg: #0B0E15; --lane: #1A202D; --lane-bug: #2E1C25; --card: #2F3747;
+  --bg: #0B0E15; --lane: #1A202D; --lane-bug: #3E2533; --card: #2F3747;
   --edge: 0 0 0 1px #404A5E;
-  --tx: #F3F5F9; --mt: #B7BFCF; --fa: #9BA4B7; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
+  --tx: #F3F5F9; --mt: #B7BFCF; --fa: #A9B1C2; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
   --pop: #2A3242; --pop-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343;
-  --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #252C3B; --acbg: #1D3550;
-  --rv: #CDB6FF; --rvbg: #33294F; --seg-on: #323A4C;
+  --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
+  --rv: #CDB6FF; --rvbg: #33294F; --seg-on: #3A4357;
   --lane-next: #18233A; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
   --lane-doing: #2A2214; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
   --lane-done: #13281E; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
-  --bug-band: rgba(255,107,128,.10);
   color-scheme: dark;
 }
 
@@ -165,8 +163,8 @@ button { font: inherit; color: inherit; }
 /* A folded row: one slim line across the three columns, with each column's count. */
 .fold-line { display: grid; grid-template-columns: subgrid; list-style: none; margin: 0; padding: 0; }
 .fold-line li { margin: 0 8px; padding: 7px 10px; border-radius: 10px; color: var(--mt); font-size: 12.5px; font-weight: 500; }
-/* The Bugs row keeps its own band, laid over each column's tint. */
-.fold-line.bugs li, .cell.bugs { background: var(--bug-band); }
+/* The Bugs row keeps its own rose band, inset in each column so the column's tint shows around it. */
+.fold-line.bugs li, .cell.bugs { background: var(--lane-bug); }
 .cell { display: flex; flex-direction: column; gap: 10px; min-height: 62px; margin: 0 8px; padding: 8px; border-radius: 12px; }
 .cell.reviews, .fold-line.reviews li { margin-bottom: 8px; }
 /* The status legend under the board: square marks, never stripes. */

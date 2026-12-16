@@ -146,7 +146,11 @@
         "isDraft": true, "reviewDecision": null,
         "repository": { "nameWithOwner": "acme-corp/kite-engine" },
         "author": { "login": "rowan-dev", "avatarUrl": "https://avatars.githubusercontent.com/u/1001?s=40" },
-        "assignees": { "nodes": [{ "login": "tam-o", "avatarUrl": "https://avatars.githubusercontent.com/u/1003?s=40" }] },
+        "assignees": { "nodes": [
+          { "login": "tam-o", "avatarUrl": "https://avatars.githubusercontent.com/u/1003?s=40" },
+          { "login": "lee-w", "avatarUrl": "http://avatars.example.test/u/1004" },
+          { "login": "kai-m", "avatarUrl": "javascript:alert(1)" }
+        ] },
         "labels": { "nodes": [] },
         "projectItems": { "nodes": [] },
         "commits": { "nodes": [{ "commit": { "committedDate": "2026-12-15T09:00:00Z", "statusCheckRollup": { "state": "SUCCESS" } } }] },
