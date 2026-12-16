@@ -10,18 +10,27 @@ const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
- * The hello to show, picked again each time the dropdown shows (the window takes focus), never the same
- * twice in a row; it stays put while the dropdown is open.
+ * The hello to show, picked again each time the dropdown shows (the page goes hidden, then visible),
+ * never the same twice in a row. Focus alone changes nothing, so a pinned dropdown keeps its word.
  */
 export function useHello(userLanguage: string = systemLanguage()): Hello {
   const [hello, setHello] = useState(() => pickHello(undefined, Math.random, userLanguage))
   useEffect(() => {
-    const repick = () => setHello((prev) => pickHello(prev.lang, Math.random, userLanguage))
-    window.addEventListener('focus', repick)
-    return () => window.removeEventListener('focus', repick)
+    let hidden = document.visibilityState === 'hidden'
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { hidden = true; return }
+      if (!hidden) return
+      hidden = false
+      setHello((prev) => pickHello(prev.lang, Math.random, userLanguage))
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [userLanguage])
   return hello
 }
+
+/** Whether a greeting's dictionary card is open; its Esc closes the card before anything else. */
+export const greetingCardOpen = () => document.querySelector('.greet .dict:not([hidden])') !== null
 
 /** A word in its own language: its lang, its direction, and a taller line for scripts with stacked marks. */
 function wordProps(h: Hello) {
@@ -35,16 +44,25 @@ function wordProps(h: Hello) {
  * glides to the new width; holding the hover (or ↓ / Enter on focus) opens a dictionary-style card.
  * The accessible name stays "<Language>: hello" throughout, so nothing is re-announced.
  */
-export function Greeting({ hello: given, name, userLanguage = systemLanguage() }: {
+export function Greeting(props: GreetingProps) {
+  return props.hello ? <Greeted {...props} hello={props.hello} /> : <SelfPicked {...props} />
+}
+
+interface GreetingProps {
   /** The picked hello; without one the greeting picks its own. */
   hello?: Hello
   /** The first name; null shows the hello alone. */
   name: string | null
   /** The user's language, for the hello it turns into; the system language by default. */
   userLanguage?: string
-}) {
-  const own = useHello(userLanguage)
-  const hello = given ?? own
+}
+
+function SelfPicked(props: GreetingProps) {
+  const hello = useHello(props.userLanguage ?? systemLanguage())
+  return <Greeted {...props} hello={hello} />
+}
+
+function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps & { hello: Hello }) {
   const mine = localHello(userLanguage)
   const target = mine.word === hello.word ? ENGLISH : mine
 
@@ -56,6 +74,9 @@ export function Greeting({ hello: given, name, userLanguage = systemLanguage() }
   const box = useRef<HTMLSpanElement>(null)
   const inner = useRef<HTMLSpanElement>(null)
   const lastWidth = useRef<number | null>(null)
+  // Hover and focus each hold the turn; it goes back only when neither does.
+  const hovered = useRef(false)
+  const focused = useRef(false)
   const cardId = useId()
 
   const shownWord = revealed ? target : hello
@@ -93,26 +114,44 @@ export function Greeting({ hello: given, name, userLanguage = systemLanguage() }
     })
   }, [revealed, motion])
 
+  const release = () => {
+    if (hovered.current || focused.current) return
+    setCard(false)
+    turn(false)
+  }
   const enter = () => {
+    hovered.current = true
     turn(true)
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => setCard(true), CARD_DELAY_MS)
   }
   const leave = () => {
+    hovered.current = false
     if (timer.current) clearTimeout(timer.current)
-    setCard(false)
-    turn(false)
+    release()
   }
+  const focus = () => { focused.current = true; turn(true) }
+  const blur = () => { focused.current = false; release() }
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'Enter') {
       e.preventDefault()
       setCard(true)
-    } else if (e.key === 'Escape' && card) {
+    }
+  }
+
+  // Esc closes an open card first, wherever focus is: this listens on the document, before the app's
+  // window listener, which skips a handled Esc; the day-browsing capture listener checks greetingCardOpen.
+  useEffect(() => {
+    if (!card) return
+    const onEsc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
       e.preventDefault()
       e.stopPropagation()
       setCard(false)
     }
-  }
+    document.addEventListener('keydown', onEsc)
+    return () => document.removeEventListener('keydown', onEsc)
+  }, [card])
 
   const word = (h: Hello, list: RevealTimeline['in'] | null, className: string) => {
     const p = wordProps(h)
@@ -130,7 +169,7 @@ export function Greeting({ hello: given, name, userLanguage = systemLanguage() }
     <span className="greet">
       <dfn
         role="term" className="hello" tabIndex={0} aria-label={`${hello.language}: hello`} aria-describedby={cardId}
-        onMouseEnter={enter} onMouseLeave={leave} onFocus={() => turn(true)} onBlur={leave} onKeyDown={onKey}
+        onMouseEnter={enter} onMouseLeave={leave} onFocus={focus} onBlur={blur} onKeyDown={onKey}
       >
         <span className="hw" ref={box} aria-hidden="true">
           {motion && <span className="hw-out-wrap">{word(motion.from, motion.timeline.out, 'hw-out')}</span>}

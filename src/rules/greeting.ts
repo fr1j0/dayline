@@ -89,9 +89,12 @@ export const isTall = (lang: string) => TALL_SCRIPTS.includes(primary(lang))
  */
 const WHOLE = ['ar', 'fa', 'he', 'km', 'my']
 
-/** The word's glyphs for the dissolve: grapheme clusters by Intl.Segmenter, never code units. */
+/**
+ * The word's glyphs for the dissolve: grapheme clusters by Intl.Segmenter, never code units. Without
+ * Intl.Segmenter (older WebKit) the word swaps whole rather than risk splitting a grapheme.
+ */
 export function glyphs(word: string, lang: string): string[] {
-  if (WHOLE.includes(primary(lang))) return [word]
+  if (WHOLE.includes(primary(lang)) || typeof Intl.Segmenter !== 'function') return [word]
   const segmenter = new Intl.Segmenter(lang, { granularity: 'grapheme' })
   return [...segmenter.segment(word)].map((s) => s.segment)
 }

@@ -8,7 +8,7 @@ import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
-import { Greeting, useHello } from './Greeting'
+import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { ViewChips } from './ViewChips'
 import { Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
@@ -141,7 +141,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [expanded, view, signedOut, toggleExpanded])
 
-  // Browsing days, while the board or "Your day" shows. Esc goes back to today before closing the dropdown,
+  // Browsing days, while the board or "Your day" shows. Esc goes back to today before closing the dropdown
+  // (an open greeting card takes Esc before both),
   // so this listens first, on the window's capture phase; settings, a text field and an open header menu
   // keep their own Esc. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls
   // sideways under them (the table).
@@ -153,7 +154,7 @@ export default function App() {
       if (document.querySelector('header.hd [aria-expanded="true"]')) return
       if (!showingDays || isTyping(e.target) || inCommandBar(e.target)) return
       if (e.key === 'Escape') {
-        if (browsedDay === null) return
+        if (browsedDay === null || greetingCardOpen()) return
         e.preventDefault()
         e.stopPropagation()
         selectDay(null)

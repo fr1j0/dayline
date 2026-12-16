@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   HELLOS, firstName, glyphs, helloFor, isRightToLeft, localHello, pickHello, revealTimeline, TALL_SCRIPTS,
 } from './greeting'
@@ -106,6 +106,16 @@ describe('glyphs', () => {
 
   it('splits Latin per letter', () => {
     expect(glyphs('Hola', 'es')).toEqual(['H', 'o', 'l', 'a'])
+  })
+
+  it('swaps the whole word where Intl.Segmenter is missing, never splitting a grapheme', () => {
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+    try {
+      expect(glyphs('สวัสดี', 'th')).toEqual(['สวัสดี'])
+      expect(glyphs('Hola', 'es')).toEqual(['Hola'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

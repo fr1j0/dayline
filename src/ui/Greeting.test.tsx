@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { helloFor, type Hello } from '../rules/greeting'
-import { Greeting, useHello } from './Greeting'
+import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { renderHook } from '@testing-library/react'
 
 const h = (lang: string) => helloFor(lang) as Hello
@@ -132,17 +132,92 @@ describe('Greeting', () => {
     fireEvent.keyDown(hello(), { key: 'Enter' })
     expect(card).toBeVisible()
   })
+
+  it('closes a hover-opened card on Esc before the app sees it, wherever focus is', () => {
+    vi.useFakeTimers()
+    const seen: boolean[] = []
+    const app = (e: KeyboardEvent) => { if (e.key === 'Escape') seen.push(e.defaultPrevented) }
+    window.addEventListener('keydown', app)
+    try {
+      render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
+      const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
+      fireEvent.mouseEnter(hello())
+      act(() => { vi.advanceTimersByTime(900) })
+      expect(card).toBeVisible()
+      expect(greetingCardOpen()).toBe(true)
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(card).not.toBeVisible()
+      expect(greetingCardOpen()).toBe(false)
+      expect(seen).toEqual([]) // stopped before the app's window listener
+      // With the card closed, Esc is the app's again.
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(seen).toEqual([false])
+    } finally {
+      window.removeEventListener('keydown', app)
+    }
+  })
+
+  it('stays turned while hover or focus still holds, and turns back only when neither does', () => {
+    render(<h1><Greeting hello={h('zh-Hans')} name="Alex" userLanguage="es-MX" /></h1>)
+    fireEvent.focus(hello())
+    fireEvent.mouseEnter(hello())
+    fireEvent.mouseLeave(hello())
+    expect(shown()).toHaveTextContent('Hola')
+    fireEvent.mouseEnter(hello())
+    fireEvent.blur(hello())
+    expect(shown()).toHaveTextContent('Hola')
+    fireEvent.mouseLeave(hello())
+    expect(shown()).toHaveTextContent('你好')
+  })
+
+  it('still turns and arms the card where Intl.Segmenter is missing', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+    render(<h1><Greeting hello={h('th')} name="Alex" userLanguage="es" /></h1>)
+    const card = document.getElementById(hello().getAttribute('aria-describedby')!)!
+    fireEvent.mouseEnter(hello())
+    expect(shown()).toHaveTextContent('Hola')
+    act(() => { vi.advanceTimersByTime(900) })
+    expect(card).toBeVisible()
+  })
+
+  it('picks its own hello once, without a second picker when one is given', () => {
+    const random = vi.spyOn(Math, 'random')
+    render(<h1><Greeting hello={h('ja')} name="Alex" userLanguage="es" /></h1>)
+    expect(random).not.toHaveBeenCalled()
+    random.mockRestore()
+  })
 })
 
+const visibility = (state: 'hidden' | 'visible') => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
 describe('useHello', () => {
-  it('picks a new hello each time the dropdown shows (the window takes focus), never the same twice', () => {
+  afterEach(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }) })
+
+  it('picks a new hello each time the dropdown shows again, never the same twice', () => {
     const { result } = renderHook(() => useHello('es'))
     const first = result.current
-    act(() => { window.dispatchEvent(new Event('focus')) })
+    act(() => { visibility('hidden') })
+    expect(result.current).toBe(first)
+    act(() => { visibility('visible') })
     expect(result.current.lang).not.toBe(first.lang)
     const second = result.current
     // A re-render alone keeps it.
     act(() => {})
     expect(result.current).toBe(second)
+  })
+
+  it('keeps the word while a pinned dropdown only gains and loses focus', () => {
+    const { result } = renderHook(() => useHello('es'))
+    const first = result.current
+    act(() => {
+      window.dispatchEvent(new Event('blur'))
+      window.dispatchEvent(new Event('focus'))
+      visibility('visible') // shown again without having been hidden
+    })
+    expect(result.current).toBe(first)
   })
 })

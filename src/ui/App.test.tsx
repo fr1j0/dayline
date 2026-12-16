@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { board } from '../preview/fixtures'
 import type { ViewState } from '../state/viewState'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
@@ -416,6 +416,20 @@ describe('browsing days', () => {
     key('Escape', {}, input)
     expect(selectMock).not.toHaveBeenCalled()
     input.remove()
+  })
+
+  it('closes an open greeting card with Esc before going back to today or closing', () => {
+    vi.useFakeTimers()
+    browse = { ...browse, day: '2026-12-15' }
+    render(<App />)
+    fireEvent.mouseEnter(screen.getAllByRole('term')[0])
+    act(() => { vi.advanceTimersByTime(900) })
+    key('Escape')
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(hideMock).not.toHaveBeenCalled()
+    key('Escape')
+    expect(selectMock).toHaveBeenCalledWith(null)
+    vi.useRealTimers()
   })
 
   it('closes the dropdown with Esc on today, as before', () => {
