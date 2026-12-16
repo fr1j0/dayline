@@ -1,0 +1,59 @@
+import type { ProjectMeta, TimeMode } from '../domain/types'
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** YYYY-MM-DD in the local zone. */
+export function localDate(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** Whole-day number of a YYYY-MM-DD string (zone- and DST-independent). */
+function dayNumber(date: string): number {
+  const [y, m, d] = date.split('-').map(Number)
+  return Math.round(Date.UTC(y, m - 1, d) / 86_400_000)
+}
+
+function addDays(date: string, days: number): string {
+  const t = new Date((dayNumber(date) + days) * 86_400_000)
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`
+}
+
+export function timeMode(
+  projects: ProjectMeta[], filterProjectId: string | null, today: Date, doneWindowDays: number,
+): TimeMode {
+  const todayStr = localDate(today)
+  if (filterProjectId) {
+    const iterations = projects.find((p) => p.id === filterProjectId)?.iteration?.iterations ?? []
+    for (const it of iterations) {
+      const start = dayNumber(it.startDate)
+      const now = dayNumber(todayStr)
+      if (start <= now && now < start + it.durationDays) {
+        const end = addDays(it.startDate, it.durationDays - 1)
+        return { kind: 'sprint', title: it.title, start: it.startDate, end, daysLeft: dayNumber(end) - now }
+      }
+    }
+  }
+  const dow = today.getDay() // 0 Sun .. 6 Sat
+  return {
+    kind: 'week',
+    weekdays: WEEKDAYS,
+    todayIndex: dow >= 1 && dow <= 5 ? dow - 1 : -1,
+    doneSince: addDays(todayStr, -doneWindowDays),
+  }
+}
+
+export function inDoneWindow(closedAt: string, mode: TimeMode, _today: Date): boolean {
+  const closed = localDate(new Date(closedAt))
+  return closed >= (mode.kind === 'sprint' ? mode.start : mode.doneSince)
+}
+
+export function dueSignal(
+  targetDate: string | null, today: Date,
+): { kind: 'overdue'; days: number } | { kind: 'due_soon'; days: number } | null {
+  if (!targetDate) return null
+  const diff = dayNumber(targetDate) - dayNumber(localDate(today))
+  if (diff < 0) return { kind: 'overdue', days: -diff }
+  if (diff <= 3) return { kind: 'due_soon', days: diff }
+  return null
+}
