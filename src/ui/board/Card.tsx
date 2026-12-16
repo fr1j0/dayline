@@ -1,4 +1,5 @@
-import type { Card as CardModel, Signal } from '../../domain/types'
+import { useState } from 'react'
+import type { Card as CardModel, Lane, Person, Signal } from '../../domain/types'
 import { Icon, type OcticonName } from '../Icon'
 
 const SIGNAL_ICON: Partial<Record<Signal['kind'], OcticonName>> = {
@@ -16,6 +17,56 @@ export function SignalText({ signal }: { signal: Signal }) {
       {icon && <Icon name={icon} size={12} />}
       {signal.text}
     </span>
+  )
+}
+
+/** The lane's colour on pills, tints and legend marks. */
+export const LANE_TONE: Record<Lane, 'next' | 'doing' | 'done'> = { next: 'next', progress: 'doing', done: 'done' }
+const LANE_LABEL: Record<Lane, string> = { next: 'Next', progress: 'In progress', done: 'Done' }
+
+/** The card's status in its project, else the lane's name, in the lane's colour. */
+export function StatusPill({ card, laneLabel }: { card: CardModel; laneLabel?: string }) {
+  const status = card.project
+    ? card.item.projectValues.find((v) => v.projectId === card.project!.id)?.status?.option
+    : undefined
+  return <span className={`spill ${LANE_TONE[card.lane]}`}>{status ?? laneLabel ?? LANE_LABEL[card.lane]}</span>
+}
+
+const SHOWN_PEOPLE = 3
+
+/** A GitHub avatar; offline or refused, the login's initial stands in. */
+function Avatar({ person }: { person: Person }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return <span className="av av-x" role="img" aria-label={person.login} title={person.login}>{person.login[0]?.toUpperCase()}</span>
+  }
+  return (
+    <img
+      className="av" src={person.avatarUrl} alt={person.login} title={person.login} width={20} height={20}
+      referrerPolicy="no-referrer" onError={() => setFailed(true)}
+    />
+  )
+}
+
+/** Up to three overlapping avatars, then how many more. */
+export function People({ people }: { people: Person[] }) {
+  if (people.length === 0) return null
+  const rest = people.slice(SHOWN_PEOPLE)
+  return (
+    <span className="avs">
+      {people.slice(0, SHOWN_PEOPLE).map((p) => <Avatar key={p.login} person={p} />)}
+      {rest.length > 0 && <span className="av-more" title={rest.map((p) => p.login).join(', ')}>+{rest.length}</span>}
+    </span>
+  )
+}
+
+/** The card's last line: its status pill, and the people on it. */
+export function CardFooter({ card, laneLabel }: { card: CardModel; laneLabel?: string }) {
+  return (
+    <div className="cf">
+      <StatusPill card={card} laneLabel={laneLabel} />
+      <People people={card.item.people} />
+    </div>
   )
 }
 
@@ -46,7 +97,11 @@ export function CardTitle({ number, title, bug = false }: { number: number; titl
   )
 }
 
-export function Card({ card, onOpen }: { card: CardModel; onOpen: (url: string) => void }) {
+export function Card({ card, onOpen, laneLabel }: {
+  card: CardModel; onOpen: (url: string) => void
+  /** The lane's name as the board shows it, for a card with no project status. */
+  laneLabel?: string
+}) {
   const { item } = card
   return (
     <article className={card.lane === 'done' ? 'cd done' : 'cd'} onClick={() => onOpen(item.url)}>
@@ -55,6 +110,7 @@ export function Card({ card, onOpen }: { card: CardModel; onOpen: (url: string) 
         <ProjectTag card={card} />
         {card.signal && <SignalText signal={card.signal} />}
       </div>
+      <CardFooter card={card} laneLabel={laneLabel} />
     </article>
   )
 }

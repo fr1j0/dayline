@@ -6,7 +6,7 @@ const mk = (over: Partial<WorkItem> = {}): WorkItem => ({
   id: 'i', kind: 'issue', number: 1, repo: 'acme/app', title: 't', url: 'u',
   state: 'open', closedReason: null, closedAt: null, updatedAt: '2026-12-01T00:00:00Z',
   issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
-  parentId: 'P', subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
+  parentId: 'P', subIssues: [], subIssuesTotal: 0, pulls: [], people: [], ...over,
 })
 const vals = (option: string, projectId = 'p1', updatedAt = '2026-12-01T00:00:00Z'): ProjectValues => ({
   projectId, updatedAt, status: { fieldName: 'Status', option },

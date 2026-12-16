@@ -1,5 +1,5 @@
 import type {
-  Board, Card, Lane, ParentSummary, ProjectMeta, ProjectValues, PullSignal, Signal, WorkItem,
+  Board, Card, Lane, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, Signal, WorkItem,
 } from '../domain/types'
 
 // Invented data for the dev preview. Repos, titles and logins are made up.
@@ -15,12 +15,24 @@ function meta(id: string, title: string, colorIndex: number): ProjectMeta {
 export const projects = [meta('P_app', 'Acme App', 0), meta('P_ds', 'Design system', 1), meta('P_plat', 'Platform', 2)]
 const tag = (i: number) => ({ id: projects[i].id, title: projects[i].title, colorIndex: i })
 
+// Placeholder avatars: the login's initials on a flat colour, drawn as SVG data URIs. Never real photos.
+const AVATAR_COLOURS = ['#5B6FD6', '#D9813F', '#2F9C8F', '#8A5BC9', '#C2508A', '#4A8A3F']
+function person(login: string): Person {
+  const initials = login.split('-').map((w) => w[0].toUpperCase()).join('').slice(0, 2)
+  const fill = AVATAR_COLOURS[[...login].reduce((n, ch) => n + ch.charCodeAt(0), 0) % AVATAR_COLOURS.length]
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">`
+    + `<rect width="40" height="40" fill="${fill}"/>`
+    + `<text x="20" y="25.5" text-anchor="middle" font-family="-apple-system, Helvetica, sans-serif" font-size="15" font-weight="600" fill="#fff">${initials}</text></svg>`
+  return { login, avatarUrl: `data:image/svg+xml,${encodeURIComponent(svg)}` }
+}
+const who = (...logins: string[]) => logins.map(person)
+
 function item(number: number, title: string, over: Partial<WorkItem> = {}): WorkItem {
   return {
     id: `I_${number}`, kind: 'issue', number, repo: 'acme/app', title,
     url: `https://github.com/acme/app/issues/${number}`, state: 'open', closedReason: null, closedAt: null,
     updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
-    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], people: who('jo-park'), ...over,
   }
 }
 
@@ -81,7 +93,7 @@ export const board: Board = {
   cells: {
     bugs: {
       next: [card(item(412, 'Export button stays disabled after an error', {
-        issueType: 'Bug', projectValues: pv(0, 'Ready', 'M', 'High', '2026-12-17'),
+        issueType: 'Bug', projectValues: pv(0, 'Ready', 'M', 'High', '2026-12-17'), people: who('jo-park', 'ria-ng'),
       }), 'bugs', 'next', tag(0),
         { kind: 'due_soon', text: 'Due tomorrow', tone: 'warn' })],
       progress: [card(item(418, 'Date picker opens on the wrong month after a time zone change', {
@@ -97,7 +109,9 @@ export const board: Board = {
       next: [
         card(item(398, 'Onboarding checklist copy', { projectValues: pv(0, 'Ready', 'S', 'Medium', '2026-12-15') }), 'work', 'next', tag(0),
           { kind: 'overdue', text: 'Overdue 1 day', tone: 'bad' }),
-        card(item(401, 'Invite teammates screen', { projectValues: pv(0, 'Backlog', 'M', 'Medium', '2026-12-18') }), 'work', 'next', tag(0),
+        card(item(401, 'Invite teammates screen', {
+          projectValues: pv(0, 'Backlog', 'M', 'Medium', '2026-12-18'), people: who('jo-park', 'tom-ek', 'ada-vo'),
+        }), 'work', 'next', tag(0),
           { kind: 'due_soon', text: 'Due Friday', tone: 'warn' }, { alsoIn: 1 }),
         card(item(77, 'Write the release checklist', { repo: 'acme/notes' }), 'work', 'next', null,
           { kind: 'size', text: '2 points', tone: 'muted' }),
@@ -105,6 +119,7 @@ export const board: Board = {
       progress: [
         card(item(264, 'Component library: form controls', {
           repo: 'acme/ui', subIssuesTotal: 14, projectValues: pv(1, 'In progress', 'XL', null, '2027-01-29'),
+          people: who('jo-park', 'ria-ng', 'tom-ek', 'sam-lee', 'ada-vo'),
         }), 'work', 'progress',
           tag(1), { kind: 'checks_failing', text: 'Checks failing on #310', tone: 'bad' }, { parent }),
         card(item(427, 'Cache project fields between refreshes', {
@@ -118,10 +133,10 @@ export const board: Board = {
       ],
     },
     reviews: {
-      next: [card(item(383, 'Seed data for the staging tests', { kind: 'pr', repo: 'acme/api' }), 'reviews', 'next',
+      next: [card(item(383, 'Seed data for the staging tests', { kind: 'pr', repo: 'acme/api', people: who('sam-lee') }), 'reviews', 'next',
         tag(2), { kind: 'from', text: 'From sam-lee', tone: 'review' })],
       progress: [],
-      done: [card(item(362, 'Pricing page copy', { kind: 'pr', state: 'merged' }), 'reviews', 'done', tag(0),
+      done: [card(item(362, 'Pricing page copy', { kind: 'pr', state: 'merged', people: who('ria-ng') }), 'reviews', 'done', tag(0),
         { kind: 'approved', text: 'Approved', tone: 'ok' })],
     },
   },

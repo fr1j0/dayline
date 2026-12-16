@@ -14,6 +14,14 @@ export function longDate(d: Date): string {
   return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`
 }
 
+/** By local time: morning from 05:00, afternoon from 12:00, evening from 18:00 until 05:00. */
+export function greeting(d: Date): string {
+  const h = d.getHours()
+  if (h >= 5 && h < 12) return 'Good morning'
+  if (h >= 12 && h < 18) return 'Good afternoon'
+  return 'Good evening'
+}
+
 /** "14 Dec" from YYYY-MM-DD */
 function shortDate(date: string): string {
   const [, m, d] = date.split('-').map(Number)
@@ -224,7 +232,12 @@ export function Header(props: HeaderProps) {
     <>
       <header className="hd">
         <div>
-          <h1 className="h1">{longDate(today)}</h1>
+          <div className="hrow">
+            <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
+            <span className="brand-rule" aria-hidden="true" />
+            <h1 className="h1">{greeting(today)}</h1>
+            <span className="hdate">{longDate(today)}</span>
+          </div>
           <div className="sub">{subtitle(mode, projects, filterProjectId, props.doneWindowDays)}</div>
           <TimeBar mode={mode} today={today} />
         </div>

@@ -50,7 +50,11 @@ function ratio(a: RGBA, b: RGBA): number {
 }
 
 const TEXT = ['mt', 'fa', 'bad', 'due', 'mrg', 'ok', 'ac', 'rv']
-const SURFACES = ['bg', 'lane', 'lane-bug', 'card', 'pcb', 'panel', 'pill', 'head', 'grp']
+const LANES = ['next', 'doing', 'done']
+const SURFACES = [
+  'bg', 'lane', 'lane-bug', 'card', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'btn', 'seg-on',
+  ...LANES.map((l) => `lane-${l}`),
+]
 
 const THEMES = [
   { name: 'Daylight', main: tokens(':root'), panel: tokens('.yd') },
@@ -65,6 +69,8 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
   const surfaces: [string, RGBA][] = [
     ...SURFACES.map((s): [string, RGBA] => [s, c(s)]),
     ['panel tint', panelBg], ['panel lane', panelLane], ['panel lane (current)', c('acbg')],
+    // The Bugs row's band is translucent over each column's tint.
+    ...LANES.map((l): [string, RGBA] => [`bug band on lane-${l}`, over(c('bug-band'), c(`lane-${l}`))]),
   ]
 
   it.each(surfaces)('primary text is at least 7:1 on %s', (_, surface) => {
@@ -86,6 +92,21 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('card'), c('lane'))).toBeGreaterThanOrEqual(1.2)
     expect(main.edge).toMatch(/0 0 0 1px/)
   })
+
+  it.each(LANES)('the %s lane names itself and its pills readably, and its mark shows on the window', (lane) => {
+    const ink = c(`lane-${lane}-ink`)
+    expect(ratio(ink, c(`lane-${lane}-pill`))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(ink, c(`lane-${lane}`))).toBeGreaterThanOrEqual(4.5)
+    // Legend marks are not text: 3:1 against the window.
+    expect(ratio(ink, c('bg'))).toBeGreaterThanOrEqual(3)
+    expect(ratio(c('card'), c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.2)
+  })
+
+  it.each(LANES)('the Bugs band stands out on the %s lane, and cards stand out on it', (lane) => {
+    const band = over(c('bug-band'), c(`lane-${lane}`))
+    expect(ratio(band, c(`lane-${lane}`))).toBeGreaterThanOrEqual(1.1)
+    expect(ratio(c('card'), band)).toBeGreaterThanOrEqual(1.1)
+  })
 })
 
 describe('Night shift layering', () => {
@@ -97,5 +118,10 @@ describe('Night shift layering', () => {
     expect(lum('lane')).toBeLessThan(lum('card'))
     expect(ratio(parse(dark.lane), parse(dark.bg))).toBeGreaterThanOrEqual(1.15)
     expect(ratio(parse(dark.card), parse(dark.lane))).toBeGreaterThanOrEqual(1.3)
+  })
+
+  it.each(['next', 'doing', 'done'])('keeps the %s lane tint between the background and the cards', (lane) => {
+    expect(lum('bg')).toBeLessThan(lum(`lane-${lane}`))
+    expect(ratio(parse(dark.card), parse(dark[`lane-${lane}`]))).toBeGreaterThanOrEqual(1.3)
   })
 })

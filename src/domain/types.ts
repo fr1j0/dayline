@@ -32,6 +32,8 @@ export interface PullSignal {
   checks: ChecksState
   reviewDecision: 'approved' | 'changes_requested' | 'review_required' | null
 }
+/** Someone on an item: an assignee, or the author who asked for a review. */
+export interface Person { login: string; avatarUrl: string }
 export interface WorkItem {
   id: string; kind: 'issue' | 'pr'; number: number; repo: string; title: string; url: string
   state: 'open' | 'closed' | 'merged'
@@ -44,6 +46,7 @@ export interface WorkItem {
   subIssues: WorkItem[]                            // one level, shallow (their own subIssues empty)
   subIssuesTotal: number                           // GitHub's count; above subIssues.length when not all were fetched
   pulls: PullSignal[]                              // linked closing PRs, or self for kind 'pr'
+  people: Person[]                                 // assignees; on a review card, the author who asked
 }
 export interface ReviewItem {
   pr: WorkItem

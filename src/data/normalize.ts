@@ -1,10 +1,11 @@
 import type {
-  ChecksState, Iteration, MineReason, ProjectMeta, ProjectValues, PullSignal, ReviewItem, StatusField, WorkItem,
+  ChecksState, Iteration, MineReason, Person, ProjectMeta, ProjectValues, PullSignal, ReviewItem, StatusField, WorkItem,
 } from '../domain/types'
 import { isBug } from '../rules/bugs'
 
 // The response shapes of the queries in queries.ts, as far as they are read here.
 interface Named { name: string }
+interface RawPerson { login: string; avatarUrl?: string }
 interface Nodes<T> { nodes: (T | null)[] }
 interface RawCommit { commit: { committedDate: string; statusCheckRollup: { state: string } | null } }
 interface RawPull {
@@ -20,7 +21,7 @@ interface RawIssue {
   __typename?: 'Issue'
   id: string; number: number; title: string; url: string; state: string; stateReason: string | null
   closedAt: string | null; updatedAt: string; repository: { nameWithOwner: string }
-  issueType: Named | null; labels: Nodes<Named>; projectItems: Nodes<RawProjectItem>
+  issueType: Named | null; labels: Nodes<Named>; assignees?: Nodes<RawPerson>; projectItems: Nodes<RawProjectItem>
   closedByPullRequestsReferences: Nodes<RawPull>
   subIssues?: Nodes<RawIssue>; subIssuesSummary?: { total: number }; parent?: RawIssue | null
 }
@@ -28,7 +29,7 @@ interface RawPullRequest {
   __typename: 'PullRequest'
   id: string; number: number; title: string; url: string; state: string; closedAt: string | null; updatedAt: string
   isDraft: boolean; reviewDecision: string | null; repository: { nameWithOwner: string }
-  author: { login: string } | null; labels: Nodes<Named>; projectItems: Nodes<RawProjectItem>
+  author: RawPerson | null; assignees?: Nodes<RawPerson>; labels: Nodes<Named>; projectItems: Nodes<RawProjectItem>
   commits: Nodes<RawCommit>
   reviews: Nodes<{ submittedAt: string | null; author: { login: string } | null }>
 }
@@ -36,6 +37,10 @@ interface RawSearch { search: { nodes: (RawIssue | RawPullRequest | { __typename
 
 const present = <T>(list: Nodes<T> | null | undefined): T[] =>
   (list?.nodes ?? []).filter((n): n is T => n !== null)
+
+/** People with an avatar URL; GitHub always sends one, so a person without it is left out. */
+const people = (list: RawPerson[]): Person[] =>
+  list.filter((p) => p.avatarUrl).map((p) => ({ login: p.login, avatarUrl: p.avatarUrl! }))
 
 // Field-name rules, shared with normalizeProject so values and meta agree.
 const lower = (s: string) => s.trim().toLowerCase()
@@ -131,7 +136,7 @@ function issueItem(raw: RawIssue, reasons: MineReason[], parentId: string | null
     closedAt: raw.closedAt, updatedAt: raw.updatedAt,
     issueType: raw.issueType?.name ?? null, labels: present(raw.labels).map((l) => l.name),
     reasons, projectValues: [], parentId, subIssues: [], subIssuesTotal: 0,
-    pulls: present(raw.closedByPullRequestsReferences).map(pullSignal),
+    pulls: present(raw.closedByPullRequestsReferences).map(pullSignal), people: people(present(raw.assignees)),
   }
   const bug = isBug(base)
   base.projectValues = present(raw.projectItems).map((p) => projectValues(p, bug))
@@ -149,6 +154,7 @@ function prItem(raw: RawPullRequest, reasons: MineReason[]): WorkItem {
     state: own.state, closedReason: null, closedAt: raw.closedAt, updatedAt: raw.updatedAt,
     issueType: null, labels: present(raw.labels).map((l) => l.name),
     reasons, projectValues: [], parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [own],
+    people: people(present(raw.assignees)),
   }
   const bug = isBug(base)
   base.projectValues = present(raw.projectItems).map((p) => projectValues(p, bug))
@@ -198,6 +204,9 @@ export function normalizeReviews(raw: unknown, viewer: string): ReviewItem[] {
       .filter((n): n is RawPullRequest => n?.__typename === 'PullRequest')
       .filter((pr) => pr.author?.login !== viewer)
 
+  // A review card shows who asked for it: the pull request's author.
+  const reviewPr = (pr: RawPullRequest): WorkItem => ({ ...prItem(pr, ['review']), people: people(pr.author ? [pr.author] : []) })
+
   const latestReview = (pr: RawPullRequest): string | null =>
     present(pr.reviews).reduce<string | null>(
       (latest, r) => (r.author?.login === viewer && r.submittedAt && (!latest || r.submittedAt > latest) ? r.submittedAt : latest),
@@ -206,7 +215,7 @@ export function normalizeReviews(raw: unknown, viewer: string): ReviewItem[] {
 
   for (const pr of pulls(requested)) {
     out.set(pr.id, {
-      pr: prItem(pr, ['review']), reviewState: 'requested',
+      pr: reviewPr(pr), reviewState: 'requested',
       requestedBy: pr.author?.login ?? null, submittedAt: latestReview(pr),
     })
   }
@@ -217,7 +226,7 @@ export function normalizeReviews(raw: unknown, viewer: string): ReviewItem[] {
     const committed = lastCommit(pr.commits)?.committedDate ?? null
     const rereview = pr.state === 'OPEN' && committed !== null && Date.parse(committed) > Date.parse(submittedAt)
     out.set(pr.id, {
-      pr: prItem(pr, ['review']), reviewState: rereview ? 'rereview' : 'submitted',
+      pr: reviewPr(pr), reviewState: rereview ? 'rereview' : 'submitted',
       requestedBy: pr.author?.login ?? null, submittedAt,
     })
   }

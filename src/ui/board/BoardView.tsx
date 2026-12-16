@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Board, Lane, RowKind } from '../../domain/types'
 import { Icon, type OcticonName } from '../Icon'
-import { Card } from './Card'
+import { Card, LANE_TONE } from './Card'
 import { ParentCard } from './ParentCard'
 
 const LANES: Lane[] = ['next', 'progress', 'done']
@@ -43,6 +43,13 @@ export function stepFocus(e: KeyboardEvent, root: HTMLElement | null): void {
 
 const itemCount = (n: number) => (n === 0 ? 'None' : `${n} ${n === 1 ? 'item' : 'items'}`)
 
+/**
+ * Every grid item is placed by hand: the column tints span all four grid rows,
+ * and auto-placement would route the rows around them. Grid row 1 holds the
+ * column headers; the swimlane rows follow.
+ */
+const at = (row: number, column: number | string) => ({ gridRow: row, gridColumn: column })
+
 export function BoardView({ board, onOpen, doneWindowDays = 7, collapsedRows = [], onCollapsedRowsChange }: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
   /** Rows folded to a slim line; their cards are not rendered, so J and K pass over them. */
@@ -50,6 +57,7 @@ export function BoardView({ board, onOpen, doneWindowDays = 7, collapsedRows = [
   onCollapsedRowsChange?: (rows: RowKind[]) => void
 }) {
   const grid = useRef<HTMLDivElement>(null)
+  const heads = useRef(new Map<RowKind, HTMLButtonElement>())
 
   // J and K move focus through the cards in reading order; Enter on a card opens it.
   useEffect(() => {
@@ -58,51 +66,72 @@ export function BoardView({ board, onOpen, doneWindowDays = 7, collapsedRows = [
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
+  const name = (lane: Lane) => laneName(lane, board, doneWindowDays)
   const laneCount = (lane: Lane) => ROWS.reduce((n, r) => n + board.cells[r.kind][lane].length, 0)
-  const toggle = (kind: RowKind) => onCollapsedRowsChange?.(
-    collapsedRows.includes(kind) ? collapsedRows.filter((k) => k !== kind) : [...collapsedRows, kind])
+  const toggle = (kind: RowKind) => {
+    const folding = !collapsedRows.includes(kind)
+    // A focused card is about to go; its row's button keeps the focus in place.
+    const cells = grid.current?.querySelectorAll(`[data-row="${kind}"]`) ?? []
+    if (folding && [...cells].some((c) => c.contains(document.activeElement))) heads.current.get(kind)?.focus()
+    onCollapsedRowsChange?.(folding ? [...collapsedRows, kind] : collapsedRows.filter((k) => k !== kind))
+  }
 
   return (
-    <div className="grid" ref={grid}>
-      <div />
-      {LANES.map((lane) => (
-        <div key={lane} className="ch">
-          <span className="cn">{laneName(lane, board, doneWindowDays)}</span>
-          <span className="cc">{laneCount(lane)}</span>
-        </div>
-      ))}
-      {ROWS.map((row) => {
-        const lanes = board.cells[row.kind]
-        const count = LANES.reduce((n, l) => n + lanes[l].length, 0)
-        const folded = collapsedRows.includes(row.kind)
-        const head = (
-          <button
-            key={`${row.kind}-head`} type="button" className={`rh ${row.kind}${folded ? ' folded' : ''}`}
-            aria-expanded={!folded} onClick={() => toggle(row.kind)}
-          >
-            <Icon name={row.icon} /><span>{row.label}</span><span className="rc">{count}</span>
-            <Icon name={folded ? 'chevron-right' : 'chevron-down'} size={12} className="rf" />
-          </button>
-        )
-        if (folded) {
+    <>
+      <div className="grid" ref={grid}>
+        {LANES.map((lane, i) => (
+          <div key={`${lane}-tint`} className={`lane-col ${LANE_TONE[lane]}`} style={{ gridRow: '1 / -1', gridColumn: i + 2 }} />
+        ))}
+        {LANES.map((lane, i) => (
+          <div key={lane} className={`ch ${LANE_TONE[lane]}`} style={at(1, i + 2)}>
+            <span className="cn">{name(lane)}</span>
+            <span className="cc">{itemCount(laneCount(lane))}</span>
+          </div>
+        ))}
+        {ROWS.map((row, r) => {
+          const lanes = board.cells[row.kind]
+          const count = LANES.reduce((n, l) => n + lanes[l].length, 0)
+          const folded = collapsedRows.includes(row.kind)
+          const head = (
+            <button
+              key={`${row.kind}-head`} type="button" className={`rh ${row.kind}${folded ? ' folded' : ''}`}
+              style={at(r + 2, 1)} aria-expanded={!folded} onClick={() => toggle(row.kind)}
+              ref={(el) => { if (el) heads.current.set(row.kind, el); else heads.current.delete(row.kind) }}
+            >
+              <Icon name={row.icon} /><span>{row.label}</span><span className="rc">{count}</span>
+              <Icon name={folded ? 'chevron-right' : 'chevron-down'} size={12} className="rf" />
+            </button>
+          )
+          if (folded) {
+            return [
+              head,
+              <ul key={`${row.kind}-line`} className={`fold-line ${row.kind}`} style={at(r + 2, '2 / -1')} aria-label={`${row.label}, folded`}>
+                {LANES.map((lane) => (
+                  <li key={lane}><span className="vh">{name(lane)}: </span>{itemCount(lanes[lane].length)}</li>
+                ))}
+              </ul>,
+            ]
+          }
           return [
             head,
-            <ul key={`${row.kind}-line`} className={`fold-line ${row.kind}`} aria-label={`${row.label}, folded`}>
-              {LANES.map((lane) => <li key={lane}>{itemCount(lanes[lane].length)}</li>)}
-            </ul>,
+            ...LANES.map((lane, i) => (
+              <section
+                key={`${row.kind}-${lane}`} className={`cell ${row.kind}`} style={at(r + 2, i + 2)} data-row={row.kind}
+                aria-label={`${row.label}, ${name(lane)}`}
+              >
+                {lanes[lane].map((card) => card.parent
+                  ? <ParentCard key={card.key} card={card} onOpen={onOpen} laneLabel={name(lane)} />
+                  : <Card key={card.key} card={card} onOpen={onOpen} laneLabel={name(lane)} />)}
+              </section>
+            )),
           ]
-        }
-        return [
-          head,
-          ...LANES.map((lane) => (
-            <section key={`${row.kind}-${lane}`} className={`cell ${row.kind}`} aria-label={`${row.label}, ${laneName(lane, board, doneWindowDays)}`}>
-              {lanes[lane].map((card) => card.parent
-                ? <ParentCard key={card.key} card={card} onOpen={onOpen} />
-                : <Card key={card.key} card={card} onOpen={onOpen} />)}
-            </section>
-          )),
-        ]
-      })}
-    </div>
+        })}
+      </div>
+      <ul className="legend" aria-label="Status legend">
+        {LANES.map((lane) => <li key={lane}><span className={`lg-mark ${LANE_TONE[lane]}`} aria-hidden="true" />{name(lane)}</li>)}
+        <li><span className="lg-mark bugs" aria-hidden="true" />Bugs</li>
+        <li><span className="lg-mark work" aria-hidden="true" />Features and tasks</li>
+      </ul>
+    </>
   )
 }

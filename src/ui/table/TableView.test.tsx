@@ -18,7 +18,7 @@ function item(number: number, title: string, over: Partial<WorkItem> = {}): Work
     id: `I_${number}`, kind: 'issue', number, repo: 'acme/app', title,
     url: `https://github.com/acme/app/issues/${number}`, state: 'open', closedReason: null, closedAt: null,
     updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [], reasons: ['assigned'], projectValues: [values()],
-    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], people: [], ...over,
   }
 }
 

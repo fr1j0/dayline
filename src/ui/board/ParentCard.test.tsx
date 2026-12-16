@@ -9,7 +9,7 @@ function item(n: number, over: Partial<WorkItem> = {}): WorkItem {
     id: `I_${n}`, kind: 'issue', number: n, repo: 'acme/app', title: `Component ${n}`,
     url: `https://github.com/acme/app/issues/${n}`, state: 'open', closedReason: null, closedAt: null,
     updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
-    parentId: 'I_1', subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
+    parentId: 'I_1', subIssues: [], subIssuesTotal: 0, pulls: [], people: [], ...over,
   }
 }
 
@@ -32,6 +32,14 @@ function card(parent: ParentSummary): CardModel {
 }
 
 describe('ParentCard', () => {
+  it('ends with its lane pill and its people, like any card', () => {
+    const c = card(summary())
+    c.item = { ...c.item, people: [{ login: 'ana-r', avatarUrl: 'data:image/svg+xml,a' }] }
+    const { container } = render(<ParentCard card={c} laneLabel="In progress" onOpen={() => {}} />)
+    expect(container.querySelector('.cf .spill.doing')).toHaveTextContent('In progress')
+    expect(screen.getByRole('img', { name: 'ana-r' })).toHaveAttribute('title', 'ana-r')
+  })
+
   it('shows the progress text and a three-part bar', () => {
     const { container } = render(<ParentCard card={card(summary())} onOpen={() => {}} />)
     expect(screen.getByText('2 of 14 done')).toBeInTheDocument()

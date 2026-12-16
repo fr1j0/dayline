@@ -13,7 +13,7 @@ function item(over: Partial<WorkItem> = {}): WorkItem {
     id: 'I_1', kind: 'issue', number: 101, repo: 'acme/app', title: 'Retry button on the export dialog',
     url: 'https://github.com/acme/app/issues/101', state: 'open', closedReason: null, closedAt: null,
     updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [], reasons: ['assigned'], projectValues: [],
-    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], ...over,
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], people: [], ...over,
   }
 }
 
@@ -94,6 +94,59 @@ describe('Card', () => {
     expect(screen.getByText('Also in 1 more project')).toBeInTheDocument()
     rerender(<Card card={card({ alsoIn: 2 })} onOpen={() => {}} />)
     expect(screen.getByText('Also in 2 more projects')).toBeInTheDocument()
+  })
+
+  it('carries a pill in its lane colour, named by the project status, else by the lane', () => {
+    const withStatus = card({
+      lane: 'progress',
+      item: item({
+        projectValues: [{
+          projectId: 'P1', updatedAt: '2026-12-15T10:00:00Z', status: { fieldName: 'Status', option: 'In review' },
+          iterationId: null, size: null, estimate: null, targetDate: null, priority: null,
+        }],
+      }),
+    })
+    const { container, rerender } = render(<Card card={withStatus} laneLabel="In progress" onOpen={() => {}} />)
+    const pill = container.querySelector('.spill')!
+    expect(pill).toHaveTextContent('In review')
+    expect(pill).toHaveClass('doing')
+
+    rerender(<Card card={card({ lane: 'done' })} laneLabel="Done this week" onOpen={() => {}} />)
+    expect(container.querySelector('.spill')).toHaveTextContent('Done this week')
+    expect(container.querySelector('.spill')).toHaveClass('done')
+    rerender(<Card card={card({ lane: 'next' })} onOpen={() => {}} />)
+    expect(container.querySelector('.spill')).toHaveTextContent('Next')
+    expect(container.querySelector('.spill')).toHaveClass('next')
+  })
+
+  it('shows up to three avatars, each named by its login, then how many more', () => {
+    const people = ['ana-r', 'ben-t', 'cleo-v', 'dev-o', 'eli-s'].map((login) => ({
+      login, avatarUrl: `data:image/svg+xml,${login}`,
+    }))
+    const { container, rerender } = render(<Card card={card({ item: item({ people }) })} onOpen={() => {}} />)
+    const avatars = container.querySelectorAll('.avs img')
+    expect([...avatars].map((a) => [a.getAttribute('alt'), a.getAttribute('title')])).toEqual([
+      ['ana-r', 'ana-r'], ['ben-t', 'ben-t'], ['cleo-v', 'cleo-v'],
+    ])
+    expect(avatars[0]).toHaveAttribute('src', 'data:image/svg+xml,ana-r')
+    expect(container.querySelector('.av-more')).toHaveTextContent('+2')
+    expect(container.querySelector('.av-more')).toHaveAttribute('title', 'dev-o, eli-s')
+
+    rerender(<Card card={card({ item: item({ people: people.slice(0, 3) }) })} onOpen={() => {}} />)
+    expect(container.querySelectorAll('.avs img')).toHaveLength(3)
+    expect(container.querySelector('.av-more')).toBeNull()
+    rerender(<Card card={card()} onOpen={() => {}} />)
+    expect(container.querySelector('.avs')).toBeNull()
+  })
+
+  it('shows the initial in place of an avatar that fails to load', () => {
+    const people = [{ login: 'ana-r', avatarUrl: 'https://avatars.githubusercontent.com/u/1?s=40' }]
+    const { container } = render(<Card card={card({ item: item({ people }) })} onOpen={() => {}} />)
+    fireEvent.error(container.querySelector('.avs img')!)
+    expect(container.querySelector('.avs img')).toBeNull()
+    const stand = screen.getByRole('img', { name: 'ana-r' })
+    expect(stand).toHaveTextContent('A')
+    expect(stand).toHaveAttribute('title', 'ana-r')
   })
 
   it('shows who asked for a review', () => {

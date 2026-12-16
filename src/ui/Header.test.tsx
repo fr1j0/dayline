@@ -6,7 +6,7 @@ import type { ReadyNotice } from '../state/viewState'
 import { board, projects, today } from '../preview/fixtures'
 import { BoardView } from './board/BoardView'
 import { TableView } from './table/TableView'
-import { Header, noticeText, type HeaderProps } from './Header'
+import { Header, greeting, noticeText, type HeaderProps } from './Header'
 
 const props = (over: Partial<HeaderProps> = {}): HeaderProps => ({
   mode: board.mode, today, projects, filterProjectId: null, onFilter: () => {}, doneWindowDays: 7, theme: 'system',
@@ -25,7 +25,29 @@ describe('noticeText', () => {
   })
 })
 
+describe('greeting', () => {
+  // Local time, in the test zone.
+  it.each([
+    [0, 0, 'Good evening'], [4, 59, 'Good evening'], [5, 0, 'Good morning'], [11, 59, 'Good morning'],
+    [12, 0, 'Good afternoon'], [17, 59, 'Good afternoon'], [18, 0, 'Good evening'], [23, 59, 'Good evening'],
+  ])('%i:%i is %s', (h, m, text) => {
+    expect(greeting(new Date(2026, 11, 16, h, m))).toBe(text)
+  })
+})
+
 describe('Header', () => {
+  it('greets by the time of day, with the date beside it and the brand mark before it', () => {
+    const { container } = render(<Header {...props({ today: new Date(2026, 11, 16, 14, 5) })} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Good afternoon$/)
+    expect(screen.getByText('Wednesday, 16 December')).toHaveClass('hdate')
+    const brand = container.querySelector('.brand')!
+    expect(brand).toHaveTextContent('Dayline')
+    const d = /d="([^"]+)"/.exec(octicons['issue-tracks'].heights[16]!.path)![1]
+    expect(brand.querySelector('path')!.getAttribute('d')).toBe(d)
+    // Brand, then the hairline, then the greeting.
+    expect(brand.nextElementSibling).toHaveClass('brand-rule')
+  })
+
   it.each([
     ['system', 'device-desktop', 'Theme: System'],
     ['light', 'sun', 'Theme: Daylight'],

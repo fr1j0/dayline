@@ -21,7 +21,8 @@
             "nameWithOwner": "acme-corp/kite-web"
           },
           "author": {
-            "login": "mira-k"
+            "login": "mira-k",
+            "avatarUrl": "https://avatars.githubusercontent.com/u/1002?s=40"
           },
           "labels": {
             "nodes": []

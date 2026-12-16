@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import { Icon } from '../Icon'
-import { CardTitle, ProjectTag, SignalText } from './Card'
+import { CardFooter, CardTitle, ProjectTag, SignalText } from './Card'
 
 const FOLDED = 5
 const ORDER: Record<Lane, number> = { progress: 0, next: 1, done: 2 }
@@ -30,7 +30,11 @@ function ChildRow({ child, onOpen }: { child: Child; onOpen: (url: string) => vo
   )
 }
 
-export function ParentCard({ card, onOpen }: { card: CardModel; onOpen: (url: string) => void }) {
+export function ParentCard({ card, onOpen, laneLabel }: {
+  card: CardModel; onOpen: (url: string) => void
+  /** The lane's name as the board shows it, for a card with no project status. */
+  laneLabel?: string
+}) {
   const [open, setOpen] = useState(false)
   const s = card.parent!
   const { item } = card
@@ -63,6 +67,7 @@ export function ParentCard({ card, onOpen }: { card: CardModel; onOpen: (url: st
           <span className="st muted">{s.done} of {s.total} done</span>
         </span>
       </div>
+      <CardFooter card={card} laneLabel={laneLabel} />
       {children.length > 0 && (
         <div className="kids">
           {shown.map((c) => <ChildRow key={c.item.id} child={c} onOpen={onOpen} />)}

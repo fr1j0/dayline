@@ -28,7 +28,7 @@ function card(
       projectId: p.id, updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null,
       targetDate: null, priority: over.priority ?? null,
     }] : [],
-    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [],
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], people: [],
   }
   return {
     key: item.id, item, row, lane, isBug: over.isBug ?? row === 'bugs', project: p, alsoIn: 0,
@@ -102,12 +102,12 @@ describe('YourDay', () => {
     expect(days[2]).toHaveAttribute('aria-current', 'date')
   })
 
-  it('names the lanes Next, Doing and Done, with Doing as the current lane', () => {
+  it('names the lanes Next, Doing and Done, each on its lane tint with its name in the lane pill', () => {
     render(<YourDay {...props()} />)
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Next', 'Doing', 'Done'])
-    expect(lane('Doing')).toHaveClass('cur')
-    expect(lane('Next')).not.toHaveClass('cur')
+    const headings = screen.getAllByRole('heading', { level: 2 })
+    expect(headings.map((h) => h.textContent)).toEqual(['Next', 'Doing', 'Done'])
+    expect(headings.map((h) => h.querySelector('.spill')?.className)).toEqual(['spill next', 'spill doing', 'spill done'])
+    expect(['Next', 'Doing', 'Done'].map((n) => lane(n).className)).toEqual(['yd-lane next', 'yd-lane doing', 'yd-lane done'])
   })
 
   it('picks at most three cards per lane by urgency and counts the rest', () => {

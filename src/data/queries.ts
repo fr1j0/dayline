@@ -27,12 +27,16 @@ const CLOSING_PULLS = `
     nodes { number url state isDraft reviewDecision ${LAST_COMMIT} }
   }`
 
+const ASSIGNEES = `
+  assignees(first: 5) { nodes { login avatarUrl(size: 40) } }`
+
 // The fields every issue needs, sub-issues included.
 const ISSUE_CORE = (items: number, values: number) => `
   id number title url state stateReason closedAt updatedAt
   repository { nameWithOwner }
   issueType { name }
   labels(first: 10) { nodes { name } }
+  ${ASSIGNEES}
   ${PROJECT_ITEMS(items, values)}
   ${CLOSING_PULLS}`
 
@@ -61,7 +65,8 @@ query Search($q: String!, $cursor: String, $viewer: String!) {
       ... on PullRequest {
         id number title url state closedAt updatedAt isDraft reviewDecision
         repository { nameWithOwner }
-        author { login }
+        author { login avatarUrl(size: 40) }
+        ${ASSIGNEES}
         labels(first: 10) { nodes { name } }
         ${PROJECT_ITEMS(5, 20)}
         ${LAST_COMMIT}

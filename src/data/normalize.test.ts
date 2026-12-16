@@ -21,6 +21,15 @@ describe('normalizeIssues', () => {
     expect(byId('I_30').subIssues.find((s) => s.id === 'I_32')?.closedReason).toBe('completed')
   })
 
+  it('maps assignees to people with their avatars, and an item with none to an empty list', () => {
+    expect(byId('I_12').people).toEqual([
+      { login: 'rowan-dev', avatarUrl: 'https://avatars.githubusercontent.com/u/1001?s=40' },
+      { login: 'mira-k', avatarUrl: 'https://avatars.githubusercontent.com/u/1002?s=40' },
+    ])
+    expect(byId('PR_50').people).toEqual([{ login: 'tam-o', avatarUrl: 'https://avatars.githubusercontent.com/u/1003?s=40' }])
+    expect(byId('I_20').people).toEqual([])
+  })
+
   it('maps project field values by field name', () => {
     const [kite, ops] = byId('I_12').projectValues
     expect(kite).toEqual({
@@ -78,6 +87,9 @@ describe('normalizeReviews', () => {
     expect(reviews.map((r) => [r.pr.number, r.reviewState])).toEqual([
       [60, 'requested'], [61, 'rereview'], [62, 'submitted'], [63, 'submitted'],
     ])
+  })
+  it('shows the author who asked for the review as the card person', () => {
+    expect(state(60)?.pr.people).toEqual([{ login: 'mira-k', avatarUrl: 'https://avatars.githubusercontent.com/u/1002?s=40' }])
   })
   it('names the author as requester and keeps the latest review time', () => {
     expect(state(60)).toMatchObject({ requestedBy: 'mira-k', submittedAt: '2026-12-11T09:00:00Z' })

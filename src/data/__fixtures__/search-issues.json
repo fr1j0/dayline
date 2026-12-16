@@ -8,6 +8,11 @@
         "url": "https://github.com/acme-corp/kite-app/issues/12",
         "state": "OPEN", "stateReason": null, "closedAt": null, "updatedAt": "2026-12-15T08:00:00Z",
         "repository": { "nameWithOwner": "acme-corp/kite-app" },
+        "assignees": { "nodes": [
+          { "login": "rowan-dev", "avatarUrl": "https://avatars.githubusercontent.com/u/1001?s=40" },
+          null,
+          { "login": "mira-k", "avatarUrl": "https://avatars.githubusercontent.com/u/1002?s=40" }
+        ] },
         "issueType": { "name": "Bug" },
         "labels": { "nodes": [{ "name": "ui" }] },
         "projectItems": { "nodes": [
@@ -140,7 +145,8 @@
         "state": "OPEN", "closedAt": null, "updatedAt": "2026-12-15T10:00:00Z",
         "isDraft": true, "reviewDecision": null,
         "repository": { "nameWithOwner": "acme-corp/kite-engine" },
-        "author": { "login": "rowan-dev" },
+        "author": { "login": "rowan-dev", "avatarUrl": "https://avatars.githubusercontent.com/u/1001?s=40" },
+        "assignees": { "nodes": [{ "login": "tam-o", "avatarUrl": "https://avatars.githubusercontent.com/u/1003?s=40" }] },
         "labels": { "nodes": [] },
         "projectItems": { "nodes": [] },
         "commits": { "nodes": [{ "commit": { "committedDate": "2026-12-15T09:00:00Z", "statusCheckRollup": { "state": "SUCCESS" } } }] },

@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Board, Card, Lane, RowKind } from '../../domain/types'
 import { updatedText } from '../Header'
-import { Icon, type OcticonName } from '../Icon'
+import { LANE_TONE } from '../board/Card'
+import { Icon } from '../Icon'
 
 const PER_LANE = 3
 const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
-const LANES: { lane: Lane; name: string; icon: OcticonName }[] = [
-  { lane: 'next', name: 'Next', icon: 'circle' },
-  { lane: 'progress', name: 'Doing', icon: 'dot-fill' },
-  { lane: 'done', name: 'Done', icon: 'check' },
+const LANES: { lane: Lane; name: string }[] = [
+  { lane: 'next', name: 'Next' },
+  { lane: 'progress', name: 'Doing' },
+  { lane: 'done', name: 'Done' },
 ]
 const DAYS = [['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday']]
 
@@ -145,9 +146,9 @@ export function YourDay({ board, lastUpdated, onOpen, now: fixedNow, controls, .
         </div>
       </header>
       <div className="yd-lanes">
-        {lanes.map(({ lane, name, icon, cards, more }) => (
-          <section key={lane} className={lane === 'progress' ? 'yd-lane cur' : 'yd-lane'} aria-labelledby={`yd-${lane}`}>
-            <h2 id={`yd-${lane}`}><Icon name={icon} size={12} />{name}</h2>
+        {lanes.map(({ lane, name, cards, more }) => (
+          <section key={lane} className={`yd-lane ${LANE_TONE[lane]}`} aria-labelledby={`yd-${lane}`}>
+            <h2 id={`yd-${lane}`}><span className={`spill ${LANE_TONE[lane]}`}>{name}</span></h2>
             {cards.map((card) => <PanelCard key={card.key} card={card} onOpen={onOpen} />)}
             {cards.length === 0 && <span className="yd-more">Nothing here</span>}
             {more > 0 && <span className="yd-more">+{more} more</span>}

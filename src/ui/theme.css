@@ -6,12 +6,17 @@
 :root {
   --bg: #EEF1F6; --lane: #E4E8EF; --lane-bug: #F7E5E8; --card: #fff;
   --edge: 0 1px 2px rgba(27,34,48,.06), 0 0 0 1px rgba(27,34,48,.05);
-  --tx: #1B2230; --mt: #4F5B6E; --fa: #5D687B; --btn: #fff; --btnb: #DCE2EB; --ac: #4255CB;
-  --bad: #B42D41; --mrg: #6449C2; --ok: #1D7244; --track: #D5DBE5; --due: #7F5600; --sep: #EEF1F6; --pcb: #F8F9FC;
+  --tx: #1B2230; --mt: #4F5B6E; --fa: #556075; --btn: #fff; --btnb: #DCE2EB; --ac: #4255CB;
+  --bad: #B42D41; --mrg: #6449C2; --ok: #1A6A3F; --track: #D5DBE5; --due: #7F5600; --sep: #EEF1F6; --pcb: #F8F9FC;
   --pop: #fff; --pop-shadow: 0 8px 24px rgba(27,34,48,.14), 0 0 0 1px rgba(27,34,48,.06); --hover: #F2F4F8;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
   --rv: #6F40B8; --rvbg: #F1EAFB; --seg-on: #fff;
+  /* Lanes: a soft tint through the column, and the lane's ink on its pills, its name and its legend mark. */
+  --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
+  --lane-doing: #F7E8CC; --lane-doing-pill: #FBE5BF; --lane-doing-ink: #875000;
+  --lane-done: #DCEEE1; --lane-done-pill: #D3EDDC; --lane-done-ink: #1C6B40;
+  --bug-band: rgba(200,40,63,.08);
   color-scheme: light;
 }
 
@@ -22,8 +27,12 @@
   --tx: #F3F5F9; --mt: #B7BFCF; --fa: #9BA4B7; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
   --pop: #2A3242; --pop-shadow: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343;
-  --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
-  --rv: #CDB6FF; --rvbg: #33294F; --seg-on: #3A4357;
+  --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #252C3B; --acbg: #1D3550;
+  --rv: #CDB6FF; --rvbg: #33294F; --seg-on: #323A4C;
+  --lane-next: #18233A; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
+  --lane-doing: #2A2214; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
+  --lane-done: #13281E; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
+  --bug-band: rgba(255,107,128,.10);
   color-scheme: dark;
 }
 
@@ -38,12 +47,23 @@ button { font: inherit; color: inherit; }
 .ic { flex-shrink: 0; fill: currentColor; }
 
 /* Window */
-.app { padding: 28px; min-height: 100vh; }
+.app { padding: 32px; min-height: 100vh; }
+/* Visually hidden, still read by screen readers. */
+.vh {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; border: 0;
+}
 
 /* Header */
-.hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 26px; }
-.h1 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; margin: 0; }
-.hd .sub { color: var(--mt); font-size: 14px; margin-top: 4px; }
+.hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 30px; }
+/* Brand, hairline, greeting and the date, on one line. */
+.hrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.brand .ic { width: 18px; height: 18px; color: var(--ac); }
+.brand-rule { width: 1px; height: 24px; background: var(--btnb); }
+.h1 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.3; margin: 0; }
+.hdate { color: var(--mt); font-size: 16px; margin-top: 4px; }
+.hd .sub { color: var(--mt); font-size: 14px; margin-top: 6px; }
 .week { display: flex; gap: 6px; margin-top: 14px; }
 .day { display: flex; flex-direction: column; gap: 5px; width: 64px; font-size: 11.5px; color: var(--fa); }
 .day i { height: 6px; border-radius: 3px; background: var(--track); }
@@ -117,14 +137,22 @@ button { font: inherit; color: inherit; }
 .notice .msg { flex: 1; }
 .notice .bt { padding: 4px 10px; font-size: 12.5px; }
 
-/* Board grid */
-.grid { display: grid; grid-template-columns: 184px repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
-.ch { display: flex; gap: 8px; align-items: baseline; padding: 0 4px 2px; }
-.cn { font-weight: 600; font-size: 14px; }
-.cc { color: var(--fa); font-size: 13px; }
+/* Board grid. Grid row 1 holds the column headers, rows 2 to 4 the swimlanes; every item is placed by hand.
+   Each column is one tinted surface from its header to its last row. */
+.grid { display: grid; grid-template-columns: 176px repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); gap: 10px 16px; }
+.lane-col { border-radius: 16px; }
+.lane-col.next { background: var(--lane-next); }
+.lane-col.doing { background: var(--lane-doing); }
+.lane-col.done { background: var(--lane-done); }
+.ch { display: flex; gap: 8px; align-items: baseline; padding: 14px 18px 0; }
+.cn { font-weight: 600; font-size: 15px; }
+.ch.next .cn { color: var(--lane-next-ink); }
+.ch.doing .cn { color: var(--lane-doing-ink); }
+.ch.done .cn { color: var(--lane-done-ink); }
+.cc { color: var(--mt); font-size: 13px; }
 /* The row label is the row's fold control. */
 .rh {
-  display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; padding: 12px 6px 4px 0; margin: 0;
+  display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; padding: 14px 6px 4px 0; margin: 0;
   align-self: start; justify-self: start; color: var(--mt); border: 0; background: none; text-align: left; white-space: nowrap;
   border-radius: 6px; cursor: default;
 }
@@ -135,18 +163,27 @@ button { font: inherit; color: inherit; }
 .rh.folded { align-self: center; padding-top: 4px; }
 .rc { font-weight: 500; font-size: 12px; }
 /* A folded row: one slim line across the three columns, with each column's count. */
-.fold-line {
-  grid-column: 2 / -1; display: grid; grid-template-columns: subgrid; list-style: none; margin: 0; padding: 0;
+.fold-line { display: grid; grid-template-columns: subgrid; list-style: none; margin: 0; padding: 0; }
+.fold-line li { margin: 0 8px; padding: 7px 10px; border-radius: 10px; color: var(--mt); font-size: 12.5px; font-weight: 500; }
+/* The Bugs row keeps its own band, laid over each column's tint. */
+.fold-line.bugs li, .cell.bugs { background: var(--bug-band); }
+.cell { display: flex; flex-direction: column; gap: 10px; min-height: 62px; margin: 0 8px; padding: 8px; border-radius: 12px; }
+.cell.reviews, .fold-line.reviews li { margin-bottom: 8px; }
+/* The status legend under the board: square marks, never stripes. */
+.legend {
+  display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; margin: 22px 0 0; padding: 0 2px;
+  font-size: 12.5px; color: var(--mt);
 }
-.fold-line li {
-  padding: 6px 12px; border-radius: 8px; background: var(--lane); color: var(--mt); font-size: 12.5px; font-weight: 500;
-}
-.fold-line.bugs li { background: var(--lane-bug); }
-.cell { display: flex; flex-direction: column; gap: 8px; min-height: 62px; padding: 8px; border-radius: 12px; background: var(--lane); }
-.cell.bugs { background: var(--lane-bug); }
+.legend li { display: inline-flex; align-items: center; gap: 7px; }
+.lg-mark { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+.lg-mark.next { background: var(--lane-next-ink); }
+.lg-mark.doing { background: var(--lane-doing-ink); }
+.lg-mark.done { background: var(--lane-done-ink); }
+.lg-mark.bugs { background: var(--bad); }
+.lg-mark.work { background: var(--fa); }
 
 /* Cards */
-.cd { background: var(--card); border-radius: 10px; padding: 11px 12px; box-shadow: var(--edge); cursor: default; }
+.cd { background: var(--card); border-radius: 12px; padding: 14px 16px; box-shadow: var(--edge); cursor: default; }
 /* The title button is the focus target; the ring goes round the whole card. */
 .tl {
   display: inline; border: 0; background: none; padding: 0; margin: 0; font: inherit; line-height: inherit;
@@ -160,7 +197,24 @@ button { font: inherit; color: inherit; }
 .nm { color: var(--fa); font-weight: 400; margin-right: 6px; }
 /* The real space after the number (0.197em in Instrument Sans) plus this margin keep the 6px gap. */
 .tl .nm { margin-right: calc(6px - .197em); }
-.ft { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 9px; font-size: 12px; }
+.ft { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; }
+/* The card's last line: the status pill in the lane's colour, then the people on it. */
+.cf { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; min-height: 22px; }
+.spill {
+  display: inline-block; min-width: 0; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 500;
+  line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.spill.next { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.spill.doing { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.spill.done { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.avs { display: inline-flex; align-items: center; flex-shrink: 0; }
+.av {
+  width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--track);
+  box-shadow: 0 0 0 2px var(--av-ring, var(--card));
+}
+.av + .av { margin-left: -5px; }
+.av-x { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: var(--tx); }
+.av-more { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--mt); }
 .pj { color: var(--mt); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .also { color: var(--fa); margin-left: 8px; }
 .st { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0; }
@@ -172,7 +226,7 @@ button { font: inherit; color: inherit; }
 .due { color: var(--due); font-weight: 500; }
 
 /* Parent card */
-.pc { background: var(--pcb); }
+.pc { background: var(--pcb); --av-ring: var(--pcb); }
 .ph { display: flex; gap: 8px; }
 .pi { color: var(--ac); margin-top: 2px; }
 .pb { display: flex; gap: 2px; height: 5px; margin-top: 10px; }
@@ -345,13 +399,12 @@ html.dropdown-page body { overflow: hidden; }
 .yd-days li.past { color: var(--mt); }
 .yd-days li.now { background: var(--ac); color: var(--card); }
 .yd-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.yd-lane { background: var(--yd-hov); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.yd-lane.cur { background: var(--acbg); }
-.yd-lane h2 {
-  display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 600; line-height: 1.5; color: var(--mt);
-  padding: 2px 4px 4px; margin: 0;
-}
-.yd-lane.cur h2 { color: var(--ac); }
+.yd-lane { border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.yd-lane.next { background: var(--lane-next); }
+.yd-lane.doing { background: var(--lane-doing); }
+.yd-lane.done { background: var(--lane-done); }
+.yd-lane h2 { display: flex; font-size: 12.5px; font-weight: 600; line-height: 1.5; padding: 0 0 2px; margin: 0; }
+.yd-lane h2 .spill { font-weight: 600; }
 .yd .yd-card {
   display: flex; gap: 8px; width: 100%; background: var(--card); box-shadow: var(--yd-edge); border-radius: 9px;
   padding: 8px 9px; color: var(--tx);
