@@ -130,3 +130,14 @@ describe('theme.css surfaces', () => {
     expect(bodyOf('.hd-row')).toMatch(/white-space:\s*nowrap/)
   })
 })
+
+describe('theme.css hello in Caveat', () => {
+  it('sets the script hello in Caveat 500, with a gap inside its own box so the name never touches it', () => {
+    const body = bodyOf('.hw .script')
+    expect(body).toMatch(/font-family:\s*'Caveat'/)
+    expect(body).toMatch(/font-weight:\s*500/)
+    // Padding, not margin: the reveal measures the word's box, and margin would fall outside it.
+    expect(body).toMatch(/padding-inline-end:\s*\.15em/)
+    expect(body).not.toMatch(/margin/)
+  })
+})

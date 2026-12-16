@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { listen } from '@tauri-apps/api/event'
+import { afterFontsLoad } from './fonts'
 import {
   HELLOS, glyphs, isRightToLeft, isTall, localHello, pickHello, revealTimeline, type Hello, type RevealTimeline,
 } from '../rules/greeting'
@@ -136,6 +137,13 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
     if (Math.abs(to - from) < 0.5) return
     el.animate([{ width: `${from}px` }, { width: `${to}px` }], {
       duration: motion.timeline.widthMs, easing: 'cubic-bezier(.2,.7,.2,1)',
+    })
+    // Caveat may still be loading: once it lands the word changes width, so glide from where the box is.
+    afterFontsLoad(() => {
+      const now = el.getBoundingClientRect().width
+      const settled = inner.current?.getBoundingClientRect().width ?? now
+      if (Math.abs(settled - to) < 0.5) return
+      el.animate([{ width: `${now}px` }, { width: `${settled}px` }], { duration: 120, easing: 'ease-out' })
     })
   }, [revealed, motion])
 

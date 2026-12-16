@@ -6,6 +6,7 @@ import { CommandBar } from '../ui/CommandBar'
 import { ViewChips } from '../ui/ViewChips'
 import { Greeting } from '../ui/Greeting'
 import { helloFor, pickHello, type Hello } from '../rules/greeting'
+import { preloadScriptFont } from '../ui/fonts'
 import {
   filterBoard, knownFilters, moveView, moveViewTo, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
@@ -264,6 +265,8 @@ function Preview() {
     </Scene>
   )
 }
+
+preloadScriptFont()
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

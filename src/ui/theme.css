@@ -785,7 +785,12 @@ html, body, * { scrollbar-width: none; }
 .hw .tall { line-height: 1.25; }
 /* Latin and Cyrillic hellos in Caveat, a little larger so it matches the sans name optically, and nudged
    down: Caveat sits high on its baseline. Same accent ink; its strokes are thin, so never lighter. */
-.hw .script { font-family: 'Caveat', cursive; font-weight: 500; font-size: 1.15em; letter-spacing: 0; position: relative; top: .06em; }
+.hw .script {
+  font-family: 'Caveat', cursive; font-weight: 500; font-size: 1.15em; letter-spacing: 0; position: relative; top: .06em;
+  /* Caveat's tight sidebearing would let "Hola" run into the name. Padding, not margin, so the word's own
+     box (what the reveal measures for its width glide) includes the gap. */
+  padding-inline-end: .15em;
+}
 .hw-out-wrap { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
 .hw .g { display: inline-block; white-space: pre; }
 /* The glyph dissolve: out left to right, blurring away; in, blurring into focus as it rises 3px. Only these
