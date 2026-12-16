@@ -98,7 +98,7 @@ describe('a folded group\'s summary', () => {
     ]
     expect(foldSummary(cards, today)).toEqual([
       { kind: 'overdue', text: '2 overdue', tone: 'bad' },
-      { kind: 'checks_failing', text: '1 failing checks', tone: 'bad' },
+      { kind: 'checks_failing', text: '1 failing check', tone: 'bad' },
     ])
   })
 
@@ -106,6 +106,11 @@ describe('a folded group\'s summary', () => {
     expect(foldSummary([card({ due: '2026-12-18' })], today)).toEqual([{ kind: 'due_soon', text: 'Due Friday', tone: 'warn' }])
     expect(foldSummary([card({ due: '2026-12-18' }), card({ due: '2026-12-17' })], today))
       .toEqual([{ kind: 'due_soon', text: '2 due soon', tone: 'warn' }])
+  })
+
+  it('says "check" for one and "checks" for more', () => {
+    expect(foldSummary([card({ pulls: [failingPull] })], today)[0].text).toBe('1 failing check')
+    expect(foldSummary([card({ pulls: [failingPull] }), card({ pulls: [failingPull] })], today)[0].text).toBe('2 failing checks')
   })
 
   it('counts reviews waiting on me', () => {

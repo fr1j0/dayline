@@ -48,7 +48,7 @@ export function urgentSignal(card: Card, today: Date): UrgentSignal | null {
 const SUMMARY_ORDER: UrgentSignal['kind'][] = ['overdue', 'checks_failing', 'needs_me', 'due_soon']
 const SUMMARY_TEXT: Record<UrgentSignal['kind'], (n: number) => string> = {
   overdue: (n) => `${n} overdue`,
-  checks_failing: (n) => `${n} failing checks`,
+  checks_failing: (n) => `${n} failing ${n === 1 ? 'check' : 'checks'}`,
   needs_me: (n) => `${n} waiting on you`,
   due_soon: (n) => `${n} due soon`,
 }

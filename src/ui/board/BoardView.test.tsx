@@ -291,7 +291,8 @@ describe('BoardView folded tiles', () => {
     expect(parts.map((p) => p.textContent)).toEqual(['1 overdue', 'Due Friday'])
     expect(parts.map((p) => p.className)).toEqual(['st bad', 'st due'])
     for (const p of parts) expect(p.querySelector('svg')).not.toBeNull()
-    expect(groupButton('In progress', 'Features and tasks').querySelector('.gsum')).toHaveTextContent('1 failing checks')
+    expect([...groupButton('In progress', 'Features and tasks').querySelectorAll('.gsum .st')].map((p) => p.textContent))
+      .toEqual(['1 failing check', 'Due Friday'])
   })
 
   it('adds the summary to the heading\'s name, and keeps it a single line when nothing needs attention', () => {
