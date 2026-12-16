@@ -99,6 +99,37 @@ describe('ViewChips', () => {
     expect(h.onMove).toHaveBeenCalledWith('c', 1)
   })
 
+  it('disables Move right on the last chip, even with more views beyond the chips', () => {
+    const h = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'More for View f' }))
+    expect(screen.getByRole('menuitem', { name: 'Move right' })).toBeDisabled()
+    fireEvent.keyDown(screen.getAllByRole('menuitem')[0], { key: 'Escape' })
+    fireEvent.keyDown(chip(/^View f/), { key: 'ArrowRight', altKey: true })
+    expect(h.onMove).not.toHaveBeenCalled()
+  })
+
+  it('keeps focus where it is in an open menu when the chips re-render', () => {
+    const handlers = {
+      onApply: vi.fn(), onUpdate: vi.fn(), onRename: vi.fn(), onDelete: vi.fn(), onMakeDefault: vi.fn(), onMove: vi.fn(),
+      onMoveTo: vi.fn(),
+    }
+    const { rerender } = render(<ViewChips views={seven} tokens={base} appliedViewId={null} defaultViewId={null} {...handlers} />)
+    fireEvent.click(screen.getByRole('button', { name: 'More for View b' }))
+    const del = screen.getByRole('menuitem', { name: 'Delete' })
+    del.focus()
+    rerender(<ViewChips views={seven} tokens={{ ...base, view: 'table' }} appliedViewId={null} defaultViewId={null} {...handlers} />)
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveFocus()
+  })
+
+  it('leaves ⌥1 to ⌥9 alone while typing in a text field', () => {
+    const h = setup()
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    fireEvent.keyDown(input, { key: '¡', code: 'Digit1', altKey: true })
+    expect(h.onApply).not.toHaveBeenCalled()
+    input.remove()
+  })
+
   it('offers to remove the default from the default view', () => {
     const h = setup({ defaultViewId: 'a' })
     fireEvent.click(screen.getByRole('button', { name: 'More for View a' }))

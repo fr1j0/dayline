@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { MAX_CHIPS, sameTokens, type SavedView, type ViewTokens } from '../rules/filters'
+import { isTyping } from './CommandBar'
 import { Icon } from './Icon'
 
 export interface ViewChipsProps {
@@ -28,8 +29,9 @@ function ChipMenu({ view, isDefault, first, last, onClose, actions }: {
   actions: { makeDefault(): void; rename(): void; move(dir: -1 | 1): void; remove(): void }
 }) {
   const root = useRef<HTMLDivElement>(null)
+  // The first item takes focus when the menu opens, never again on a re-render.
+  useEffect(() => { root.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus() }, [])
   useEffect(() => {
-    root.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus()
     const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) onClose(false) }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
@@ -79,7 +81,7 @@ export function ViewChips(props: ViewChipsProps) {
   latest.current = props
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
+      if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || isTyping(e.target)) return
       const n = /^Digit([1-9])$/.exec(e.code)?.[1]
       if (!n) return
       const view = latest.current.views[Number(n) - 1]
@@ -94,11 +96,14 @@ export function ViewChips(props: ViewChipsProps) {
   const focusChip = (id: string) => requestAnimationFrame(() => {
     root.current?.querySelector<HTMLButtonElement>(`[data-view="${CSS.escape(id)}"]`)?.focus()
   })
-  const closeMenu = (refocus: boolean) => {
-    const id = menuFor
+  // Stable, so the open menu's listeners are not torn down on each render.
+  const menuOpenFor = useRef<string | null>(null)
+  menuOpenFor.current = menuFor
+  const closeMenu = useCallback((refocus: boolean) => {
+    const id = menuOpenFor.current
     setMenuFor(null)
     if (refocus && id) root.current?.querySelector<HTMLButtonElement>(`[data-more="${CSS.escape(id)}"]`)?.focus()
-  }
+  }, [])
   const startRename = (view: SavedView) => { setDraft(view.name); setRenaming(view.id) }
   const endRename = (save: boolean) => {
     const id = renaming
@@ -149,7 +154,10 @@ export function ViewChips(props: ViewChipsProps) {
                   onKeyDown={(e) => {
                     if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
                     e.preventDefault()
-                    props.onMove(view.id, e.key === 'ArrowLeft' ? -1 : 1)
+                    const dir = e.key === 'ArrowLeft' ? -1 : 1
+                    // Chips move among the chips: the last one does not swap with a view beyond them.
+                    if ((dir === -1 && i === 0) || (dir === 1 && i === chips.length - 1)) return
+                    props.onMove(view.id, dir)
                     focusChip(view.id)
                   }}
                 >
@@ -174,7 +182,7 @@ export function ViewChips(props: ViewChipsProps) {
             </button>
             {menuFor === view.id && (
               <ChipMenu
-                view={view} isDefault={isDefault} first={i === 0} last={i === views.length - 1} onClose={closeMenu}
+                view={view} isDefault={isDefault} first={i === 0} last={i === chips.length - 1} onClose={closeMenu}
                 actions={{
                   makeDefault: () => props.onMakeDefault(isDefault ? null : view.id),
                   rename: () => startRename(view),

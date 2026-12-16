@@ -69,7 +69,7 @@ interface Suggestion {
   run(): void
 }
 
-const isTyping = (t: EventTarget | null) =>
+export const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
 /** True inside the command bar or its saved view chips: the board's own keys leave it alone. */
@@ -143,7 +143,8 @@ export function CommandBar(props: CommandBarProps) {
       for (const item of props.items) {
         const label = `#${item.number} ${item.title}`
         const hit = digits
-          ? (String(item.number).startsWith(digits) ? { hits: Array.from({ length: digits.length }, (_, i) => i + 1), score: 0 } : null)
+          // The exact number ranks first, then the numbers it starts.
+          ? (String(item.number).startsWith(digits) ? { hits: Array.from({ length: digits.length }, (_, i) => i + 1), score: String(item.number) === digits ? -1 : 0 } : null)
           : ((at) => (at < 0 ? null : { hits: Array.from({ length: q.length }, (_, i) => at + i), score: 1 }))(label.toLowerCase().indexOf(q.toLowerCase(), String(item.number).length + 2))
         if (hit) out.push({ key: `go:${item.url}`, group: 'Go to', label, icon: 'link-external', hint: item.repo, ...hit, run: () => props.onOpen(item.url) })
       }
@@ -180,7 +181,9 @@ export function CommandBar(props: CommandBarProps) {
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       const plain = !e.metaKey && !e.ctrlKey && !e.altKey
-      if ((e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') || (plain && e.key === '/' && !isTyping(e.target))) {
+      const commandK = e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k'
+      // ⌘K from the bar itself is fine; from another field (a chip rename, the view name) it stays there.
+      if ((commandK && (!isTyping(e.target) || e.target === input.current)) || (plain && e.key === '/' && !isTyping(e.target))) {
         e.preventDefault()
         input.current?.focus()
         setActive(0)
@@ -262,7 +265,14 @@ export function CommandBar(props: CommandBarProps) {
 
   let index = -1
   return (
-    <div className={naming ? 'cmd-wrap naming' : 'cmd-wrap'} ref={root} data-cmdbar="">
+    <div
+      className={naming ? 'cmd-wrap naming' : 'cmd-wrap'} ref={root} data-cmdbar=""
+      onBlur={(e) => {
+        // Tabbing out closes the list. A null relatedTarget is left alone: WebKit does not focus a clicked
+        // button, so a click inside reads as focus going nowhere (the outside mousedown handles real clicks).
+        if (open && e.relatedTarget instanceof Element && !root.current?.contains(e.relatedTarget)) close()
+      }}
+    >
       <div className="cmd" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); focusInput() } }}>
         <Icon name={naming ? 'star' : 'search'} className="cmd-i" />
         <span className="toks" role="group" aria-label="Current view">

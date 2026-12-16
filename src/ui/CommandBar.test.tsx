@@ -141,13 +141,37 @@ describe('CommandBar', () => {
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'table' }))
   })
 
+  it('leaves ⌘K to another text field, but takes it from inside the bar', () => {
+    render(<><input aria-label="Other field" /><Harness /></>)
+    const other = screen.getByRole('textbox', { name: 'Other field' })
+    other.focus()
+    fireEvent.keyDown(other, { key: 'k', metaKey: true })
+    expect(other).toHaveFocus()
+    expect(box()).toHaveAttribute('aria-expanded', 'false')
+    box().focus()
+    const k = fireEvent.keyDown(box(), { key: 'k', metaKey: true })
+    expect(k).toBe(false)
+    expect(box()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('closes the list when focus tabs out, but not on a focus change with no target (a WebKit click)', () => {
+    render(<><Harness /><button type="button">Elsewhere</button></>)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    expect(box()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.blur(box(), { relatedTarget: null })
+    expect(box()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.blur(box(), { relatedTarget: screen.getByRole('button', { name: 'Elsewhere' }) })
+    expect(box()).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('goes to an issue by number or by title, through the opener', () => {
     const onOpen = vi.fn()
     render(<Harness onOpen={onOpen} />)
     fireEvent.change(box(), { target: { value: '#41' } })
-    const go = screen.getAllByRole('group').find((g) => g.textContent?.startsWith('Go to'))!
-    expect(within(go).getAllByRole('option').map((o) => o.textContent)).toEqual(['#412 Export button stays disabledacme/app', '#41 Release notes draftacme/app'])
-    fireEvent.click(within(go).getAllByRole('option')[1])
+    const go = screen.getByRole('group', { name: 'Go to' })
+    // The exact number first, then the ones it starts.
+    expect(within(go).getAllByRole('option').map((o) => o.textContent)).toEqual(['#41 Release notes draftacme/app', '#412 Export button stays disabledacme/app'])
+    fireEvent.click(within(go).getAllByRole('option')[0])
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/41')
     fireEvent.change(box(), { target: { value: 'notes' } })
     expect(options().map((o) => o.textContent)).toEqual(['#41 Release notes draftacme/app'])
