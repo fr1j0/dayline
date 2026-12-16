@@ -1,10 +1,14 @@
 // npm run test:layout: "Nothing moves unless the user moved it." Drives the preview (invented fixtures, no network,
-// no GitHub) through the things that change by themselves, and fails when an anchor moves more than 0.5px.
+// no GitHub) through the things that change by themselves, and fails when an anchor moves 0.5px or more. Each
+// scenario runs in both themes at 1x and 2x (Retina).
 // To add a scenario: append to SCENARIOS (and its anchors to EXPECTED, if the view is new).
-import type { Page } from 'playwright-core'
-import { AXES, launch, openPage, resolveBrowser, runStep, servePreview, type Allowance, type Move, type Step } from './harness'
+import type { Browser, Page } from 'playwright-core'
+import {
+  advance, AXES, launch, openPage, resolveBrowser, runStep, servePreview, type Allowance, type Move, type Step,
+} from './harness'
 
 const THEMES = ['light', 'dark'] as const
+const SCALES = [1, 2]
 type Theme = (typeof THEMES)[number]
 type View = 'expanded' | 'collapsed'
 
@@ -21,7 +25,8 @@ const ALLOWED = {
     anchors: /^card-/, axes: AXES, reason: 'The user chose another card size: every card takes its new size.',
   },
   resize: {
-    anchors: /./, axes: AXES, reason: 'The user resized the window: everything lays out again in the new width.',
+    anchors: /./, axes: ['x', 'w'],
+    reason: 'The user made the window narrower: things shift and shrink sideways to the new width, never up or down.',
   },
   filters: {
     anchors: /^card-/, axes: AXES, leave: true,
@@ -36,7 +41,12 @@ const ALLOWED = {
   },
   banner: {
     anchors: /^(heading|card)-/, axes: ['y'],
-    reason: 'A notice banner is announced (role=status), so it may push the board down; never sideways.',
+    reason: 'A notice banner appeared or went, announced (role=status): it may move the board down or back up; never sideways.',
+  },
+  // Only for data-refresh steps.
+  arrived: {
+    anchors: /^card-/, axes: ['y'],
+    reason: 'A refresh landed a new card first in a column: the cards already there move down. The frame holds exactly.',
   },
 } satisfies Record<string, Allowance>
 
@@ -62,17 +72,24 @@ interface Scenario {
 
 const click = (selector: string) => (page: Page) => page.click(selector)
 const shows = (selector: string) => (page: Page, timeout?: number) => page.waitForSelector(selector, { timeout })
-const hidden = (selector: string) => (page: Page, timeout?: number) =>
+/** In the DOM, shown or not (a hidden card waits for `[hidden]`). */
+const inDom = (selector: string) => (page: Page, timeout?: number) =>
   page.waitForSelector(selector, { state: 'attached', timeout })
 const gone = (selector: string) => (page: Page, timeout?: number) =>
   page.waitForSelector(selector, { state: 'detached', timeout })
 const harness = (call: string) => (page: Page) => page.evaluate(`window.harness.${call}`)
 
-/** Refresh, idle to busy to "Up to date" (the fake fetch lands after 1.2s) and back to idle 2s later. */
+/** The preview's fake fetch (usePreviewRefresh), and how long "Up to date" stays (useRefresh's DONE_MS). */
+const FETCH_MS = 1200
+const DONE_MS = 2000
+/** The hover the greeting holds before its card opens (Greeting's CARD_DELAY_MS). */
+const CARD_DELAY_MS = 300
+
+/** Refresh, idle to busy to "Up to date" and back to idle, the fake clock moved on past each timer. */
 const refreshSteps: Step[] = [
   { name: 'busy', act: click('[data-anchor=refresh]'), until: shows('[data-anchor=refresh][aria-busy=true]') },
-  { name: 'success', act: async () => {}, until: shows('[data-anchor=refresh].done') },
-  { name: 'idle', act: async () => {}, until: gone('[data-anchor=refresh].done') },
+  { name: 'success', act: (p) => advance(p, FETCH_MS), until: shows('[data-anchor=refresh].done') },
+  { name: 'idle', act: (p) => advance(p, DONE_MS), until: gone('[data-anchor=refresh].done') },
 ]
 
 const SCENARIOS: Scenario[] = [
@@ -80,8 +97,11 @@ const SCENARIOS: Scenario[] = [
     name: 'Greeting: hover opens the dictionary card over the line, unhover closes it',
     view: 'expanded',
     steps: [
-      { name: 'hover', act: (p) => p.hover('.hello'), until: shows('.greet .dict:not([hidden])') },
-      { name: 'unhover', act: (p) => p.mouse.move(640, 790), until: hidden('.greet .dict[hidden]') },
+      {
+        name: 'hover', act: async (p) => { await p.hover('.hello'); await advance(p, CARD_DELAY_MS) },
+        until: shows('.greet .dict:not([hidden])'),
+      },
+      { name: 'unhover', act: (p) => p.mouse.move(640, 790), until: inDom('.greet .dict[hidden]') },
     ],
   },
   {
@@ -92,7 +112,7 @@ const SCENARIOS: Scenario[] = [
         name: 'open', act: async (p) => { await p.focus('.hello'); await p.keyboard.press('Enter') },
         until: shows('.greet .dict:not([hidden])'),
       },
-      { name: 'close', act: (p) => p.keyboard.press('Escape'), until: hidden('.greet .dict[hidden]') },
+      { name: 'close', act: (p) => p.keyboard.press('Escape'), until: inDom('.greet .dict[hidden]') },
     ],
   },
   { name: 'Refresh: idle, busy, success, idle', view: 'expanded', steps: refreshSteps },
@@ -101,10 +121,8 @@ const SCENARIOS: Scenario[] = [
     view: 'expanded',
     steps: [
       { name: 'offline', act: harness("notice('offline')"), until: shows('.ft-note'), allow: [ALLOWED.banner] },
-      {
-        name: 'rate-limited', act: harness("notice('rate')"), until: shows('[data-anchor=refresh][aria-disabled=true]'),
-        allow: [ALLOWED.banner],
-      },
+      // The banner is already there; only its words change, so nothing may move.
+      { name: 'rate-limited', act: harness("notice('rate')"), until: shows('[data-anchor=refresh][aria-disabled=true]') },
       { name: 'cleared', act: harness('notice(null)'), until: gone('.notice'), allow: [ALLOWED.banner] },
     ],
   },
@@ -117,6 +135,14 @@ const SCENARIOS: Scenario[] = [
       until: (p, timeout) => p.waitForFunction(
         () => [...document.querySelectorAll('.ch .cc')].every((c) => /^\d\d /.test(c.textContent ?? '')), null, { timeout },
       ),
+    }],
+  },
+  {
+    name: 'Data refresh: a new card lands first in Next, the cards move down and the frame holds',
+    view: 'expanded',
+    steps: [{
+      name: 'landed', act: harness("refreshData('top')"), until: shows('[data-flip="I_499"][data-anchor=card-next]'),
+      allow: [ALLOWED.arrived],
     }],
   },
   {
@@ -171,7 +197,7 @@ const SCENARIOS: Scenario[] = [
   {
     name: 'Window resize (allowed: resize)',
     view: 'expanded',
-    steps: [{ name: 'narrower', act: (p) => p.setViewportSize({ width: 1180, height: 760 }), allow: [ALLOWED.resize] }],
+    steps: [{ name: 'narrower', act: (p) => p.setViewportSize({ width: 1180, height: 800 }), allow: [ALLOWED.resize] }],
   },
   // The collapsed dropdown, a smoke test until its replacement brings its own scenarios.
   { name: 'Collapsed footer Refresh: idle, busy, success, idle', view: 'collapsed', steps: refreshSteps },
@@ -186,6 +212,27 @@ function urlFor(base: string, s: Scenario, theme: Theme): string {
 const px = (n: number) => `${Math.round(n * 100) / 100}px`
 const describe = (m: Move) => `${m.phase}: ${m.anchor} moved on ${m.axis}, ${px(m.before)} to ${px(m.after)}`
 
+/** One scenario in one theme and scale; its problems, empty when nothing moved that should not. */
+async function runScenario(browser: Browser, base: string, scenario: Scenario, theme: Theme, scale: number) {
+  const problems: string[] = []
+  let page: Page | undefined
+  try {
+    page = await openPage(browser, urlFor(base, scenario, theme), scale)
+    const present = await page.$$eval('[data-anchor]', (els) => els.map((el) => (el as HTMLElement).dataset.anchor))
+    const missing = EXPECTED[scenario.view].filter((a) => !present.includes(a))
+    if (missing.length) problems.push(`missing anchors: ${missing.join(', ')}`)
+    for (const step of scenario.steps) {
+      const { moves, gone: lost } = await runStep(page, step)
+      problems.push(...moves.map(describe), ...lost.map((g) => `${g} disappeared`))
+    }
+  } catch (e) {
+    problems.push(`error: ${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+    await page?.context().close()
+  }
+  return problems
+}
+
 async function main() {
   let executable: string
   try {
@@ -195,46 +242,43 @@ async function main() {
     process.exitCode = 1
     return
   }
-  const server = await servePreview()
+  let server: Awaited<ReturnType<typeof servePreview>> | undefined
+  let browser: Browser | undefined
+  const cleanUp = async () => {
+    await browser?.close().catch(() => {})
+    await server?.close().catch(() => {})
+  }
+  // Ctrl-C closes the browser and the server and removes the built preview, as a finished run does.
+  process.once('SIGINT', () => {
+    console.log('\ntest:layout: interrupted, cleaning up.')
+    void cleanUp().finally(() => process.exit(130))
+  })
   const failures: string[] = []
+  const started = Date.now()
   try {
-    const browser = await launch(executable)
-    try {
+    server = await servePreview()
+    browser = await launch(executable)
+    for (const scale of SCALES) {
       for (const theme of THEMES) {
         for (const scenario of SCENARIOS) {
-          const label = `${theme} · ${scenario.view} · ${scenario.name}`
-          const page = await openPage(browser, urlFor(server.url, scenario, theme))
-          const problems: string[] = []
-          try {
-            const present = await page.$$eval('[data-anchor]', (els) => els.map((el) => (el as HTMLElement).dataset.anchor))
-            const missing = EXPECTED[scenario.view].filter((a) => !present.includes(a))
-            if (missing.length) problems.push(`missing anchors: ${missing.join(', ')}`)
-            for (const step of scenario.steps) {
-              const { moves, gone: lost } = await runStep(page, step)
-              problems.push(...moves.map(describe), ...lost.map((g) => `${g} disappeared`))
-            }
-          } catch (e) {
-            problems.push(`error: ${e instanceof Error ? e.message : String(e)}`)
-          } finally {
-            await page.context().close()
-          }
+          const label = `${theme} · ${scale}x · ${scenario.view} · ${scenario.name}`
+          const problems = await runScenario(browser, server.url, scenario, theme, scale)
           console.log(`${problems.length ? 'FAIL' : 'ok  '} ${label}`)
           for (const p of problems) console.log(`       ${p}`)
           failures.push(...problems.map((p) => `${label}: ${p}`))
         }
       }
-    } finally {
-      await browser.close()
     }
   } finally {
-    await server.close()
+    await cleanUp()
   }
-  const total = THEMES.length * SCENARIOS.length
+  const total = SCALES.length * THEMES.length * SCENARIOS.length
+  const took = `${Math.round((Date.now() - started) / 1000)}s`
   if (failures.length) {
-    console.log(`\ntest:layout: ${failures.length} unallowed move(s) across ${total} scenario runs.`)
+    console.log(`\ntest:layout: ${failures.length} unallowed move(s) across ${total} scenario runs (${took}).`)
     process.exitCode = 1
   } else {
-    console.log(`\ntest:layout: ${total} scenario runs, nothing moved that the user did not move.`)
+    console.log(`\ntest:layout: ${total} scenario runs, nothing moved that the user did not move (${took}).`)
   }
 }
 

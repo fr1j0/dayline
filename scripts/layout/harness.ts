@@ -1,14 +1,16 @@
 // The layout guard's machinery: a built preview served locally, a headless Chromium, and rect snapshots of every
 // [data-anchor] before, during (50% and 100% of each animation) and after a step. Rects only: no screenshots.
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { build, preview, type PreviewServer } from 'vite'
 
 const ROOT = resolve(import.meta.dirname, '../..')
+const require = createRequire(import.meta.url)
 
-/** More than this, in CSS pixels, is a move. */
+/** This much, in CSS pixels, or more is a move. */
 export const TOLERANCE = 0.5
 
 export type Axis = 'x' | 'y' | 'w' | 'h'
@@ -25,7 +27,23 @@ export interface Allowance {
   reason: string
 }
 
-/** The Chromium to drive: $LAYOUT_BROWSER, the newest headless shell in Playwright's cache, or Playwright's own. */
+/** The headless shell revision the pinned playwright-core was released with (1248 for 1.64.0). */
+function expectedRevision(): string | null {
+  try {
+    const manifest = JSON.parse(readFileSync(require.resolve('playwright-core/browsers.json'), 'utf8')) as {
+      browsers: { name: string; revision: string }[]
+    }
+    return manifest.browsers.find((b) => b.name === 'chromium-headless-shell')?.revision ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The Chromium to drive, on macOS: $LAYOUT_BROWSER; else the headless shell revision the pinned playwright-core
+ * expects, from Playwright's cache; else another cached headless shell, newest first, with a warning; else
+ * Playwright's own Chromium.
+ */
 export function resolveBrowser(): string {
   const tried: string[] = []
   const given = process.env.LAYOUT_BROWSER
@@ -33,16 +51,23 @@ export function resolveBrowser(): string {
     if (existsSync(given)) return given
     tried.push(`$LAYOUT_BROWSER (${given})`)
   }
+  const expected = expectedRevision()
   const cache = process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), 'Library/Caches/ms-playwright')
-  const shells = existsSync(cache)
-    ? readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell-'))
-      .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]))
+  const revisions = existsSync(cache)
+    ? readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell-')).map((d) => d.split('-')[1])
+      .sort((a, b) => (a === expected ? -1 : b === expected ? 1 : Number(b) - Number(a)))
     : []
-  for (const dir of shells) {
+  for (const revision of revisions) {
     for (const arch of ['arm64', 'x64']) {
-      const bin = join(cache, dir, `chrome-headless-shell-mac-${arch}`, 'chrome-headless-shell')
-      if (existsSync(bin)) return bin
-      tried.push(bin)
+      const bin = join(cache, `chromium_headless_shell-${revision}`, `chrome-headless-shell-mac-${arch}`, 'chrome-headless-shell')
+      if (!existsSync(bin)) {
+        tried.push(bin)
+        continue
+      }
+      if (expected && revision !== expected) {
+        console.warn(`test:layout: using headless shell ${revision}; playwright-core expects ${expected}.`)
+      }
+      return bin
     }
   }
   try {
@@ -51,8 +76,10 @@ export function resolveBrowser(): string {
     if (own) tried.push(own)
   } catch { /* Playwright knows no browser for this platform. */ }
   throw new Error(
-    'test:layout found no Chromium. Install one with `npx playwright-core install chromium-headless-shell`, '
-    + `or point LAYOUT_BROWSER at a Chromium binary. Tried: ${tried.join(', ') || cache}`,
+    `test:layout runs on macOS only and found no Chromium. It expects the headless shell revision ${expected ?? '?'}, `
+    + 'the one the pinned playwright-core was released with: install it with '
+    + '`npx playwright-core install chromium-headless-shell`, or point LAYOUT_BROWSER at a Chromium binary. '
+    + `Tried: ${tried.join(', ') || cache}`,
   )
 }
 
@@ -60,22 +87,20 @@ export function resolveBrowser(): string {
 export async function servePreview(): Promise<{ url: string; close(): Promise<void> }> {
   const outDir = mkdtempSync(join(tmpdir(), 'dayline-layout-'))
   const config = { root: ROOT, configFile: join(ROOT, 'vite.config.ts'), logLevel: 'error' as const }
-  await build({ ...config, build: { outDir, emptyOutDir: true, rollupOptions: { input: join(ROOT, 'preview.html') } } })
-  let server: PreviewServer
-  try {
-    server = await preview({ ...config, build: { outDir }, preview: { port: 0, strictPort: false, open: false } })
-  } catch (e) {
+  let server: PreviewServer | undefined
+  const close = async () => {
+    await server?.close()
     rmSync(outDir, { recursive: true, force: true })
-    throw e
   }
-  const url = server.resolvedUrls?.local[0]
-  if (!url) throw new Error('vite preview gave no local URL')
-  return {
-    url: url.replace(/\/$/, ''),
-    async close() {
-      await server.close()
-      rmSync(outDir, { recursive: true, force: true })
-    },
+  try {
+    await build({ ...config, build: { outDir, emptyOutDir: true, rollupOptions: { input: join(ROOT, 'preview.html') } } })
+    server = await preview({ ...config, build: { outDir }, preview: { port: 0, strictPort: false, open: false } })
+    const url = server.resolvedUrls?.local[0]
+    if (!url) throw new Error('vite preview gave no local URL')
+    return { url: url.replace(/\/$/, ''), close }
+  } catch (e) {
+    await close()
+    throw e
   }
 }
 
@@ -86,10 +111,13 @@ export async function launch(executablePath: string): Promise<Browser> {
 /** The fixed clock: Wednesday 16 December 2026, 09:30 in Bangkok, the fixtures' own morning. */
 export const NOW = new Date('2026-12-16T09:30:00+07:00')
 
-/** A page on the preview, its animations held still until a step moves them, its fonts loaded. */
-export async function openPage(browser: Browser, url: string): Promise<Page> {
+/**
+ * A page on the preview at a device pixel ratio: its clock fake (timers move only when a step advances them), its
+ * animations held still until a step seeks them, its fonts loaded.
+ */
+export async function openPage(browser: Browser, url: string, scale: number): Promise<Page> {
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale: 'en-GB', timezoneId: 'Asia/Bangkok',
+    viewport: { width: 1280, height: 800 }, deviceScaleFactor: scale, locale: 'en-GB', timezoneId: 'Asia/Bangkok',
     reducedMotion: 'no-preference',
   })
   // tsx names functions with a __name helper, which the functions sent to page.evaluate carry into the page.
@@ -100,7 +128,8 @@ export async function openPage(browser: Browser, url: string): Promise<Page> {
     const host = new URL(route.request().url()).hostname
     return host === 'localhost' || host === '127.0.0.1' ? route.continue() : route.abort()
   })
-  await page.clock.setFixedTime(NOW)
+  // Date, timers and frames all run on this clock, so nothing depends on wall time: a step advances it.
+  await page.clock.install({ time: NOW })
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
@@ -145,23 +174,29 @@ async function seek(page: Page, fraction: number): Promise<number> {
   }, fraction)
 }
 
-/** Finishes every animation that ends, until none starts anew, so the page is at rest. */
+/** Advances the fake clock by `ms`: timers and animation frames due by then run. */
+export async function advance(page: Page, ms: number): Promise<void> {
+  await page.clock.runFor(ms)
+}
+
+/** Fake time a settle covers: past the slowest motion's own timers (280ms layout), short of any app timer. */
+const SETTLE_MS = 400
+const FRAME_MS = 16
+
+/**
+ * Brings the page to rest: frame by frame over SETTLE_MS of fake time, finishes every animation that ends, so
+ * whatever a finished animation starts next runs too.
+ */
 export async function settle(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-    for (let round = 0; round < 20; round++) {
-      const finite = document.getAnimations().filter((a) => {
-        const end = a.effect?.getComputedTiming().endTime
-        return a.playState !== 'finished' && end !== undefined && Number.isFinite(Number(end))
-      })
-      await frame()
-      if (finite.length === 0) return
-      for (const a of finite) {
+  for (let t = 0; t < SETTLE_MS; t += FRAME_MS) {
+    await page.evaluate(() => {
+      for (const a of document.getAnimations()) {
         const end = Number(a.effect?.getComputedTiming().endTime)
-        a.currentTime = end
+        if (a.playState !== 'finished' && Number.isFinite(end)) a.currentTime = end
       }
-    }
-  })
+    })
+    await advance(page, FRAME_MS)
+  }
 }
 
 export interface Move {
@@ -186,7 +221,7 @@ export function compare(
       continue
     }
     for (const axis of AXES) {
-      if (Math.abs(now[axis] - was[axis]) <= TOLERANCE) continue
+      if (Math.abs(now[axis] - was[axis]) < TOLERANCE) continue
       if (allowed.some((a) => a.anchors.test(anchor) && a.axes.includes(axis))) continue
       moves.push({ phase, anchor, axis, before: was[axis], after: now[axis] })
     }
