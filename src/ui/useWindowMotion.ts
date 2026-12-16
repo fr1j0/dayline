@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { listen } from '@tauri-apps/api/event'
-import { DROPDOWN_SHOWN } from './Greeting'
+import { DROPDOWN_SHOWN } from './useOnShow'
 import { canAnimate, EASE, EASE_WINDOW, MOTION, reducedMotion } from './motion'
 import { fadeGhost, ghostOf } from './useFlip'
 
