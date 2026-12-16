@@ -114,6 +114,13 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Large:** roughly the 2026-12-16 card plus more: titles up to four lines, the full meta row with labels, the sub-issue list open (up to eight), each linked pull request with its checks and review state, and "updated 3h ago".
   - **Table:** row heights follow the size: 28, 36 and 44px.
   - The collapsed Your day keeps its own compact card.
+- **Folding is animated** (decided 2026-12-16). Everything that folds opens and closes with motion instead of jumping:
+  - group headings;
+  - the sub-issue list (Medium's progress bar opening the list, "Show all N");
+  - the collapsed Your day sections;
+  - expandable rows in the table.
+
+  The content's height eases open or shut in about 200ms, ease-out, while it fades in or out, and the chevron rotates with it. Cards below slide rather than snap. Under reduced motion it snaps instantly.
 - **No swimlanes: groups inside each column** (decided 2026-12-16, replacing board rows; the user found the row labels detached from their rows and folded rows reading like content). As in the reference mockup's right-hand column, each column (Next, In progress, Done) lists its cards in groups with a small heading: Bugs, Features and tasks, Your reviews, each with its count and the same icon as before. A group folds from its heading; a folded group is just the heading line. Empty groups are left out. Folded groups are remembered between launches (per group, across all columns). The left row-label gutter is gone, so cards get the full column width.
 - **Weekdays are browsable** (decided 2026-12-16): clicking a day in the week bar (or a chip in "Your day") shows that day, with a "Showing Tuesday · Back to today" bar; Esc returns to today. A past day shows what you finished that day (closed, merged, reviews submitted); in-progress work shows as it is now, because GitHub keeps no per-day status history. Today or a future day shows what's due that day, with the rest dimmed. Arrows step day by day and back into earlier weeks, up to 30 days. Sprint mode browses the sprint's days.
 - **The dropdown opens on a brief** (paradigm chosen 2026-12-16; the user delegated the pick after seeing three concepts, mockups `screenshots/paradigm-*.png`):
