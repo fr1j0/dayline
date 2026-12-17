@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
 import { clockTime, rateLimitText } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
 import { Icon, type OcticonName } from './Icon'
-import { usePopoverPlacement } from './placement'
-import { SHORTCUTS } from './shortcuts'
+import { MenuButton } from './MenuButton'
 import type { ThemeSetting } from './theme'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -206,68 +205,23 @@ function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps;
   )
 }
 
-/** The settings menu's list of keys worth knowing. */
-const KEYS = SHORTCUTS.filter((s) => s.menu)
-
-/** The gear: Settings, the keys worth knowing, and Quit. */
+/** The gear: Settings and Quit. */
 function SettingsMenu({ onOpenSettings, onQuit }: { onOpenSettings(): void; onQuit?(): void }) {
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const gear = useRef<HTMLButtonElement>(null)
-  const first = useRef<HTMLButtonElement>(null)
-  const menu = useRef<HTMLDivElement>(null)
-  usePopoverPlacement(menu, open)
-  const close = (refocus: boolean) => { setOpen(false); if (refocus) gear.current?.focus() }
-
-  useEffect(() => {
-    if (!open) return
-    first.current?.focus()
-    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
-
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { e.preventDefault(); close(true) }
-  }
-
   return (
-    <div
-      className="filter" ref={root}
-      // Close only when focus moves to a real element outside. WebKit does not focus a clicked button, so a
-      // click on another item blurs to nowhere (null); outside clicks and Esc are handled on their own.
-      onBlur={(e) => {
-        const to = e.relatedTarget
-        if (open && to instanceof Node && !root.current?.contains(to)) setOpen(false)
-      }}
-    >
-      <button
-        ref={gear} type="button" className="ib" aria-label="Settings menu" title="Settings and shortcuts"
-        aria-expanded={open} onClick={() => setOpen(!open)}
-      >
-        <Icon name="gear" />
-      </button>
-      {open && (
-        <div className="menu menu-settings" ref={menu} onKeyDown={onKey}>
-          <button ref={first} type="button" className="menu-item" onClick={() => { setOpen(false); onOpenSettings() }}>
+    <MenuButton label="Settings menu" title="Settings" face={<Icon name="gear" />}>
+      {(close) => (
+        <>
+          <button type="button" className="menu-item" onClick={() => { close(); onOpenSettings() }}>
             <span className="grow">Settings</span>
           </button>
-          <ul className="menu-keys" aria-label="Keyboard shortcuts">
-            {KEYS.map((k) => (
-              <li key={k.what}>
-                <span className="keys">{k.keys.map((key, i) => <span key={key}>{i > 0 && ' '}<kbd>{key}</kbd></span>)}</span>
-                <span>{k.what}</span>
-              </li>
-            ))}
-          </ul>
           {onQuit && (
-            <button type="button" className="menu-item" onClick={() => { setOpen(false); onQuit() }}>
+            <button type="button" className="menu-item" onClick={() => { close(); onQuit() }}>
               <span className="grow">Quit Dayline</span>{' '}<kbd>⌘Q</kbd>
             </button>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </MenuButton>
   )
 }
 

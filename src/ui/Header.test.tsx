@@ -114,7 +114,7 @@ describe('Header', () => {
     expect(container.querySelectorAll('button.ib')).toHaveLength(2)
   })
 
-  it('opens settings, quits, and lists the keys from the settings menu', () => {
+  it('opens settings and quits from the settings menu', () => {
     const onOpenSettings = vi.fn()
     const onQuit = vi.fn()
     render(<Header {...props({ onOpenSettings, onQuit })} />)
@@ -123,10 +123,8 @@ describe('Header', () => {
     fireEvent.click(gear)
     expect(gear).toHaveAttribute('aria-expanded', 'true')
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Settings' }))
-    const keys = screen.getByRole('list', { name: 'Keyboard shortcuts' })
-    expect(within(keys).getAllByRole('listitem').map((k) => k.textContent)).toEqual([
-      '⌘K /Filter or jump to', 'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘1 ⌘2Board or table', '⌘− ⌘=Card size', '⌥1–9Apply a saved view', '⌘RRefresh', '⌘⇧SStandup: your week, to read out', 'EscBack to today, then close',
-    ])
+    // Settings and Quit only: the keys have their own button.
+    expect(screen.queryByRole('list', { name: 'Keyboard shortcuts' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
     expect(onQuit).toHaveBeenCalledTimes(1)
     fireEvent.click(gear)
