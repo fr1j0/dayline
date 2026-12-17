@@ -4,6 +4,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+/** Where a domain ends: no further label follows. */
+const DOMAIN_END = '(?![.\\w-]*\\w)'
+
 /**
  * What must never be in the shared repo: anyone's real name or login, an employer or client, a local path, a real
  * email address. Words match whole and in any case. People in tests and the preview are invented ("Alex",
@@ -14,9 +17,12 @@ const DENYLIST: readonly { what: string; pattern: RegExp }[] = [
   { what: 'local path', pattern: /\/Users\// },
   {
     what: 'email address',
-    // An address unless it is a GitHub no-reply one or at example.com. A local part starting with a digit is not
-    // taken as one, so a file name like icons/128x128@2x.png passes.
-    pattern: /\b[A-Za-z][\w.+-]*@(?!users\.noreply\.github\.com\b)(?!(?:[\w-]+\.)*example\.com\b)(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b/,
+    // Any address but a GitHub no-reply one or one at example.com (each the whole domain, so example.com.evil.io
+    // counts), and not an image's scale suffix such as icons/128x128@2x.png.
+    pattern: new RegExp('[\\w.+-]+@'
+      + `(?!(?:users\\.noreply\\.github|(?:[\\w-]+\\.)*example)\\.com${DOMAIN_END})`
+      + '(?!\\d+x\\.(?:png|jpe?g|svg|webp)\\b)'
+      + '(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}\\b'),
   },
 ]
 
@@ -42,12 +48,15 @@ describe('privacy guard', () => {
     expect(hits('a.md', 'the Example board')).toEqual(['personal or company word'])
     expect(hits('a.md', 'in `/Users/someone/x`')).toEqual(['local path'])
     expect(hits('a.ts', "author: 'jo@acme.io'")).toEqual(['email address'])
+    expect(hits('a.ts', 'mail 2fa@corp.com')).toEqual(['email address'])
+    expect(hits('a.ts', 'mail 1234@corp.com')).toEqual(['email address'])
+    expect(hits('a.ts', 'mail bob@example.com.evil.io')).toEqual(['email address'])
     expect(hits('a.ts', 'set a reminder for the codyssey')).toEqual([])
   })
 
   it('lets GitHub no-reply and example.com addresses, file names with @2x and lockfile hashes through', () => {
     expect(hits('a.ts', '1+alex-dev@users.noreply.github.com')).toEqual([])
-    expect(hits('a.ts', 'alex@example.com, alex@mail.example.com')).toEqual([])
+    expect(hits('a.ts', 'alex@example.com, alex@mail.example.com.')).toEqual([])
     expect(hits('tauri.conf.json', '"icons/128x128@2x.png"')).toEqual([])
     expect(hits('package-lock.json', '      "integrity": "sha512-ab/Acme/xyz+x==="')).toEqual([])
     expect(hits('package.json', '"integrity": "acme"')).toEqual(['personal or company word'])
