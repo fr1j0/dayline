@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ParentSummary, PullSignal, RowKind, WorkItem } from '../domain/types'
-import { MAX_ROWS, pickToday, pillText, type Row } from './today'
+import { MAX_CARDS, pickColumns, pillText, type MiniCard } from './today'
 
 // Invented data. Wednesday 16 December 2026, 09:41 local (the tests run at +07:00).
 const now = new Date(2026, 11, 16, 9, 41)
@@ -43,76 +43,89 @@ function board(cards: Card[]): Board {
   }
 }
 
-const numbers = (rows: Row[]) => rows.map((r) => r.card.item.number)
+const numbers = (cards: MiniCard[]) => cards.map((c) => c.number)
+const cols = (cards: Card[], items: WorkItem[] = []) => pickColumns(board(cards), items, now)
 
-describe('pickToday', () => {
-  it('puts failing checks first, then reviews asked of me, then overdue, then due today', () => {
-    const t = pickToday(board([
+/** A closed issue of mine, or a merged pull of mine, finished at `closedAt`. */
+function finished(number: number, closedAt: string, over: Partial<WorkItem> = {}): WorkItem {
+  return {
+    ...item(number), state: 'closed', closedReason: 'completed', closedAt, title: `Finished task ${number}`, ...over,
+  }
+}
+
+describe('pickColumns: Next and In progress', () => {
+  it('orders a column by what needs the user: failing, review, overdue, due today; then board order', () => {
+    const c = cols([
       card('work', 'next', 1, { due: '2026-12-16' }),
+      card('work', 'next', 5),
       card('work', 'next', 2, { due: '2026-12-14' }),
       card('reviews', 'next', 3, { kind: 'pr' }),
-      card('work', 'progress', 4, { pulls: [pull(40, 'fail')] }),
-    ]), now)
-    expect(numbers(t.needs)).toEqual([4, 3, 2, 1])
-    expect(t.needs.map((r) => r.signal)).toEqual([
-      { kind: 'failing' }, { kind: 'review' }, { kind: 'late', days: 2 }, { kind: 'due_today' },
+      card('work', 'next', 4, { pulls: [pull(40, 'fail')] }),
     ])
+    expect(numbers(c.next.cards)).toEqual([4, 3, 2])
+    expect(c.next.cards.map((r) => r.signal)).toEqual([{ kind: 'failing' }, { kind: 'review' }, { kind: 'late', days: 2 }])
+    expect(c.next.total).toBe(5)
+    expect(c.next.more).toBe(2)
   })
 
-  it('names a card failing and overdue for its failing checks', () => {
-    const t = pickToday(board([card('work', 'next', 5, { due: '2026-12-10', pulls: [pull(50, 'fail')] })]), now)
-    expect(t.needs.map((r) => r.signal)).toEqual([{ kind: 'failing' }])
+  it('puts each card in its own lane, in board order (bugs, work, reviews) when nothing needs the user', () => {
+    const c = cols([
+      card('work', 'next', 21),
+      card('bugs', 'next', 20),
+      card('work', 'progress', 22),
+      card('bugs', 'progress', 23),
+    ])
+    expect(numbers(c.next.cards)).toEqual([20, 21])
+    expect(numbers(c.progress.cards)).toEqual([23, 22])
+    expect([c.next.more, c.progress.more]).toEqual([0, 0])
+  })
+
+  it(`shows ${MAX_CARDS} cards a column at most, and counts the rest as more`, () => {
+    const next = Array.from({ length: 12 }, (_, i) => card('work', 'next', 100 + i))
+    const progress = Array.from({ length: 2 }, (_, i) => card('work', 'progress', 200 + i))
+    const c = cols([...next, ...progress])
+    expect(MAX_CARDS).toBe(3)
+    expect(numbers(c.next.cards)).toEqual([100, 101, 102])
+    expect(c.next).toMatchObject({ total: 12, more: 9 })
+    expect(c.progress).toMatchObject({ total: 2, more: 0 })
+  })
+
+  it('counts everything that needs the user, in every lane, shown or not', () => {
+    const failing = Array.from({ length: 5 }, (_, i) => card('work', 'next', 100 + i, { pulls: [pull(300 + i, 'fail')] }))
+    const c = cols([...failing, card('work', 'progress', 7, { due: '2026-12-15' }), card('work', 'progress', 8)])
+    expect(c.needsTotal).toBe(6)
   })
 
   it('orders overdue bugs first, then the most overdue; reviews oldest first', () => {
-    const t = pickToday(board([
+    const c = cols([
       card('work', 'next', 10, { due: '2026-12-10' }),
       card('work', 'next', 11, { due: '2026-12-15' }),
       card('bugs', 'next', 12, { due: '2026-12-15' }),
       card('reviews', 'next', 13, { kind: 'pr', updatedAt: '2026-12-15T10:00:00Z' }),
       card('reviews', 'next', 14, { kind: 'pr', updatedAt: '2026-12-12T10:00:00Z' }),
-    ]), now)
-    expect(numbers(t.needs)).toEqual([14, 13, 12, 10, 11])
+    ])
+    expect(numbers(c.next.cards)).toEqual([14, 13, 12])
+    expect(c.next.more).toBe(2)
+    // Past the cap, the order holds: the rest are 10 (4 days late), then 11.
+    expect(numbers(pickColumns(board([
+      card('work', 'next', 10, { due: '2026-12-10' }), card('work', 'next', 11, { due: '2026-12-15' }),
+      card('bugs', 'next', 12, { due: '2026-12-15' }),
+    ]), [], now).next.cards)).toEqual([12, 10, 11])
   })
 
-  it('leaves work due tomorrow and my own pull waiting on others out of "needs you"', () => {
+  it('names a card failing and overdue for its failing checks', () => {
+    const c = cols([card('work', 'next', 5, { due: '2026-12-10', pulls: [pull(50, 'fail')] })])
+    expect(c.next.cards.map((r) => r.signal)).toEqual([{ kind: 'failing' }])
+  })
+
+  it('gives work due tomorrow and my own pull waiting on others no signal', () => {
     const waiting: PullSignal = { ...pull(60, 'pass'), reviewDecision: 'review_required' }
-    const t = pickToday(board([
+    const c = cols([
       card('work', 'next', 6, { due: '2026-12-17' }),
       card('work', 'progress', 7, { kind: 'pr', pulls: [waiting], signal: { kind: 'awaiting_approval', text: 'Waiting on approval', tone: 'muted' } }),
-    ]), now)
-    expect(t.needs).toEqual([])
-    expect(numbers(t.next)).toEqual([7, 6])
-    expect(t.next.every((r) => r.signal === null)).toBe(true)
-  })
-
-  it('fills "Up next" with in-progress work first, then the top of Next, in board order', () => {
-    const t = pickToday(board([
-      card('bugs', 'next', 20),
-      card('work', 'next', 21),
-      card('work', 'progress', 22),
-      card('bugs', 'progress', 23),
-    ]), now)
-    expect(numbers(t.next)).toEqual([23, 22, 20, 21])
-    expect(t.rest).toBe(0)
-  })
-
-  it(`shows ${MAX_ROWS} rows at most, "needs you" first, and counts every other open item`, () => {
-    const needs = Array.from({ length: 5 }, (_, i) => card('work', 'next', 100 + i, { due: '2026-12-15' }))
-    const others = Array.from({ length: 6 }, (_, i) => card('work', 'progress', 200 + i))
-    const t = pickToday(board([...others, ...needs]), now)
-    expect(t.needs).toHaveLength(5)
-    expect(numbers(t.next)).toEqual([200, 201])
-    expect(t.rest).toBe(4)
-  })
-
-  it('caps "needs you" too, leaving "Up next" empty', () => {
-    const needs = Array.from({ length: 9 }, (_, i) => card('work', 'next', 100 + i, { pulls: [pull(300 + i, 'fail')] }))
-    const t = pickToday(board([...needs, card('work', 'progress', 5)]), now)
-    expect(t.needs).toHaveLength(MAX_ROWS)
-    expect(t.next).toEqual([])
-    expect(t.rest).toBe(3)
-    expect(t.needsTotal).toBe(9)
+    ])
+    expect([...c.next.cards, ...c.progress.cards].map((r) => r.signal)).toEqual([null, null])
+    expect(c.needsTotal).toBe(0)
   })
 
   it('shows a parent by its failing or overdue sub-issue', () => {
@@ -121,42 +134,82 @@ describe('pickToday', () => {
       done: 0, progress: 1, next: 0, total: 1, bugCount: 0, unfetched: 0,
       children: [{ item: child, lane: 'progress', mine: true, checksFailing: false, targetDate: '2026-12-13' }],
     }
-    const t = pickToday(board([
+    const c = cols([
       card('work', 'progress', 30, { parent, signal: { kind: 'overdue', text: 'Overdue 3 days on #31', tone: 'bad' } }),
       card('work', 'progress', 32, { signal: { kind: 'checks_failing', text: 'Checks failing on #33', tone: 'bad' } }),
-    ]), now)
-    expect(t.needs.map((r) => [r.card.item.number, r.signal])).toEqual([
-      [32, { kind: 'failing' }], [30, { kind: 'late', days: 3 }],
+    ])
+    expect(c.progress.cards.map((r) => [r.number, r.signal])).toEqual([[32, { kind: 'failing' }], [30, { kind: 'late', days: 3 }]])
+  })
+
+  it('marks each card with its type: review, bug, pull request or issue', () => {
+    const c = cols([
+      card('reviews', 'next', 1, { kind: 'pr' }), card('bugs', 'next', 2), card('work', 'progress', 3, { kind: 'pr' }),
+      card('work', 'progress', 4),
+    ])
+    expect([...c.next.cards, ...c.progress.cards].map((r) => [r.number, r.type])).toEqual([
+      [1, 'review'], [2, 'bug'], [3, 'pr'], [4, 'issue'],
     ])
   })
 
-  it('never shows Done, nor counts it', () => {
-    const t = pickToday(board([
-      card('work', 'done', 40, { pulls: [pull(41, 'fail')] }),
-      card('reviews', 'done', 42, { kind: 'pr' }),
-    ]), now)
-    expect(t).toEqual({ needs: [], next: [], rest: 0, needsTotal: 0 })
-  })
-
-  it('keeps the card with the stronger signal when an item is on the board twice', () => {
+  it('keeps the card with the stronger signal when an item is on the board twice, in that card\'s lane', () => {
     // In progress as plain work, and in Your reviews' Next as a review asked of me.
-    const plain = card('work', 'progress', 60, { kind: 'pr' })
-    const review = card('reviews', 'next', 60, { kind: 'pr' })
-    const t = pickToday(board([plain, review]), now)
-    expect(t.needs.map((r) => [r.card.key, r.signal])).toEqual([['review:I_60', { kind: 'review' }]])
-    expect(t.next).toEqual([])
-    expect(t.needsTotal).toBe(1)
+    const c = cols([card('work', 'progress', 60, { kind: 'pr' }), card('reviews', 'next', 60, { kind: 'pr' })])
+    expect(c.next.cards.map((r) => [r.number, r.signal, r.type])).toEqual([[60, { kind: 'review' }, 'review']])
+    expect(c.progress.total).toBe(0)
+    expect(c.needsTotal).toBe(1)
   })
 
   it('shows an item on the board twice once', () => {
     const a = card('work', 'next', 50, { due: '2026-12-15' })
-    const t = pickToday(board([a, { ...a, key: 'again', row: 'bugs' }]), now)
-    expect(t.needs).toHaveLength(1)
-    expect(t.rest).toBe(0)
+    const c = cols([a, { ...a, key: 'again', row: 'bugs' }])
+    expect(c.next.total).toBe(1)
+  })
+
+  it('leaves the board\'s Done lane out: the Done column is the week\'s finished work', () => {
+    const c = cols([card('work', 'done', 40, { pulls: [pull(41, 'fail')] }), card('reviews', 'done', 42, { kind: 'pr' })])
+    expect(c.done.total).toBe(0)
+    expect(c.needsTotal).toBe(0)
   })
 
   it('is empty on an empty board', () => {
-    expect(pickToday(board([]), now)).toEqual({ needs: [], next: [], rest: 0, needsTotal: 0 })
+    const empty = { cards: [], total: 0, more: 0 }
+    expect(cols([])).toEqual({
+      next: { lane: 'next', ...empty }, progress: { lane: 'progress', ...empty }, done: { lane: 'done', ...empty }, needsTotal: 0,
+    })
+  })
+})
+
+describe('pickColumns: Done', () => {
+  // Wednesday: the week runs from Monday 14 December, local (+07:00).
+  it('holds this week\'s finished work, Monday to now, newest first', () => {
+    const c = cols([], [
+      finished(1, '2026-12-14T01:00:00Z'),
+      finished(2, '2026-12-16T01:00:00Z'),
+      finished(3, '2026-12-15T09:00:00Z', { kind: 'pr', state: 'merged', reasons: ['created'], closedReason: null }),
+      // Sunday evening, local: last week.
+      finished(4, '2026-12-13T12:00:00Z'),
+      // Monday 00:30 local is still this week.
+      finished(5, '2026-12-13T17:30:00Z'),
+    ])
+    expect(numbers(c.done.cards)).toEqual([2, 3, 1])
+    expect(c.done).toMatchObject({ total: 4, more: 1 })
+    expect(c.done.cards.map((r) => r.type)).toEqual(['closed', 'merged', 'closed'])
+    expect(c.done.cards.every((r) => r.signal === null)).toBe(true)
+  })
+
+  it('counts what the recap counts: completed issues assigned to me, my merged pulls, not open or not-planned work', () => {
+    const c = cols([], [
+      finished(1, '2026-12-15T01:00:00Z', { closedReason: 'not_planned' }),
+      finished(2, '2026-12-15T01:00:00Z', { reasons: ['mentioned'] }),
+      { ...item(3), updatedAt: '2026-12-15T01:00:00Z' },
+      finished(4, '2026-12-15T02:00:00Z'),
+    ])
+    expect(numbers(c.done.cards)).toEqual([4])
+  })
+
+  it('leaves work closed later than now out', () => {
+    const c = cols([], [finished(1, '2026-12-16T02:00:00Z'), finished(2, '2026-12-16T03:00:00Z')])
+    expect(numbers(c.done.cards)).toEqual([1])
   })
 })
 

@@ -11,7 +11,7 @@ import {
   filterBoard, knownFilters, moveView, moveViewTo, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import { Icon } from '../ui/Icon'
-import { AppFooter, pausedLabel, type RefreshControl } from '../ui/Footer'
+import { AppFooter, pausedLabel, refreshLineState, type RefreshControl } from '../ui/Footer'
 import { useRefresh } from '../ui/useRefresh'
 import type { RefreshOutcome } from '../state/useMyWork'
 import { knownSize } from '../rules/cardSize'
@@ -46,7 +46,7 @@ const SCENE = `
   .scene .tray i { position: absolute; top: 2px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #E5484D; }
   .scene .dd { position: absolute; top: 36px; right: 8px; max-height: none; overflow: visible; }
   .scene .yd {
-    width: 372px; backdrop-filter: blur(30px) saturate(1.5);
+    width: 540px; backdrop-filter: blur(30px) saturate(1.5);
     box-shadow: var(--sh-window), inset 0 0 0 1px var(--yd-line);
   }
   .scene .dd-x { width: 1100px; height: 720px; box-shadow: var(--sh-window); }
@@ -152,13 +152,25 @@ function usePreviewRefresh(paused: string | null = null): RefreshControl {
   return { phase, failures, refused, run, paused }
 }
 
-/** The collapsed dropdown with the preview's board (a harness refresh lands in it too), its notice and Refresh. */
-function CollapsedPreview({ board: shown, notice, refresh }: { board: Board; notice: ReadyNotice | null; refresh: RefreshControl }) {
+/**
+ * The collapsed dropdown with the preview's board (a harness refresh lands in it too), the week's finished work for
+ * Done, its notice, and the refresh line: busy while the harness says a fetch runs, or after ⌘R as Refresh would be.
+ */
+function CollapsedPreview({ board: shown, notice, refresh, fetching }: {
+  board: Board; notice: ReadyNotice | null; refresh: RefreshControl; fetching: boolean
+}) {
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey && e.key.toLowerCase() === 'r') { e.preventDefault(); refresh.run() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [refresh])
   return (
     <Scene>
       <YourDay
-        board={shown} notice={notice} refresh={refresh} now={today} onOpen={(url) => console.info('open', url)}
-        onOpenSettings={() => console.info('open settings')} onOpenBoard={() => console.info('open board')}
+        board={shown} items={weekData.items} now={today} onOpen={(url) => console.info('open', url)}
+        onOpenBoard={() => console.info('open board')} notice={notice} line={refreshLineState(refresh.phase, fetching)}
       />
     </Scene>
   )
@@ -177,17 +189,20 @@ function Preview() {
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
   // ?week=loading: Copy week waits for the week's earlier days (bones) until the harness lands them.
   const [weekLoading, setWeekLoading] = useState(params.get('week') === 'loading')
+  // ?harness=1: a fetch nobody asked for (the timer, a show), for the refresh line.
+  const [fetching, setFetching] = useState(false)
   const week = React.useMemo(() => ({ data: weekData, loading: weekLoading, failed: false, load: () => {} }), [weekLoading])
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
       : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() } : null
   const refresh = usePreviewRefresh(pausedLabel(notice))
   // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh: with new counts
-  // ('more'), with a new card first in Next ('top'), or with a new failing item first in "Needs you" ('needs').
+  // ('more'), with a new card first in Next ('top'), or with a new failing item first in In progress ('needs').
   React.useEffect(() => {
     if (params.has('harness')) Object.assign(window, {
       harness: {
         notice: setKind, refreshData: (kind: 'more' | 'top' | 'needs' = 'more') => setRefreshed(kind), weekLoading: setWeekLoading,
+        fetching: setFetching,
       },
     })
   }, [])
@@ -220,7 +235,9 @@ function Preview() {
   const [hello] = useState<Hello>(() => (forced && helloFor(forced)) || pickHello(undefined, Math.random, ui))
   const greeting = <Greeting hello={hello} name="Alex" userLanguage={ui} />
   if (params.get('sheet') === 'greetings') return <GreetingSheet ui={ui} />
-  if (dropdown === 'collapsed') return <CollapsedPreview board={refreshed ? refreshedBoard(refreshed) : board} notice={notice} refresh={refresh} />
+  if (dropdown === 'collapsed') {
+    return <CollapsedPreview board={refreshed ? refreshedBoard(refreshed) : board} notice={notice} refresh={refresh} fetching={fetching} />
+  }
   if (params.get('view') === 'settings') return <SettingsPreview />
 
   const app = (
@@ -276,7 +293,7 @@ function Preview() {
       </div>
       <AppFooter
         refresh={refresh} notice={notice} cardSize={cardSize}
-        onCardSize={(size) => setTokens({ ...tokens, size })} week={week}
+        onCardSize={(size) => setTokens({ ...tokens, size })} week={week} fetching={fetching}
       />
     </main>
   )

@@ -121,7 +121,7 @@ function inWeek(iso: string | null, monday: string, now: Date): boolean {
  * Done this week: issues assigned to the user that closed as completed, and the user's own pull requests that
  * merged. A merged pull request that closed one of those issues is told through the issue.
  */
-function doneThisWeek(items: WorkItem[], monday: string, now: Date): WorkItem[] {
+export function doneThisWeek(items: WorkItem[], monday: string, now: Date): WorkItem[] {
   const issues = items.filter((i) => i.kind === 'issue' && i.state === 'closed' && i.closedReason === 'completed'
     && i.reasons.includes('assigned') && inWeek(i.closedAt, monday, now))
   const told = new Set(issues.flatMap((i) => i.pulls.map((p) => p.url)))

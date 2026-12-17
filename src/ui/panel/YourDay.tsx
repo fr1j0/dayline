@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
-import type { Board, Card } from '../../domain/types'
-import { pickToday, pillText, type Row, type TodaySignal } from '../../rules/today'
+import type { Board, WorkItem } from '../../domain/types'
+import { pickColumns, pillText, type Column, type MiniCard, type MiniLane, type MiniType, type TodaySignal } from '../../rules/today'
 import type { ReadyNotice } from '../../state/viewState'
-import { RefreshButton, type RefreshControl } from '../Footer'
+import { RefreshLine, type RefreshLineState } from '../Footer'
 import { noticeText } from '../Header'
 import { Icon, type OcticonName } from '../Icon'
 import { useNow } from '../useNow'
 import { useScrollFade } from '../useScrollFade'
 
-/** A signal's tint and ink (the pill's, and the start-here row's), and its Octicon. */
+/** A signal's tint and ink, on its pill, and its Octicon. */
 const TONE: Record<TodaySignal['kind'], { tone: 'bad' | 'rv' | 'due'; icon: OcticonName }> = {
   failing: { tone: 'bad', icon: 'x-circle' },
   review: { tone: 'rv', icon: 'eye' },
@@ -16,83 +16,143 @@ const TONE: Record<TodaySignal['kind'], { tone: 'bad' | 'rv' | 'due'; icon: Octi
   due_today: { tone: 'due', icon: 'clock' },
 }
 
-/** The item's type: a review (eye), a bug, an open pull request, or an issue. */
-function typeIcon(card: Card): { icon: OcticonName; tone: string; label: string } {
-  if (card.row === 'reviews') return { icon: 'eye', tone: 'rv', label: 'Review' }
-  if (card.isBug) return { icon: 'bug', tone: 'bad', label: 'Bug' }
-  if (card.item.kind === 'pr') return { icon: 'git-pull-request', tone: 'ok', label: 'Pull request' }
-  return { icon: 'issue-opened', tone: '', label: 'Issue' }
+/** What the card is: its Octicon, ink and name. Finished work is closed or merged, in the review ink as GitHub has it. */
+const TYPE: Record<MiniType, { icon: OcticonName; tone: string; label: string }> = {
+  review: { icon: 'eye', tone: 'rv', label: 'Review' },
+  bug: { icon: 'bug', tone: 'bad', label: 'Bug' },
+  pr: { icon: 'git-pull-request', tone: 'ok', label: 'Pull request' },
+  issue: { icon: 'issue-opened', tone: '', label: 'Issue' },
+  closed: { icon: 'issue-closed', tone: 'rv', label: 'Closed issue' },
+  merged: { icon: 'git-merge', tone: 'rv', label: 'Merged pull request' },
 }
 
+/** The columns, in board order, with the lane marks the board uses. */
+const LANES: { lane: MiniLane; name: string; icon: OcticonName }[] = [
+  { lane: 'next', name: 'Next', icon: 'circle' },
+  { lane: 'progress', name: 'In progress', icon: 'dot-fill' },
+  { lane: 'done', name: 'Done', icon: 'check-circle' },
+]
+
 /**
- * One row, a small card: type, title on one line, then the number, which hover and keyboard focus swap for the
- * open-in-GitHub arrow in the same slot (both sit in one cell, so nothing moves), then the signal's pill. Click or
- * Enter opens the item on GitHub.
+ * One card: type, "#n" and the signal's pill on top, the title below on two lines at most. A failing card is tinted;
+ * Done's titles are quieter. Click or Enter opens it on GitHub.
  */
-function RowView({ row, top, onOpen }: { row: Row; top: boolean; onOpen(url: string): void }) {
-  const { card, signal } = row
-  const type = typeIcon(card)
-  const tone = signal ? TONE[signal.kind] : null
-  const cls = ['yd-row', top && 'top', top && tone && `t-${tone.tone}`].filter(Boolean).join(' ')
+function CardView({ card, first, lane, onOpen }: { card: MiniCard; first: boolean; lane: MiniLane; onOpen(url: string): void }) {
+  const type = TYPE[card.type]
+  const tone = card.signal ? TONE[card.signal.kind] : null
+  const cls = ['yd-card', card.signal?.kind === 'failing' && 't-bad', lane === 'done' && 'dim'].filter(Boolean).join(' ')
   return (
     <li>
       <button
-        type="button" className={cls} data-row={card.item.id} data-anchor={top ? 'yd-top' : undefined} title={card.item.title}
-        onClick={() => onOpen(card.item.url)}
+        type="button" className={cls} data-row={card.id} data-anchor={first ? `yd-card-${lane}` : undefined} title={card.title}
+        onClick={() => onOpen(card.url)}
       >
-        <span className={`yd-ti ${type.tone}`} role="img" aria-label={type.label}><Icon name={type.icon} size={14} /></span>
-        <span className="yd-t" data-anchor={top ? 'yd-top-t' : undefined}>{card.item.title}</span>
-        <span className="yd-n" data-anchor={top ? 'yd-top-n' : undefined}>
-          <span className="yd-num">#{card.item.number}</span>
-          <span className="yd-go" aria-hidden="true"><Icon name="link-external" size={12} /></span>
+        <span className="yd-ct">
+          <span className={`yd-ti ${type.tone}`} role="img" aria-label={type.label}><Icon name={type.icon} size={12} /></span>
+          <span className="yd-n">#{card.number}</span>
+          {card.signal && tone && (
+            <span className={`yd-pill ${tone.tone}`}><Icon name={tone.icon} size={12} />{pillText(card.signal)}</span>
+          )}
         </span>
-        {signal && tone && (
-          <span className={`yd-pill ${tone.tone}`} data-anchor={top ? 'yd-top-pill' : undefined}><Icon name={tone.icon} size={12} />{pillText(signal)}</span>
-        )}
+        <span className="yd-t">{card.title}</span>
       </button>
     </li>
   )
 }
 
-/** Up and Down, or J and K, move between the rows; from none, Down starts at the first and Up at the last. */
-function useRowKeys(list: RefObject<HTMLElement | null>) {
+/** A column on its tinted well: the lane's mark, name and total, its first cards, and "+N more", which opens the board. */
+function ColumnView({ column, name, icon, onOpen, onOpenBoard }: {
+  column: Column; name: string; icon: OcticonName; onOpen(url: string): void; onOpenBoard(): void
+}) {
+  const { lane, cards, total, more } = column
+  return (
+    <section className="yd-col" data-col={lane} aria-labelledby={`yd-h-${lane}`}>
+      <h2 id={`yd-h-${lane}`} data-anchor={`yd-h-${lane}`}>
+        <Icon name={icon} size={12} />{name}<span className="yd-count">{total}</span>
+      </h2>
+      {cards.length > 0
+        ? (
+          <ul className="yd-list">
+            {cards.map((c, i) => <CardView key={c.id} card={c} first={i === 0} lane={lane} onOpen={onOpen} />)}
+          </ul>
+        )
+        : <p className="yd-none">Nothing here</p>}
+      {more > 0 && (
+        <button type="button" className="yd-more" data-anchor={`yd-more-${lane}`} title="Open the board" onClick={onOpenBoard}>
+          +{more} more
+        </button>
+      )}
+    </section>
+  )
+}
+
+const columnsIn = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>('[data-col]')].map((c) => [...c.querySelectorAll<HTMLElement>('[data-row]')])
+
+const STEP: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }
+
+/**
+ * The arrow keys move between the cards: Up and Down within a column, Left and Right to the next column with cards,
+ * at the same row or that column's last. With no card focused, any arrow starts at the first card.
+ */
+function useCardKeys(list: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
       const t = e.target
       if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
-      const key = e.key.toLowerCase()
-      const forward = e.key === 'ArrowDown' || key === 'j'
-      if (!forward && e.key !== 'ArrowUp' && key !== 'k') return
-      const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])]
-      if (rows.length === 0) return
+      const step = STEP[e.key]
+      const el = list.current
+      if (!step || !el) return
+      const cols = columnsIn(el)
+      const active = document.activeElement
+      const col = cols.findIndex((c) => c.some((card) => card === active))
+      let target: HTMLElement | undefined
+      if (col < 0) {
+        target = cols.find((c) => c.length > 0)?.[0]
+      } else {
+        const row = cols[col].findIndex((card) => card === active)
+        const [dx, dy] = step
+        if (dy !== 0) {
+          target = cols[col][Math.min(Math.max(row + dy, 0), cols[col].length - 1)]
+        } else {
+          let to = col + dx
+          while (cols[to] && cols[to].length === 0) to += dx
+          target = cols[to] ? cols[to][Math.min(row, cols[to].length - 1)] : cols[col][row]
+        }
+      }
+      if (!target) return
       e.preventDefault()
-      const at = rows.findIndex((r) => r === document.activeElement)
-      const next = at < 0 ? (forward ? 0 : rows.length - 1) : Math.min(Math.max(at + (forward ? 1 : -1), 0), rows.length - 1)
-      rows[next].focus({ preventScroll: true })
-      rows[next].scrollIntoView?.({ block: 'nearest' })
+      target.focus({ preventScroll: true })
+      target.scrollIntoView?.({ block: 'nearest' })
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [list])
 }
 
+/** Where a card sits: its item, its column, and its place in that column. */
+function placeOf(el: HTMLElement, card: HTMLElement) {
+  const cols = columnsIn(el)
+  const col = cols.findIndex((c) => c.includes(card))
+  return { id: card.dataset.row!, col, index: col < 0 ? 0 : cols[col].indexOf(card) }
+}
+
 /**
- * Keeps keyboard focus on its item across a refresh: a row that moves to the other section is a new element, so
- * focus would fall to the page. It goes back to the same item, by its id; if the item is gone, to the row now at
- * the same place, or the last. Focus the user moved elsewhere is left alone.
+ * Keeps keyboard focus on its item across a refresh: a card that moves within or between columns is a new element,
+ * so focus would fall to the page. It goes back to the same item, by its id; if the item is gone, to the card now
+ * at the same place in its column, or that column's last. Focus the user moved elsewhere is left alone.
  */
-function useKeepFocus(list: RefObject<HTMLElement | null>, rows: Row[]) {
-  const held = useRef<{ id: string; index: number } | null>(null)
+function useKeepFocus(list: RefObject<HTMLElement | null>, shown: unknown) {
+  const held = useRef<ReturnType<typeof placeOf> | null>(null)
   useEffect(() => {
     const el = list.current
     if (!el) return
-    const rowsNow = () => [...el.querySelectorAll<HTMLElement>('[data-row]')]
     const onIn = (e: FocusEvent) => {
-      const row = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-row]') : null
-      held.current = row ? { id: row.dataset.row!, index: rowsNow().indexOf(row) } : null
+      const card = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-row]') : null
+      held.current = card ? placeOf(el, card) : null
     }
-    // A row removed by a refresh is disconnected by the time it loses focus: that focus is kept.
+    // A card removed by a refresh is disconnected by the time it loses focus: that focus is kept.
     const onOut = (e: FocusEvent) => {
       const to = e.relatedTarget
       if (e.target instanceof Node && e.target.isConnected && !(to instanceof Node && el.contains(to))) held.current = null
@@ -108,65 +168,49 @@ function useKeepFocus(list: RefObject<HTMLElement | null>, rows: Row[]) {
     const el = list.current
     const was = held.current
     if (!el || !was || el.contains(document.activeElement)) return
-    const all = [...el.querySelectorAll<HTMLElement>('[data-row]')]
-    const target = all.find((r) => r.dataset.row === was.id) ?? all[Math.min(was.index, all.length - 1)]
+    const cards = [...el.querySelectorAll<HTMLElement>('[data-row]')]
+    const column = columnsIn(el)[was.col] ?? []
+    const target = cards.find((c) => c.dataset.row === was.id) ?? column[Math.min(was.index, column.length - 1)]
     if (!target) {
       held.current = null
       return
     }
     target.focus({ preventScroll: true })
-    held.current = { id: target.dataset.row!, index: all.indexOf(target) }
-  }, [list, rows])
+    held.current = placeOf(el, target)
+  }, [list, shown])
 }
 
-interface FooterProps {
-  refresh: RefreshControl
-  onOpenSettings(): void
-  onOpenBoard(): void
-  /** False when a refresh cannot help (the token was refused): Refresh is left out. */
-  refreshable?: boolean
-  /** Open items the rows leave out; their count opens the board. */
-  rest?: number
-}
-
-/** Refresh and the settings gear on the left; on the right, how many more, which opens the board too. */
-function Footer({ refresh, onOpenSettings, onOpenBoard, refreshable = true, rest = 0 }: FooterProps) {
-  return (
-    <footer className="yd-ft">
-      {refreshable && <RefreshButton control={refresh} className="ft-refresh yd-refresh" />}
-      <button type="button" className="yd-icon" aria-label="Settings" title="Settings" data-anchor="yd-settings" onClick={onOpenSettings}>
-        <Icon name="gear" size={14} />
-      </button>
-      <span className="yd-sp" />
-      {rest > 0 && (
-        <button type="button" className="yd-more" data-anchor="yd-more" title="Open the board" onClick={onOpenBoard}>
-          {rest} more
-        </button>
-      )}
-    </footer>
-  )
-}
-
-/** The brand, and the one control: expand to the board, as E does. The collapsed dropdown is never pinned. */
-function Brand({ onOpenBoard }: { onOpenBoard(): void }) {
+/**
+ * The brand on the left; on the right, how many items need the user (hidden at none), then the one control: expand
+ * to the board, as E does. Refresh and Settings live in the expanded view. The refresh line runs under it.
+ */
+function Header({ needs = 0, onOpenBoard, line }: { needs?: number; onOpenBoard(): void; line: RefreshLineState }) {
   return (
     <header className="yd-h">
       <span className="yd-brand" data-anchor="yd-brand"><Icon name="issue-tracks" size={14} />Dayline</span>
+      <span className="yd-sp" />
+      {needs > 0 && <span className="yd-need" data-anchor="yd-need">{needs} {needs === 1 ? 'needs' : 'need'} you</span>}
       <button
         type="button" className="ib yd-expand" data-anchor="yd-expand" aria-label="Open the board (E)"
         title="Open the board (E)" onClick={onOpenBoard}
       >
         <Icon name="screen-full" />
       </button>
+      <RefreshLine state={line} />
     </header>
   )
 }
 
-export interface YourDayProps extends FooterProps {
+export interface YourDayProps {
   board: Board
+  /** The fetched work, the weekly recap's: Done is what of it finished this week. */
+  items: WorkItem[]
   onOpen(url: string): void
+  onOpenBoard(): void
   now?: Date
-  /** Offline, rate-limited and the like: one line above the rows. */
+  /** The refresh line under the header: a streak while any fetch runs. */
+  line?: RefreshLineState
+  /** Offline, rate-limited and the like: one line under the header. */
   notice?: ReadyNotice | null
   /** A refused token or a missing scope: the notice line offers to sign in again, with a new token. */
   onSignIn?(): void
@@ -175,25 +219,24 @@ export interface YourDayProps extends FooterProps {
 }
 
 /**
- * The collapsed dropdown: a miniature of the board. "Needs you" (failing checks, reviews, overdue, due today), its
- * first row the place to start, then "Up next" (in progress, then the top of Next), seven rows at most. The header's
- * expand icon and the footer's "N more" open the board; the footer also refreshes and opens settings.
+ * The collapsed dropdown: a mini board. Next, In progress and Done side by side, each on its own well with its
+ * total; the first three cards of each, what needs the user first, and "+N more" to open the board. Done is the
+ * week so far. Data refreshes by itself (each show, every five minutes, ⌘R); the line under the header says so.
  */
 export function YourDay({
-  board, onOpen, now: fixedNow, notice = null, onSignIn, signInError = null, ...footer
+  board, items, onOpen, onOpenBoard, now: fixedNow, line = 'idle', notice = null, onSignIn, signInError = null,
 }: YourDayProps) {
   const now = useNow(fixedNow)
-  const { needs, next, rest, needsTotal } = useMemo(() => pickToday(board, now), [board, now])
+  const columns = useMemo(() => pickColumns(board, items, now), [board, items, now])
   const fade = useScrollFade<HTMLDivElement>()
   const list = useRef<HTMLDivElement | null>(null)
-  useRowKeys(list)
-  const shown = useMemo(() => [...needs, ...next], [needs, next])
-  useKeepFocus(list, shown)
+  useCardKeys(list)
+  useKeepFocus(list, columns)
   const setList = useCallback((el: HTMLDivElement | null) => { list.current = el; fade(el) }, [fade])
-  const empty = needs.length === 0 && next.length === 0
+  const empty = LANES.every(({ lane }) => columns[lane].total === 0)
   return (
     <div className="yd">
-      <Brand onOpenBoard={footer.onOpenBoard} />
+      <Header needs={columns.needsTotal} onOpenBoard={onOpenBoard} line={line} />
       {notice && (
         <p className="yd-notice" role="status" title={noticeText(notice)}>
           <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />
@@ -204,56 +247,57 @@ export function YourDay({
         </p>
       )}
       {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
-      {/* Header and footer stay put; when the screen is too short for it all, only this part scrolls. */}
+      {/* The header stays put; when the screen is too short for it all, only this part scrolls. */}
       <div className="yd-scroll" ref={setList} data-fit-scroll="">
-        {needs.length > 0 && (
-          <section className="yd-sec" aria-labelledby="yd-needs">
-            <h2 id="yd-needs" data-anchor="yd-needs">Needs you <span className="yd-count">{needsTotal}</span></h2>
-            <ul className="yd-list">
-              {needs.map((row, i) => <RowView key={row.card.key} row={row} top={i === 0} onOpen={onOpen} />)}
-            </ul>
-          </section>
-        )}
-        {next.length > 0 && (
-          <section className="yd-sec quiet" aria-labelledby="yd-next">
-            <h2 id="yd-next" data-anchor="yd-next-h">Up next</h2>
-            <ul className="yd-list">
-              {next.map((row) => <RowView key={row.card.key} row={row} top={false} onOpen={onOpen} />)}
-            </ul>
-          </section>
-        )}
-        {empty && <p className="yd-empty">Nothing open. Enjoy the quiet.</p>}
+        {empty
+          ? <p className="yd-empty">Nothing open. Enjoy the quiet.</p>
+          : (
+            <div className="yd-cols">
+              {LANES.map(({ lane, name, icon }) => (
+                <ColumnView key={lane} column={columns[lane]} name={name} icon={icon} onOpen={onOpen} onOpenBoard={onOpenBoard} />
+              ))}
+            </div>
+          )}
       </div>
-      <Footer {...footer} rest={rest} />
     </div>
   )
 }
 
-/** Loading stand-ins for the rows, shaped like them. They say nothing themselves: the status speaks for them. */
-export function SkeletonRows() {
+/** Loading stand-ins: three columns of cards, shaped like them. They say nothing themselves: the status speaks. */
+export function SkeletonColumns() {
   return (
-    <div className="yd-scroll sk-rows" role="status" aria-label="Loading your work">
-      {[78, 62, 70].map((w, i) => (
-        <div key={i} className="sk-row" aria-hidden="true"><i className="sk-ic" /><i className="sk-line" style={{ width: `${w}%` }} /></div>
-      ))}
+    <div className="yd-scroll" role="status" aria-label="Loading your work">
+      <div className="yd-cols" aria-hidden="true">
+        {[[78, 62, 70], [66, 74], [70, 58, 64]].map((widths, i) => (
+          <div key={i} className="yd-col">
+            <i className="sk-line sk-head" />
+            <div className="yd-list">
+              {widths.map((w, j) => (
+                <div key={j} className="sk-mini"><i className="sk-line sk-short" /><i className="sk-line" style={{ width: `${w}%` }} /></div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
 
-/** The collapsed dropdown before the board is ready: failed, or (`children` the skeleton rows) loading. */
-export function YourDayMessage({ children, action, plain = false, ...footer }: {
+/** The collapsed dropdown before the board is ready: failed, or (`children` the skeleton columns) loading. */
+export function YourDayMessage({ children, action, plain = false, onOpenBoard, line = 'idle' }: {
   children: ReactNode
   /** `children` is laid out as it is, not as a line of text (the loading skeleton). */
   plain?: boolean
   /** What the user can do about it, under the message. */
   action?: ReactNode
-} & FooterProps) {
+  onOpenBoard(): void
+  line?: RefreshLineState
+}) {
   return (
     <div className="yd">
-      <Brand onOpenBoard={footer.onOpenBoard} />
+      <Header onOpenBoard={onOpenBoard} line={line} />
       {plain ? children : <p className="yd-msg">{children}</p>}
       {action && <div className="yd-act">{action}</div>}
-      <Footer {...footer} />
     </div>
   )
 }

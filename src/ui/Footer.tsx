@@ -26,7 +26,7 @@ export function sizeStep(e: KeyboardEvent): -1 | 1 | 0 {
   return 0
 }
 
-/** The Refresh button's state and action, from useRefresh, shared by both footers and ⌘R. */
+/** The Refresh button's state and action, from useRefresh, shared by the expanded footer and ⌘R. */
 export interface RefreshControl {
   phase: RefreshPhase
   /** Bumped by each failed refresh: the button shakes once. */

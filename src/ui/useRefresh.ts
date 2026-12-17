@@ -7,8 +7,8 @@ export const DONE_MS = 2000
 export type RefreshPhase = 'idle' | 'busy' | 'done'
 
 /**
- * The Refresh button's state, shared by both footers and ⌘R: busy while the fetch runs (asks meanwhile are
- * ignored), then "Up to date" for 2s; a failure goes straight back, counted so the button can shake once (the
+ * The Refresh button's state, shared by the expanded footer and ⌘R (in either size): busy while the fetch runs
+ * (asks meanwhile are ignored), then "Up to date" for 2s; a failure goes straight back, counted so the button can shake once (the
  * offline notice says the rest). Nothing is asked while GitHub rate-limits; each such ask is counted, so the button
  * can answer it.
  */

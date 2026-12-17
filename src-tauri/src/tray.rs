@@ -21,7 +21,7 @@ const GAP: f64 = 6.0;
 /// Space kept clear between the dropdown and the sides and bottom of the work area, in points.
 const MARGIN: f64 = 8.0;
 /// The collapsed size before the page has measured itself, in points.
-const COLLAPSED: (f64, f64) = (372.0, 470.0);
+const COLLAPSED: (f64, f64) = (540.0, 470.0);
 /// A tray click this soon after the dropdown hid on blur is the same click that blurred it.
 const REOPEN_GUARD: Duration = Duration::from_millis(300);
 

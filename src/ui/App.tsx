@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import type { RowKind } from '../domain/types'
+import type { RowKind, WorkItem } from '../domain/types'
 import { moveView, moveViewTo, suggestName, withKnownProject, type SavedView, type ViewTokens } from '../rules/filters'
 import { knownSize, type CardSize } from '../rules/cardSize'
 import { clockTime } from '../rules/time'
@@ -11,14 +11,14 @@ import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
-import { AppFooter, pausedLabel, type RefreshControl } from './Footer'
+import { AppFooter, pausedLabel, refreshLineState, type RefreshControl } from './Footer'
 import { useRefresh } from './useRefresh'
 import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { ViewChips } from './ViewChips'
 import { Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
-import { SkeletonRows, YourDay, YourDayMessage } from './panel/YourDay'
+import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
 import { SkeletonBoard } from './Skeleton'
 import { TableView } from './table/TableView'
@@ -32,6 +32,7 @@ import { WindowControls } from './WindowControls'
 import './theme.css'
 
 const SIGN_OUT_FAILED = 'Could not sign out. Try again.'
+const NO_ITEMS: WorkItem[] = []
 
 /** Try again after a failed first load; while GitHub rate-limits it waits, and says until when. */
 function TryAgain({ retryAt, onRetry, className }: { retryAt?: string; onRetry(): void; className: string }) {
@@ -45,8 +46,8 @@ function TryAgain({ retryAt, onRetry, className }: { retryAt?: string; onRetry()
     </button>
   )
 }
-/** The collapsed dropdown is this wide; its height follows its content. */
-export const COLLAPSED_WIDTH = 372
+/** The collapsed dropdown is this wide, room for its three columns; its height follows its content. */
+export const COLLAPSED_WIDTH = 540
 
 // Opening a link leaves the dropdown open; it closes on blur, unless pinned.
 function open(url: string) {
@@ -133,7 +134,7 @@ export default function App() {
   const greeting = <Greeting hello={hello} name={name} />
   // The collapsed dropdown covers today across every project, whatever the full app's quick filters and project.
   const dayBoard = state.kind === 'ready' ? yourDay ?? state.board : null
-  // Refresh, from either footer or ⌘R: a full refresh.
+  // Refresh, from the expanded footer or ⌘R: a full refresh.
   const paused = state.kind === 'ready' ? pausedLabel(state.notice) : null
   const { phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh } = useRefresh(refreshNow, paused !== null)
   const refreshControl = useMemo<RefreshControl>(
@@ -157,6 +158,11 @@ export default function App() {
   useResizeMemory(expanded, settings.expandedSize, saveSize)
   // It grows from the menu bar on each show, and crossfades between Your day and the full app.
   useWindowMotion(root, expanded)
+
+  // The collapsed dropdown's Done is the week so far: the fetch reaches back to Monday when it does not already.
+  const loadWeek = week.load
+  const showingDay = !expanded && dayBoard !== null
+  useEffect(() => { if (showingDay) loadWeek() }, [showingDay, loadWeek])
 
   // The menu-bar icon shows a dot while something needs the user.
   const needsYou = state.kind === 'ready' && state.board.needsYou > 0
@@ -185,11 +191,8 @@ export default function App() {
     update({ expanded: !expanded })
   }, [expanded, update])
   const togglePinned = useCallback(() => update({ pinned: !settings.pinned }), [settings.pinned, update])
-  // Settings need the room: from the collapsed dropdown they expand it first.
-  const openSettings = useCallback(() => {
-    if (!settings.expanded) update({ expanded: true })
-    setView('settings')
-  }, [settings.expanded, update])
+  // Settings live in the expanded view only.
+  const openSettings = useCallback(() => setView('settings'), [])
 
   // Esc closes the dropdown, pinned or not; in settings it goes back to the board first (SettingsView does that).
   // E expands or collapses; Cmd+Q quits.
@@ -321,12 +324,12 @@ export default function App() {
   )
 
   const collapsed = () => {
-    const shared = { onOpenSettings: openSettings, onOpenBoard: toggleExpanded, refresh: refreshControl }
+    const shared = { onOpenBoard: toggleExpanded, line: refreshLineState(refreshPhase, fetching) }
     if (dayBoard) {
       return (
         <YourDay
-          board={dayBoard} onOpen={open} notice={state.kind === 'ready' ? state.notice : null} onSignIn={signInAgain}
-          signInError={signOutFailed ? SIGN_OUT_FAILED : null} {...shared}
+          board={dayBoard} items={week.data?.items ?? NO_ITEMS} onOpen={open} notice={state.kind === 'ready' ? state.notice : null}
+          onSignIn={signInAgain} signInError={signOutFailed ? SIGN_OUT_FAILED : null} {...shared}
         />
       )
     }
@@ -336,13 +339,13 @@ export default function App() {
         ? <TryAgain className="bt" retryAt={state.retryAt} onRetry={refresh} />
         : <button type="button" className="bt" onClick={signInAgain}>Sign in again</button>
       return (
-        <YourDayMessage {...shared} action={action} refreshable={state.canRetry}>
+        <YourDayMessage {...shared} action={action}>
           {state.message}
           {signOutFailed && <span className="yd-err" role="alert">{SIGN_OUT_FAILED}</span>}
         </YourDayMessage>
       )
     }
-    return <YourDayMessage {...shared} plain><SkeletonRows /></YourDayMessage>
+    return <YourDayMessage {...shared} plain><SkeletonColumns /></YourDayMessage>
   }
 
   const full = () => {

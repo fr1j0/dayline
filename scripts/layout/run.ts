@@ -44,19 +44,14 @@ const ALLOWED = {
     reason: 'A notice banner appeared or went, announced (role=status): it may move the board down or back up; never sideways.',
   },
   collapsedNotice: {
-    anchors: /^(yd-(needs|top|top-t|top-n|top-pill|next-h|settings|more)|refresh)$/, axes: ['y'],
-    reason: 'A notice line appeared or went above the rows, announced (role=status): the rows and the footer move down or '
-      + 'back up as the window fits the line; never sideways, and the header holds.',
+    anchors: /^yd-(h|card|more)-/, axes: ['y'],
+    reason: 'A notice line appeared or went under the header, announced (role=status): the columns move down or back up '
+      + 'as the window fits the line; never sideways, and the header holds.',
   },
   // Only for data-refresh steps.
   arrived: {
     anchors: /^card-next$/, axes: ['y'],
     reason: 'A refresh landed a new card first in Next: the cards already there move down. The other columns and the frame hold exactly.',
-  },
-  // Only for data-refresh steps, in the collapsed dropdown.
-  rowArrived: {
-    anchors: /^yd-next-h$/, axes: ['y'],
-    reason: 'A refresh put a new row in "Needs you": the rows below it move down. The header, the start-here row and the footer hold exactly.',
   },
 } satisfies Record<string, Allowance>
 
@@ -67,8 +62,8 @@ const EXPECTED: Record<View, string[]> = {
     'heading-next', 'heading-progress', 'heading-done', 'card-next', 'card-progress', 'card-done',
   ],
   collapsed: [
-    'yd-brand', 'yd-expand', 'yd-needs', 'yd-top', 'yd-top-t', 'yd-top-n', 'yd-top-pill', 'yd-next-h',
-    'refresh', 'yd-settings', 'yd-more',
+    'yd-brand', 'yd-need', 'yd-expand', 'yd-h-next', 'yd-h-progress', 'yd-h-done',
+    'yd-card-next', 'yd-card-progress', 'yd-card-done', 'yd-more-next', 'yd-more-done',
   ],
 }
 
@@ -245,26 +240,44 @@ const SCENARIOS: Scenario[] = [
       },
     }],
   },
-  { name: 'Collapsed Refresh: idle, busy, success, idle; the gear and the count hold', view: 'collapsed', steps: refreshSteps },
   {
-    name: 'Collapsed hover: the start-here row swaps its number for the open arrow, nothing moves',
+    name: 'Collapsed ⌘R: the line under the header streaks, then shows the success ink, then rests; nothing moves',
     view: 'collapsed',
     steps: [
-      { name: 'hover', act: (p) => p.hover('[data-anchor=yd-top]'), until: shows('[data-anchor=yd-top] .yd-go') },
+      { name: 'busy', act: (p) => p.keyboard.press('Meta+r'), until: inDom('.yd-h > .rf-line.busy') },
+      { name: 'success', act: (p) => advance(p, FETCH_MS), until: inDom('.yd-h > .rf-line.done') },
+      { name: 'idle', act: (p) => advance(p, DONE_MS), until: inDom('.yd-h > .rf-line.idle') },
+    ],
+  },
+  {
+    name: 'Collapsed fetch nobody asked for (a show, the timer): the line streaks and rests; nothing moves',
+    view: 'collapsed',
+    steps: [
+      { name: 'fetching', act: harness('fetching(true)'), until: inDom('.yd-h > .rf-line.busy') },
+      { name: 'landed', act: harness('fetching(false)'), until: inDom('.yd-h > .rf-line.idle') },
+    ],
+  },
+  {
+    name: 'Collapsed hover: a card takes the wash, nothing moves',
+    view: 'collapsed',
+    steps: [
+      { name: 'hover', act: (p) => p.hover('[data-anchor=yd-card-next]'), until: shows('[data-anchor=yd-card-next]:hover') },
       { name: 'unhover', act: (p) => p.mouse.move(2, 2) },
     ],
   },
   {
-    name: 'Collapsed keyboard: Down and J move the focus ring down the rows, nothing moves',
+    name: 'Collapsed keyboard: the arrows move the focus ring down a column and across, nothing moves',
     view: 'collapsed',
     steps: [
-      { name: 'first', act: (p) => p.keyboard.press('ArrowDown'), until: shows('[data-anchor=yd-top]:focus-visible') },
-      { name: 'second', act: (p) => p.keyboard.press('j'), until: shows('.yd-row:not(.top):focus-visible') },
-      { name: 'back', act: (p) => p.keyboard.press('k'), until: shows('[data-anchor=yd-top]:focus-visible') },
+      { name: 'first', act: (p) => p.keyboard.press('ArrowDown'), until: shows('[data-anchor=yd-card-next]:focus-visible') },
+      { name: 'down', act: (p) => p.keyboard.press('ArrowDown'), until: shows('[data-col=next] li:nth-child(2) .yd-card:focus-visible') },
+      { name: 'right', act: (p) => p.keyboard.press('ArrowRight'), until: shows('[data-col=progress] .yd-card:focus-visible') },
+      { name: 'right again', act: (p) => p.keyboard.press('ArrowRight'), until: shows('[data-col=done] .yd-card:focus-visible') },
+      { name: 'back', act: (p) => p.keyboard.press('ArrowLeft'), until: shows('[data-col=progress] .yd-card:focus-visible') },
     ],
   },
   {
-    name: 'Collapsed notice: offline shows one line above the rows, which move down on y only',
+    name: 'Collapsed notice: offline shows one line under the header, the columns move down on y only',
     view: 'collapsed',
     steps: [
       { name: 'offline', act: harness("notice('offline')"), until: shows('.yd-notice'), allow: [ALLOWED.collapsedNotice] },
@@ -272,11 +285,11 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    name: 'Collapsed data refresh: a new failing item lands first in "Needs you", the rows move down, the frame holds',
+    name: 'Collapsed data refresh: a new failing card lands first in In progress, the counts change, nothing moves',
     view: 'collapsed',
     steps: [{
-      name: 'landed', act: harness("refreshData('needs')"), until: shows('[data-anchor=yd-top][title="Sync stops after the laptop sleeps"]'),
-      allow: [ALLOWED.rowArrived],
+      name: 'landed', act: harness("refreshData('needs')"),
+      until: shows('[data-anchor=yd-card-progress][title="Sync stops after the laptop sleeps"]'),
     }],
   },
 ]

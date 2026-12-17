@@ -6,7 +6,8 @@ import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import type { Browse } from '../state/useMyWork'
 import { browseBounds } from '../rules/browse'
 import { SHORTCUTS } from './shortcuts'
-import { pickToday } from '../rules/today'
+import { pickColumns } from '../rules/today'
+import { weekData } from '../preview/fixtures'
 
 const invokeMock = vi.fn(async (..._a: unknown[]) => undefined)
 const hideMock = vi.fn(async () => undefined)
@@ -27,6 +28,8 @@ const stepMock = vi.fn()
 let browse: Browse
 let projects: { id: string; title: string; colorIndex: number }[] = []
 const weekLoadMock = vi.fn()
+let weekItems: typeof weekData.items = []
+let fetching = false
 vi.mock('./signin/SignIn', () => ({
   SignIn: ({ onSignedIn }: { onSignedIn(): void }) => <button type="button" onClick={onSignedIn}>Signed in</button>,
 }))
@@ -34,7 +37,8 @@ vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock,
     signOut: signOutMock, projects, browse, goTo: [], name: 'Rowan', yourDay,
-    week: { data: { items: [], reviews: [], projects: [], board }, loading: false, failed: false, load: weekLoadMock },
+    week: { data: { items: weekItems, reviews: [], projects: [], board }, loading: false, failed: false, load: weekLoadMock },
+    fetching,
   }),
 }))
 
@@ -61,6 +65,9 @@ beforeEach(() => {
   settings = DEFAULT_SETTINGS
   state = { kind: 'ready', board, notice: null }
   yourDay = board
+  weekItems = []
+  fetching = false
+  weekLoadMock.mockClear()
   selectMock.mockClear()
   stepMock.mockClear()
   browse = {
@@ -71,17 +78,23 @@ beforeEach(() => {
 })
 
 describe('the collapsed dropdown', () => {
-  it('opens on the miniature, not the full board, with the brand and no greeting', () => {
+  it('opens on the mini board, not the full board, with the brand and no greeting', () => {
     render(<App />)
     expect(document.querySelector('.yd')).not.toBeNull()
-    expect(document.querySelector('.yd-h')).toHaveTextContent(/^Dayline$/)
+    expect(document.querySelector('.yd-h .yd-brand')).toHaveTextContent(/^Dayline$/)
+    expect(document.querySelectorAll('.yd .yd-col')).toHaveLength(3)
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
-  it('asks the window for the collapsed width', async () => {
-    render(<App />)
-    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', expect.objectContaining({ width: 372 })))
+  it('asks the window for the collapsed width, 540, room for three columns, and the laid-out height', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => 312)
+    try {
+      render(<App />)
+      await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('dropdown_set_size', { width: 540, height: 312, resizable: false }))
+    } finally {
+      height.mockRestore()
+    }
   })
 
   it('asks for more height when a notice appears, and only when the height changes', async () => {
@@ -112,7 +125,7 @@ describe('the collapsed dropdown', () => {
     invokeMock.mockClear()
     render(<App />)
     await waitFor(() => expect(calls('dropdown_set_size').length).toBeGreaterThan(0))
-    for (const [, args] of calls('dropdown_set_size')) expect(args).toMatchObject({ width: 372, resizable: false })
+    for (const [, args] of calls('dropdown_set_size')) expect(args).toMatchObject({ width: 540, resizable: false })
   })
 
   it('expands from the header icon and remembers it; there is no pin', () => {
@@ -135,26 +148,50 @@ describe('the collapsed dropdown', () => {
     input.remove()
   })
 
-  it('opens settings expanded, from the footer gear', () => {
-    const { rerender } = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
-    rerender(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+  it('has no Refresh and no Settings: both live in the expanded view', () => {
+    render(<App />)
+    expect(screen.queryByRole('button', { name: /Refresh|Settings/ })).toBeNull()
   })
 
-  it('shows skeleton rows, with the footer, until the first board is ready', () => {
+  it('still refreshes with ⌘R, through the same full refresh, and draws the line under the header meanwhile', async () => {
+    let land = (_: 'ok') => {}
+    refreshNowMock.mockImplementationOnce(() => new Promise((r) => { land = r }))
+    render(<App />)
+    const line = () => document.querySelector('.yd-h > .rf-line')!
+    expect(line()).toHaveClass('idle')
+    key('r', { metaKey: true })
+    expect(refreshNowMock).toHaveBeenCalledTimes(1)
+    expect(line()).toHaveClass('busy')
+    await act(async () => land('ok'))
+    expect(line()).toHaveClass('done')
+  })
+
+  it('streaks the line under the header while a fetch nobody asked for runs (a show, the timer)', () => {
+    fetching = true
+    render(<App />)
+    expect(document.querySelector('.yd-h > .rf-line')).toHaveClass('busy')
+  })
+
+  it("fills Done with the week's finished work, and asks the fetch to reach back to Monday when it shows", () => {
+    weekItems = weekData.items
+    render(<App />)
+    expect(weekLoadMock).toHaveBeenCalled()
+    const done = document.querySelector('.yd-col[data-col=done]')!
+    expect(done.querySelectorAll('[data-row]').length).toBeGreaterThan(0)
+  })
+
+  it('shows three columns of skeleton cards until the first board is ready', () => {
     state = { kind: 'loading' }
     const { container } = render(<App />)
     expect(screen.getByRole('status', { name: 'Loading your work' })).toBeInTheDocument()
-    expect(container.querySelectorAll('.yd .sk-row').length).toBeGreaterThanOrEqual(2)
+    expect(container.querySelectorAll('.yd .yd-col .sk-mini').length).toBeGreaterThanOrEqual(3)
     expect(screen.queryByText(/Loading your work\./)).toBeNull()
     expect(screen.getByRole('button', { name: 'Open the board (E)' })).toBeInTheDocument()
   })
 
-  it('opens the board from the footer\'s "N more" too', () => {
+  it('opens the board from a column\'s "+N more" too', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /^\d+ more$/ }))
+    fireEvent.click(screen.getAllByRole('button', { name: /^\+\d+ more$/ })[0])
     expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
   })
 
@@ -167,7 +204,7 @@ describe('the collapsed dropdown', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out. Try again.')
   })
 
-  it('shows the notice on one line above the rows', () => {
+  it('shows the notice on one line under the header', () => {
     state = { kind: 'ready', board, notice: { kind: 'offline', since: '2026-12-16T03:00:00Z' } }
     render(<App />)
     expect(document.querySelector('.yd .yd-notice')).toHaveTextContent('Offline, showing data from 10:00')
@@ -480,13 +517,6 @@ describe('the expanded frame', () => {
     expect(await screen.findByRole('button', { name: 'Up to date' })).toBeInTheDocument()
   })
 
-  it('refreshes from the collapsed footer too, through the same full refresh', () => {
-    settings = DEFAULT_SETTINGS
-    render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-    expect(refreshNowMock).toHaveBeenCalledTimes(1)
-  })
-
   it('answers ⌘R while rate-limited: nothing is fetched, and the pause is announced', () => {
     settings = EXPANDED
     state = { kind: 'ready', board, notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } }
@@ -496,7 +526,7 @@ describe('the expanded frame', () => {
     expect(container.querySelector('.app-ft [aria-live="polite"]')).toHaveTextContent(/^Refresh paused until/)
   })
 
-  it('offers no Refresh in the dropdown when the token was refused: Sign in again is the way on', () => {
+  it('offers Sign in again in the dropdown when the token was refused', () => {
     settings = DEFAULT_SETTINGS
     state = { kind: 'error', message: 'GitHub refused the token.', canRetry: false }
     render(<App />)
@@ -528,10 +558,9 @@ describe('the expanded frame', () => {
     expect(container.querySelector('table.tbl')).toHaveClass('size-large')
   })
 
-  it('has no footer in the dropdown beyond its own', () => {
+  it('has no footer in the dropdown: nothing below the columns', () => {
     render(<App />)
-    expect(document.querySelector('.app-ft')).toBeNull()
-    expect(document.querySelector('.yd-ft')).not.toBeNull()
+    expect(document.querySelector('.yd footer, .app-ft')).toBeNull()
   })
 })
 
@@ -642,9 +671,9 @@ describe('browsing days', () => {
 
   it('leaves settings with Esc first, keeping the browsed day', () => {
     browse = { ...browse, day: '2026-12-15' }
-    const { rerender } = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    rerender(<App />)
+    settings = EXPANDED
+    render(<App />)
+    openSettings()
     key('Escape')
     expect(selectMock).not.toHaveBeenCalled()
     expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
@@ -728,9 +757,10 @@ describe('browsing days', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
     rerender(<App />)
     const list = within(container.querySelector('.yd-scroll') as HTMLElement)
-    const { needs, next } = pickToday(board, new Date())
-    expect(needs.length + next.length).toBeGreaterThan(0)
-    for (const row of [...needs, ...next]) expect(list.getByText(row.card.item.title)).toBeInTheDocument()
+    const { next, progress } = pickColumns(board, [], new Date())
+    const shown = [...next.cards, ...progress.cards]
+    expect(shown.length).toBeGreaterThan(0)
+    for (const card of shown) expect(list.getByText(card.title)).toBeInTheDocument()
   })
 
   it('closes the dropdown with Esc on today, as before', () => {

@@ -186,28 +186,32 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('ac'), panelBg)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('the collapsed dropdown reads: headings on its tint, titles 7:1 on the rows, each pill and the start-here row in its tint', () => {
-    // "Needs you" and "Up next" headings, and the "N more" count, in --fa on the panel's tint.
-    expect(ratio(c('fa'), panelBg)).toBeGreaterThanOrEqual(4.5)
-    // Up next titles in --mt on the card surface.
-    expect(ratio(c('mt'), c('card'))).toBeGreaterThanOrEqual(4.5)
+  it('the collapsed dropdown reads: headings, counts and "+N more" on the wells, card text on the cards, each pill', () => {
+    // A column's well over the panel's tint.
+    const well = over(parse(panel['yd-well']), panelBg)
+    const pill = over(parse(panel['yd-pill']), well)
+    // Headings, "+N more" and "Nothing here" in --fa on the well; the count in --fa on its pill.
+    expect(ratio(c('fa'), well)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('fa'), pill)).toBeGreaterThanOrEqual(4.5)
+    // The well shows against the panel, and the cards against the well.
+    expect(ratio(c('card'), well)).toBeGreaterThanOrEqual(1.05)
+    // Card titles 7:1, numbers in --fa and Done's quieter titles in --mt 4.5:1, on the card and under the hover wash.
+    const hovered = over(parse(panel['yd-hov']), c('card'))
+    for (const surface of [c('card'), hovered]) {
+      expect(ratio(c('tx'), surface)).toBeGreaterThanOrEqual(7)
+      expect(ratio(c('fa'), surface)).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(c('mt'), surface)).toBeGreaterThanOrEqual(4.5)
+    }
     for (const [ink, tint] of [['bad', 'badbg'], ['rv', 'rvbg'], ['due', 'duebg']]) {
       // The pill: its ink on its tint.
       expect(ratio(c(ink), c(tint)), `${ink} pill`).toBeGreaterThanOrEqual(4.5)
-      // The start-here row on the same tint: its title 7:1, its number in --fa 4.5:1.
-      expect(ratio(c('tx'), c(tint)), `${tint} title`).toBeGreaterThanOrEqual(7)
-      expect(ratio(c('fa'), c(tint)), `${tint} number`).toBeGreaterThanOrEqual(4.5)
     }
-    // A row under the pointer: "Needs you" titles 7:1 and "Up next" titles 4.5:1 on the hover fill; the start-here
-    // row's title stays 7:1 with the hover wash over its tint.
-    const rowHover = parse(panel['yd-row-hov'])
-    expect(ratio(c('tx'), rowHover)).toBeGreaterThanOrEqual(7)
-    expect(ratio(c('mt'), rowHover)).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(c('fa'), rowHover)).toBeGreaterThanOrEqual(4.5)
-    for (const tint of ['badbg', 'rvbg', 'duebg']) {
-      expect(ratio(c('tx'), over(parse(panel['yd-hov']), c(tint))), `${tint} hover`).toBeGreaterThanOrEqual(7)
+    // A failing card on its tint, hovered or not: its title 7:1, its number in --fa 4.5:1. The header's count too.
+    for (const surface of [c('badbg'), over(parse(panel['yd-hov']), c('badbg'))]) {
+      expect(ratio(c('tx'), surface)).toBeGreaterThanOrEqual(7)
+      expect(ratio(c('fa'), surface)).toBeGreaterThanOrEqual(4.5)
     }
-    // The type icons on the card: bug, review and pull request inks at 3:1 at least.
+    // The type icons on the card: bug, review, done and pull request inks at 3:1 at least.
     for (const ink of ['bad', 'rv', 'ok', 'fa']) expect(ratio(c(ink), c('card')), ink).toBeGreaterThanOrEqual(3)
   })
 

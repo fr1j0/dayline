@@ -40,8 +40,9 @@ describe('theme.css spacing', () => {
       .flatMap((m) => [...m[2].matchAll(/(-?\d+(?:\.\d+)?)px/g)].map((v) => [m[0].trim(), Math.abs(Number(v[1]))] as const))
       .filter(([, px]) => px > 2 && px % 4 !== 0)
       .map(([decl]) => decl)
-    // The one exception is not spacing: the avatars' overlap, tested below.
-    expect(off).toEqual(['margin-left: -3px'])
+    // Two exceptions: the avatars' overlap (not spacing, tested below), and the dropdown's mini cards, padded 6px
+    // top and bottom at the approved mockup's density.
+    expect(off).toEqual(['margin-left: -3px', 'padding: 6px 8px'])
   })
 })
 
@@ -111,29 +112,32 @@ describe('theme.css fixed frame', () => {
     expect(ft).toMatch(/border-top:\s*1px solid var\(--line\)/)
   })
 
-  it("swaps a dropdown row's number for the arrow without hiding it from its accessible name", () => {
-    const hidden = bodyOf('.yd-row:hover .yd-num')
-    expect(hidden).toMatch(/color:\s*transparent/)
-    expect(hidden).not.toMatch(/visibility|display/)
-    expect(bodyOf('.yd-row:hover .yd-go')).toMatch(/visibility:\s*visible/)
+  it("gives a dropdown card the panel's wash on hover, over its tint too", () => {
+    // A tint rule would otherwise outrank a plain background by order: the wash is an image over any background.
+    expect(bodyOf('.yd .yd-card:hover')).toMatch(/background-image:\s*linear-gradient\(var\(--yd-hov\)/)
+    expect(bodyOf('.yd .yd-card.t-bad')).toMatch(/background-color:\s*var\(--badbg\)/)
+    expect(bodyOf('.yd .yd-card.t-bad')).toMatch(/color-mix\(in srgb, var\(--bad\) 35%, transparent\)/)
   })
 
-  it('gives the tinted start-here row a hover too, over its tint', () => {
-    // A tint rule would otherwise outrank the plain hover by order.
-    expect(bodyOf('.yd .yd-row.top:hover')).toMatch(/background-image:\s*linear-gradient\(var\(--yd-hov\)/)
-  })
-
-  it("keeps inline room in the dropdown's scroller for the rows' edges and their 2px focus ring", () => {
+  it("keeps inline room in the dropdown's scroller for the cards' edges and their 2px focus ring", () => {
     // A scroller clips both axes once one scrolls: without room, the rings would be cut at the sides.
-    const pad = /padding-inline:\s*(\d+)px/.exec(bodyOf('.yd-scroll'))
+    const pad = /padding:\s*\d+px (\d+)px/.exec(bodyOf('.yd-scroll'))
     expect(pad).not.toBeNull()
     expect(Number(pad![1])).toBeGreaterThanOrEqual(2)
-    expect(bodyOf('.yd .yd-row:focus-visible')).toMatch(/0 0 0 2px/)
+    expect(bodyOf('.yd .yd-card:focus-visible')).toMatch(/0 0 0 2px var\(--ac\)/)
   })
 
-  it('scrolls only the rows in the collapsed dropdown', () => {
+  it('sets the dropdown as three equal columns on wells, each card title clamped to two lines', () => {
+    expect(bodyOf('.yd-cols')).toMatch(/grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/)
+    expect(bodyOf('.yd-col')).toMatch(/background:\s*var\(--yd-well\)/)
+    expect(bodyOf('.yd-t')).toMatch(/-webkit-line-clamp:\s*2/)
+    expect(bodyOf('.yd .yd-card')).toMatch(/font-size:\s*11\.5px/)
+    expect(bodyOf('.yd .yd-card.dim .yd-t')).toMatch(/color:\s*var\(--mt\);\s*font-weight:\s*400/)
+  })
+
+  it('scrolls only the columns in the collapsed dropdown, under its fixed header', () => {
     expect(bodyOf('.yd-scroll')).toMatch(/overflow-y:\s*auto/)
-    for (const selector of ['.yd', '.yd-h', '.yd-ft']) expect(scrolls(bodyOf(selector)), selector).toBe(false)
+    for (const selector of ['.yd', '.yd-h', '.yd-cols', '.yd-col']) expect(scrolls(bodyOf(selector)), selector).toBe(false)
   })
 
   it('scrolls only the settings content, under its fixed header', () => {
@@ -164,7 +168,8 @@ describe('theme.css surfaces', () => {
     expect(bodyOf('.dd-x')).toMatch(/border-radius:\s*var\(--r-window\)/)
     expect(bodyOf('.yd')).toMatch(/border-radius:\s*var\(--r-window\)/)
     expect(bodyOf('.col')).toMatch(/border-radius:\s*var\(--r-col\)/)
-    expect(bodyOf('.yd .yd-row')).toMatch(/border-radius:\s*var\(--r-chip\)/)
+    expect(bodyOf('.yd-col')).toMatch(/border-radius:\s*var\(--r-card\)/)
+    expect(bodyOf('.yd .yd-card')).toMatch(/border-radius:\s*var\(--r-chip\)/)
     expect(bodyOf('.cd')).toMatch(/border-radius:\s*var\(--r-card\)/)
     expect(bodyOf('.tok')).toMatch(/border-radius:\s*var\(--r-chip\)/)
     expect(bodyOf('.spill')).toMatch(/border-radius:\s*var\(--r-pill\)/)
@@ -257,9 +262,9 @@ describe('theme.css consistency', () => {
   it('draws one focus ring: every focus state is var(--focus), or none where a parent draws it', () => {
     const focusRules = rules.filter(([sel]) => /:focus(-visible|-within)?\b/.test(sel))
     expect(focusRules.length).toBeGreaterThan(10)
-    // The one exception: a row of the collapsed dropdown, a small card on a tinted panel, takes a 2px accent ring
-    // in place of its own edge (the ring with the background gap would read as a second card).
-    const ROW = '.yd .yd-row:focus-visible'
+    // The one exception: a card of the collapsed dropdown, small on a tinted well, takes a 2px accent ring in place
+    // of its own edge (the ring with the background gap would read as a second card).
+    const ROW = '.yd .yd-card:focus-visible'
     expect(bodyOf(ROW)).toMatch(/box-shadow:\s*0 0 0 2px var\(--ac\)/)
     for (const [sel, body] of focusRules) {
       if (sel === ROW) continue
@@ -274,7 +279,7 @@ describe('theme.css consistency', () => {
       .flatMap(([s]) => s.split(',').map((x) => x.trim()))
     const counted = [
       '.cc', '.gc', '.nm', '.ft-note', '.day span', '.sprint-dates', '.av-more', '.cd-upd', '.mbc', '.pb-t',
-      '.dt', '.also', '.yd .yd-more', '.hdate', '.lbl-more',
+      '.dt', '.also', '.yd .yd-more', '.hdate', '.lbl-more', '.yd-count', '.yd-n', '.yd-need',
     ]
     for (const sel of counted) expect(tabular, sel).toContain(sel)
   })

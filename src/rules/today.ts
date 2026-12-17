@@ -1,21 +1,27 @@
-import type { Board, Card, Lane, RowKind } from '../domain/types'
+import type { Board, Card, RowKind, WorkItem } from '../domain/types'
+import { dedupItems } from './board'
 import { urgentSignal } from './cardSize'
 import { overdueChild } from './parents'
+import { doneThisWeek, recapMonday } from './recap'
 import { cardTargetDate, failingOpenPull } from './signal'
 import { dueSignal } from './time'
 
-/** Why a row needs the user, in the dropdown's pill. */
+/** Why a card needs the user, in the dropdown's pill. */
 export type TodaySignal = { kind: 'failing' } | { kind: 'review' } | { kind: 'late'; days: number } | { kind: 'due_today' }
-/** One row of the dropdown: the card, and its signal in "Needs you" (null in "Up next"). */
-export interface Row { card: Card; signal: TodaySignal | null }
-/**
- * The dropdown's two sections, and how many open items they leave out. `needsTotal` counts everything that needs
- * the user, shown or not: the heading's count.
- */
-export interface Today { needs: Row[]; next: Row[]; rest: number; needsTotal: number }
+/** What a card is, for its icon: open work by its type, finished work closed or merged. */
+export type MiniType = 'review' | 'bug' | 'pr' | 'issue' | 'closed' | 'merged'
+/** One card of the dropdown's mini board, and its signal (null when nothing needs the user, and in Done). */
+export interface MiniCard {
+  id: string; number: number; title: string; url: string; type: MiniType; signal: TodaySignal | null
+}
+export type MiniLane = 'next' | 'progress' | 'done'
+/** A column: the cards it shows, how many it holds in all (its heading's count), and how many it leaves out. */
+export interface Column { lane: MiniLane; cards: MiniCard[]; total: number; more: number }
+/** The dropdown's three columns, and how many items need the user, shown or not: the header's count. */
+export interface Columns { next: Column; progress: Column; done: Column; needsTotal: number }
 
-/** The most rows the dropdown shows, across both sections. */
-export const MAX_ROWS = 7
+/** The most cards a column shows. */
+export const MAX_CARDS = 3
 const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
 const ORDER: TodaySignal['kind'][] = ['failing', 'review', 'late', 'due_today']
 
@@ -47,18 +53,32 @@ function needOf(card: Card, now: Date): TodaySignal | null {
   return due?.kind === 'due_soon' && due.days === 0 ? { kind: 'due_today' } : null
 }
 
+interface Row { card: Card; signal: TodaySignal | null }
+
+function typeOf(card: Card): MiniType {
+  if (card.row === 'reviews') return 'review'
+  if (card.isBug) return 'bug'
+  return card.item.kind === 'pr' ? 'pr' : 'issue'
+}
+const mini = ({ card, signal }: Row): MiniCard => ({
+  id: card.item.id, number: card.item.number, title: card.item.title, url: card.item.url, type: typeOf(card), signal,
+})
+const column = (lane: MiniLane, cards: MiniCard[]): Column => ({
+  lane, cards: cards.slice(0, MAX_CARDS), total: cards.length, more: Math.max(cards.length - MAX_CARDS, 0),
+})
+
 /**
- * The dropdown's miniature of the board. "Needs you" in the order above; within it, overdue bugs before other overdue
- * work and the most overdue first, reviews oldest first, otherwise board order. "Up next": in-progress work, then
- * the top of Next, in board order (bugs, work, reviews). At most MAX_ROWS rows across both, "Needs you" first;
- * Done never shows. `rest` counts every other open item.
+ * The dropdown's mini board. Next and In progress each start with what needs the user, in the order above (within
+ * it, overdue bugs before other overdue work and the most overdue first, reviews oldest first), then the rest in
+ * board order (bugs, work, reviews). Done is the week's finished work, Monday to now, as the weekly recap counts
+ * it, newest first. Each column shows MAX_CARDS cards at most and counts the rest.
  */
-export function pickToday(board: Board, now: Date): Today {
-  // Each item once. In-progress first, so "Up next" keeps this order; an item on the board twice keeps the card
-  // with the stronger signal (a need over none, then the earlier need in ORDER), wherever it sat.
+export function pickColumns(board: Board, items: WorkItem[], now: Date): Columns {
+  // Each item once. An item on the board twice keeps the card with the stronger signal (a need over none, then the
+  // earlier need in ORDER), in that card's lane; on a tie, the In progress one.
   const open = new Map<string, Row>()
   const strength = (r: Row) => (r.signal ? ORDER.length - ORDER.indexOf(r.signal.kind) : 0)
-  const take = (lane: Lane) => {
+  for (const lane of ['progress', 'next'] as const) {
     for (const row of ROWS) {
       for (const card of board.cells[row][lane]) {
         const candidate: Row = { card, signal: needOf(card, now) }
@@ -67,24 +87,26 @@ export function pickToday(board: Board, now: Date): Today {
       }
     }
   }
-  take('progress')
-  take('next')
 
-  const needs: Row[] = []
-  const next: Row[] = []
-  for (const r of open.values()) (r.signal ? needs : next).push(r)
-  const rank = (r: Row) => ORDER.indexOf(r.signal!.kind)
+  const rank = (r: Row) => (r.signal ? ORDER.indexOf(r.signal.kind) : ORDER.length)
   const days = (r: Row) => (r.signal?.kind === 'late' ? r.signal.days : 0)
-  // Sorts are stable, so ties keep board order.
-  needs.sort((a, b) => rank(a) - rank(b)
-    || (a.signal!.kind === 'late' ? Number(b.card.isBug) - Number(a.card.isBug) || days(b) - days(a) : 0)
-    || (a.signal!.kind === 'review' ? Date.parse(a.card.item.updatedAt) - Date.parse(b.card.item.updatedAt) : 0)
-    || boardIndex(board, a.card) - boardIndex(board, b.card))
+  const byNeed = (a: Row, b: Row) => rank(a) - rank(b)
+    || (a.signal?.kind === 'late' && b.signal?.kind === 'late' ? Number(b.card.isBug) - Number(a.card.isBug) || days(b) - days(a) : 0)
+    || (a.signal?.kind === 'review' && b.signal?.kind === 'review'
+      ? Date.parse(a.card.item.updatedAt) - Date.parse(b.card.item.updatedAt) : 0)
+    || boardIndex(board, a.card) - boardIndex(board, b.card)
+  const lane = (l: 'next' | 'progress') => [...open.values()].filter((r) => r.card.lane === l).sort(byNeed).map(mini)
 
-  const shownNeeds = needs.slice(0, MAX_ROWS)
-  const shownNext = next.slice(0, MAX_ROWS - shownNeeds.length)
+  const monday = recapMonday(now)
+  const done = doneThisWeek(dedupItems(items), monday, now)
+    .sort((a, b) => Date.parse(b.closedAt ?? '') - Date.parse(a.closedAt ?? ''))
+    .map((i): MiniCard => ({
+      id: i.id, number: i.number, title: i.title, url: i.url, type: i.kind === 'pr' ? 'merged' : 'closed', signal: null,
+    }))
+
   return {
-    needs: shownNeeds, next: shownNext, rest: open.size - shownNeeds.length - shownNext.length, needsTotal: needs.length,
+    next: column('next', lane('next')), progress: column('progress', lane('progress')), done: column('done', done),
+    needsTotal: [...open.values()].filter((r) => r.signal).length,
   }
 }
 
