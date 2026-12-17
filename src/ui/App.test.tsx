@@ -653,6 +653,16 @@ describe('browsing days', () => {
     expect(hideMock).not.toHaveBeenCalled()
   })
 
+  it('leaves ⌘⇧C to the command bar while the user types there: the popover stays closed', () => {
+    settings = EXPANDED
+    render(<App />)
+    const bar = screen.getByRole('combobox', { name: 'Filter or jump to' })
+    bar.focus()
+    key('C', { metaKey: true, shiftKey: true }, bar)
+    expect(screen.queryByRole('dialog', { name: 'Your week so far' })).toBeNull()
+    expect(bar).toHaveFocus()
+  })
+
   it('leaves Esc and the arrows to an open Copy week popover: it closes, the day and the dropdown stay', () => {
     browse = { ...browse, day: '2026-12-15' }
     settings = EXPANDED

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { buildRecap } from '../rules/recap'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
+import { inCommandBar, isTyping } from './CommandBar'
 import { noticeText } from './Header'
 import { Icon } from './Icon'
 import { StableText } from './StableText'
@@ -76,10 +77,10 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
-  // ⌘⇧C opens it from anywhere in the expanded view.
+  // ⌘⇧C opens it from anywhere in the expanded view, except while the user types (a field, the command bar).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!isCopyWeekKey(e)) return
+      if (!isCopyWeekKey(e) || isTyping(e.target) || inCommandBar(e.target)) return
       e.preventDefault()
       show()
     }
