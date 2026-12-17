@@ -205,7 +205,8 @@ export default function App() {
       } else if (e.key === 'Escape') {
         if (!(expanded && view === 'settings')) hide()
       } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)
-        && !inCommandBar(e.target) && !signedOut) {
+        // An open Copy week popover keeps the window as it is.
+        && !inCommandBar(e.target) && !signedOut && !document.querySelector('.wk-pop')) {
         e.preventDefault()
         toggleExpanded()
       }

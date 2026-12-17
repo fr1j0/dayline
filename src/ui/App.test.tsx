@@ -653,6 +653,20 @@ describe('browsing days', () => {
     expect(hideMock).not.toHaveBeenCalled()
   })
 
+  it('with Copy week open, Esc closes it, not the dropdown, and E leaves the size alone', () => {
+    settings = EXPANDED
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy week' }))
+    key('e', {}, document.activeElement!)
+    expect(setSettingsMock).not.toHaveBeenCalled()
+    // Esc from anywhere, the focus on the page itself included.
+    key('Escape')
+    expect(screen.queryByRole('dialog', { name: 'Your week so far' })).toBeNull()
+    expect(hideMock).not.toHaveBeenCalled()
+    key('Escape')
+    expect(hideMock).toHaveBeenCalledTimes(1)
+  })
+
   it('leaves ⌘⇧C to the command bar while the user types there: the popover stays closed', () => {
     settings = EXPANDED
     render(<App />)

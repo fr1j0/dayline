@@ -98,6 +98,23 @@ describe('Copy week', () => {
     expect(dialog()).toBeNull()
   })
 
+  it('closes when the focus moves out of it, leaving the focus where it went', () => {
+    render(<><CopyWeek week={week()} notice={null} /><button type="button">Elsewhere</button></>)
+    open()
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' })
+    fireEvent.blur(screen.getByRole('button', { name: 'Copy' }), { relatedTarget: elsewhere })
+    expect(dialog()).toBeNull()
+  })
+
+  it('takes Esc first wherever the focus is, so nothing else answers it', () => {
+    render(<CopyWeek week={week()} notice={null} />)
+    open()
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    act(() => { document.body.dispatchEvent(e) })
+    expect(dialog()).toBeNull()
+    expect(e.defaultPrevented).toBe(true)
+  })
+
   it('opens with ⌘⇧C', () => {
     render(<CopyWeek week={week()} notice={null} />)
     const e = new KeyboardEvent('keydown', { key: 'C', metaKey: true, shiftKey: true, bubbles: true, cancelable: true })

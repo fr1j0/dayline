@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent } from 'react'
 import { buildRecap } from '../rules/recap'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
@@ -88,14 +88,25 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
     return () => document.removeEventListener('keydown', onKey)
   }, [show])
 
-  // Open, the focus goes to Copy; a click outside closes it.
+  // Open, the focus goes to Copy; a click outside closes it. Esc closes it wherever the focus is, before anything
+  // else hears it (the window's capture phase): the board's day, the dropdown and settings wait for the next Esc.
   useEffect(() => {
     if (!open) return
     copyButton.current?.focus()
     const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      close(true)
+    }
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [open, close])
 
   const copy = async () => {
     if (text === null) return
@@ -112,14 +123,15 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
     timer.current = setTimeout(() => setCopied(false), DONE_MS)
   }
 
-  const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (e.key !== 'Escape' || !open) return
-    e.preventDefault()
-    close(true)
+  // Focus that moves to a real element outside closes it. WebKit does not focus a clicked button, so a click on
+  // one of its own buttons blurs to nowhere (null): outside clicks are handled on their own.
+  const onBlur = (e: ReactFocusEvent) => {
+    const to = e.relatedTarget
+    if (open && to instanceof Node && !root.current?.contains(to)) setOpen(false)
   }
 
   return (
-    <div className="wk" ref={root} onKeyDown={onKeyDown}>
+    <div className="wk" ref={root} onBlur={onBlur}>
       <button
         ref={button} type="button" data-anchor="week" className="ft-refresh ft-week" title="Copy week (⌘⇧C)"
         aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? popId : undefined}
