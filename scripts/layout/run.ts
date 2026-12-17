@@ -1,6 +1,7 @@
 // npm run test:layout: "Nothing moves unless the user moved it." Drives the preview (invented fixtures, no network,
 // no GitHub) through the things that change by themselves, and fails when an anchor moves 0.5px or more. Each
-// scenario runs in both themes at 1x and 2x (Retina).
+// scenario runs in both themes at 1x and 2x (Retina). CHECKS measure the page at rest instead (the header's one
+// centre line, the brand's font), in the same themes and scales.
 // To add a scenario: append to SCENARIOS (and its anchors to EXPECTED, if the view is new).
 import type { Browser, Page } from 'playwright-core'
 import {
@@ -294,7 +295,90 @@ const SCENARIOS: Scenario[] = [
   },
 ]
 
-function urlFor(base: string, s: Scenario, theme: Theme): string {
+/**
+ * A check of the page at rest, not of movement: it measures and returns its problems, empty when all is well. Runs
+ * in both themes at 1x and 2x, like the scenarios.
+ */
+interface Check {
+  name: string
+  view: View
+  params?: string
+  run(page: Page): Promise<string[]>
+}
+
+/** Within this much, in CSS pixels, two centres share one line. */
+const CENTRE_TOLERANCE = 1
+
+/**
+ * The brand under `selector` is drawn in Instrument Sans 600 for real: the computed weight and family, the bundled
+ * 600 face loaded (not a system fallback), and no synthetic bold that could thicken or thin it.
+ */
+async function brandFont(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const el = document.querySelector<HTMLElement>(sel)
+    if (!el) return [`${sel} is missing`]
+    const style = getComputedStyle(el)
+    const problems: string[] = []
+    if (style.fontWeight !== '600') problems.push(`${sel} weight is ${style.fontWeight}, not 600`)
+    const family = style.fontFamily.split(',')[0].trim().replace(/["']/g, '')
+    if (family !== 'Instrument Sans') problems.push(`${sel} font is ${family}, not Instrument Sans`)
+    if (style.fontSynthesisWeight !== 'none') problems.push(`${sel} may synthesise its weight (${style.fontSynthesisWeight})`)
+    const face = [...document.fonts].find((f) => f.family.replace(/["']/g, '') === 'Instrument Sans' && f.weight === '600'
+      && f.status === 'loaded')
+    if (!face || !document.fonts.check(`600 ${style.fontSize} "Instrument Sans"`, el.textContent ?? '')) {
+      problems.push(`${sel}: the Instrument Sans 600 face is not loaded`)
+    }
+    if (style.fontSize !== '13px') problems.push(`${sel} is ${style.fontSize}, not 13px`)
+    const mark = el.querySelector('svg')?.getBoundingClientRect()
+    if (!mark || mark.width !== 16 || mark.height !== 16) problems.push(`${sel}'s mark is not 16px`)
+    return problems
+  }, selector)
+}
+
+const CHECKS: Check[] = [
+  {
+    // The x-band of a text: a probe one x-height tall standing on the text's baseline, in the text's own font.
+    name: "Header: the mark, the brand's and the date's x-bands, the divider, the week bar and the controls centre on the greeting's x-band",
+    view: 'expanded',
+    run: async (page) => [
+      ...await page.evaluate((tolerance) => {
+        const at = (sel: string) => {
+          const el = document.querySelector<HTMLElement>(sel)
+          if (!el) throw new Error(`${sel} is missing`)
+          return el
+        }
+        const mid = (sel: string) => { const r = at(sel).getBoundingClientRect(); return r.top + r.height / 2 }
+        const xBand = (sel: string) => {
+          const probe = document.createElement('span')
+          probe.style.cssText = 'display: inline-block; width: 0; height: 1ex; vertical-align: baseline'
+          at(sel).append(probe)
+          const r = probe.getBoundingClientRect()
+          probe.remove()
+          return r.top + r.height / 2
+        }
+        const line = xBand('.hd-row .gname')
+        const parts: [string, number][] = [
+          ['the brand mark', mid('.hd-row > .brand .ic')],
+          ["the brand word's x-band", xBand('.hd-row > .brand')],
+          ['the divider', mid('.hd-row > .brand-rule')],
+          ["the date's x-band", xBand('.hd-row .hdate-t')],
+          ['the week bar', mid('.hd-row > .week')],
+          ['the window controls', mid('.hd-row > .wc')],
+        ]
+        return parts.filter(([, y]) => Math.abs(y - line) > tolerance)
+          .map(([what, y]) => `${what} centres at ${y.toFixed(2)}px, the greeting's x-band at ${line.toFixed(2)}px`)
+      }, CENTRE_TOLERANCE),
+      ...await brandFont(page, '.hd-row > .brand'),
+    ],
+  },
+  {
+    name: 'Dropdown: the brand is the expanded one, in Instrument Sans 600 at 13px with its 16px mark',
+    view: 'collapsed',
+    run: (page) => brandFont(page, '.yd-h > .yd-brand'),
+  },
+]
+
+function urlFor(base: string, s: Scenario | Check, theme: Theme): string {
   const params = new URLSearchParams(`dropdown=${s.view}&theme=${theme}&hello=zu&ui=en&harness=1`)
   for (const [k, v] of new URLSearchParams(s.params ?? '')) params.set(k, v)
   return `${base}/preview.html?${params}`
@@ -322,6 +406,19 @@ async function runScenario(browser: Browser, base: string, scenario: Scenario, t
     await page?.context().close()
   }
   return problems
+}
+
+/** One check in one theme and scale; its problems. */
+async function runCheck(browser: Browser, base: string, check: Check, theme: Theme, scale: number) {
+  let page: Page | undefined
+  try {
+    page = await openPage(browser, urlFor(base, check, theme), scale)
+    return await check.run(page)
+  } catch (e) {
+    return [`error: ${e instanceof Error ? e.message : String(e)}`]
+  } finally {
+    await page?.context().close()
+  }
 }
 
 async function main() {
@@ -362,18 +459,26 @@ async function main() {
           for (const p of problems) console.log(`       ${p}`)
           failures.push(...problems.map((p) => `${label}: ${p}`))
         }
+        for (const check of CHECKS) {
+          if (interrupted) return
+          const label = `${theme} · ${scale}x · ${check.view} · ${check.name}`
+          const problems = await runCheck(browser, server.url, check, theme, scale)
+          console.log(`${problems.length ? 'FAIL' : 'ok  '} ${label}`)
+          for (const p of problems) console.log(`       ${p}`)
+          failures.push(...problems.map((p) => `${label}: ${p}`))
+        }
       }
     }
   } finally {
     await cleanUp()
   }
-  const total = SCALES.length * THEMES.length * SCENARIOS.length
+  const total = SCALES.length * THEMES.length * (SCENARIOS.length + CHECKS.length)
   const took = `${Math.round((Date.now() - started) / 1000)}s`
   if (failures.length) {
-    console.log(`\ntest:layout: ${failures.length} unallowed move(s) across ${total} scenario runs (${took}).`)
+    console.log(`\ntest:layout: ${failures.length} problem(s) across ${total} runs (${took}).`)
     process.exitCode = 1
   } else {
-    console.log(`\ntest:layout: ${total} scenario runs, nothing moved that the user did not move (${took}).`)
+    console.log(`\ntest:layout: ${total} runs, nothing moved that the user did not move and every check held (${took}).`)
   }
 }
 

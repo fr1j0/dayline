@@ -130,23 +130,30 @@ button { font: inherit; color: inherit; }
    the saved view chips with the table's tools. */
 .hd { margin-bottom: 16px; }
 .hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
-/* The brand word, the greeting and the date share one text baseline; the week bar and controls stay centred. */
-.hd-row > .brand, .hd-row > .h1, .hd-row > .hdate { align-self: baseline; }
-.brand { font-size: 14px; font-weight: 600; letter-spacing: -.01em; flex-shrink: 0; }
-/* The mark centred on the word's cap height: its bottom raised by half the cap height less half its own 14px. */
-.brand .ic { width: 14px; height: 14px; margin-inline-end: 4px; color: var(--ac); vertical-align: calc(.5cap - 7px); }
-/* The divider on the baseline too, then moved down so it centres on the greeting's cap band (half its 18px less
-   half the 22px cap height); a transform, so neither it nor the row grows. */
-.brand-rule {
-  width: 1px; height: 18px; background: var(--btnb); flex-shrink: 0; align-self: baseline; font-size: 22px;
-  transform: translateY(calc(9px - .5cap));
-}
+/* One optical centre line, from the fonts' own metrics. Each text item's box is trimmed to its x-height band (the
+   top at the font's x-height, the bottom on its alphabetic baseline), so the row's align-items: center lands the
+   centre of every x-band, the brand's (13px), the greeting's (22px) and the date's (14px), on the same line as the
+   centres of the mark, the divider, the week bar and the controls. Each baseline then sits half its own x-height
+   (.5ex) below that line: the brand's and the date's within half a pixel of each other, the greeting's lower by
+   half the difference of the x-heights, which is what puts the three x-bands on one centre. */
+.hd-row > .brand, .hd-row > .h1, .hd-row > .hdate { text-box: trim-both ex alphabetic; }
+/* The brand, the same in the dropdown (.yd-brand) and here: the mark and the word in Instrument Sans 600, the mark
+   in accent. The mark is raised so its centre sits half an x-height above the baseline, the word's x-band centre:
+   vertical-align lifts its bottom by .5ex less half its own 16px. */
+.brand, .yd-brand { font-size: 13px; font-weight: 600; line-height: 20px; letter-spacing: -.01em; white-space: nowrap; flex-shrink: 0; }
+.brand .ic, .yd-brand .ic { width: 16px; height: 16px; margin-inline-end: 7px; color: var(--ac); vertical-align: calc(.5ex - 8px); }
+/* The divider, centred by the row on the same line, with 4px more room on each side than the row's gap. */
+.brand-rule { width: 1px; height: 22px; margin-inline: 4px; background: var(--btnb); flex-shrink: 0; }
 .h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }
+/* The greeting's box is its x-band (above), not the 28px line a heading elsewhere keeps. */
+.hd-row > .h1 { height: auto; }
 /* The date takes the room the line leaves, so on a narrow window it gives way first: it truncates, then, once
-   too little of it would show, it hides. The greeting, week and controls keep their size. */
+   too little of it would show, it hides. The greeting, week and controls keep their size. Its box is trimmed to
+   the x-band, so it clips (for the ellipsis) a padding box an em taller on each side, the extra cancelled by the
+   margins: the ascenders and descenders show and the row keeps its height. */
 .hdate {
   flex: 1 1 0; container: hdate / inline-size; color: var(--mt); font-size: 14px; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis;
+  overflow: hidden; text-overflow: ellipsis; padding-block: 1em; margin-block: -1em;
 }
 @container hdate (max-width: 80px) { .hdate-t { display: none; } }
 .hd-row > .week, .hd-row > .sprint { margin-left: auto; flex-shrink: 0; }
@@ -940,8 +947,8 @@ html, body, * { scrollbar-width: none; }
 /* The refresh line lies along the header's foot, over the space above the columns. */
 .yd-h > .rf-line { bottom: -2px; }
 .yd .yd-expand { width: 24px; height: 24px; border-radius: var(--r-ctl); color: var(--fa); }
-.yd-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; line-height: 20px; letter-spacing: -.005em; }
-.yd-brand .ic { color: var(--ac); }
+/* The brand's x-band centred on the row, as in the expanded header. */
+.yd-h > .yd-brand { text-box: trim-both ex alphabetic; }
 .yd-sp { flex: 1; }
 .yd-need {
   padding: 0 8px; border-radius: var(--r-pill); background: var(--badbg); color: var(--bad); font-size: 10.5px;

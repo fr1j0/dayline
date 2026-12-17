@@ -15,7 +15,7 @@ import { AppFooter, pausedLabel, refreshLineState, type RefreshControl } from '.
 import { useRefresh } from './useRefresh'
 import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { ViewChips } from './ViewChips'
-import { Header } from './Header'
+import { Brand, Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
 import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
@@ -362,7 +362,7 @@ export default function App() {
         <main className="app">
           <header className="hd">
             <div className="hd-row">
-              <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
+              <Brand />
               <span className="brand-rule" aria-hidden="true" />
               <h1 className="h1">{greeting}</h1>
               <div className="wc">{controls('ib')}</div>

@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BoardView } from '../ui/board/BoardView'
-import { Header } from '../ui/Header'
+import { Brand, Header } from '../ui/Header'
 import { CommandBar } from '../ui/CommandBar'
 import { ViewChips } from '../ui/ViewChips'
 import { Greeting } from '../ui/Greeting'
@@ -72,7 +72,7 @@ function GreetingSheet({ ui }: { ui: string }) {
       {SHEET.map((lang) => (
         <header key={lang} className="hd">
           <div className="hd-row">
-            <div className="brand"><Icon name="issue-tracks" size={16} />Dayline</div>
+            <Brand />
             <span className="brand-rule" aria-hidden="true" />
             <h1 className="h1"><Greeting hello={helloFor(lang)} name="Alex" userLanguage={ui} /></h1>
             <span className="hdate"><span className="hdate-t">Wednesday, 16 December</span></span>

@@ -3,7 +3,7 @@ import type { Board, WorkItem } from '../../domain/types'
 import { pickColumns, pillText, type Column, type MiniCard, type MiniLane, type MiniType, type TodaySignal } from '../../rules/today'
 import type { ReadyNotice } from '../../state/viewState'
 import { RefreshLine, type RefreshLineState } from '../Footer'
-import { noticeText } from '../Header'
+import { Brand, noticeText } from '../Header'
 import { Icon, type OcticonName } from '../Icon'
 import { useNow } from '../useNow'
 import { useScrollFade } from '../useScrollFade'
@@ -187,7 +187,7 @@ function useKeepFocus(list: RefObject<HTMLElement | null>, shown: unknown) {
 function Header({ needs = 0, onOpenBoard, line }: { needs?: number; onOpenBoard(): void; line: RefreshLineState }) {
   return (
     <header className="yd-h">
-      <span className="yd-brand" data-anchor="yd-brand"><Icon name="issue-tracks" size={14} />Dayline</span>
+      <Brand className="yd-brand" anchor="yd-brand" />
       <span className="yd-sp" />
       {needs > 0 && <span className="yd-need" data-anchor="yd-need">{needs} {needs === 1 ? 'needs' : 'need'} you</span>}
       <button

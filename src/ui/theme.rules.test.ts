@@ -36,13 +36,13 @@ const bodyOf = (selector: string) => rules.filter(([s]) => s.split(',').map((x) 
 
 describe('theme.css spacing', () => {
   it('keeps every gap, padding and margin on the 4px rhythm; 1 and 2px only as hairline or optical nudges', () => {
-    const off = [...css.matchAll(/(?<![\w-])(gap|row-gap|column-gap|padding(?:-\w+)?|margin(?:-\w+)?)\s*:\s*([^;}]+)/g)]
+    const off = [...css.matchAll(/(?<![\w-])(gap|row-gap|column-gap|padding(?:-[a-z-]+)?|margin(?:-[a-z-]+)?)\s*:\s*([^;}]+)/g)]
       .flatMap((m) => [...m[2].matchAll(/(-?\d+(?:\.\d+)?)px/g)].map((v) => [m[0].trim(), Math.abs(Number(v[1]))] as const))
       .filter(([, px]) => px > 2 && px % 4 !== 0)
       .map(([decl]) => decl)
-    // Two exceptions: the avatars' overlap (not spacing, tested below), and the dropdown's mini cards, padded 6px
-    // top and bottom at the approved mockup's density.
-    expect(off).toEqual(['margin-left: -3px', 'padding: 6px 8px'])
+    // Three exceptions: the brand's 7px from mark to word (the approved header mockup's), the avatars' overlap (not
+    // spacing, tested below), and the dropdown's mini cards, padded 6px top and bottom at the approved mockup's density.
+    expect(off).toEqual(['margin-inline-end: 7px', 'margin-left: -3px', 'padding: 6px 8px'])
   })
 })
 
@@ -399,31 +399,46 @@ describe('theme.css Board | Table switch', () => {
   })
 })
 
-describe('theme.css header baseline', () => {
-  it('sets the brand word, the greeting and the date on one text baseline, the rest of the row centred', () => {
+describe('theme.css header centre line', () => {
+  // The layout guard (npm run test:layout) measures the result: every centre within 1px of the greeting's x-band.
+  it("trims the brand's, the greeting's and the date's boxes to their x-bands, and centres the whole row", () => {
     expect(bodyOf('.hd-row')).toMatch(/align-items:\s*center/)
-    const shared = rules.find(([sel]) => sel.includes('.hd-row > .brand') && sel.includes('.hd-row > .h1') && sel.includes('.hd-row > .hdate'))
-    expect(shared?.[1]).toMatch(/align-self:\s*baseline/)
+    const trimmed = rules.find(([sel]) => sel.includes('.hd-row > .brand') && sel.includes('.hd-row > .h1') && sel.includes('.hd-row > .hdate'))
+    expect(trimmed?.[1]).toMatch(/text-box:\s*trim-both ex alphabetic/)
+    expect(trimmed?.[1]).not.toMatch(/align-self/)
     // The hello sits on the line's baseline like the name: no bottom alignment, no offset of its own.
     expect(bodyOf('.hw')).toMatch(/vertical-align:\s*baseline/)
     expect(bodyOf('.hw .script')).not.toMatch(/\btop:/)
-    // No magic offsets on the other items.
-    expect(bodyOf('.hdate')).not.toMatch(/margin-top/)
+    // No pixel offsets anywhere on the line: no transforms, no cap nudges.
+    for (const sel of ['.brand', '.brand .ic', '.brand-rule', '.hdate', '.h1']) expect(bodyOf(sel)).not.toMatch(/transform|\bcap\b/)
   })
 
-  it("keeps the brand's text on the baseline, its icon centred on the text's cap height", () => {
-    expect(bodyOf('.brand')).not.toMatch(/display:\s*inline-flex/)
-    expect(bodyOf('.brand .ic')).toMatch(/vertical-align:\s*calc\(\.5cap - 7px\)/)
+  it('keeps the clipped date from cutting its ascenders: an em of padding, cancelled by an em of margin', () => {
+    const body = bodyOf('.hdate')
+    expect(body).toMatch(/overflow:\s*hidden/)
+    expect(body).toMatch(/padding-block:\s*1em/)
+    expect(body).toMatch(/margin-block:\s*-1em/)
   })
 
-  it("centres the divider on the greeting's cap band, without stretching it or the row", () => {
+  it('draws the brand once for the dropdown and the expanded header: 13px, 600, a 16px mark 7px from the word', () => {
+    for (const sel of ['.brand', '.yd-brand']) {
+      expect(bodyOf(sel)).toMatch(/font-size:\s*13px/)
+      expect(bodyOf(sel)).toMatch(/font-weight:\s*600/)
+      const mark = bodyOf(`${sel} .ic`)
+      expect(mark).toMatch(/width:\s*16px; height:\s*16px/)
+      expect(mark).toMatch(/margin-inline-end:\s*7px/)
+      // Raised so its centre sits half an x-height above the baseline: the word's x-band centre.
+      expect(mark).toMatch(/vertical-align:\s*calc\(\.5ex - 8px\)/)
+      expect(mark).toMatch(/color:\s*var\(--ac\)/)
+    }
+    expect(bodyOf('.yd-h > .yd-brand')).toMatch(/text-box:\s*trim-both ex alphabetic/)
+  })
+
+  it('sets the divider 22px tall, 4px further out each side than the gap, centred by the row', () => {
     const rule = bodyOf('.brand-rule')
-    expect(rule).toMatch(/height:\s*18px/)
-    expect(rule).toMatch(/align-self:\s*baseline/)
-    // On the baseline its bottom sits there; it moves down to centre on half the cap height, by transform, so
-    // the row's height is untouched.
-    expect(rule).toMatch(/transform:\s*translateY\(calc\(9px - \.5cap\)\)/)
-    expect(rule).toMatch(/font-size:\s*22px/)
+    expect(rule).toMatch(/height:\s*22px/)
+    expect(rule).toMatch(/margin-inline:\s*4px/)
+    expect(rule).not.toMatch(/align-self/)
   })
 })
 
