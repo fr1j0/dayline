@@ -158,7 +158,8 @@ function groupByProject(done: WorkItem[], projects: ProjectMeta[]): Group[] {
 /**
  * One group's clauses: "fixed a (#1), b (#2), and 2 other bugs, and shipped c (#3)". Bugs come first, so the
  * folded bugs join the bugs named; anything else folded joins the last clause that is not about bugs. Folded
- * reverts are counted on their own, last: "and reverted 2".
+ * reverts come last: into a reverted clause that already ends the list ("reverted a, b, and 2 other reverts"),
+ * otherwise as a clause of their own ("and reverted 2 other changes").
  */
 function clauses(items: WorkItem[], seed: number, salt: string): string {
   const shown = items.slice(0, RECAP_NAMED)
@@ -182,7 +183,11 @@ function clauses(items: WorkItem[], seed: number, salt: string): string {
     if (target) target.parts.push(others(restOther))
     else out.push({ verb: pick(['wrapped up', 'closed out'], seed, `${salt}:rest`), parts: [others(restOther)], bugs: false })
   }
-  if (restReverts.length > 0) out.push({ verb: 'reverted', parts: [String(restReverts.length)], bugs: false })
+  if (restReverts.length > 0) {
+    const last = out[out.length - 1]
+    if (last?.verb === 'reverted') last.parts.push(plural(restReverts.length, 'other revert'))
+    else out.push({ verb: 'reverted', parts: [plural(restReverts.length, 'other change')], bugs: false })
+  }
   const said = out.map((c) => `${c.verb} ${list(c.parts)}`)
   return said.length <= 2 ? said.join(', and ') : `${said.slice(0, -1).join(', ')}, and ${said[said.length - 1]}`
 }

@@ -206,15 +206,24 @@ describe('buildRecap', () => {
     expect(text).toMatch(/: reverted batch the writes \(#63\)\.$/)
   })
 
-  it('counts a revert past the three named on its own, as reverted N', () => {
+  it('counts reverts past the three named as other changes, in a clause of their own', () => {
     const bugs = [1, 2, 3].map((n) => bug(n, `Bug ${n}`, `2026-12-14T0${n}:00:00Z`))
     const reverts = [pr(60, 'revert: Add dark mode', { closedAt: '2026-12-15T02:00:00Z' }),
       pr(61, 'Revert "Cache project fields"', { closedAt: '2026-12-15T03:00:00Z' })]
     expect(buildRecap(data({ items: [...bugs, ...reverts] }), WED))
-      .toMatch(/: fixed bug 1 \(#1\), bug 2 \(#2\), and bug 3 \(#3\), and reverted 2\.$/)
+      .toMatch(/: fixed bug 1 \(#1\), bug 2 \(#2\), and bug 3 \(#3\), and reverted 2 other changes\.$/)
     const docs = closed(9, 'Docs', '2026-12-15T01:00:00Z')
     expect(buildRecap(data({ items: [...bugs, docs, reverts[0]] }), WED))
-      .toMatch(/: fixed bug 1 \(#1\), bug 2 \(#2\), and bug 3 \(#3\), (wrapped up|closed out) 1 other thing, and reverted 1\.$/)
+      .toMatch(/: fixed bug 1 \(#1\), bug 2 \(#2\), and bug 3 \(#3\), (wrapped up|closed out) 1 other thing, and reverted 1 other change\.$/)
+  })
+
+  it('folds reverts past the three named into a reverted clause that ends the list', () => {
+    const reverts = [60, 61, 62, 63].map((n) => pr(n, `revert: Change ${n}`, { closedAt: `2026-12-15T0${n - 59}:00:00Z` }))
+    const one = bug(1, 'Bug 1', '2026-12-14T01:00:00Z')
+    expect(buildRecap(data({ items: [one, ...reverts] }), WED))
+      .toMatch(/: fixed bug 1 \(#1\), and reverted change 60 \(#60\), change 61 \(#61\), and 2 other reverts\.$/)
+    expect(buildRecap(data({ items: reverts }), WED))
+      .toMatch(/: reverted change 60 \(#60\), change 61 \(#61\), change 62 \(#62\), and 1 other revert\.$/)
   })
 
   it('groups by project, not by title: two projects with one name stay two lines', () => {
