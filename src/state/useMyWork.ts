@@ -53,7 +53,12 @@ export interface Week {
   data: RecapData | null
   /** True while the week's earlier days, before what the last fetch covered, are on their way. */
   loading: boolean
-  /** Reaches back to the week's Monday when the last fetch did not: through the same fetch as a browsed past day. */
+  /** True when those days could not be fetched: the note may be short. The next `load` tries again. */
+  failed: boolean
+  /**
+   * Reaches back to the week's Monday when the last fetch did not, through the same fetch as a browsed past day; asked
+   * again (each opening of the recap) while it still does not, so a failed reach is retried.
+   */
   load(): void
 }
 /** The last failed refresh, kept with the cache for the next launch. Never holds the token. */
@@ -418,15 +423,16 @@ export function useMyWork(): {
   const loadWeek = useCallback(() => {
     const monday = recapMonday(new Date())
     const have = coveredRef.current
-    if (have === null || !needsReachBack(monday, have) || (reachBack.current !== null && reachBack.current <= monday)) return
-    reachBack.current = monday
+    if (have === null || !needsReachBack(monday, have)) return
+    if (reachBack.current === null || reachBack.current > monday) reachBack.current = monday
     refresh()
   }, [refresh])
   const weekData = useMemo<RecapData | null>(() => (snapshot && allToday
     ? { items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects, board: allToday }
     : null), [snapshot, allToday])
+  const weekShort = covered !== null && needsReachBack(weekStart, covered)
   const week: Week = {
-    data: weekData, loading: covered !== null && needsReachBack(weekStart, covered) && loading, load: loadWeek,
+    data: weekData, loading: weekShort && loading, failed: weekShort && !loading && lastError !== null, load: loadWeek,
   }
 
   const select = useCallback((d: string | null) => setBrowsedDay(d), [])

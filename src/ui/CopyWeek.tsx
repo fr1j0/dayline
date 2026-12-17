@@ -154,6 +154,12 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
               <span>{noticeText(notice)}</span>
             </p>
           )}
+          {week.failed && (
+            <p className="wk-note" role="status">
+              <Icon name="alert" size={12} />
+              <span>Couldn't load all of this week; the note may be short.</span>
+            </p>
+          )}
           {text === null
             ? (
               <div className="wk-text wk-bones" role="status" aria-label="Loading your week">

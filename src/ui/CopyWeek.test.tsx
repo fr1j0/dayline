@@ -26,7 +26,7 @@ const EXPECTED = /^This week I (wrapped up|closed out|got through) 1 thing on Ac
 
 const load = vi.fn()
 const week = (over: Partial<Week> = {}): Week => ({
-  data: { items: [fixed], reviews: [], projects, board }, loading: false, load, ...over,
+  data: { items: [fixed], reviews: [], projects, board }, loading: false, failed: false, load, ...over,
 })
 const writeText = vi.fn(async (_t: string) => {})
 
@@ -126,6 +126,16 @@ describe('Copy week', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     open()
     expect(screen.getByLabelText('Recap')).toHaveTextContent('Quiet week so far: nothing closed yet.')
+  })
+
+  it("says when the week's earlier days could not be fetched, and asks again on each opening", () => {
+    render(<CopyWeek week={week({ failed: true })} notice={null} />)
+    open()
+    expect(screen.getByText("Couldn't load all of this week; the note may be short.")).toBeInTheDocument()
+    expect(screen.getByLabelText('Recap').textContent).toMatch(EXPECTED)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    open()
+    expect(load).toHaveBeenCalledTimes(2)
   })
 
   it('opens with ⌘⇧C', () => {

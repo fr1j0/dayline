@@ -34,7 +34,7 @@ vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock,
     signOut: signOutMock, projects, browse, goTo: [], name: 'Rowan', yourDay,
-    week: { data: { items: [], reviews: [], projects: [], board }, loading: false, load: weekLoadMock },
+    week: { data: { items: [], reviews: [], projects: [], board }, loading: false, failed: false, load: weekLoadMock },
   }),
 }))
 

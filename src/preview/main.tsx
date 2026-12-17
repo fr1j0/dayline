@@ -177,7 +177,7 @@ function Preview() {
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
   // ?week=loading: Copy week waits for the week's earlier days (bones) until the harness lands them.
   const [weekLoading, setWeekLoading] = useState(params.get('week') === 'loading')
-  const week = React.useMemo(() => ({ data: weekData, loading: weekLoading, load: () => {} }), [weekLoading])
+  const week = React.useMemo(() => ({ data: weekData, loading: weekLoading, failed: false, load: () => {} }), [weekLoading])
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
       : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() } : null

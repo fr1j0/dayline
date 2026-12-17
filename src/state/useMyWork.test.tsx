@@ -576,4 +576,17 @@ describe('useMyWork: the week for the recap', () => {
     await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
     expect(fetchMineMock.mock.calls[2][2]).toBe('2026-12-14')
   })
+
+  it('says when the reach back to Monday failed, and tries again on the next load', async () => {
+    files.set('settings.json', new Map([['settings', { ...DEFAULT_SETTINGS, doneWindowDays: 1 }]]))
+    const hook = await loaded()
+    fetchMineMock.mockRejectedValueOnce(new Error('offline'))
+    act(() => hook.current.week.load())
+    await waitFor(() => expect(hook.current.week.failed).toBe(true))
+    expect(hook.current.week.loading).toBe(false)
+    act(() => hook.current.week.load())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
+    expect(fetchMineMock.mock.calls[2][2]).toBe('2026-12-14')
+    await waitFor(() => expect(hook.current.week.failed).toBe(false))
+  })
 })
