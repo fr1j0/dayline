@@ -5,7 +5,7 @@ import projectMeta from './__fixtures__/project-meta.json'
 import scopeError from './__fixtures__/scope-error.json'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
 import { GithubError, RateLimitError, TokenScopeError, gql } from './graphql'
-import { PROJECT_CACHE_MS, buildSearchQueries, clearProjectCache, fetchMine } from './fetchMine'
+import { PROJECT_CACHE_MS, buildSearchQueries, clearProjectCache, fetchBoard, fetchMine, projectIdsOf } from './fetchMine'
 import { REVIEWED_SEARCH_QUERY, SEARCH_QUERY } from './queries'
 
 const byId = (id: string) => normalizeIssues(searchIssues, 'assigned').find((i) => i.id === id)!
@@ -286,18 +286,23 @@ describe('fetchMine', () => {
   const page = (nodes: unknown[], next: string | null) =>
     ({ search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } })
 
-  const run = async () => {
+  // Another person's issue on the same project, for the whole board.
+  const theirs = { ...light[0], id: 'I_900', number: 900, title: 'Someone else is on it' }
+  const run = async (whole = false) => {
     const calls: { kind: string; vars: Record<string, unknown>; query: string }[] = []
     const f = vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
-      const kind = query.includes('search(') ? 'search' : query.includes('nodes(ids') ? 'parents'
+      const kind = query.includes('search(') ? 'search' : query.includes('items(first') ? 'items' : query.includes('nodes(ids') ? 'parents'
         : query.includes('subIssues(') ? 'subpage' : query.includes('viewer') ? 'viewer' : 'project'
       calls.push({ kind, vars: variables, query })
       let data: unknown
       if (kind === 'viewer') data = { viewer: { login: 'rowan-dev', name: 'Rowan de Vries' } }
       else if (kind === 'project') data = { node: { ...projectMeta.node, id: variables.id } }
       else if (kind === 'parents') data = { nodes: (variables.ids as string[]).map((id) => parentsById.get(id) ?? null) }
-      else if (kind === 'subpage') data = { node: { subIssues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [extraSub] } } }
+      else if (kind === 'items') {
+        const nodes = variables.q === 'is:open' ? [{ content: theirs }, { content: light[0] }, { content: null }] : []
+        data = { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } }
+      } else if (kind === 'subpage') data = { node: { subIssues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [extraSub] } } }
       else if (variables.q === 'is:open assignee:@me') data = variables.cursor ? page(light.slice(1), null) : page(light.slice(0, 1), 'c1')
       else if (variables.q.includes('review-requested')) data = searchReviews.requested
       else if (variables.q.includes('reviewed-by')) data = searchReviews.reviewed
@@ -305,8 +310,43 @@ describe('fetchMine', () => {
       return new Response(JSON.stringify({ data }))
     })
     const out = await fetchMine('tok', { assigned: true, reviews: true, created: false, mentions: false, teamReviews: false }, '2026-12-09', f as unknown as typeof fetch)
-    return { out, calls }
+    const board = whole ? await fetchBoard('tok', projectIdsOf(out.items, out.reviews), '2026-12-09', out.viewer, f as unknown as typeof fetch) : null
+    return { out: { ...out, board: board?.items ?? null }, calls }
   }
+
+  it('asks a project page once more when GitHub\'s gateway times out (502), and gives up on a second failure', async () => {
+    const empty = { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ content: theirs }] } } }
+    const serve = (fails: number) => {
+      let left = fails
+      return vi.fn(async (_url: string, init: RequestInit) => {
+        const { query, variables } = JSON.parse(init.body as string)
+        if (query.includes('nodes(ids')) return new Response(JSON.stringify({ data: { nodes: variables.ids.map(() => null) } }))
+        if (!query.includes('items(first')) return new Response(JSON.stringify({ data: { node: { ...projectMeta.node, id: variables.id } } }))
+        return left-- > 0 ? new Response('', { status: 502, statusText: 'Bad Gateway' }) : new Response(JSON.stringify({ data: empty }))
+      }) as unknown as typeof fetch
+    }
+    clearProjectCache()
+    const once = await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', serve(1)).catch((e: Error) => e)
+    expect(once).not.toBeInstanceOf(Error)
+    // Two streams (open, closed) ask in parallel: a third failure means one of them failed its second try too.
+    const twice = await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', serve(3)).catch((e: Error) => e)
+    expect(twice).toBeInstanceOf(Error)
+  })
+
+  it('fetches each project\'s open and recently closed items for the whole board, apart from my work', async () => {
+    const mine = await run()
+    expect(mine.calls.some((c) => c.kind === 'items')).toBe(false)
+
+    const { out, calls } = await run(true)
+    const asked = calls.filter((c) => c.kind === 'items').map((c) => c.vars.q)
+    const projects = new Set(calls.filter((c) => c.kind === 'items').map((c) => c.vars.id))
+    expect(asked).toHaveLength(projects.size * 2)
+    expect(new Set(asked)).toEqual(new Set(['is:open', 'is:closed closed:>=2026-12-09']))
+    // Their item carries no reason to be mine; a draft (no content) is skipped; my own work stays in items.
+    expect(out.board!.find((i) => i.id === 'I_900')!.reasons).toEqual([])
+    expect(out.items.some((i) => i.id === 'I_900')).toBe(false)
+    expect(out.items.map((i) => i.id)).toEqual(mine.out.items.map((i) => i.id))
+  })
 
   beforeEach(() => clearProjectCache())
   afterEach(() => vi.useRealTimers())

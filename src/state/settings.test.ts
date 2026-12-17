@@ -94,24 +94,35 @@ describe('loadSettings', () => {
     data.set('settings', { collapsedRows: ['work', 'swimlane'] })
     expect((await loadSettings()).foldedGroups).toEqual(['work'])
   })
-  it('starts version 2 with no filters, no saved views and no default', () => {
-    expect(DEFAULT_SETTINGS.version).toBe(2)
-    expect(DEFAULT_SETTINGS.filters).toEqual([])
+  it('starts version 3 on my work (Mine), no saved views and no default', () => {
+    expect(DEFAULT_SETTINGS.version).toBe(3)
+    expect(DEFAULT_SETTINGS.filters).toEqual(['mine'])
     expect(DEFAULT_SETTINGS.savedViews).toEqual([])
     expect(DEFAULT_SETTINGS.defaultViewId).toBeNull()
     expect(DEFAULT_SETTINGS.appliedViewId).toBeNull()
   })
-  it('migrates version 1 settings: its view and project stay, with no filters', async () => {
+  it('migrates version 1 settings: its view and project stay, on my work as before', async () => {
     data.set('settings', { view: 'table', filterProjectId: 'P_a', theme: 'dark' })
     const s = await loadSettings()
-    expect(s.version).toBe(2)
+    expect(s.version).toBe(3)
     expect(s.view).toBe('table')
     expect(s.filterProjectId).toBe('P_a')
+    expect(s.filters).toEqual(['mine'])
+  })
+  it('adds Mine to version 2 filters and saved views, which held only my work; version 3 keeps them as stored', async () => {
+    const savedViews = [{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: ['bugs'] }]
+    data.set('settings', { version: 2, filters: [], savedViews })
+    let s = await loadSettings()
+    expect(s.filters).toEqual(['mine'])
+    expect(s.savedViews[0].filters).toEqual(['mine', 'bugs'])
+    data.set('settings', { version: 3, filters: [], savedViews })
+    s = await loadSettings()
     expect(s.filters).toEqual([])
+    expect(s.savedViews[0].filters).toEqual(['bugs'])
   })
   it('drops unknown keys and validates views, filters and the view ids', async () => {
     data.set('settings', {
-      version: 2, legacy: true, filters: ['bugs', 'nope'], view: 'list', filterProjectId: 4,
+      version: 3, legacy: true, filters: ['bugs', 'nope'], view: 'list', filterProjectId: 4,
       savedViews: [{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: ['bugs'], extra: 1 }, { id: 'v2' }],
       defaultViewId: 'v9', appliedViewId: 'v1',
     })
@@ -126,10 +137,10 @@ describe('loadSettings', () => {
   })
   it('opens on the default view when one is set, else on the last-used tokens', async () => {
     const savedViews = [{ id: 'v1', name: 'Acme bugs', view: 'table', project: 'P_a', filters: ['bugs'] }]
-    data.set('settings', { version: 2, view: 'board', filterProjectId: null, filters: ['needsMe'], savedViews, defaultViewId: 'v1' })
+    data.set('settings', { version: 3, view: 'board', filterProjectId: null, filters: ['needsMe'], savedViews, defaultViewId: 'v1' })
     let s = await loadSettings()
     expect([s.view, s.filterProjectId, s.filters, s.appliedViewId]).toEqual(['table', 'P_a', ['bugs'], 'v1'])
-    data.set('settings', { version: 2, view: 'table', filterProjectId: 'P_b', filters: ['needsMe'], savedViews })
+    data.set('settings', { version: 3, view: 'table', filterProjectId: 'P_b', filters: ['needsMe'], savedViews })
     s = await loadSettings()
     expect([s.view, s.filterProjectId, s.filters, s.appliedViewId]).toEqual(['table', 'P_b', ['needsMe'], null])
   })

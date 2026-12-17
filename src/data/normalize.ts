@@ -169,15 +169,17 @@ function searchNodes(raw: unknown): RawSearch['search']['nodes'] {
  * Search results as work items. A result's parent that is not itself a result
  * is added with no reasons, so the board can show it as a partly-owned parent.
  */
-export function normalizeIssues(raw: unknown, reason: MineReason): WorkItem[] {
+/** `reason` is why the items are mine; null for a project's items fetched for the whole board, which carry none. */
+export function normalizeIssues(raw: unknown, reason: MineReason | null): WorkItem[] {
+  const reasons = (): MineReason[] => (reason ? [reason] : [])
   const out: WorkItem[] = []
   const parents: WorkItem[] = []
   for (const node of searchNodes(raw)) {
     if (!node) continue
-    if (node.__typename === 'PullRequest') out.push(prItem(node as RawPullRequest, [reason]))
+    if (node.__typename === 'PullRequest') out.push(prItem(node as RawPullRequest, reasons()))
     else if (node.__typename === 'Issue') {
       const issue = node as RawIssue
-      out.push(issueItem(issue, [reason], issue.parent?.id ?? null, true))
+      out.push(issueItem(issue, reasons(), issue.parent?.id ?? null, true))
       if (issue.parent) parents.push(issueItem(issue.parent, [], null, true))
     }
   }

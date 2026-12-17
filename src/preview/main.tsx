@@ -213,7 +213,8 @@ function Preview() {
   }, [])
   const [tokens, setTokens] = useState<ViewTokens>(() => ({
     view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
-    filters: knownFilters(params.get('filters')?.split(',') ?? []), size: knownSize(params.get('size')),
+    // Mine, as the app opens; ?filters= with nothing after it shows the bar without it.
+    filters: params.has('filters') ? knownFilters(params.get('filters')!.split(',')) : ['mine'], size: knownSize(params.get('size')),
   }))
   const { view, project: filter } = tokens
   const cardSize = knownSize(tokens.size)

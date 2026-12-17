@@ -51,13 +51,10 @@ const SUB_ISSUE = `
     nodes { number url state isDraft reviewDecision ${LAST_COMMIT} }
   }`
 
-// One search page. My reviews on a pull request: the latest is enough for its state, except in the
-// reviewed-by search, where a browsed past day's Done reads each review I submitted.
-const SEARCH = (myReviews: number) => `
-query Search($q: String!, $cursor: String, $viewer: String!) {
-  search(type: ISSUE, query: $q, first: 50, after: $cursor) {
-    pageInfo { hasNextPage endCursor }
-    nodes {
+// An issue or pull request as the board reads it, from a search or from a project's items. My reviews on a pull
+// request: the latest is enough for its state, except in the reviewed-by search, where a browsed past day's Done
+// reads each review I submitted.
+const ITEM = (myReviews: number) => `
       __typename
       ... on Issue {
         ${ISSUE_CORE(5, 20)}
@@ -75,6 +72,27 @@ query Search($q: String!, $cursor: String, $viewer: String!) {
         reviews(author: $viewer, last: ${myReviews}, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
           nodes { submittedAt author { login } }
         }
+      }`
+
+// One search page.
+const SEARCH = (myReviews: number) => `
+query Search($q: String!, $cursor: String, $viewer: String!) {
+  search(type: ISSUE, query: $q, first: 50, after: $cursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ${ITEM(myReviews)} }
+  }
+}`
+
+// One page of a project's items, filtered on GitHub's side with the project's own filter syntax ("is:open"), so
+// the closed history behind the done window is never paged through. Draft issues have no content type the board
+// reads and are skipped.
+export const PROJECT_ITEMS_QUERY = `
+query ProjectItems($id: ID!, $q: String!, $cursor: String, $viewer: String!) {
+  node(id: $id) {
+    ... on ProjectV2 {
+      items(first: 50, after: $cursor, query: $q) {
+        pageInfo { hasNextPage endCursor }
+        nodes { content { ${ITEM(1)} } }
       }
     }
   }

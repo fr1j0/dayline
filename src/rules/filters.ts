@@ -4,10 +4,11 @@ import { cardTargetDate } from './signal'
 import { addDays, dayNumber, localDate, weekdayOf } from './time'
 
 /** The quick filters, in the order the command bar offers them. */
-export const FILTER_KEYS = ['assigned', 'created', 'review', 'needsMe', 'bugs', 'dueThisWeek', 'openPull'] as const
+export const FILTER_KEYS = ['mine', 'assigned', 'created', 'review', 'needsMe', 'bugs', 'dueThisWeek', 'openPull'] as const
 export type FilterKey = typeof FILTER_KEYS[number]
 
 export const FILTER_LABEL: Record<FilterKey, string> = {
+  mine: 'Mine',
   assigned: 'Assigned to me',
   created: 'Created by me',
   review: 'Review requested',
@@ -25,8 +26,11 @@ export interface ViewTokens { view: 'board' | 'table'; project: string | null; f
 /** A named set of tokens. The list's order is the chips' order. */
 export interface SavedView extends ViewTokens { id: string; name: string }
 
-/** All projects, no filters, Board. */
-export const BUILT_IN_DEFAULT: ViewTokens = { view: 'board', project: null, filters: [] }
+/** All projects, my work, Board. Without Mine, the board shows every item of those projects. */
+export const BUILT_IN_DEFAULT: ViewTokens = { view: 'board', project: null, filters: ['mine'] }
+
+/** The view shows the whole board, not only my work: Mine is not among its filters. */
+export const wantsWholeBoard = (filters: readonly FilterKey[]) => !filters.includes('mine')
 /** Saved views shown as chips under the bar; the rest are in the Views group of the suggestions. */
 export const MAX_CHIPS = 6
 
@@ -58,6 +62,9 @@ function dueRange(mode: TimeMode, today: Date): [string, string] {
 export function matchesFilter(card: Card, key: FilterKey, ctx: FilterContext): boolean {
   const { item } = card
   switch (key) {
+    // My work as the board fetched it before the whole board existed: anything with a reason to be mine, my
+    // reviews, and a parent whose sub-issues include mine.
+    case 'mine': return item.reasons.length > 0 || card.row === 'reviews' || (card.parent?.children.some((c) => c.mine) ?? false)
     case 'assigned': return item.reasons.includes('assigned')
     case 'created': return item.reasons.includes('created')
     case 'review': return reviewWaiting(card)

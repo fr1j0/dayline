@@ -15,6 +15,11 @@ export interface BoardInput {
   filterProjectId: string | null; doneWindowDays: number; today: Date
   /** The day to show (YYYY-MM-DD, local); null, absent or today's date shows today. */
   day?: string | null
+  /**
+   * The whole board: items that are not mine (a project's items, fetched with no reasons) get cards too. Absent,
+   * an item with no reasons shows only as the parent of my work.
+   */
+  whole?: boolean
 }
 
 /**
@@ -173,7 +178,7 @@ export function buildBoard(input: BoardInput): Board {
 
   const plain: { item: WorkItem; choice: NonNullable<ReturnType<typeof valuesOf>>; lane: Lane }[] = []
   for (const item of items) {
-    if (item.subIssues.length > 0 || item.reasons.length === 0) continue
+    if (item.subIssues.length > 0 || (!input.whole && item.reasons.length === 0)) continue
     if (covered.has(item.id) && !isBug(item)) continue
     const choice = valuesOf(item)
     if (!choice) continue

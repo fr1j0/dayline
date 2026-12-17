@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ProjectValues, RowKind, Signal, TimeMode, WorkItem } from '../domain/types'
 import {
   BUILT_IN_DEFAULT, dueWeekMonday, FILTER_KEYS, filterBoard, knownFilters, matchesFilter, moveView, moveViewTo, openingTokens,
-  sameTokens, suggestName, validViews, withKnownProject, type FilterContext, type SavedView,
+  sameTokens, suggestName, validViews, wantsWholeBoard, withKnownProject, type FilterContext, type SavedView,
 } from './filters'
 
 // Wednesday 16 December 2026, local (the tests run at +07:00).
@@ -32,8 +32,20 @@ const signal = (kind: Signal['kind']): Signal => ({ kind, text: kind, tone: 'bad
 const openPull = { number: 9, url: 'https://github.com/acme/app/pull/9', state: 'open' as const, isDraft: false, checks: 'none' as const, reviewDecision: null }
 
 describe('quick filters', () => {
-  it('lists the seven filters in order', () => {
-    expect(FILTER_KEYS).toEqual(['assigned', 'created', 'review', 'needsMe', 'bugs', 'dueThisWeek', 'openPull'])
+  it('lists the eight filters in order, Mine first', () => {
+    expect(FILTER_KEYS).toEqual(['mine', 'assigned', 'created', 'review', 'needsMe', 'bugs', 'dueThisWeek', 'openPull'])
+  })
+
+  it('Mine keeps my work: a reason to be mine, my reviews, or a parent of my sub-issues; not the rest of the board', () => {
+    expect(matchesFilter(card({}, { reasons: ['created'] }), 'mine', ctx)).toBe(true)
+    expect(matchesFilter(card({ row: 'reviews' }, { reasons: [] }), 'mine', ctx)).toBe(true)
+    expect(matchesFilter(card({}, { reasons: [] }), 'mine', ctx)).toBe(false)
+  })
+
+  it('shows the whole board only without Mine', () => {
+    expect(wantsWholeBoard(['mine', 'bugs'])).toBe(false)
+    expect(wantsWholeBoard(['bugs'])).toBe(true)
+    expect(wantsWholeBoard([])).toBe(true)
   })
 
   it('Assigned to me and Created by me read the reasons', () => {
@@ -159,7 +171,8 @@ describe('view tokens', () => {
     const projects = [{ id: 'P_a', title: 'Acme App' }]
     expect(suggestName({ view: 'board', project: 'P_a', filters: ['needsMe'] }, projects)).toBe('Acme App, Needs me')
     expect(suggestName({ view: 'table', project: null, filters: ['bugs'] }, projects)).toBe('Bugs only, Table')
-    expect(suggestName(BUILT_IN_DEFAULT, projects)).toBe('All projects')
+    expect(suggestName(BUILT_IN_DEFAULT, projects)).toBe('Mine')
+    expect(suggestName({ view: 'board', project: null, filters: [] }, projects)).toBe('All projects')
   })
 
   it('keeps only known filter names, once each', () => {

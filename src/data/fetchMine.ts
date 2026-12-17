@@ -1,9 +1,9 @@
 import type { MineReason, MineSettings, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { dedupItems } from '../rules/board'
-import { gql } from './graphql'
+import { GithubError, gql } from './graphql'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
 import {
-  PARENTS_QUERY, PROJECT_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
+  PARENTS_QUERY, PROJECT_ITEMS_QUERY, PROJECT_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
 } from './queries'
 
 /** Project metadata (fields, options, iterations) changes rarely: it is kept in memory this long. */
@@ -72,6 +72,31 @@ async function searchAll(
   return { search: { nodes } }
 }
 
+interface ItemsPage {
+  node: { items: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: { content: unknown }[] } } | null
+}
+
+/** GitHub's gateway gave up on a heavy page (502, 504): it usually answers the same page on a second try. */
+const gatewayTimeout = (e: unknown) => e instanceof GithubError && (e.status === 502 || e.status === 504)
+
+/** Every item of one project that a filter keeps, page by page, in the search's shape. */
+async function projectItems(
+  token: string, id: string, q: string, viewer: string, fetchImpl: typeof fetch,
+): Promise<{ search: { nodes: unknown[] } }> {
+  const nodes: unknown[] = []
+  let cursor: string | null = null
+  const ask = () => gql<ItemsPage>(token, PROJECT_ITEMS_QUERY, { id, q, cursor, viewer }, fetchImpl)
+  for (;;) {
+    const page: ItemsPage = await ask().catch((e: unknown) => { if (gatewayTimeout(e)) return ask(); throw e })
+    if (!page.node) break
+    nodes.push(...page.node.items.nodes.map((n) => n.content))
+    const { hasNextPage, endCursor } = page.node.items.pageInfo
+    if (!hasNextPage || !endCursor) break
+    cursor = endCursor
+  }
+  return { search: { nodes } }
+}
+
 interface SubIssuePage { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: unknown[] }
 interface LightIssue {
   __typename: 'Issue'; id: string
@@ -130,6 +155,36 @@ async function hydrateParents(
   }
 }
 
+/** The projects these items are on, each fetched once per call and kept for PROJECT_CACHE_MS. */
+function metasOf(token: string, items: WorkItem[], fetchImpl: typeof fetch): Promise<ProjectMeta[]> {
+  const metas = new Map<string, Promise<ProjectMeta>>()
+  for (const id of items.flatMap((i) => i.projectValues.map((v) => v.projectId))) {
+    if (!metas.has(id)) metas.set(id, projectMeta(token, id, fetchImpl))
+  }
+  return Promise.all(metas.values())
+}
+
+/**
+ * The whole board: every item of these projects that is open, or closed since `doneSince`, with no reason to be mine.
+ * Fetched apart from my work, after it, because a large project takes many pages; only the expanded board reads it,
+ * while everything that counts my work (Your day, the menu-bar dot, notifications, Standup) keeps to fetchMine's.
+ */
+export async function fetchBoard(
+  token: string, projectIds: readonly string[], doneSince: string, viewer: string, fetchImpl: typeof fetch = fetch,
+): Promise<{ items: WorkItem[]; projects: ProjectMeta[] }> {
+  const pages = await Promise.all(projectIds.flatMap((id) => [
+    projectItems(token, id, 'is:open', viewer, fetchImpl),
+    projectItems(token, id, `is:closed closed:>=${doneSince}`, viewer, fetchImpl),
+  ]))
+  await hydrateParents(token, pages, fetchImpl)
+  const items = dedupItems(pages.flatMap((p) => normalizeIssues(p, null)))
+  return { items, projects: await metasOf(token, items, fetchImpl) }
+}
+
+/** The projects my work is on: the whole board's. */
+export const projectIdsOf = (items: WorkItem[], reviews: ReviewItem[]): string[] =>
+  [...new Set([...items, ...reviews.map((r) => r.pr)].flatMap((i) => i.projectValues.map((v) => v.projectId)))]
+
 export async function fetchMine(
   token: string, mine: MineSettings, doneSince: string, fetchImpl: typeof fetch = fetch,
 ): Promise<{
@@ -155,13 +210,7 @@ export async function fetchMine(
   const merged = dedupItems(items)
   const reviews = normalizeReviews({ requested, reviewed }, viewer)
 
-  // Each project a card can show, fetched once per call and kept for PROJECT_CACHE_MS.
-  const metas = new Map<string, Promise<ProjectMeta>>()
-  const all = [...merged, ...reviews.map((r) => r.pr)]
-  for (const id of all.flatMap((i) => i.projectValues.map((v) => v.projectId))) {
-    if (!metas.has(id)) metas.set(id, projectMeta(token, id, fetchImpl))
-  }
-  const projects = await Promise.all(metas.values())
-
+  // Each project a card can show.
+  const projects = await metasOf(token, [...merged, ...reviews.map((r) => r.pr)], fetchImpl)
   return { viewer, viewerName: name ?? null, items: merged, reviews, projects }
 }

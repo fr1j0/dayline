@@ -55,6 +55,7 @@ import bookmark from '@primer/octicons/build/svg/bookmark-16.svg?raw'
 import kebabHorizontal from '@primer/octicons/build/svg/kebab-horizontal-16.svg?raw'
 import pencil from '@primer/octicons/build/svg/pencil-16.svg?raw'
 import person from '@primer/octicons/build/svg/person-16.svg?raw'
+import personFill from '@primer/octicons/build/svg/person-fill-16.svg?raw'
 import star from '@primer/octicons/build/svg/star-16.svg?raw'
 import starFill from '@primer/octicons/build/svg/star-fill-16.svg?raw'
 import x from '@primer/octicons/build/svg/x-16.svg?raw'
@@ -79,7 +80,7 @@ const SOURCES = {
   gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, refresh, search, 'sign-out': signOut, sliders, sun, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
-  'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, star,
+  'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, 'person-fill': personFill, star,
   'star-fill': starFill, x, 'arrow-up': arrowUp, dash, pause, play, plus, 'chevron-left': chevronLeft, 'comment-discussion': commentDiscussion, lock, stack, typography, undo,
 }
 

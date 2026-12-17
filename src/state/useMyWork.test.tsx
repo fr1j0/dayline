@@ -15,6 +15,7 @@ const gate = {
 const cacheSaves: Map<string, unknown>[] = []
 const invokeMock = vi.fn()
 const fetchMineMock = vi.fn()
+const fetchBoardMock = vi.fn()
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock(...a) }))
 vi.mock('@tauri-apps/plugin-store', () => ({
@@ -46,6 +47,7 @@ vi.mock('@tauri-apps/plugin-store', () => ({
 const clearProjectCacheMock = vi.fn()
 vi.mock('../data/fetchMine', () => ({
   fetchMine: (...a: unknown[]) => fetchMineMock(...a), clearProjectCache: () => clearProjectCacheMock(),
+  fetchBoard: (...a: unknown[]) => fetchBoardMock(...a), projectIdsOf: () => ['P_b'],
 }))
 const notify = { granted: true, answer: 'granted' as NotificationPermission }
 const sendMock = vi.fn()
@@ -73,6 +75,8 @@ beforeEach(() => {
   cacheSaves.length = 0
   invokeMock.mockReset()
   fetchMineMock.mockReset()
+  fetchBoardMock.mockReset()
+  fetchBoardMock.mockResolvedValue({ items: [], projects: [] })
   invokeMock.mockImplementation(async (cmd: string) => (cmd === 'token_exists' ? true : cmd === 'token_get' ? 'tok' : undefined))
   fetchMineMock.mockResolvedValue(result)
   notify.granted = true
@@ -573,6 +577,26 @@ describe('useMyWork: quick filters and project scope', () => {
     act(() => hook.current.setSettings({ ...hook.current.settings, filters: ['needsMe'] }))
     expect(cardsOf(hook)).toEqual([310])
     expect(hook.current.state.kind === 'ready' && hook.current.state.board.needsYou).toBe(dot)
+  })
+
+  it('fetches the whole board when Mine is taken off, shows it there, and keeps the dot and Your day to my work', async () => {
+    const theirs = { ...plainOne, id: 'I_900', number: 900, reasons: [] }
+    const hook = await loaded([failing, plainOne])
+    expect(fetchBoardMock).not.toHaveBeenCalled()
+    const dot = hook.current.state.kind === 'ready' ? hook.current.state.board.needsYou : -1
+    fetchBoardMock.mockResolvedValue({ items: [theirs], projects: [] })
+    act(() => hook.current.setSettings({ ...hook.current.settings, filters: [] }))
+    await waitFor(() => expect(fetchBoardMock).toHaveBeenCalledTimes(1))
+    expect(fetchBoardMock.mock.calls[0][1]).toEqual(['P_b'])
+    await waitFor(() => expect(cardsOf(hook)).toContain(900))
+    expect(cardsOf(hook)).toEqual(expect.arrayContaining([7, 310]))
+    expect(hook.current.yourDay && Object.values(hook.current.yourDay.cells).flatMap((l) => Object.values(l).flat())
+      .some((c) => c.item.number === 900)).toBe(false)
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board.needsYou).toBe(dot)
+    // Mine back on: my work only, from what is already fetched.
+    act(() => hook.current.setSettings({ ...hook.current.settings, filters: ['mine'] }))
+    expect(cardsOf(hook)).not.toContain(900)
+    expect(fetchBoardMock).toHaveBeenCalledTimes(1)
   })
 
   it('drops a scoped project the fetch no longer has, keeping the filters, so nothing shows broken', async () => {

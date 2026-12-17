@@ -47,6 +47,20 @@ const all = (b: Board): Card[] =>
   Object.values(b.cells).flatMap((row) => [...row.next, ...row.progress, ...row.done])
 const ids = (cards: Card[]) => cards.map((c) => c.item.id)
 
+describe('buildBoard: the whole board', () => {
+  const theirs = mk({ id: 'x', reasons: [], projectValues: [vals()] })
+  it('gives an item that is not mine a card only on the whole board', () => {
+    expect(ids(all(build({ items: [mk({ id: 'a' }), theirs] })))).toEqual(['a'])
+    const whole = buildBoard({
+      items: [mk({ id: 'a' }), theirs], reviews: [], projects: [meta()], mappings: {}, filterProjectId: null,
+      doneWindowDays: 7, today, whole: true,
+    })
+    expect(ids(all(whole)).sort()).toEqual(['a', 'x'])
+    // Mine then keeps only my work.
+    expect(ids(all(whole).filter((c) => matchesFilter(c, 'mine', { mode: whole.mode, today })))).toEqual(['a'])
+  })
+})
+
 describe('buildBoard: dedup', () => {
   it('merges the reasons of the same issue into one card', () => {
     const b = build({ items: [mk({ id: 'a', reasons: ['assigned'] }), mk({ id: 'a', reasons: ['mentioned'] })] })

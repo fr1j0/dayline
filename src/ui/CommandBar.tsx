@@ -10,7 +10,7 @@ import { MOTION } from './motion'
 import { useFlip } from './useFlip'
 
 export const FILTER_ICON: Record<FilterKey, OcticonName> = {
-  assigned: 'person', created: 'pencil', review: 'eye', needsMe: 'bell', bugs: 'bug', dueThisWeek: 'calendar',
+  mine: 'person-fill', assigned: 'person', created: 'pencil', review: 'eye', needsMe: 'bell', bugs: 'bug', dueThisWeek: 'calendar',
   openPull: 'git-pull-request',
 }
 const VIEW_LABEL = { board: 'Board', table: 'Table' } as const

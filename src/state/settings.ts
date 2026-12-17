@@ -6,7 +6,7 @@ import { knownExpandedSize, type WindowSize } from '../rules/windowSize'
 
 export interface Settings {
   /** The stored shape's version; older shapes are migrated on load. */
-  version: 2
+  version: 3
   mine: MineSettings
   doneWindowDays: number
   statusMappings: StatusMappings
@@ -41,7 +41,7 @@ export const SETTINGS_FILE = 'settings.json'
 export const SETTINGS_KEY = 'settings'
 
 export const DEFAULT_SETTINGS: Settings = {
-  version: 2,
+  version: 3,
   mine: { assigned: true, reviews: true, created: false, mentions: false, teamReviews: false },
   doneWindowDays: 7,
   statusMappings: {},
@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tableHiddenColumns: ['updated'],
   standupView: 'prompter',
   filterProjectId: null,
-  filters: [],
+  filters: ['mine'],
   savedViews: [],
   defaultViewId: null,
   appliedViewId: null,
@@ -90,7 +90,8 @@ const idOrNull = (value: unknown) => (typeof value === 'string' && value ? value
 
 /**
  * Stored values win, for known keys only: unknown keys are dropped. Nested groups merge key by key so a
- * new key gets its default. Version 1 had no filters or saved views; they start empty.
+ * new key gets its default. Version 1 had no filters or saved views; they start empty. Before version 3 the board
+ * held only my work, so Mine is added to the stored filters and to each saved view.
  */
 export function mergeSettings(stored: StoredSettings | undefined | null): Settings {
   if (!stored) return DEFAULT_SETTINGS
@@ -98,7 +99,10 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
   for (const key of PLAIN_KEYS) {
     if (stored[key] !== undefined) Object.assign(plain, { [key]: stored[key] })
   }
-  const savedViews = validViews(stored.savedViews)
+  // Before version 3 the board held only my work: Mine joins every stored set of filters, so nothing shown changes.
+  const before3 = typeof stored.version !== 'number' || stored.version < 3
+  const withMine = (f: FilterKey[]): FilterKey[] => (before3 && !f.includes('mine') ? ['mine', ...f] : f)
+  const savedViews = validViews(stored.savedViews).map((v) => ({ ...v, filters: withMine(v.filters) }))
   const known = (id: unknown) => { const v = idOrNull(id); return savedViews.some((s) => s.id === v) ? v : null }
   return {
     ...DEFAULT_SETTINGS,
@@ -106,7 +110,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     view: stored.view === 'table' ? 'table' : 'board',
     standupView: stored.standupView === 'cards' ? 'cards' : 'prompter',
     filterProjectId: idOrNull(stored.filterProjectId),
-    filters: knownFilters(stored.filters),
+    filters: withMine(knownFilters(stored.filters)),
     savedViews,
     defaultViewId: known(stored.defaultViewId),
     appliedViewId: known(stored.appliedViewId),

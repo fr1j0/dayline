@@ -379,7 +379,7 @@ describe('the command bar', () => {
     const bar = screen.getByRole('combobox', { name: 'Filter or jump to' })
     fireEvent.change(bar, { target: { value: 'bugs only' } })
     fireEvent.keyDown(bar, { key: 'Enter' })
-    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, filters: ['bugs'] })
+    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, filters: ['mine', 'bugs'] })
     // The mock does not re-render with the saved settings, so this starts from the same tokens.
     fireEvent.click(within(screen.getByRole('group', { name: 'Board or table' })).getByRole('button', { name: 'Table' }))
     expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, view: 'table' })
@@ -474,7 +474,7 @@ describe('the command bar', () => {
   })
 
   it('marks the applied view edited when only the card size changed', () => {
-    const v = { id: 'v1', name: 'Release prep', view: 'board' as const, project: null, filters: [], size: 'medium' as const }
+    const v = { id: 'v1', name: 'Release prep', view: 'board' as const, project: null, filters: ['mine' as const], size: 'medium' as const }
     settings = { ...EXPANDED, savedViews: [v], appliedViewId: 'v1', cardSize: 'large' }
     render(<App />)
     expect(screen.getByText('edited')).toBeInTheDocument()

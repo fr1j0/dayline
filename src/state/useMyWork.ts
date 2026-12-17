@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { load } from '@tauri-apps/plugin-store'
-import { clearProjectCache, fetchMine } from '../data/fetchMine'
+import { clearProjectCache, fetchBoard, fetchMine, projectIdsOf } from '../data/fetchMine'
 import { GithubError, RateLimitError, TokenScopeError } from '../data/graphql'
 import type { Board, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
-import { filterBoard, withKnownProject } from '../rules/filters'
+import { filterBoard, wantsWholeBoard, withKnownProject } from '../rules/filters'
 import { firstName } from '../rules/greeting'
 import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
 import { recapMonday, type RecapData } from '../rules/recap'
@@ -31,6 +31,11 @@ export interface Snapshot {
   viewerName?: string | null
   /** How far back closed work was fetched (YYYY-MM-DD); absent in caches written before it was kept. */
   since?: string
+  /**
+   * Every item of my projects, for the expanded board without Mine; fetched only while a view asks for it, after my
+   * work, and never written to the cache. Nothing that counts my work reads it.
+   */
+  board?: WorkItem[] | null
 }
 
 /** The day the board shows. Held in memory only: every launch opens on today. */
@@ -229,20 +234,31 @@ export function useMyWork(): {
     const result = await fetchMine(token, s.mine, since)
     // Signed out meanwhile: nothing of it is shown, cached or taken as a baseline.
     if (session.current !== started) return
-    const next: Snapshot = { ...result, fetchedAt: now.toISOString(), since }
+    // The whole board fetched last time stays on show until this fetch brings it anew.
+    const next: Snapshot = { ...result, fetchedAt: now.toISOString(), since, board: snapshotRef.current?.board ?? null }
     snapshotRef.current = next
     setSnapshot(next)
     setLastError(null)
     notifyChanges(next, s, now)
     try {
       await writeCache(started, async (cache) => {
-        await cache.set(SNAPSHOT_KEY, next)
+        await cache.set(SNAPSHOT_KEY, { ...next, board: null })
         await cache.set(ERROR_KEY, null)
       })
     } catch {
       // The fresh result stays in memory; a failed write is not a refresh error.
       console.warn('Could not write the cache')
     }
+    // Then, while a view shows the whole board, every item of my projects: many pages for a large project.
+    if (!wantsWholeBoard(settingsRef.current.filters)) return
+    const whole = await fetchBoard(token, projectIdsOf(result.items, result.reviews), since, result.viewer)
+    if (session.current !== started || snapshotRef.current !== next) return
+    const known = new Set(next.projects.map((p) => p.id))
+    const withBoard: Snapshot = {
+      ...next, board: whole.items, projects: [...next.projects, ...whole.projects.filter((p) => !known.has(p.id))],
+    }
+    snapshotRef.current = withBoard
+    setSnapshot(withBoard)
   }, [notifyChanges, writeCache])
 
   const recordError = useCallback(async (e: unknown, started: number) => {
@@ -376,7 +392,9 @@ export function useMyWork(): {
     settingsRef.current = s
     setSettingsState(s)
     void saveSettings(s).catch(() => console.warn('Could not save settings'))
-    if (queryChanged) refresh()
+    // Taking Mine away shows the whole board: fetched now, when the last fetch did not bring it.
+    const needsWhole = wantsWholeBoard(s.filters) && !snapshotRef.current?.board
+    if (queryChanged || needsWhole) refresh()
   }, [refresh])
 
   // A scoped project the fetch no longer has is dropped once the fetch lands, keeping the filters.
@@ -415,13 +433,15 @@ export function useMyWork(): {
   const needsYou = allToday?.needsYou ?? 0
   const yourDay = useMemo(() => (allToday ? { ...allToday, needsYou } : null), [allToday, needsYou])
 
+  // The expanded board: my work, or without Mine every item of my projects, once fetched.
   const board = useMemo(() => {
     if (!snapshot || !todayBoard) return null
-    const shown = day
+    const whole = wantsWholeBoard(settings.filters)
+    const shown = day || whole
       ? buildBoard({
-        items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
-        mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
-        doneWindowDays: settings.doneWindowDays, today: new Date(), day,
+        items: whole ? [...snapshot.items, ...(snapshot.board ?? [])] : snapshot.items, reviews: snapshot.reviews,
+        projects: snapshot.projects, mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
+        doneWindowDays: settings.doneWindowDays, today: new Date(), day, whole,
       })
       : todayBoard
     const filtered = filterBoard(shown, settings.filters, { mode: shown.mode, today: new Date() })
