@@ -1,0 +1,619 @@
+// npm run test:layout: "Nothing moves unless the user moved it." Drives the preview (invented fixtures, no network,
+// no GitHub) through the things that change by themselves, and fails when an anchor moves 0.5px or more. Each
+// scenario runs in both themes at 1x and 2x (Retina). CHECKS measure the page at rest instead (the header's one
+// centre line, the brand's font), in the same themes and scales.
+// To add a scenario: append to SCENARIOS (and its anchors to EXPECTED, if the view is new).
+import type { Browser, Page } from 'playwright-core'
+import {
+  advance, AXES, launch, openPage, resolveBrowser, runStep, servePreview, settle, TOLERANCE, type Allowance, type Move,
+  type Step,
+} from './harness'
+
+const THEMES = ['light', 'dark'] as const
+const SCALES = [1, 2]
+type Theme = (typeof THEMES)[number]
+type View = 'expanded' | 'collapsed'
+
+/**
+ * Every movement the guard allows, in one place, each with its reason. Only the user may cause these; anything
+ * else that moves an anchor is a failure.
+ */
+const ALLOWED = {
+  fold: {
+    anchors: /^card-/, axes: AXES, leave: true,
+    reason: 'The user folded or unfolded a group: its cards leave and come back, so the cards below it move.',
+  },
+  size: {
+    anchors: /^card-/, axes: AXES, reason: 'The user chose another card size: every card takes its new size.',
+  },
+  resize: {
+    anchors: /./, axes: ['x', 'w'],
+    reason: 'The user made the window narrower: things shift and shrink sideways to the new width, never up or down.',
+  },
+  filters: {
+    anchors: /^card-/, axes: AXES, leave: true,
+    reason: 'The user applied filters: other cards show, so each column starts afresh.',
+  },
+  filterTokens: {
+    anchors: /^command$/, axes: ['x', 'w'],
+    reason: 'The user applied filters: they show as tokens at the start of the command bar, and its input follows them.',
+  },
+  viewTools: {
+    anchors: /^command$/, axes: ['w'],
+    reason: 'The user switched to the table: its Columns icon joins the command bar after the Board | Table switch, '
+      + 'and the input gives up that room; back on the board it takes it again.',
+  },
+  scroll: {
+    anchors: /^card-next$/, axes: ['y'], reason: 'The user scrolled the Next column: its own cards move up, nothing else.',
+  },
+  banner: {
+    anchors: /^(heading|card)-/, axes: ['y'],
+    reason: 'A notice banner appeared or went, announced (role=status): it may move the board down or back up; never sideways.',
+  },
+  collapsedNotice: {
+    anchors: /^yd-(h|card|more)-/, axes: ['y'],
+    reason: 'A notice line appeared or went under the header, announced (role=status): the columns move down or back up '
+      + 'as the window fits the line; never sideways, and the header holds.',
+  },
+  // Only for data-refresh steps.
+  arrived: {
+    anchors: /^card-next$/, axes: ['y'],
+    reason: 'A refresh landed a new card first in Next: the cards already there move down. The other columns and the frame hold exactly.',
+  },
+} satisfies Record<string, Allowance>
+
+/** The anchors each view must show at rest, so a lost anchor fails instead of passing quietly. */
+const EXPECTED: Record<View, string[]> = {
+  expanded: [
+    'brand', 'name', 'date', 'command', 'refresh', 'standup', 'size', 'keys',
+    'heading-next', 'heading-progress', 'heading-done', 'card-next', 'card-progress', 'card-done',
+  ],
+  collapsed: [
+    'yd-brand', 'yd-expand', 'yd-h-next', 'yd-h-progress', 'yd-h-done',
+    'yd-card-next', 'yd-card-progress', 'yd-card-done', 'yd-more-next', 'yd-more-done',
+  ],
+}
+
+const BOARD = /^(heading|card)-/
+
+interface Scenario {
+  name: string
+  view: View
+  /** Extra preview params (?views=1 for saved views). */
+  params?: string
+  steps: Step[]
+}
+
+const click = (selector: string) => (page: Page) => page.click(selector)
+const shows = (selector: string) => (page: Page, timeout?: number) => page.waitForSelector(selector, { timeout })
+/** In the DOM, shown or not (a hidden card waits for `[hidden]`). */
+const inDom = (selector: string) => (page: Page, timeout?: number) =>
+  page.waitForSelector(selector, { state: 'attached', timeout })
+const gone = (selector: string) => (page: Page, timeout?: number) =>
+  page.waitForSelector(selector, { state: 'detached', timeout })
+const harness = (call: string) => (page: Page) => page.evaluate(`window.harness.${call}`)
+
+/** The preview's fake fetch (usePreviewRefresh), and how long "Up to date" stays (useRefresh's DONE_MS). */
+const FETCH_MS = 1200
+const DONE_MS = 2000
+/** The hover the greeting holds before its card opens (Greeting's CARD_DELAY_MS). */
+const CARD_DELAY_MS = 300
+
+/** Refresh, idle to busy to "Up to date" and back to idle, the fake clock moved on past each timer. */
+const refreshSteps: Step[] = [
+  { name: 'busy', act: click('[data-anchor=refresh]'), until: shows('[data-anchor=refresh][aria-busy=true]') },
+  { name: 'success', act: (p) => advance(p, FETCH_MS), until: shows('[data-anchor=refresh].done') },
+  { name: 'idle', act: (p) => advance(p, DONE_MS), until: gone('[data-anchor=refresh].done') },
+]
+
+const SCENARIOS: Scenario[] = [
+  {
+    name: 'Greeting: hover opens the dictionary card over the line, unhover closes it',
+    view: 'expanded',
+    steps: [
+      {
+        name: 'hover', act: async (p) => { await p.hover('.hello'); await advance(p, CARD_DELAY_MS) },
+        until: shows('.greet .dict:not([hidden])'),
+      },
+      { name: 'unhover', act: (p) => p.mouse.move(640, 790), until: inDom('.greet .dict[hidden]') },
+    ],
+  },
+  {
+    name: 'Greeting: the dictionary card opens from the keyboard (Enter) and closes on Esc',
+    view: 'expanded',
+    steps: [
+      {
+        name: 'open', act: async (p) => { await p.focus('.hello'); await p.keyboard.press('Enter') },
+        until: shows('.greet .dict:not([hidden])'),
+      },
+      { name: 'close', act: (p) => p.keyboard.press('Escape'), until: inDom('.greet .dict[hidden]') },
+    ],
+  },
+  { name: 'Refresh: idle, busy, success, idle', view: 'expanded', steps: refreshSteps },
+  {
+    // An overlay: opening, the bones giving way to the script, stepping through it, switching to Cards and back,
+    // Copy saying "Copied" and back, and closing move nothing under it.
+    name: 'Standup: open over the window, the week lands, step, Cards and back, copy, Copied and back, Esc closes',
+    view: 'expanded',
+    params: 'week=loading',
+    steps: [
+      { name: 'open', act: click('[data-anchor=standup]'), until: shows('.su .su-bones') },
+      { name: 'landed', act: harness('weekLoading(false)'), until: shows('.su .su-script') },
+      { name: 'stepped', act: (p) => p.keyboard.press('ArrowDown'), until: shows('.su-topic.cur[data-topic="1"]') },
+      { name: 'cards', act: (p) => p.click('.su-seg .seg:not(.seg-on)'), until: shows('.su .su-card') },
+      { name: 'teleprompter', act: (p) => p.click('.su-seg .seg:not(.seg-on)'), until: shows('.su .su-script') },
+      {
+        name: 'copied',
+        act: async (p) => {
+          // The preview's clipboard is a stand-in: the guard measures the button, not the system clipboard.
+          await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true }))
+          await p.click('.su-copy')
+        },
+        until: shows('.su-copy.done'),
+      },
+      { name: 'copy again', act: (p) => advance(p, DONE_MS), until: gone('.su-copy.done') },
+      { name: 'closed', act: (p) => p.keyboard.press('Escape'), until: gone('.su') },
+    ],
+  },
+  {
+    name: 'Notices: offline, then rate-limited, in the banner and the footer',
+    view: 'expanded',
+    steps: [
+      { name: 'offline', act: harness("notice('offline')"), until: shows('.ft-note'), allow: [ALLOWED.banner] },
+      // The banner is already there; only its words change, so nothing may move.
+      { name: 'rate-limited', act: harness("notice('rate')"), until: shows('[data-anchor=refresh][aria-disabled=true]') },
+      { name: 'cleared', act: harness('notice(null)'), until: gone('.notice'), allow: [ALLOWED.banner] },
+    ],
+  },
+  {
+    name: 'Data refresh: every count changes, the headings and first cards hold',
+    view: 'expanded',
+    steps: [{
+      name: 'landed', act: harness('refreshData()'),
+      // Two-digit counts in every column: the refresh landed.
+      until: (p, timeout) => p.waitForFunction(
+        () => [...document.querySelectorAll('.ch .cc')].every((c) => /^\d\d /.test(c.textContent ?? '')), null, { timeout },
+      ),
+    }],
+  },
+  {
+    name: 'Data refresh: a new card lands first in Next, the cards move down and the frame holds',
+    view: 'expanded',
+    steps: [{
+      name: 'landed', act: harness("refreshData('top')"), until: shows('[data-flip="I_499"][data-anchor=card-next]'),
+      allow: [ALLOWED.arrived],
+    }],
+  },
+  {
+    name: 'Board to Table and back: the header and footer hold (allowed: view tools)',
+    view: 'expanded',
+    steps: [
+      {
+        name: 'table', act: click('.cmd-seg button:nth-child(2)'), until: shows('.content table'), leaves: BOARD,
+        allow: [ALLOWED.viewTools],
+      },
+      {
+        name: 'board', act: click('.cmd-seg button:nth-child(1)'), until: shows('[data-anchor=heading-next]'),
+        allow: [ALLOWED.viewTools],
+      },
+    ],
+  },
+  {
+    name: 'Scroll in the Next column: the other columns and the frame hold',
+    view: 'expanded',
+    // Large cards, so the column has more than it shows.
+    params: 'size=large',
+    steps: [{
+      name: 'scrolled',
+      act: (p) => p.evaluate(() => {
+        const list = document.querySelector('[data-anchor=heading-next] + .col-list')
+        if (!list || list.scrollHeight <= list.clientHeight) throw new Error('The Next column does not scroll')
+        list.scrollTop = 120
+        list.dispatchEvent(new Event('scroll'))
+      }),
+      allow: [ALLOWED.scroll],
+    }],
+  },
+  {
+    name: 'Fold and unfold Bugs (allowed: fold)',
+    view: 'expanded',
+    steps: [
+      { name: 'fold', act: click('.cgh.bugs'), until: shows('.cg.folded'), allow: [ALLOWED.fold] },
+      { name: 'unfold', act: click('.cgh.bugs'), until: gone('.cg.folded'), allow: [ALLOWED.fold] },
+    ],
+  },
+  {
+    name: 'Card size S, L, M (allowed: size)',
+    view: 'expanded',
+    steps: (['Small', 'Large', 'Medium'] as const).map((size) => ({
+      name: size, act: click(`.ft-size button[aria-label="${size} cards"]`),
+      until: shows(`.ft-size button[aria-label="${size} cards"][aria-pressed=true]`), allow: [ALLOWED.size],
+    })),
+  },
+  {
+    name: 'Apply a saved view with filters (allowed: filters)',
+    view: 'expanded',
+    params: 'views=1',
+    steps: [{
+      name: 'applied', act: (p) => p.getByRole('button', { name: 'Bugs this week', exact: true }).click(),
+      until: shows('.vchip.on'), allow: [ALLOWED.filters, ALLOWED.filterTokens],
+    }],
+  },
+  {
+    name: 'Window resize (allowed: resize)',
+    view: 'expanded',
+    steps: [{ name: 'narrower', act: (p) => p.setViewportSize({ width: 1180, height: 800 }), allow: [ALLOWED.resize] }],
+  },
+  {
+    // Browsing stops at today: the days after it show but cannot be chosen, so the arrow leaves today shown and no
+    // banner comes in.
+    name: 'Week bar: Right on today moves nothing',
+    view: 'expanded',
+    steps: [{
+      name: 'right', act: (p) => p.keyboard.press('ArrowRight'),
+      until: async (p, timeout) => {
+        await shows('.week .day.today[aria-pressed=true]')(p, timeout)
+        if (await p.$('.day-bar')) throw new Error('a day banner appeared')
+      },
+    }],
+  },
+  {
+    name: 'Collapsed ⌘R: the line under the header streaks, then shows the success ink, then rests; nothing moves',
+    view: 'collapsed',
+    steps: [
+      { name: 'busy', act: (p) => p.keyboard.press('Meta+r'), until: inDom('.yd-h > .rf-line.busy') },
+      { name: 'success', act: (p) => advance(p, FETCH_MS), until: inDom('.yd-h > .rf-line.done') },
+      { name: 'idle', act: (p) => advance(p, DONE_MS), until: inDom('.yd-h > .rf-line.idle') },
+    ],
+  },
+  {
+    name: 'Collapsed fetch nobody asked for (a show, the timer): the line streaks and rests; nothing moves',
+    view: 'collapsed',
+    steps: [
+      { name: 'fetching', act: harness('fetching(true)'), until: inDom('.yd-h > .rf-line.busy') },
+      { name: 'landed', act: harness('fetching(false)'), until: inDom('.yd-h > .rf-line.idle') },
+    ],
+  },
+  {
+    name: 'Collapsed hover: a card takes the wash, nothing moves',
+    view: 'collapsed',
+    steps: [
+      { name: 'hover', act: (p) => p.hover('[data-anchor=yd-card-next]'), until: shows('[data-anchor=yd-card-next]:hover') },
+      { name: 'unhover', act: (p) => p.mouse.move(2, 2) },
+    ],
+  },
+  {
+    name: 'Collapsed keyboard: the arrows move the focus ring down a column and across, nothing moves',
+    view: 'collapsed',
+    steps: [
+      { name: 'first', act: (p) => p.keyboard.press('ArrowDown'), until: shows('[data-anchor=yd-card-next]:focus-visible') },
+      { name: 'down', act: (p) => p.keyboard.press('ArrowDown'), until: shows('[data-col=next] li:nth-child(2) .yd-card:focus-visible') },
+      { name: 'right', act: (p) => p.keyboard.press('ArrowRight'), until: shows('[data-col=progress] .yd-card:focus-visible') },
+      { name: 'right again', act: (p) => p.keyboard.press('ArrowRight'), until: shows('[data-col=done] .yd-card:focus-visible') },
+      { name: 'back', act: (p) => p.keyboard.press('ArrowLeft'), until: shows('[data-col=progress] .yd-card:focus-visible') },
+    ],
+  },
+  {
+    name: 'Collapsed notice: offline shows one line under the header, the columns move down on y only',
+    view: 'collapsed',
+    steps: [
+      { name: 'offline', act: harness("notice('offline')"), until: shows('.yd-notice'), allow: [ALLOWED.collapsedNotice] },
+      { name: 'cleared', act: harness('notice(null)'), until: gone('.yd-notice'), allow: [ALLOWED.collapsedNotice] },
+    ],
+  },
+  {
+    name: 'Collapsed data refresh: a new failing card lands first in In progress, the counts change, nothing moves',
+    view: 'collapsed',
+    steps: [{
+      name: 'landed', act: harness("refreshData('needs')"),
+      until: shows('[data-anchor=yd-card-progress][title="Sync stops after the laptop sleeps"]'),
+    }],
+  },
+]
+
+/**
+ * A check of the page at rest, not of movement: it measures and returns its problems, empty when all is well. Runs
+ * in both themes at 1x and 2x, like the scenarios.
+ */
+interface Check {
+  name: string
+  view: View
+  params?: string
+  run(page: Page): Promise<string[]>
+}
+
+/** Within this much, in CSS pixels, two centres share one line. */
+const CENTRE_TOLERANCE = 1
+
+/**
+ * The brand under `selector` is drawn in Plus Jakarta Sans 800 for real: the computed weight and family, the bundled
+ * 800 face loaded (not a system fallback), and no synthetic bold that could thicken or thin it. Its 13px mark
+ * centres on the name's capitals.
+ */
+async function brandFont(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const el = document.querySelector<HTMLElement>(sel)
+    if (!el) return [`${sel} is missing`]
+    const style = getComputedStyle(el)
+    const problems: string[] = []
+    if (style.fontWeight !== '800') problems.push(`${sel} weight is ${style.fontWeight}, not 800`)
+    const family = style.fontFamily.split(',')[0].trim().replace(/["']/g, '')
+    if (family !== 'Plus Jakarta Sans') problems.push(`${sel} font is ${family}, not Plus Jakarta Sans`)
+    if (style.fontSynthesisWeight !== 'none') problems.push(`${sel} may synthesise its weight (${style.fontSynthesisWeight})`)
+    const face = [...document.fonts].find((f) => f.family.replace(/["']/g, '') === 'Plus Jakarta Sans' && f.weight === '800'
+      && f.status === 'loaded')
+    if (!face || !document.fonts.check(`800 ${style.fontSize} "Plus Jakarta Sans"`, el.textContent ?? '')) {
+      problems.push(`${sel}: the Plus Jakarta Sans 800 face is not loaded`)
+    }
+    if (style.fontSize !== '14px') problems.push(`${sel} is ${style.fontSize}, not 14px`)
+    const svg = el.querySelector('svg')
+    const mark = svg?.getBoundingClientRect()
+    if (!svg || !mark || mark.width !== 13 || mark.height !== 13) return [...problems, `${sel}'s mark is not 13px`]
+    // The capitals' band: a probe one cap height tall standing on the name's baseline.
+    const probe = document.createElement('span')
+    probe.style.cssText = 'display: inline-block; width: 0; height: 1cap; vertical-align: baseline'
+    el.append(probe)
+    const caps = probe.getBoundingClientRect()
+    probe.remove()
+    const off = (mark.top + mark.height / 2) - (caps.top + caps.height / 2)
+    if (Math.abs(off) > 0.5) problems.push(`${sel}'s mark centres ${off.toFixed(2)}px off the name's capitals`)
+    return problems
+  }, selector)
+}
+
+/** The expanded window at its smallest (windowSize.ts), and what a popover keeps from its sides (placement.ts). */
+const MIN_WINDOW = { width: 820, height: 520 }
+const POP_MARGIN = 8
+
+/**
+ * Opens a popover, lets it unfold, and says whether it left the window or came within 8px of a side (and, given a
+ * `width`, whether it is drawn that wide); then Esc.
+ */
+async function opensInside(page: Page, what: string, open: (p: Page) => Promise<unknown>, selector: string, width?: number) {
+  await open(page)
+  await page.waitForSelector(selector)
+  await settle(page)
+  const r = await page.$eval(selector, (el) => {
+    const b = el.getBoundingClientRect()
+    return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: innerWidth, height: innerHeight }
+  })
+  const m = POP_MARGIN - TOLERANCE
+  const out = r.left < m || r.top < m || r.right > r.width - m || r.bottom > r.height - m
+  await page.keyboard.press('Escape')
+  await page.waitForSelector(selector, { state: 'detached' })
+  const at = [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n)).join(', ')
+  const problems = out ? [`${what} leaves the ${r.width}×${r.height} window, or comes within 8px of its side: ${at}`] : []
+  const drawn = r.right - r.left
+  if (width !== undefined && Math.abs(drawn - width) >= TOLERANCE) problems.push(`${what} is ${drawn}px wide, not ${width}px`)
+  return problems
+}
+
+/** An overlay that takes the whole expanded frame: its box is the frame's, to the pixel, then Esc takes it away. */
+async function coversFrame(page: Page, what: string, open: (p: Page) => Promise<unknown>, selector: string) {
+  await open(page)
+  await page.waitForSelector(selector)
+  await settle(page)
+  const [sheet, frame] = await Promise.all([selector, '.dd-x'].map((sel) => page.$eval(sel, (el) => {
+    const b = el.getBoundingClientRect()
+    return [b.left, b.top, b.right, b.bottom]
+  })))
+  await page.keyboard.press('Escape')
+  await page.waitForSelector(selector, { state: 'detached' })
+  const off = sheet.some((n, i) => Math.abs(n - frame[i]) >= TOLERANCE)
+  return off ? [`${what} is drawn at ${sheet.map(Math.round).join(', ')}, not over the frame at ${frame.map(Math.round).join(', ')}`] : []
+}
+
+/** The preview at the smallest window, its page the window (?frame=window), settled. */
+async function atMinimumWindow(page: Page) {
+  await page.setViewportSize(MIN_WINDOW)
+  await settle(page)
+}
+
+/**
+ * The header's one centre line, with the hello in `params`' language and, if `narrow`, at the smallest window. In any
+ * language the hello stays inside the header row, top to bottom, and the name follows it on the right.
+ */
+const headerLine = (label: string, params?: string, narrow = false): Check => ({
+  // The x-band of a text: a probe one x-height tall standing on the text's baseline, in the text's own font. The
+  // brand's mark centres on the name's capitals instead (brandFont).
+  name: `Header${label}: the brand's and the date's x-bands, the divider, the week bar and the controls centre on `
+    + "the greeting's x-band; the hello stays in the row, the name after it",
+  view: 'expanded',
+  params,
+  run: async (page) => {
+    if (narrow) await atMinimumWindow(page)
+    const line = await page.evaluate((tolerance) => {
+      const at = (sel: string) => {
+        const el = document.querySelector<HTMLElement>(sel)
+        if (!el) throw new Error(`${sel} is missing`)
+        return el
+      }
+      const mid = (sel: string) => { const r = at(sel).getBoundingClientRect(); return r.top + r.height / 2 }
+      const xBand = (sel: string) => {
+        const probe = document.createElement('span')
+        probe.style.cssText = 'display: inline-block; width: 0; height: 1ex; vertical-align: baseline'
+        at(sel).append(probe)
+        const r = probe.getBoundingClientRect()
+        probe.remove()
+        return r.top + r.height / 2
+      }
+      const centre = xBand('.hd-row .gname')
+      const parts: [string, number][] = [
+        ["the brand word's x-band", xBand('.hd-row > .brand')],
+        ['the divider', mid('.hd-row > .brand-rule')],
+        ["the date's x-band", xBand('.hd-row .hdate-t')],
+        ['the week bar', mid('.hd-row > .week')],
+        ['the window controls', mid('.hd-row > .wc')],
+      ]
+      const problems = parts.filter(([, y]) => Math.abs(y - centre) > tolerance)
+        .map(([what, y]) => `${what} centres at ${y.toFixed(2)}px, the greeting's x-band at ${centre.toFixed(2)}px`)
+      const row = at('.hd-row').getBoundingClientRect()
+      const hello = at('.hd-row .hello').getBoundingClientRect()
+      const name = at('.hd-row .gname').getBoundingClientRect()
+      if (hello.top < row.top - tolerance || hello.bottom > row.bottom + tolerance) {
+        problems.push(`the hello runs ${hello.top.toFixed(2)} to ${hello.bottom.toFixed(2)}px, outside the header row's `
+          + `${row.top.toFixed(2)} to ${row.bottom.toFixed(2)}px`)
+      }
+      if (name.left < hello.right - tolerance) {
+        problems.push(`the name starts at ${name.left.toFixed(2)}px, before the hello ends at ${hello.right.toFixed(2)}px`)
+      }
+      return problems
+    }, CENTRE_TOLERANCE)
+    return [...line, ...await brandFont(page, '.hd-row > .brand')]
+  },
+})
+
+const CHECKS: Check[] = [
+  headerLine(''),
+  // A tall script: Khmer's marks stand above and below the line, so its x-band is not its box's middle.
+  headerLine(' with a Khmer hello', 'hello=km'),
+  // A right-to-left hello, isolated so the name stays in place.
+  headerLine(' with an Arabic hello', 'hello=ar'),
+  // The smallest window: the header shrinks sideways, its centre line holds.
+  headerLine(' at 820×520', 'frame=window', true),
+  {
+    // The table's Columns icon sits in the command bar, after the Board | Table switch, near the right edge: its
+    // menu must open leftward, not off the edge. With no saved views, nothing else takes a row under the bar.
+    name: 'Menus at 820×520: Columns in the command bar, Settings at the right, Standup over the whole frame, the suggestions',
+    view: 'expanded',
+    params: 'frame=window&view=table',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      const columns = page.locator('.cmd').getByRole('button', { name: 'Columns' })
+      const [icon, seg] = await Promise.all([columns.boundingBox(), page.locator('.cmd-seg').boundingBox()])
+      if (!icon || !seg || icon.x < seg.x + seg.width) return ['the Columns icon is not in the command bar after the Board | Table switch']
+      if (await page.locator('.hd-bar').isVisible()) return ['an empty row shows under the command bar']
+      return [
+        ...await opensInside(page, 'the Columns menu', () => columns.click(), '.cols-menu', 232),
+        ...await opensInside(page, 'the settings menu', (p) => p.click('[aria-label="Settings menu"]'), '.hd-row .menu'),
+        ...await coversFrame(page, 'Standup', (p) => p.click('[data-anchor=standup]'), '.su'),
+        ...await opensInside(page, 'the command bar suggestions', (p) => p.click('.cmd input'), '.cmd-pop'),
+      ]
+    },
+  },
+  {
+    name: "Menus at 820×520: the saved view's ⋯ menu, its chip near the right edge",
+    view: 'expanded',
+    params: 'frame=window&views=1',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      // The chip that ends furthest right.
+      const chips = await page.$$eval('.vchip', (els) => els.map((el) => el.getBoundingClientRect().right))
+      const last = chips.indexOf(Math.max(...chips))
+      if (chips[last] < MIN_WINDOW.width * 0.75) return [`no chip ends near the right edge (furthest at ${Math.round(chips[last])}px)`]
+      const chip = page.locator('.vchip').nth(last)
+      return opensInside(page, 'the ⋯ menu', async () => { await chip.hover(); await chip.locator('.vc-more').click() }, '.vc-menu', 200)
+    },
+  },
+  {
+    name: 'Dropdown: the brand is the expanded one, in Plus Jakarta Sans 800 at 14px, its 13px mark on the capitals',
+    view: 'collapsed',
+    run: (page) => brandFont(page, '.yd-h > .yd-brand'),
+  },
+]
+
+function urlFor(base: string, s: Scenario | Check, theme: Theme): string {
+  const params = new URLSearchParams(`dropdown=${s.view}&theme=${theme}&hello=zu&ui=en&harness=1`)
+  for (const [k, v] of new URLSearchParams(s.params ?? '')) params.set(k, v)
+  return `${base}/preview.html?${params}`
+}
+
+const px = (n: number) => `${Math.round(n * 100) / 100}px`
+const describe = (m: Move) => `${m.phase}: ${m.anchor} moved on ${m.axis}, ${px(m.before)} to ${px(m.after)}`
+
+/** One scenario in one theme and scale; its problems, empty when nothing moved that should not. */
+async function runScenario(browser: Browser, base: string, scenario: Scenario, theme: Theme, scale: number) {
+  const problems: string[] = []
+  let page: Page | undefined
+  try {
+    page = await openPage(browser, urlFor(base, scenario, theme), scale)
+    const present = await page.$$eval('[data-anchor]', (els) => els.map((el) => (el as HTMLElement).dataset.anchor))
+    const missing = EXPECTED[scenario.view].filter((a) => !present.includes(a))
+    if (missing.length) problems.push(`missing anchors: ${missing.join(', ')}`)
+    for (const step of scenario.steps) {
+      const { moves, gone: lost } = await runStep(page, step)
+      problems.push(...moves.map(describe), ...lost.map((g) => `${g} disappeared`))
+    }
+  } catch (e) {
+    problems.push(`error: ${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+    await page?.context().close()
+  }
+  return problems
+}
+
+/** One check in one theme and scale; its problems. */
+async function runCheck(browser: Browser, base: string, check: Check, theme: Theme, scale: number) {
+  let page: Page | undefined
+  try {
+    page = await openPage(browser, urlFor(base, check, theme), scale)
+    return await check.run(page)
+  } catch (e) {
+    return [`error: ${e instanceof Error ? e.message : String(e)}`]
+  } finally {
+    await page?.context().close()
+  }
+}
+
+async function main() {
+  let executable: string
+  try {
+    executable = resolveBrowser()
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : e)
+    process.exitCode = 1
+    return
+  }
+  let server: Awaited<ReturnType<typeof servePreview>> | undefined
+  let browser: Browser | undefined
+  const cleanUp = async () => {
+    await browser?.close().catch(() => {})
+    await server?.close().catch(() => {})
+  }
+  // Ctrl-C closes the browser and the server and removes the built preview, as a finished run does.
+  let interrupted = false
+  process.once('SIGINT', () => {
+    interrupted = true
+    console.log('\ntest:layout: interrupted, cleaning up.')
+    setTimeout(() => process.exit(130), 3000).unref()
+    void cleanUp().finally(() => process.exit(130))
+  })
+  const failures: string[] = []
+  const started = Date.now()
+  try {
+    server = await servePreview()
+    browser = await launch(executable)
+    for (const scale of SCALES) {
+      for (const theme of THEMES) {
+        for (const scenario of SCENARIOS) {
+          if (interrupted) return
+          const label = `${theme} · ${scale}x · ${scenario.view} · ${scenario.name}`
+          const problems = await runScenario(browser, server.url, scenario, theme, scale)
+          console.log(`${problems.length ? 'FAIL' : 'ok  '} ${label}`)
+          for (const p of problems) console.log(`       ${p}`)
+          failures.push(...problems.map((p) => `${label}: ${p}`))
+        }
+        for (const check of CHECKS) {
+          if (interrupted) return
+          const label = `${theme} · ${scale}x · ${check.view} · ${check.name}`
+          const problems = await runCheck(browser, server.url, check, theme, scale)
+          console.log(`${problems.length ? 'FAIL' : 'ok  '} ${label}`)
+          for (const p of problems) console.log(`       ${p}`)
+          failures.push(...problems.map((p) => `${label}: ${p}`))
+        }
+      }
+    }
+  } finally {
+    await cleanUp()
+  }
+  const total = SCALES.length * THEMES.length * (SCENARIOS.length + CHECKS.length)
+  const took = `${Math.round((Date.now() - started) / 1000)}s`
+  if (failures.length) {
+    console.log(`\ntest:layout: ${failures.length} problem(s) across ${total} runs (${took}).`)
+    process.exitCode = 1
+  } else {
+    console.log(`\ntest:layout: ${total} runs, nothing moved that the user did not move and every check held (${took}).`)
+  }
+}
+
+await main()

@@ -1,0 +1,471 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import octicons from '@primer/octicons'
+import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, RowKind, WorkItem } from '../../domain/types'
+import { COLUMNS, TableView } from './TableView'
+
+const today = new Date(2026, 11, 16, 9, 30)
+
+function values(over: Partial<ProjectValues> = {}): ProjectValues {
+  return {
+    projectId: 'P1', updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null,
+    targetDate: null, priority: null, ...over,
+  }
+}
+
+function item(number: number, title: string, over: Partial<WorkItem> = {}): WorkItem {
+  return {
+    id: `I_${number}`, kind: 'issue', number, repo: 'acme/app', title,
+    url: `https://github.com/acme/app/issues/${number}`, state: 'open', closedReason: null, closedAt: null,
+    updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [], reasons: ['assigned'], projectValues: [values()],
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], people: [], ...over,
+  }
+}
+
+function card(it: WorkItem, row: RowKind, lane: Lane, over: Partial<Card> = {}): Card {
+  return {
+    key: it.id, item: it, row, lane, isBug: row === 'bugs', project: { id: 'P1', title: 'Acme App', colorIndex: 0 },
+    alsoIn: 0, signal: null, parent: null, ...over,
+  }
+}
+
+function board(cells: Partial<Record<RowKind, Partial<Record<Lane, Card[]>>>>): Board {
+  const lanes = (r: RowKind) => ({ next: [], progress: [], done: [], ...cells[r] })
+  return {
+    mode: { kind: 'week', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], todayIndex: 2, doneSince: '2026-12-09' },
+    cells: { bugs: lanes('bugs'), work: lanes('work'), reviews: lanes('reviews') },
+    needsYou: 0, generatedAt: today.toISOString(),
+  }
+}
+
+const noop = () => {}
+const titles = () => screen.queryAllByRole('button', { name: /^#\d+ / }).map((b) => b.textContent)
+const pull = (over: Partial<PullSignal>): PullSignal => ({
+  number: 525, url: 'https://github.com/acme/app/pull/525', state: 'open', isDraft: false, checks: 'none',
+  reviewDecision: null, ...over,
+})
+
+describe('TableView', () => {
+  it('groups In progress, Next, Done in that order, with Done folded to its header and count', () => {
+    const b = board({
+      work: {
+        next: [card(item(1, 'Next work'), 'work', 'next')],
+        progress: [card(item(2, 'Progress work'), 'work', 'progress')],
+        done: [card(item(3, 'Done work'), 'work', 'done'), card(item(4, 'Done too'), 'work', 'done')],
+      },
+    })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const groups = screen.getAllByRole('button', { name: /^(In progress|Next|Done this week)/ })
+    expect(groups.map((g) => g.textContent)).toEqual(['In progress1', 'Next1', 'Done this week2'])
+    expect(groups[2]).toHaveAttribute('aria-expanded', 'false')
+    expect(titles()).toEqual(['#2 Progress work', '#1 Next work'])
+    // Each group is a section heading holding its fold control, not a row like the others.
+    expect(screen.getByRole('heading', { name: /^In progress/ })).toContainElement(groups[0])
+    expect(groups[0].closest('tr')).not.toHaveClass('row')
+
+    fireEvent.click(groups[2])
+    expect(titles()).toEqual(['#2 Progress work', '#1 Next work', '#3 Done work', '#4 Done too'])
+  })
+
+  it('puts bug rows first within a group', () => {
+    const b = board({
+      work: { next: [card(item(1, 'A task'), 'work', 'next')] },
+      bugs: { next: [card(item(2, 'A bug', { issueType: 'Bug' }), 'bugs', 'next')] },
+    })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    expect(titles()).toEqual(['#2 A bug', '#1 A task'])
+  })
+
+  it('marks a bug row with the bug icon before its number, not an accent stripe', () => {
+    const b = board({ bugs: { next: [card(item(2, 'A bug', { issueType: 'Bug' }), 'bugs', 'next')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const title = screen.getByRole('button', { name: '#2 A bug' })
+    const icon = title.previousElementSibling!
+    expect(icon.tagName.toLowerCase()).toBe('svg')
+    expect(icon).toHaveClass('i-bad')
+    expect(title.closest('tr')!.className).not.toMatch(/bug/)
+  })
+
+  it('expands a parent row into its indented sub-issue rows', () => {
+    const kids: ParentSummary['children'] = [
+      { item: item(11, 'Child one', { pulls: [pull({ checks: 'fail' })] }), lane: 'progress', mine: true, checksFailing: true, targetDate: null },
+      { item: item(12, 'Child two'), lane: 'next', mine: true, checksFailing: false, targetDate: null },
+    ]
+    const parent: ParentSummary = { done: 0, progress: 1, next: 1, total: 2, bugCount: 0, unfetched: 0, children: kids }
+    const b = board({ work: { progress: [card(item(10, 'Parent'), 'work', 'progress', { parent })] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    expect(titles()).toEqual(['#10 Parent'])
+
+    const expand = screen.getByRole('button', { name: 'Show sub-issues of #10' })
+    expect(expand).toHaveAttribute('aria-expanded', 'false')
+    // The control is a chevron beside the "0 of 2" progress, not at the start of the row.
+    expect(expand.previousElementSibling).toHaveClass('mbc')
+    // One chevron that turns with the fold (CSS rotates it a quarter left while folded).
+    const chevron = /d="([^"]+)"/.exec(octicons['chevron-down'].heights[16]!.path)![1]
+    expect(expand.querySelector('svg')).toHaveClass('chev')
+    expect(expand.querySelector('path')!.getAttribute('d')).toBe(chevron)
+    const parentRow = expand.closest('tr')!
+    expect(parentRow.querySelector('.ct')!.firstElementChild!.tagName.toLowerCase()).toBe('svg')
+    fireEvent.click(expand)
+    expect(expand).toHaveAttribute('aria-expanded', 'true')
+    expect(titles()).toEqual(['#10 Parent', '#11 Child one', '#12 Child two'])
+    const child = screen.getByRole('button', { name: '#11 Child one' }).closest('tr')!
+    expect(child).toHaveClass('child')
+    expect(within(child).getByText('Failing').closest('.ck')).toHaveClass('bad')
+    expect(child.querySelector('.ck.bad svg')).not.toBeNull()
+  })
+
+  it('sorts by target date ascending with nulls last, then descending', () => {
+    const at = (n: number, date: string | null) => card(item(n, `Item ${n}`, { projectValues: [values({ targetDate: date })] }), 'work', 'next')
+    const b = board({ work: { next: [at(1, null), at(2, '2026-12-30'), at(3, '2026-12-18')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const header = screen.getByRole('button', { name: /Target date/ })
+
+    fireEvent.click(header)
+    expect(header.closest('th')).toHaveAttribute('aria-sort', 'ascending')
+    expect(titles()).toEqual(['#3 Item 3', '#2 Item 2', '#1 Item 1'])
+
+    fireEvent.click(header)
+    expect(header.closest('th')).toHaveAttribute('aria-sort', 'descending')
+    expect(titles()).toEqual(['#2 Item 2', '#3 Item 3', '#1 Item 1'])
+  })
+
+  it('hides hidden columns and toggles them from the Columns menu', () => {
+    const onHiddenChange = vi.fn()
+    const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={['updated']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    expect(screen.queryByRole('columnheader', { name: /Updated/ })).toBeNull()
+    expect(screen.getByRole('columnheader', { name: /Target date/ })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const menu = screen.getByRole('menu', { name: 'Columns' })
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Title' })).toHaveAttribute('aria-disabled', 'true')
+    const updated = within(menu).getByRole('menuitemcheckbox', { name: 'Updated' })
+    expect(updated).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(updated)
+    expect(onHiddenChange).toHaveBeenCalledWith([])
+  })
+
+  it('lays the Columns menu out as a count, then icon, name and switch per column, Title locked', () => {
+    const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={['updated', 'size']} onHiddenChange={noop} onOpen={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const menu = screen.getByRole('menu', { name: 'Columns' })
+    expect(menu.querySelector('.cols-n')).toHaveTextContent('7 of 9 shown')
+    const rows = within(menu).getAllByRole('menuitemcheckbox')
+    expect(rows.map((r) => r.textContent)).toEqual(COLUMNS.map((c) => c.label))
+    for (const r of rows) expect(r.querySelector('.col-ic')).not.toBeNull()
+    // Title: a lock, no switch. The rest: a switch that is on exactly when the column shows.
+    expect(rows[0].querySelector('.col-lock')).not.toBeNull()
+    expect(rows[0].querySelector('.sw')).toBeNull()
+    for (const r of rows.slice(1)) {
+      expect(r.querySelector('.sw')!.classList.contains('on')).toBe(r.getAttribute('aria-checked') === 'true')
+    }
+  })
+
+  it('resets the columns to the default from the menu, and offers nothing to reset at the default', () => {
+    const onHiddenChange = vi.fn()
+    const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
+    const { rerender } = render(<TableView board={b} hidden={['size']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const reset = () => within(screen.getByRole('menu', { name: 'Columns' })).getByRole('menuitem', { name: 'Reset to default' })
+    expect(reset()).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(reset())
+    expect(onHiddenChange).toHaveBeenCalledWith(['updated'])
+    rerender(<TableView board={b} hidden={['updated']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    expect(reset()).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(reset())
+    expect(onHiddenChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('walks the Columns menu with the arrows, Reset last', () => {
+    const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const menu = screen.getByRole('menu', { name: 'Columns' })
+    expect(document.activeElement).toHaveAccessibleName('Project')
+    for (let i = 0; i < 12; i++) fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(document.activeElement).toHaveAccessibleName('Reset to default')
+  })
+
+  it("shows the project's own status option, or No status", () => {
+    const b = board({
+      work: {
+        next: [
+          card(item(1, 'Has status', { projectValues: [values({ status: { fieldName: 'Status', option: 'Ready' } })] }),
+            'work', 'next'),
+          card(item(2, 'Unsorted idea'), 'work', 'next'),
+        ],
+      },
+    })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const row = (n: number) => screen.getByRole('button', { name: new RegExp(`^#${n} `) }).closest('tr')!
+    expect(within(row(1)).getByText('Ready')).toHaveClass('pl')
+    expect(within(row(1)).queryByText('Next')).toBeNull()
+    expect(within(row(2)).getByText('No status')).toHaveClass('fa')
+  })
+
+  it('moves focus through the row titles with J and K, and opens a row on click', () => {
+    const onOpen = vi.fn()
+    const b = board({ work: { next: [card(item(1, 'One'), 'work', 'next'), card(item(2, 'Two'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
+    fireEvent.keyDown(document.body, { key: 'j' })
+    fireEvent.keyDown(document.body, { key: 'j' })
+    expect(document.activeElement).toHaveTextContent('#2 Two')
+    fireEvent.keyDown(document.body, { key: 'k' })
+    expect(document.activeElement).toHaveTextContent('#1 One')
+    fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/2')
+  })
+
+  describe('sorting', () => {
+    const at = (n: number, date: string | null, row: RowKind = 'work', over: Partial<Card> = {}) =>
+      card(item(n, `Item ${n}`, { projectValues: [values({ targetDate: date })] }), row, 'next', over)
+
+    it('returns to board order on the third click', () => {
+      const b = board({ work: { next: [at(1, null), at(2, '2026-12-30'), at(3, '2026-12-18')] } })
+      render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      const header = screen.getByRole('button', { name: /Target date/ })
+      fireEvent.click(header)
+      fireEvent.click(header)
+      fireEvent.click(header)
+      expect(header.closest('th')).toHaveAttribute('aria-sort', 'none')
+      expect(titles()).toEqual(['#1 Item 1', '#2 Item 2', '#3 Item 3'])
+    })
+
+    it('drops the sort when its column is hidden', () => {
+      const b = board({ work: { next: [at(1, null), at(2, '2026-12-30'), at(3, '2026-12-18')] } })
+      const { rerender } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
+      expect(titles()).toEqual(['#3 Item 3', '#2 Item 2', '#1 Item 1'])
+      rerender(<TableView board={b} hidden={['target']} onHiddenChange={noop} onOpen={noop} />)
+      expect(titles()).toEqual(['#1 Item 1', '#2 Item 2', '#3 Item 3'])
+      expect(screen.getAllByRole('columnheader').every((th) => th.getAttribute('aria-sort') === 'none')).toBe(true)
+    })
+
+    it('keeps bugs first under an ascending sort, even with a later target date', () => {
+      const b = board({
+        work: { next: [at(1, '2026-12-18')] },
+        bugs: { next: [at(2, '2026-12-30', 'bugs')] },
+      })
+      render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
+      expect(titles()).toEqual(['#2 Item 2', '#1 Item 1'])
+    })
+
+    it('keeps sub-issue rows directly under their parent while sorted', () => {
+      const kids: ParentSummary['children'] = [
+        { item: item(11, 'Child one', { projectValues: [values({ targetDate: '2027-02-01' })] }), lane: 'next', mine: true, checksFailing: false, targetDate: '2027-02-01' },
+        { item: item(12, 'Child two', { projectValues: [values({ targetDate: '2026-12-17' })] }), lane: 'next', mine: true, checksFailing: false, targetDate: '2026-12-17' },
+      ]
+      const parent: ParentSummary = { done: 0, progress: 0, next: 2, total: 2, bugCount: 0, unfetched: 0, children: kids }
+      const b = board({ work: { next: [at(1, '2026-12-20'), at(10, '2026-12-25', 'work', { parent }), at(3, '2026-12-18')] } })
+      render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Show sub-issues of #10' }))
+      fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
+      expect(titles()).toEqual(['#3 Item 3', '#1 Item 1', '#10 Item 10', '#11 Child one', '#12 Child two'])
+      fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
+      expect(titles()).toEqual(['#10 Item 10', '#11 Child one', '#12 Child two', '#1 Item 1', '#3 Item 3'])
+    })
+  })
+
+  it('splits pull requests into two columns, Pull request and Checks, each with its own heading', () => {
+    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const heads = screen.getAllByRole('columnheader').map((th) => th.textContent)
+    expect(heads).toContain('Pull request')
+    expect(heads).toContain('Checks')
+    expect(heads.indexOf('Checks')).toBe(heads.indexOf('Pull request') + 1)
+    expect(screen.queryByRole('columnheader', { name: /^PR$/ })).toBeNull()
+  })
+
+  it('lines each pull request up with its checks pill, two at most, then +N', () => {
+    const pulls = [
+      pull({ number: 117, checks: 'fail' }), pull({ number: 1143, checks: 'pending' }), pull({ number: 9, checks: 'pass' }),
+    ]
+    const b = board({ work: { next: [card(item(1, 'Many pulls', { pulls }), 'work', 'next')] } })
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const row = screen.getByRole('button', { name: '#1 Many pulls' }).closest('tr')!
+    const prLines = [...row.querySelectorAll('.c-prs .pr-line')].map((l) => l.textContent)
+    expect(prLines).toEqual(['#117', '#1143', '+1'])
+    // The numbers sit in tabular figures, so they line up down the column.
+    expect(container.querySelector('.c-prs .pr-n')).toBeTruthy()
+    const checks = [...row.querySelectorAll('.c-checks .pr-line')]
+    expect(checks.map((l) => l.textContent)).toEqual(['Failing', 'Running'])
+    expect(checks[0].querySelector('.ck')).toHaveClass('bad')
+    expect(checks[1].querySelector('.ck')).toHaveClass('due')
+  })
+
+  it('says Passing quietly, leaves a pull with no checks empty, and puts a review request on its own line', () => {
+    const passing = card(item(1, 'Passing', { pulls: [pull({ number: 3, checks: 'pass' })] }), 'work', 'next')
+    const quiet = card(item(2, 'Quiet', { pulls: [pull({ number: 4, checks: 'none' })] }), 'work', 'next')
+    const review = {
+      ...card(item(5, 'Review me', { kind: 'pr', pulls: [pull({ number: 5, checks: 'fail' })], people: [{ login: 'sam-q', avatarUrl: 'data:image/svg+xml,a' }] }), 'reviews', 'next'),
+      signal: { kind: 'from' as const, text: 'From sam-q', tone: 'review' as const },
+    }
+    const b = board({ work: { next: [passing, quiet] }, reviews: { next: [review] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const cellOf = (title: string) => screen.getByRole('button', { name: new RegExp(title) }).closest('tr')!.querySelector('.c-checks')!
+    expect(cellOf('Passing').querySelector('.ck')).toHaveClass('ok')
+    expect(cellOf('Quiet').textContent).toBe('')
+    const lines = [...cellOf('Review me').querySelectorAll('.pr-line')].map((l) => l.textContent)
+    expect(lines).toEqual(['Failing', 'From sam-q'])
+    expect(cellOf('Review me').querySelector('img.av')).toHaveAttribute('width', '16')
+  })
+
+  it('shows and hides each of the two columns from the Columns menu', () => {
+    const onHiddenChange = vi.fn()
+    render(<TableView board={board({})} hidden={['checks']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    expect(screen.queryByRole('columnheader', { name: 'Checks' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Columns/ }))
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Pull request' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Checks' }))
+    expect(onHiddenChange).toHaveBeenCalledWith([])
+  })
+
+  it('fades the table sideways when it scrolls, instead of a scroll bar', () => {
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const wrap = container.querySelector('.tw-wrap') as HTMLElement
+    for (const [k, v] of Object.entries({ scrollWidth: 1400, clientWidth: 1000, scrollLeft: 0 })) {
+      Object.defineProperty(wrap, k, { configurable: true, value: v, writable: true })
+    }
+    fireEvent.scroll(wrap)
+    expect(wrap).toHaveClass('more-right')
+    expect(wrap).toHaveClass('fade-xy')
+    // The ring sits on an outer box the fade does not mask.
+    expect(wrap.parentElement).toHaveClass('tw')
+  })
+
+  it('starts the top fade under the sticky head, at its measured height', () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'THEAD' ? 41 : 0
+    })
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    expect((container.querySelector('.tw-wrap') as HTMLElement).style.getPropertyValue('--hh')).toBe('41px')
+    spy.mockRestore()
+  })
+
+  it('watches the head itself, so its height follows it whenever it mounts or resizes', () => {
+    let height = 37
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'THEAD' ? height : 0
+    })
+    const watched: { el: Element; fire(): void }[] = []
+    class Watch {
+      constructor(private cb: () => void) {}
+      observe(el: Element) { watched.push({ el, fire: () => this.cb() }) }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', Watch)
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const wrap = container.querySelector('.tw-wrap') as HTMLElement
+    const head = watched.find((w) => w.el.tagName === 'THEAD')
+    expect(head).toBeDefined()
+    expect(wrap.style.getPropertyValue('--hh')).toBe('37px')
+    height = 44
+    head!.fire()
+    expect(wrap.style.getPropertyValue('--hh')).toBe('44px')
+    spy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('puts scope="col" on the column headers', () => {
+    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    for (const th of screen.getAllByRole('columnheader')) expect(th).toHaveAttribute('scope', 'col')
+  })
+
+  it('closes the Columns menu on Tab without holding focus back', () => {
+    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const tab = fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' })
+    expect(tab).toBe(true) // not prevented, so focus moves on as usual
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('does not open a row when its text is being selected', () => {
+    const onOpen = vi.fn()
+    const b = board({ work: { next: [card(item(1, 'One'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
+    const cell = screen.getByText('Acme App')
+    const range = document.createRange()
+    range.selectNodeContents(cell)
+    window.getSelection()!.removeAllRanges()
+    window.getSelection()!.addRange(range)
+    fireEvent.click(cell)
+    expect(onOpen).not.toHaveBeenCalled()
+    window.getSelection()!.removeAllRanges()
+    fireEvent.click(cell)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('TableView on a browsed day', () => {
+  it("shows a past day's Done open, named for that day", () => {
+    const b = { ...board({ work: { done: [card(item(3, 'Done work'), 'work', 'done')] } }), day: { date: '2026-12-15' } }
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    expect(screen.getByRole('button', { name: /^Done on Tuesday/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(titles()).toEqual(['#3 Done work'])
+  })
+
+  it("dims a past day's open rows as they are now, sub-issues with their parent, in the same order", () => {
+    const kid = item(31, 'Kid')
+    const parent: ParentSummary = {
+      done: 0, progress: 0, next: 1, total: 1, bugCount: 0, unfetched: 0,
+      children: [{ item: kid, lane: 'next', mine: true, checksFailing: false, targetDate: null }],
+    }
+    const b = {
+      ...board({
+        work: {
+          next: [
+            card(item(2, 'Open'), 'work', 'next', { dim: 'now' }),
+            card(item(3, 'Parent', { subIssuesTotal: 1 }), 'work', 'next', { dim: 'now', parent }),
+          ],
+          done: [card(item(1, 'Finished'), 'work', 'done')],
+        },
+      }),
+      day: { date: '2026-12-15' },
+    }
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show sub-issues of #3' }))
+    expect(screen.getByRole('button', { name: '#2 Open, as it is now' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '#1 Finished' })).toBeInTheDocument()
+    const rows = [...container.querySelectorAll('tr.row')]
+    expect(rows.map((r) => [r.textContent?.match(/#\d+/)?.[0], r.classList.contains('dim')])).toEqual([
+      ['#2', true], ['#3', true], ['#31', true], ['#1', false],
+    ])
+  })
+
+  it('scrolls its rows up and down in the same scroller, fading the bottom, the head staying put', () => {
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const wrap = container.querySelector('.tw-wrap') as HTMLElement
+    for (const [k, v] of Object.entries({ scrollHeight: 1200, clientHeight: 400, scrollTop: 0 })) {
+      Object.defineProperty(wrap, k, { configurable: true, value: v, writable: true })
+    }
+    fireEvent.scroll(wrap)
+    expect(wrap).toHaveClass('more-below')
+    expect(wrap.querySelector('thead')).not.toBeNull()
+  })
+
+  it('follows the card size with its row height class', () => {
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} cardSize="small" />)
+    expect(container.querySelector('table')).toHaveClass('tbl', 'size-small')
+  })
+
+  it('folds a group\'s rows with motion: their cells go inert at once, J passes over them, then they go', async () => {
+    const b = board({
+      work: { next: [card(item(1, 'Next work'), 'work', 'next')], progress: [card(item(2, 'Progress work'), 'work', 'progress')] },
+    })
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const group = screen.getByRole('button', { name: /^In progress/ })
+    expect(group.querySelector('svg')).toHaveClass('chev')
+    fireEvent.click(group)
+    expect(group).toHaveAttribute('aria-expanded', 'false')
+    const row = screen.getByRole('button', { name: '#2 Progress work' }).closest('tr')!
+    expect(row).toHaveClass('shut')
+    for (const fold of row.querySelectorAll('.collapse')) expect(fold).toHaveAttribute('inert')
+    fireEvent.keyDown(document.body, { key: 'j' })
+    expect(document.activeElement).toHaveTextContent('#1 Next work')
+    await waitFor(() => expect(container.querySelector('tr.shut')).toBeNull())
+    expect(titles()).toEqual(['#1 Next work'])
+  })
+})

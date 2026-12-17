@@ -1,0 +1,320 @@
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import type { SavedView, ViewTokens } from '../rules/filters'
+import { CommandBar, fuzzyMatch, type CommandBarProps } from './CommandBar'
+
+// Invented projects, views and issues.
+const projects = [
+  { id: 'P_app', title: 'Acme App', colorIndex: 0 },
+  { id: 'P_relay', title: 'Acme Relay', colorIndex: 2 },
+  { id: 'P_ds', title: 'Design system', colorIndex: 1 },
+]
+const views: SavedView[] = [
+  { id: 'v1', name: 'Release prep', view: 'board', project: 'P_app', filters: ['needsMe'] },
+  { id: 'v2', name: 'My reviews', view: 'table', project: null, filters: ['review'] },
+]
+const items = [
+  { number: 412, title: 'Export button stays disabled', url: 'https://github.com/acme/app/issues/412', repo: 'acme/app' },
+  { number: 41, title: 'Release notes draft', url: 'https://github.com/acme/app/issues/41', repo: 'acme/app' },
+]
+
+function Harness(over: Partial<CommandBarProps> & { start?: ViewTokens; spy?: (t: ViewTokens) => void }) {
+  const [tokens, setTokens] = useState<ViewTokens>(over.start ?? { view: 'board', project: null, filters: [] })
+  return (
+    <CommandBar
+      tokens={tokens} onTokens={(t) => { setTokens(t); over.spy?.(t) }} projects={projects} views={views}
+      appliedViewId={null} onApplyView={() => {}} items={items} onOpen={() => {}} {...over}
+    />
+  )
+}
+
+const box = () => screen.getByRole('combobox', { name: 'Filter or jump to' })
+const options = () => screen.queryAllByRole('option')
+/** Group names in order, each also reachable by its accessible name (the heading must label it). */
+const groupNames = () => {
+  const names = screen.getAllByRole('group').filter((g) => g.getAttribute('aria-labelledby')).map((g) => within(g).getByRole('presentation', { hidden: true }).textContent ?? '')
+  for (const name of names) expect(screen.getByRole('group', { name })).toBeInTheDocument()
+  return names
+}
+
+describe('fuzzyMatch', () => {
+  it('prefers a run at a word start, then inside a word, then scattered letters', () => {
+    expect(fuzzyMatch('Acme Relay', 're')).toEqual({ hits: [5, 6], score: 0 })
+    expect(fuzzyMatch('My reviews', 're')).toEqual({ hits: [3, 4], score: 0 })
+    expect(fuzzyMatch('Created by me', 're')).toEqual({ hits: [1, 2], score: 1 })
+    expect(fuzzyMatch('Design system', 'dsy')).toEqual({ hits: [0, 2, 8], score: 2 })
+    expect(fuzzyMatch('Board', 'xyz')).toBeNull()
+    // Short queries need a run: two scattered letters match nearly everything.
+    expect(fuzzyMatch('All projects', 're')).toBeNull()
+  })
+})
+
+describe('CommandBar', () => {
+  it('is a combobox with the placeholder, closed until asked', () => {
+    render(<Harness />)
+    expect(box()).toHaveAttribute('placeholder', 'Filter or jump to…')
+    expect(box()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('opens with ⌘K and with /, and focuses the bar', () => {
+    render(<Harness />)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    expect(box()).toHaveFocus()
+    expect(box()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    expect(box()).not.toHaveFocus()
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(box()).toHaveFocus()
+    expect(screen.getByRole('listbox')).toHaveAttribute('id', box().getAttribute('aria-controls'))
+  })
+
+  it('groups suggestions as View, Projects, Filters and Views, with the matched letters bold', () => {
+    render(<Harness />)
+    fireEvent.change(box(), { target: { value: 're' } })
+    expect(groupNames()).toEqual(['Projects', 'Filters', 'Views', 'Go to'])
+    const relay = options().find((o) => o.textContent === 'Acme Relay')!
+    expect(relay.querySelector('mark')?.textContent).toBe('Re')
+    expect(options().map((o) => o.textContent)).toContain('Review requested')
+    fireEvent.change(box(), { target: { value: '' } })
+    expect(groupNames()).toEqual(['View', 'Projects', 'Filters', 'Views'])
+  })
+
+  it('says beforehand that another project replaces the one in scope, and swaps it on pick', () => {
+    const spy = vi.fn()
+    const { unmount } = render(<Harness spy={spy} start={{ view: 'board', project: 'P_app', filters: [] }} />)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    const projectsGroup = screen.getByRole('group', { name: 'Projects' })
+    const opt = (label: string) => within(projectsGroup).getAllByRole('option').find((o) => o.querySelector('.grow')?.textContent === label)!
+    expect(opt('Acme Relay').querySelector('.sg-hint')).toHaveTextContent('Replaces Acme App')
+    expect(opt('Design system').querySelector('.sg-hint')).toHaveTextContent('Replaces Acme App')
+    // The current project's own option: checked, no hint. All projects is no project: no hint either.
+    expect(opt('Acme App').querySelector('.sg-hint')).toBeNull()
+    expect(opt('Acme App')).toHaveAttribute('aria-checked', 'true')
+    expect(opt('All projects').querySelector('.sg-hint')).toBeNull()
+    fireEvent.click(opt('Acme Relay'))
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: 'P_relay', filters: [] })
+    unmount()
+    // No project in scope: no hints.
+    render(<Harness />)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    expect(within(screen.getByRole('group', { name: 'Projects' })).getAllByRole('option').some((o) => o.querySelector('.sg-hint'))).toBe(false)
+  })
+
+  it('shows at most six per group', () => {
+    render(<Harness />)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    const filters = screen.getAllByRole('group').find((g) => g.textContent?.startsWith('Filters'))!
+    expect(within(filters).getAllByRole('option')).toHaveLength(6)
+  })
+
+  it('moves with the arrows, keeps aria-activedescendant on the active option, and applies with Enter', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    fireEvent.change(box(), { target: { value: 'needs' } })
+    expect(box().getAttribute('aria-activedescendant')).toBe(options()[0].id)
+    expect(options()[0]).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: null, filters: ['needsMe'] })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    expect(box().getAttribute('aria-activedescendant')).toBe(options()[1].id)
+    fireEvent.keyDown(box(), { key: 'ArrowUp' })
+    expect(box().getAttribute('aria-activedescendant')).toBe(options()[0].id)
+  })
+
+  it('shows the tokens with a remove button each, the view token without one', () => {
+    render(<Harness start={{ view: 'board', project: 'P_app', filters: ['assigned', 'needsMe'] }} />)
+    const toks = screen.getByRole('group', { name: 'Current view' })
+    expect(toks.textContent).toBe('Acme AppAssigned to meNeeds me')
+    expect(within(toks).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Remove Acme App', 'Remove Assigned to me', 'Remove Needs me'])
+    // The remove button is the Octicon x, not a character.
+    expect(screen.getByRole('button', { name: 'Remove Needs me' }).querySelector('svg')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Assigned to me' }))
+    expect(toks.textContent).toBe('Acme AppNeeds me')
+  })
+
+  it('removes the last token with Backspace in an empty bar', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} start={{ view: 'board', project: 'P_app', filters: ['bugs'] }} />)
+    fireEvent.keyDown(box(), { key: 'Backspace' })
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: 'P_app', filters: [] })
+    fireEvent.keyDown(box(), { key: 'Backspace' })
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: null, filters: [] })
+    fireEvent.change(box(), { target: { value: 'x' } })
+    spy.mockClear()
+    fireEvent.keyDown(box(), { key: 'Backspace' })
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('shows Board and Table side by side, the current one pressed, and switches with one click or ⌘1 and ⌘2', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} />)
+    const seg = screen.getByRole('group', { name: 'Board or table' })
+    const [boardBtn, tableBtn] = within(seg).getAllByRole('button')
+    expect(boardBtn).toHaveAccessibleName('Board')
+    expect(tableBtn).toHaveAccessibleName('Table')
+    expect(boardBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(tableBtn).toHaveAttribute('aria-pressed', 'false')
+    expect(boardBtn).toHaveClass('seg', 'seg-on')
+    expect(tableBtn).toHaveClass('seg')
+    expect(tableBtn).not.toHaveClass('seg-on')
+    expect(boardBtn).toHaveAttribute('title', 'Board (⌘1)')
+    expect(tableBtn).toHaveAttribute('title', 'Table (⌘2)')
+    fireEvent.click(tableBtn)
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'table' }))
+    // The current one is already chosen: clicking it changes nothing.
+    spy.mockClear()
+    fireEvent.click(within(seg).getByRole('button', { name: 'Table' }))
+    expect(within(seg).getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(seg).getByRole('button', { name: 'Table' }))
+    expect(spy).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: '1', code: 'Digit1', metaKey: true })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'board' }))
+    fireEvent.keyDown(document.body, { key: '2', code: 'Digit2', metaKey: true })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'table' }))
+  })
+
+  it('leaves ⌘K to another text field, but takes it from inside the bar', () => {
+    render(<><input aria-label="Other field" /><Harness /></>)
+    const other = screen.getByRole('textbox', { name: 'Other field' })
+    other.focus()
+    fireEvent.keyDown(other, { key: 'k', metaKey: true })
+    expect(other).toHaveFocus()
+    expect(box()).toHaveAttribute('aria-expanded', 'false')
+    box().focus()
+    const k = fireEvent.keyDown(box(), { key: 'k', metaKey: true })
+    expect(k).toBe(false)
+    expect(box()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('closes the list when focus tabs out, but not on a focus change with no target (a WebKit click)', () => {
+    render(<><Harness /><button type="button">Elsewhere</button></>)
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    expect(box()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.blur(box(), { relatedTarget: null })
+    expect(box()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.blur(box(), { relatedTarget: screen.getByRole('button', { name: 'Elsewhere' }) })
+    expect(box()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('goes to an issue by number or by title, through the opener', () => {
+    const onOpen = vi.fn()
+    render(<Harness onOpen={onOpen} />)
+    fireEvent.change(box(), { target: { value: '#41' } })
+    const go = screen.getByRole('group', { name: 'Go to' })
+    // The exact number first, then the ones it starts.
+    expect(within(go).getAllByRole('option').map((o) => o.textContent)).toEqual(['#41 Release notes draftacme/app', '#412 Export button stays disabledacme/app'])
+    fireEvent.click(within(go).getAllByRole('option')[0])
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/41')
+    fireEvent.change(box(), { target: { value: 'notes' } })
+    expect(options().map((o) => o.textContent)).toEqual(['#41 Release notes draftacme/app'])
+  })
+
+  it('applies a saved view from the Views group', () => {
+    const onApplyView = vi.fn()
+    render(<Harness onApplyView={onApplyView} />)
+    fireEvent.change(box(), { target: { value: 'release' } })
+    fireEvent.click(options().find((o) => o.textContent === 'Release prep')!)
+    expect(onApplyView).toHaveBeenCalledWith('v1')
+  })
+
+  it('says so when nothing matches', () => {
+    render(<Harness />)
+    fireEvent.change(box(), { target: { value: 'zzzz' } })
+    expect(screen.getByRole('listbox')).toHaveTextContent('No matches. Try a project, a filter or #123.')
+  })
+
+  it('keeps Esc to itself: the first closes the list, the second leaves the bar', () => {
+    const outside = vi.fn()
+    render(<Harness />)
+    window.addEventListener('keydown', outside)
+    box().focus()
+    fireEvent.change(box(), { target: { value: 'a' } })
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(box()).toHaveFocus()
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    expect(box()).not.toHaveFocus()
+    expect(outside.mock.calls.every(([e]) => (e as KeyboardEvent).defaultPrevented)).toBe(true)
+    window.removeEventListener('keydown', outside)
+  })
+
+  it('saves the tokens as a view from the star, naming it inline with a sensible name', async () => {
+    const onSaveView = vi.fn()
+    render(<Harness onSaveView={onSaveView} suggestedName="Acme App, Needs me" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a view' }))
+    const name = await screen.findByRole('textbox', { name: 'Name for the saved view' })
+    expect(name).toHaveValue('Acme App, Needs me')
+    expect(screen.queryByRole('combobox')).toBeNull()
+    fireEvent.change(name, { target: { value: 'Morning' } })
+    fireEvent.keyDown(name, { key: 'Enter' })
+    expect(onSaveView).toHaveBeenCalledWith('Morning')
+    expect(box()).toHaveValue('')
+  })
+
+  it('cancels naming with Esc, saving nothing', () => {
+    const onSaveView = vi.fn()
+    render(<Harness onSaveView={onSaveView} suggestedName="All projects" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a view' }))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name for the saved view' }), { key: 'Escape' })
+    expect(onSaveView).not.toHaveBeenCalled()
+    expect(box()).toBeInTheDocument()
+  })
+
+  it('shows the applied view as a token that can be removed', () => {
+    const onApplyView = vi.fn()
+    render(<Harness appliedViewId="v2" onApplyView={onApplyView} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove view My reviews' }))
+    expect(onApplyView).toHaveBeenCalledWith(null)
+  })
+
+  it('offers the card sizes under View, the current one checked, and applies one without a token', () => {
+    const spy = vi.fn()
+    render(<Harness spy={spy} start={{ view: 'board', project: null, filters: [], size: 'medium' }} />)
+    fireEvent.change(box(), { target: { value: 'size' } })
+    expect(groupNames()).toEqual(['View'])
+    expect(options().map((o) => o.textContent)).toEqual(['Size: Small', 'Size: Medium', 'Size: Large'])
+    expect(options().map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
+    fireEvent.click(options()[2])
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: null, filters: [], size: 'large' })
+    expect(within(screen.getByRole('group', { name: 'Current view' })).queryByText(/Large/)).toBeNull()
+  })
+
+  it('reads tokens without a size as medium', () => {
+    render(<Harness />)
+    fireEvent.change(box(), { target: { value: 'size: m' } })
+    expect(options().find((o) => o.textContent === 'Size: Medium')).toHaveAttribute('aria-checked', 'true')
+  })
+})
+
+describe('CommandBar motion', () => {
+  it('marks each token for the pop-in and shrink-away, clipped by the token row', () => {
+    const { container } = render(<Harness start={{ view: 'board', project: 'P_app', filters: ['bugs', 'needsMe'] }} />)
+    expect([...container.querySelectorAll('.tok')].map((t) => t.getAttribute('data-flip'))).toEqual(['project', 'bugs', 'needsMe'])
+    expect(container.querySelector('.toks')).toHaveAttribute('data-flip-clip')
+  })
+
+  it('slides one highlight to the active option, by transform, instead of painting each row', () => {
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      const i = /-o(\d+)$/.exec(this.id)?.[1]
+      return i === undefined ? 0 : 6 + Number(i) * 30
+    })
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => 30)
+    const { container } = render(<Harness />)
+    fireEvent.click(box())
+    const hl = container.querySelector('.sg-hl') as HTMLElement
+    expect(hl).toHaveAttribute('aria-hidden', 'true')
+    expect(hl.style.transform).toBe('translateY(6px)')
+    expect(hl.style.height).toBe('30px')
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    expect(hl.style.transform).toBe('translateY(66px)')
+    top.mockRestore()
+    height.mockRestore()
+  })
+})

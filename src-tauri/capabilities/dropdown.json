@@ -1,0 +1,32 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "dropdown",
+  "description": "The menu-bar dropdown, Dayline's only window: only the commands its page calls",
+  "windows": ["dropdown"],
+  "permissions": [
+    "core:window:allow-hide",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "opener:allow-open-url",
+    "opener:allow-default-urls",
+    "store:allow-load",
+    "store:allow-get",
+    "store:allow-set",
+    "store:allow-delete",
+    "store:allow-save",
+    "notification:allow-is-permission-granted",
+    "notification:allow-request-permission",
+    "notification:allow-notify",
+    "allow-token-get",
+    "allow-token-exists",
+    "allow-token-save",
+    "allow-token-delete",
+    "allow-token-from-gh-cli",
+    "allow-tray-set-attention",
+    "allow-dropdown-set-size",
+    "allow-dropdown-resized",
+    "allow-dropdown-set-pinned",
+    "allow-dropdown-show",
+    "allow-app-quit"
+  ]
+}

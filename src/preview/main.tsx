@@ -1,0 +1,324 @@
+import React, { useCallback, useState } from 'react'
+import ReactDOM from 'react-dom/client'
+import { BoardView } from '../ui/board/BoardView'
+import { Brand, Header } from '../ui/Header'
+import { CommandBar } from '../ui/CommandBar'
+import { ViewChips } from '../ui/ViewChips'
+import { Greeting } from '../ui/Greeting'
+import { helloFor, pickHello, type Hello } from '../rules/greeting'
+import { preloadScriptFont } from '../ui/fonts'
+import {
+  filterBoard, knownFilters, moveView, moveViewTo, suggestName, type SavedView, type ViewTokens,
+} from '../rules/filters'
+import { Icon } from '../ui/Icon'
+import { AppFooter, pausedLabel, refreshLineState, type RefreshControl } from '../ui/Footer'
+import { useRefresh } from '../ui/useRefresh'
+import type { RefreshOutcome } from '../state/useMyWork'
+import { knownSize } from '../rules/cardSize'
+import { YourDay } from '../ui/panel/YourDay'
+import { SettingsView } from '../ui/settings/SettingsView'
+import { TableView } from '../ui/table/TableView'
+import { WindowControls } from '../ui/WindowControls'
+import { useScrollFade } from '../ui/useScrollFade'
+import { useDaySlide } from '../ui/useDaySlide'
+import type { Board, RowKind } from '../domain/types'
+import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
+import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
+import type { ReadyNotice } from '../state/viewState'
+import { browseBounds, canBrowse, stepDay } from '../rules/browse'
+import type { BrowseProps } from '../ui/Header'
+import { board, boardFor, projects, refreshedBoard, today, weekData } from './fixtures'
+import '../ui/theme.css'
+
+// The dropdown on a stand-in for the desktop: the wall, the menu bar with the icon near its right end, and a
+// CSS blur in place of vibrancy. Both sizes sit where the window puts them: 6 points under the menu bar,
+// clamped 8 points from the screen's right edge.
+const SCENE = `
+  html, body { background: #fff; }
+  .scene { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: linear-gradient(160deg, #B7C4EE, #E5E9F7 55%, #F1E9F2); }
+  [data-theme=dark] .scene { background: linear-gradient(160deg, #10162A, #1D2440 55%, #2A2140); }
+  .scene .bar {
+    height: 30px; display: flex; justify-content: flex-end; align-items: center; gap: 16px; padding: 0 16px;
+    font-size: 13px; font-weight: 500; background: rgba(255,255,255,.5); color: #1B2230;
+  }
+  [data-theme=dark] .scene .bar { background: rgba(16,20,32,.55); color: #E6E9F0; }
+  .scene .tray { display: inline-flex; padding: 3px 7px; border-radius: 6px; background: rgba(127,127,127,.25); position: relative; }
+  .scene .tray i { position: absolute; top: 2px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #E5484D; }
+  .scene .dd { position: absolute; top: 36px; right: 8px; max-height: none; overflow: visible; }
+  .scene .yd {
+    width: 540px; backdrop-filter: blur(30px) saturate(1.5);
+    box-shadow: var(--sh-window), inset 0 0 0 1px var(--yd-line);
+  }
+  .scene .dd-x { width: 1100px; height: 720px; box-shadow: var(--sh-window); }
+`
+
+// Invented saved views for ?views=1.
+const SAMPLE_VIEWS: SavedView[] = [
+  { id: 'v1', name: 'Acme App, Needs me', view: 'board', project: 'P_app', filters: ['needsMe'] },
+  { id: 'v2', name: 'My reviews', view: 'table', project: null, filters: ['review'] },
+  { id: 'v3', name: 'Bugs this week', view: 'board', project: null, filters: ['bugs', 'dueThisWeek'] },
+  { id: 'v4', name: 'Design system', view: 'board', project: 'P_ds', filters: [] },
+  // A fifth, so on the narrowest window the last chip ends near the right edge and its menu has to flip.
+  { id: 'v5', name: 'Due soon', view: 'board', project: null, filters: ['dueThisWeek'] },
+]
+
+const goTo = Object.values(board.cells).flatMap((lanes) => Object.values(lanes).flat())
+  .map((c) => ({ number: c.item.number, title: c.item.title, url: c.item.url, repo: c.item.repo }))
+
+const SHEET = ['es', 'ja', 'th', 'ko', 'hi', 'ar', 'vi', 'sw']
+
+/** ?sheet=greetings: eight greetings stacked in the real header style. */
+function GreetingSheet({ ui }: { ui: string }) {
+  return (
+    <main className="app sheet">
+      {SHEET.map((lang) => (
+        <header key={lang} className="hd">
+          <div className="hd-row">
+            <Brand />
+            <span className="brand-rule" aria-hidden="true" />
+            <h1 className="h1"><Greeting hello={helloFor(lang)} name="Alex" userLanguage={ui} /></h1>
+            <span className="hdate"><span className="hdate-t">Wednesday, 16 December</span></span>
+          </div>
+        </header>
+      ))}
+    </main>
+  )
+}
+
+function ScrollBody({ children }: { children: React.ReactNode }) {
+  return <div className="dd-body" ref={useScrollFade<HTMLDivElement>()}>{children}</div>
+}
+
+function Scene({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="scene">
+      <style>{SCENE}</style>
+      <div className="bar"><span className="tray"><Icon name="issue-tracks" /><i /></span><span>Wed 16 Dec 11:36</span></div>
+      <div className="dd">{children}</div>
+    </div>
+  )
+}
+
+// The fixture projects carry no status fields; the settings preview gives them some, all invented.
+const settingsProjects = projects.map((p, i) => ({
+  ...p,
+  statusFields: i === 0
+    ? [
+      { id: 'F_s', name: 'Status', options: ['Backlog', 'Ready', 'In progress', 'In review', 'Shipped'] },
+      { id: 'F_b', name: 'Bug Status', options: ['Triage', 'Fixing', 'Fixed'] },
+    ]
+    : [{ id: `F_${i}`, name: 'Status', options: ['Todo', 'Doing', 'Done'] }],
+}))
+
+function SettingsPreview() {
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  return (
+    <SettingsView
+      settings={settings} projects={settingsProjects} onChange={setSettings} onSignOut={async () => console.info('sign out')}
+      onClose={() => console.info('back to board')}
+    />
+  )
+}
+
+const bounds = browseBounds(board.mode, today)
+const DAY_PARAM: Record<string, string> = { past: '2026-12-15' }
+
+/** The day the preview shows: ?day=past|YYYY-MM-DD, then the week bar, chips and arrows. */
+function useBrowse(): BrowseProps {
+  const param = new URLSearchParams(location.search).get('day')
+  const asked = param ? DAY_PARAM[param] ?? param : null
+  // A day out of reach (after today, or too far back) shows today, as the app does.
+  const [day, setDay] = useState<string | null>(asked && asked !== bounds.today && canBrowse(asked, bounds) ? asked : null)
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target
+      const typing = t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'Escape') setDay(null)
+      const dir = e.key === 'ArrowLeft' || e.key === '[' ? -1 : e.key === 'ArrowRight' || e.key === ']' ? 1 : 0
+      if (dir) setDay((d) => stepDay(d, dir, bounds))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return { day, bounds, loading: false, onSelect: setDay }
+}
+
+/** Refresh without GitHub: a fetch that takes 1.2s and lands, or fails with ?refresh=fail. Paused while rate-limited. */
+function usePreviewRefresh(paused: string | null = null): RefreshControl {
+  const fail = new URLSearchParams(location.search).get('refresh') === 'fail'
+  const fake = useCallback(
+    () => new Promise<RefreshOutcome>((resolve) => setTimeout(() => resolve(fail ? 'failed' : 'ok'), 1200)), [fail],
+  )
+  const { phase, failures, refused, run } = useRefresh(fake, paused !== null)
+  return { phase, failures, refused, run, paused }
+}
+
+/**
+ * The collapsed dropdown with the preview's board (a harness refresh lands in it too), the week's finished work for
+ * Done, its notice, and the refresh line: busy while the harness says a fetch runs, or after ⌘R as Refresh would be.
+ */
+function CollapsedPreview({ board: shown, notice, refresh, fetching }: {
+  board: Board; notice: ReadyNotice | null; refresh: RefreshControl; fetching: boolean
+}) {
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey && e.key.toLowerCase() === 'r') { e.preventDefault(); refresh.run() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [refresh])
+  return (
+    <Scene>
+      <YourDay
+        board={shown} items={weekData.items} now={today} onOpen={(url) => console.info('open', url)}
+        onOpenBoard={() => console.info('open board')} notice={notice} line={refreshLineState(refresh.phase, fetching)}
+      />
+    </Scene>
+  )
+}
+
+// Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
+// ?notice=offline|scope|auth|rate, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD, ?week=loading. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// expanded combines with ?view=table; ?frame=window draws the expanded window filling the page, as the app's own
+// window does, so the page's size is the window's.
+function Preview() {
+  const params = new URLSearchParams(location.search)
+  const asked = params.get('theme')
+  const [theme, setTheme] = useState<ThemeSetting>(asked === 'dark' || asked === 'light' ? asked : 'system')
+  // ?standup=cards: Standup opens on one card at a time.
+  const [standupView, setStandupView] = useState<'prompter' | 'cards'>(params.get('standup') === 'cards' ? 'cards' : 'prompter')
+  const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
+  const [kind, setKind] = useState(params.get('notice'))
+  const [refreshed, setRefreshed] = useState<'more' | 'top' | 'needs' | null>(null)
+  const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
+  // ?week=loading: Standup waits for the week's earlier days (bones) until the harness lands them.
+  const [weekLoading, setWeekLoading] = useState(params.get('week') === 'loading')
+  // ?harness=1: a fetch nobody asked for (the timer, a show), for the refresh line.
+  const [fetching, setFetching] = useState(false)
+  const week = React.useMemo(() => ({ data: weekData, loading: weekLoading, failed: false, load: () => {} }), [weekLoading])
+  const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
+    : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
+      : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() } : null
+  const refresh = usePreviewRefresh(pausedLabel(notice))
+  // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh: with new counts
+  // ('more'), with a new card first in Next ('top'), or with a new failing item first in In progress ('needs').
+  React.useEffect(() => {
+    if (params.has('harness')) Object.assign(window, {
+      harness: {
+        notice: setKind, refreshData: (kind: 'more' | 'top' | 'needs' = 'more') => setRefreshed(kind), weekLoading: setWeekLoading,
+        fetching: setFetching,
+      },
+    })
+  }, [])
+  const [tokens, setTokens] = useState<ViewTokens>(() => ({
+    view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
+    // Mine, as the app opens; ?filters= with nothing after it shows the bar without it.
+    filters: params.has('filters') ? knownFilters(params.get('filters')!.split(',')) : ['mine'], size: knownSize(params.get('size')),
+  }))
+  const { view, project: filter } = tokens
+  const cardSize = knownSize(tokens.size)
+  const [views, setViews] = useState<SavedView[]>(params.get('views') ? SAMPLE_VIEWS : [])
+  const [applied, setApplied] = useState<string | null>(params.get('applied'))
+  const [defaultId, setDefaultId] = useState<string | null>(params.get('default'))
+  const applyView = (id: string | null) => {
+    const v = views.find((x) => x.id === id)
+    if (v) setTokens({ view: v.view, project: v.project, filters: [...v.filters], size: knownSize(v.size) })
+    setApplied(v ? v.id : null)
+  }
+  const dropdown = params.get('dropdown')
+  const [pinned, setPinned] = useState(false)
+  const [hidden, setHidden] = useState<string[]>(['updated'])
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const browse = useBrowse()
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  useDaySlide(contentRef, browse.day, bounds.today)
+  const data = refreshed ? refreshedBoard(refreshed) : boardFor(browse.day)
+  const shown = filterBoard(data, tokens.filters, { mode: board.mode, today })
+  useEffectiveTheme(theme)
+  const ui = params.get('ui') ?? navigator.language
+  const forced = params.get('hello')
+  const [hello] = useState<Hello>(() => (forced && helloFor(forced)) || pickHello(undefined, Math.random, ui))
+  const greeting = <Greeting hello={hello} name="Alex" userLanguage={ui} />
+  if (params.get('sheet') === 'greetings') return <GreetingSheet ui={ui} />
+  if (dropdown === 'collapsed') {
+    return <CollapsedPreview board={refreshed ? refreshedBoard(refreshed) : board} notice={notice} refresh={refresh} fetching={fetching} />
+  }
+  if (params.get('view') === 'settings') return <SettingsPreview />
+
+  const app = (
+    <main className="app">
+      <Header
+        mode={board.mode} today={today} projects={projects} filterProjectId={filter}
+        doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
+        onOpenSettings={() => {}} onQuit={() => console.info('quit')} notice={notice} onSignIn={() => {}}
+        browse={browse} greeting={greeting}
+        bar={(
+          <CommandBar
+            tokens={tokens} onTokens={setTokens} projects={projects} views={views} appliedViewId={applied}
+            onApplyView={applyView} items={goTo} onOpen={(url) => console.info('open', url)}
+            onSaveView={(name) => {
+              const id = `v-${views.length + 1}`
+              setViews([...views, { id, name, ...tokens }])
+              setApplied(id)
+            }}
+            suggestedName={suggestName(tokens, projects)} toolsSlot={setSlot}
+          />
+        )}
+        chips={(
+          <ViewChips
+            views={views} tokens={tokens} appliedViewId={applied} defaultViewId={defaultId} onApply={applyView}
+            onUpdate={(id) => setViews(views.map((v) => (v.id === id ? { ...v, ...tokens } : v)))}
+            onRename={(id, name) => setViews(views.map((v) => (v.id === id ? { ...v, name } : v)))}
+            onDelete={(id) => setViews(views.filter((v) => v.id !== id))} onMakeDefault={setDefaultId}
+            onMove={(id, dir) => setViews(moveView(views, id, dir))} onMoveTo={(id, i) => setViews(moveViewTo(views, id, i))}
+          />
+        )}
+        controls={dropdown === 'expanded' && (
+          <WindowControls
+            expanded pinned={pinned} onPin={() => setPinned(!pinned)} onExpand={() => console.info('collapse')} className="ib"
+          />
+        )}
+      />
+      <div className="content" ref={contentRef}>
+        {view === 'table'
+          ? (
+            <TableView
+              board={shown} hidden={hidden} onHiddenChange={setHidden} onOpen={(url) => console.info('open', url)} menuHost={slot}
+              cardSize={cardSize}
+            />
+          )
+          : (
+            <BoardView
+              board={shown} onOpen={(url) => console.info('open', url)} foldedGroups={folded} onFoldedGroupsChange={setFolded}
+              filtersActive={tokens.filters.length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [] })}
+              cardSize={cardSize} layoutKey={`${filter}|${tokens.filters.join(',')}|${applied}`}
+              refreshId={refreshed ? `${updated}+${refreshed}` : updated}
+            />
+          )}
+      </div>
+      <AppFooter
+        refresh={refresh} notice={notice} cardSize={cardSize}
+        onCardSize={(size) => setTokens({ ...tokens, size })} week={week} fetching={fetching}
+        standupView={standupView} onStandupView={setStandupView} onOpen={(url) => console.info('open', url)}
+      />
+    </main>
+  )
+  if (dropdown !== 'expanded') return app
+  if (params.get('frame') === 'window') return <div className="dd-x"><ScrollBody>{app}</ScrollBody></div>
+  return (
+    <Scene>
+      <div className="dd-x">
+        <ScrollBody>{app}</ScrollBody>
+      </div>
+    </Scene>
+  )
+}
+
+preloadScriptFont()
+
+ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+  <React.StrictMode>
+    <Preview />
+  </React.StrictMode>,
+)

@@ -1,0 +1,457 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import type { RowKind, WorkItem } from '../domain/types'
+import { moveView, moveViewTo, suggestName, withKnownProject, type SavedView, type ViewTokens } from '../rules/filters'
+import { knownSize, type CardSize } from '../rules/cardSize'
+import { clockTime } from '../rules/time'
+import { expandedRequest, type WindowSize } from '../rules/windowSize'
+import type { Settings } from '../state/settings'
+import { useMyWork } from '../state/useMyWork'
+import { BoardView } from './board/BoardView'
+import { CommandBar, inCommandBar } from './CommandBar'
+import { AppFooter, pausedLabel, refreshLineState, type RefreshControl } from './Footer'
+import { useRefresh } from './useRefresh'
+import { Greeting, greetingCardOpen, useHello } from './Greeting'
+import { ViewChips } from './ViewChips'
+import { Brand, Header } from './Header'
+import { SettingsView } from './settings/SettingsView'
+import { Icon } from './Icon'
+import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
+import { SignIn } from './signin/SignIn'
+import { SkeletonBoard } from './Skeleton'
+import { TableView } from './table/TableView'
+import { nextTheme, useEffectiveTheme } from './theme'
+import { useDaySlide } from './useDaySlide'
+import { useScrollFade } from './useScrollFade'
+import { useWindowMotion, useCrossfade } from './useWindowMotion'
+import { useResizeMemory } from './useResizeMemory'
+import { fitHeight } from './fitHeight'
+import { WindowControls } from './WindowControls'
+import './theme.css'
+
+const SIGN_OUT_FAILED = 'Could not sign out. Try again.'
+const NO_ITEMS: WorkItem[] = []
+
+/** Try again after a failed first load; while GitHub rate-limits it waits, and says until when. */
+function TryAgain({ retryAt, onRetry, className }: { retryAt?: string; onRetry(): void; className: string }) {
+  const paused = retryAt ? `Dayline retries by itself at ${clockTime(retryAt)}, when the GitHub rate limit resets` : undefined
+  return (
+    <button
+      type="button" className={className} title={paused} aria-description={paused} aria-disabled={paused ? true : undefined}
+      onClick={paused ? undefined : onRetry}
+    >
+      Try again
+    </button>
+  )
+}
+/** The collapsed dropdown is this wide, room for its three columns; its height follows its content. */
+export const COLLAPSED_WIDTH = 540
+
+// Opening a link leaves the dropdown open; it closes on blur, unless pinned.
+function open(url: string) {
+  openUrl(url).catch(() => console.warn('Could not open the link'))
+}
+const hide = () => { getCurrentWindow().hide().catch(() => console.warn('Could not close Dayline')) }
+const quit = () => { invoke('app_quit').catch(() => console.warn('Could not quit Dayline')) }
+
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+
+/** Inside the table's scroller, or anything else that scrolls sideways: its arrows scroll it. */
+function scrollsSideways(t: EventTarget | null): boolean {
+  if (!(t instanceof Element)) return false
+  if (t.closest('.tw-wrap')) return true
+  for (let el: Element | null = t; el; el = el.parentElement) {
+    const overflow = getComputedStyle(el).overflowX
+    if ((overflow === 'auto' || overflow === 'scroll') && el.scrollWidth > el.clientWidth) return true
+  }
+  return false
+}
+
+/**
+ * Asks the window for the size the page needs: expanded, the full app at its remembered size (else the default),
+ * resizable by its edges; collapsed, the measured "Your day", not resizable.
+ */
+function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean, stored: WindowSize | null) {
+  const want = expanded ? expandedRequest(stored) : null
+  const width = want?.width
+  const height = want?.height
+  useEffect(() => {
+    const ask = (w: number, h: number, resizable: boolean) => {
+      invoke('dropdown_set_size', { width: w, height: h, resizable }).catch(() => console.warn('Could not size Dayline'))
+    }
+    if (width !== undefined && height !== undefined) {
+      ask(width, height, true)
+      return
+    }
+    // The content's own height. On a short screen "Your day" is capped at the window and its list scrolls,
+    // so what that list hides is added back: the window asks for the whole, and the screen clamps it.
+    const el = root.current
+    if (!el) return
+    // Asked again only when the height changes: every ask places the window anew.
+    let asked = -1
+    const fit = () => {
+      const h = fitHeight(el)
+      if (h === asked) return
+      asked = h
+      ask(COLLAPSED_WIDTH, h, false)
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    // The list and its content are watched too: when the window is short, the panel stays at the window's
+    // height and only the list's box (a notice line above it) or its content (a row or section added inside it)
+    // changes. Observing an element twice is harmless.
+    const observer: ResizeObserver = new ResizeObserver(() => { watch(); fit() })
+    const watch = () => {
+      for (const s of el.querySelectorAll('[data-fit-scroll], [data-fit-scroll] > *')) observer.observe(s)
+    }
+    observer.observe(el)
+    watch()
+    // A notice, a section or a row that appears changes the tree before any box: it is refitted at once, and what
+    // it added is watched from then on.
+    const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { watch(); fit() })
+    mutations?.observe(el, { childList: true, subtree: true })
+    return () => {
+      observer.disconnect()
+      mutations?.disconnect()
+    }
+    // Keyed on the asked size, not on `expanded` alone: saving a size the user dragged to asks for it again on
+    // purpose, so the window and the setting never disagree. Rust ignores a request for the expanded size the
+    // window already has (`already_there`), so the re-ask does not move it.
+  }, [root, width, height])
+}
+
+/** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
+export default function App() {
+  const {
+    state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, browse, goTo, name, yourDay, week,
+    fetching,
+  } = useMyWork()
+  // One hello for both sizes, picked again each time the dropdown shows.
+  const hello = useHello()
+  const greeting = <Greeting hello={hello} name={name} />
+  // The collapsed dropdown covers today across every project, whatever the full app's quick filters and project.
+  const dayBoard = state.kind === 'ready' ? yourDay ?? state.board : null
+  // Refresh, from the expanded footer or ⌘R: a full refresh.
+  const paused = state.kind === 'ready' ? pausedLabel(state.notice) : null
+  const { phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh } = useRefresh(refreshNow, paused !== null)
+  const refreshControl = useMemo<RefreshControl>(
+    () => ({ phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh, paused }),
+    [refreshPhase, refreshFailures, refreshRefused, runRefresh, paused],
+  )
+  useEffectiveTheme(settings.theme)
+  const [view, setView] = useState<'board' | 'settings'>('board')
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
+  const [signOutFailed, setSignOutFailed] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  // Scroll bars are hidden; the edge with more content fades instead. Only the sign-in sheet can still
+  // overflow the window; the expanded frame and "Your day" scroll inside themselves.
+  const outerFade = useScrollFade<HTMLDivElement>()
+  const signedOut = state.kind === 'signed_out'
+  // Sign-in fits the collapsed width, whatever size was last used.
+  const expanded = settings.expanded && !signedOut
+  useWindowSize(root, expanded, settings.expandedSize)
+  // The size the user drags the expanded dropdown to is kept for the next time it expands.
+  const saveSize = useCallback((expandedSize: WindowSize) => setSettings({ ...settings, expandedSize }), [settings, setSettings])
+  useResizeMemory(expanded, settings.expandedSize, saveSize)
+  // It grows from the menu bar on each show, and crossfades between Your day and the full app.
+  useWindowMotion(root, expanded)
+
+  // The collapsed dropdown's Done is the week so far: the fetch reaches back to Monday when it does not already.
+  const loadWeek = week.load
+  const showingDay = !expanded && dayBoard !== null
+  useEffect(() => { if (showingDay) loadWeek() }, [showingDay, loadWeek])
+
+  // The menu-bar icon shows a dot while something needs the user.
+  const needsYou = state.kind === 'ready' && state.board.needsYou > 0
+  useEffect(() => {
+    invoke('tray_set_attention', { on: needsYou }).catch(() => console.warn('Could not update the menu-bar icon'))
+  }, [needsYou])
+
+  // Only the expanded view pins; the collapsed dropdown always closes on blur. Signed out, it stays open on blur
+  // too, so the user can make a token in the browser and come back.
+  const keepOpen = (settings.pinned && expanded) || signedOut
+  useEffect(() => {
+    invoke('dropdown_set_pinned', { pinned: keepOpen }).catch(() => console.warn('Could not pin Dayline'))
+  }, [keepOpen])
+
+  // Nothing opens at launch, except sign-in: with no token, the dropdown opens once so a token can be pasted.
+  const askedForSignIn = useRef(false)
+  useEffect(() => {
+    if (!signedOut || askedForSignIn.current) return
+    askedForSignIn.current = true
+    invoke('dropdown_show').catch(() => console.warn('Could not open Dayline'))
+  }, [signedOut])
+
+  const update = useCallback((patch: Partial<Settings>) => setSettings({ ...settings, ...patch }), [settings, setSettings])
+  const toggleExpanded = useCallback(() => {
+    if (expanded) setView('board')
+    update({ expanded: !expanded })
+  }, [expanded, update])
+  const togglePinned = useCallback(() => update({ pinned: !settings.pinned }), [settings.pinned, update])
+  // Settings live in the expanded view only.
+  const openSettings = useCallback(() => setView('settings'), [])
+
+  // Esc closes the dropdown, pinned or not; in settings it goes back to the board first (SettingsView does that).
+  // E expands or collapses; Cmd+Q quits.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
+      if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'q') {
+        e.preventDefault()
+        quit()
+      } else if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'r') {
+        // The webview would reload the page otherwise.
+        e.preventDefault()
+        if (!signedOut) runRefresh()
+      } else if (e.key === 'Escape') {
+        if (!(expanded && view === 'settings')) hide()
+      } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)
+        // An open Standup keeps the window as it is.
+        && !inCommandBar(e.target) && !signedOut && !document.querySelector('.su')) {
+        e.preventDefault()
+        toggleExpanded()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [expanded, view, signedOut, toggleExpanded, runRefresh])
+
+  // Browsing days, while the expanded board shows. Esc goes back to today before closing the dropdown
+  // (an open greeting card takes Esc before both),
+  // so this listens first, on the window's capture phase; settings, a text field and an open header menu
+  // keep their own Esc. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls
+  // sideways under them (the table).
+  const { day: browsedDay, select: selectDay, step: stepDay } = browse
+  const showingDays = !signedOut && expanded && view !== 'settings'
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (signedOut || e.metaKey || e.ctrlKey || e.altKey) return
+      // An open header menu or the footer's Standup keeps its own keys.
+      if (document.querySelector('header.hd [aria-expanded="true"], .app-ft [aria-expanded="true"]')) return
+      if (!showingDays || isTyping(e.target) || inCommandBar(e.target)) return
+      if (e.key === 'Escape') {
+        // An open sub-issue list folds on its own Esc first.
+        const inSubIssues = e.target instanceof Element && e.target.closest('.kids') !== null
+        if (browsedDay === null || greetingCardOpen() || inSubIssues) return
+        e.preventDefault()
+        e.stopPropagation()
+        selectDay(null)
+        return
+      }
+      const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
+      const dir = e.key === 'ArrowLeft' || e.key === '[' ? -1 : e.key === 'ArrowRight' || e.key === ']' ? 1 : 0
+      if (dir === 0 || (arrow && scrollsSideways(e.target))) return
+      e.preventDefault()
+      stepDay(dir)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [signedOut, showingDays, browsedDay, selectDay, stepDay])
+  // A day change slides the content a little that way.
+  const content = useRef<HTMLDivElement>(null)
+  useDaySlide(content, browsedDay, browse.bounds?.today ?? '')
+  // Board and Table crossfade into each other rather than snap.
+  useCrossfade(content, settings.view)
+  const browseProps = browse.bounds
+    ? {
+      day: browse.day, bounds: browse.bounds, loading: browse.loading, failed: browse.failed, onRetry: browse.retry,
+      onSelect: selectDay,
+    }
+    : undefined
+
+  const closeSettings = useCallback(() => setView('board'), [])
+  // Signing in again starts by signing out; if the Keychain refuses, the user is told.
+  const signInAgain = useCallback(() => {
+    setSignOutFailed(false)
+    signOut().catch(() => setSignOutFailed(true))
+  }, [signOut])
+  const onSignedIn = useCallback(() => { setView('board'); refresh() }, [refresh])
+
+  // The command bar's tokens live in settings, so the last-used ones are there at the next launch.
+  const tokens: ViewTokens = {
+    view: settings.view, project: settings.filterProjectId, filters: settings.filters, size: settings.cardSize,
+  }
+  const onTokens = useCallback((t: ViewTokens) => update({
+    view: t.view, filterProjectId: t.project, filters: t.filters, cardSize: knownSize(t.size),
+  }), [update])
+  const onCardSize = useCallback((cardSize: CardSize) => update({ cardSize }), [update])
+  // Saved views as shown and applied: a project the fetch no longer has is left out (the stored view keeps
+  // it, in case it comes back), so applying one scopes nothing to an empty board and is not "edited".
+  const projectIds = useMemo(() => projects.map((p) => p.id), [projects])
+  const shownViews = useMemo(
+    () => settings.savedViews.map((v) => withKnownProject(v, projectIds)), [settings.savedViews, projectIds],
+  )
+  const onApplyView = useCallback((id: string | null) => {
+    const v = shownViews.find((x) => x.id === id)
+    update(v
+      ? { view: v.view, filterProjectId: v.project, filters: [...v.filters], cardSize: knownSize(v.size), appliedViewId: v.id }
+      // Taking a view's token off takes off what it narrowed (filters and project); Board/Table and card size stay.
+      : { appliedViewId: null, filters: [], filterProjectId: null })
+  }, [shownViews, update])
+  const views = settings.savedViews
+  const onClearFilters = useCallback(() => update({ filters: [] }), [update])
+  const onSaveView = useCallback((name: string) => {
+    const id = `v-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    update({ savedViews: [...views, { id, name, ...tokens }], appliedViewId: id })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [views, settings.view, settings.filterProjectId, settings.filters, settings.cardSize, update])
+  const editView = (id: string, patch: (v: SavedView) => SavedView) =>
+    update({ savedViews: views.map((v) => (v.id === id ? patch(v) : v)) })
+  const viewActions = {
+    onApply: (id: string) => onApplyView(id),
+    onUpdate: (id: string) => editView(id, (v) => ({ ...v, ...tokens, filters: [...tokens.filters] })),
+    onRename: (id: string, name: string) => editView(id, (v) => ({ ...v, name })),
+    onDelete: (id: string) => update({
+      savedViews: views.filter((v) => v.id !== id),
+      appliedViewId: settings.appliedViewId === id ? null : settings.appliedViewId,
+      defaultViewId: settings.defaultViewId === id ? null : settings.defaultViewId,
+    }),
+    onMakeDefault: (id: string | null) => update({ defaultViewId: id }),
+    onMove: (id: string, dir: -1 | 1) => update({ savedViews: moveView(views, id, dir) }),
+    onMoveTo: (id: string, index: number) => update({ savedViews: moveViewTo(views, id, index) }),
+  }
+  const onCycleTheme = useCallback(() => update({ theme: nextTheme(settings.theme) }), [settings.theme, update])
+  const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
+  const onStandupView = useCallback((standupView: Settings['standupView']) => update({ standupView }), [update])
+  const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
+
+  const controls = (className: string) => (
+    <WindowControls
+      expanded={expanded} pinned={settings.pinned} onExpand={toggleExpanded} onPin={togglePinned} className={className}
+    />
+  )
+
+  const collapsed = () => {
+    const shared = { onOpenBoard: toggleExpanded, line: refreshLineState(refreshPhase, fetching) }
+    if (dayBoard) {
+      return (
+        <YourDay
+          board={dayBoard} items={week.data?.items ?? NO_ITEMS} onOpen={open} notice={state.kind === 'ready' ? state.notice : null}
+          onSignIn={signInAgain} signInError={signOutFailed ? SIGN_OUT_FAILED : null} {...shared}
+        />
+      )
+    }
+    if (state.kind === 'error') {
+      // A refused token or missing scope needs a new sign-in; anything else may pass on a retry.
+      const action = state.canRetry
+        ? <TryAgain className="bt" retryAt={state.retryAt} onRetry={refresh} />
+        : <button type="button" className="bt" onClick={signInAgain}>Sign in again</button>
+      return (
+        <YourDayMessage {...shared} action={action}>
+          {state.message}
+          {signOutFailed && <span className="yd-err" role="alert">{SIGN_OUT_FAILED}</span>}
+        </YourDayMessage>
+      )
+    }
+    return <YourDayMessage {...shared} plain><SkeletonColumns /></YourDayMessage>
+  }
+
+  const full = () => {
+    if (view === 'settings') {
+      return (
+        <SettingsView
+          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings}
+        />
+      )
+    }
+    if (state.kind === 'loading') {
+      // The frame as it will be, with the board's shape in bones until the first load lands.
+      return (
+        <main className="app">
+          <header className="hd">
+            <div className="hd-row">
+              <Brand />
+              <span className="brand-rule" aria-hidden="true" />
+              <h1 className="h1">{greeting}</h1>
+              <div className="wc">{controls('ib')}</div>
+            </div>
+          </header>
+          <div className="content"><SkeletonBoard /></div>
+        </main>
+      )
+    }
+    if (state.kind === 'error') {
+      return (
+        <main className="center">
+          <div className="panel">
+            <h1>Dayline could not load your work</h1>
+            <p>{state.message}</p>
+            {state.canRetry
+              ? <TryAgain className="bt primary wide" retryAt={state.retryAt} onRetry={refresh} />
+              : <button type="button" className="bt primary wide" onClick={signInAgain}>Sign in again</button>}
+            {signOutFailed && <div className="err" role="alert"><Icon name="alert" />{SIGN_OUT_FAILED}</div>}
+          </div>
+        </main>
+      )
+    }
+    if (state.kind !== 'ready') return null
+    return (
+      <main className="app">
+        <Header
+          mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId}
+          doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
+          onOpenSettings={openSettings} onQuit={quit} notice={state.notice} onSignIn={signInAgain}
+          controls={controls('ib')} browse={browseProps} greeting={greeting}
+          bar={(
+            <CommandBar
+              tokens={tokens} onTokens={onTokens} projects={projects} views={shownViews}
+              appliedViewId={settings.appliedViewId} onApplyView={onApplyView} items={goTo} onOpen={open}
+              onSaveView={onSaveView} suggestedName={suggestName(tokens, projects)} toolsSlot={setToolsSlot}
+            />
+          )}
+          chips={(
+            <ViewChips
+              views={shownViews} tokens={tokens} appliedViewId={settings.appliedViewId} defaultViewId={settings.defaultViewId}
+              {...viewActions}
+            />
+          )}
+        />
+        {signOutFailed && <div className="notice bad" role="alert"><Icon name="alert" /><span className="msg">{SIGN_OUT_FAILED}</span></div>}
+        {/* The only part that scrolls: the board's columns each on their own, or the table's rows. */}
+        <div className="content" ref={content}>
+          {settings.view === 'table'
+            ? (
+              <TableView
+                board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange} onOpen={open}
+                doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot} cardSize={settings.cardSize}
+              />
+            )
+            : (
+              <BoardView
+                board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
+                foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
+                filtersActive={settings.filters.length > 0} onClearFilters={onClearFilters} cardSize={settings.cardSize}
+                layoutKey={`${settings.filterProjectId}|${settings.filters.join(',')}|${settings.appliedViewId}`}
+                refreshId={lastUpdated}
+              />
+            )}
+        </div>
+        <AppFooter
+          refresh={refreshControl} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
+          onCardSize={onCardSize} week={week} fetching={fetching} standupView={settings.standupView}
+          onStandupView={onStandupView} onOpen={open}
+        />
+      </main>
+    )
+  }
+
+  return (
+    // The outer box scrolls when the window was shrunk to fit; the inner one is measured.
+    <div className="dd" ref={outerFade}>
+      <div className="dd-root" ref={root}>
+        {signedOut
+          ? <div className="dd-sheet"><SignIn onSignedIn={onSignedIn} /></div>
+          : expanded
+            ? (
+              <div className="dd-x">
+                <div className="dd-body">{full()}</div>
+              </div>
+            )
+            : collapsed()}
+      </div>
+    </div>
+  )
+}

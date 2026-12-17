@@ -1,0 +1,1307 @@
+@import '@fontsource/instrument-sans/400.css';
+@import '@fontsource/instrument-sans/500.css';
+@import '@fontsource/instrument-sans/600.css';
+@import '@fontsource/instrument-sans/700.css';
+/* Plus Jakarta Sans, for the brand's name only, at 800, in Latin: the name is "Dayline". */
+@import '@fontsource/plus-jakarta-sans/latin-700.css';
+@import '@fontsource/plus-jakarta-sans/latin-800.css';
+/* Caveat, for the hello only, at 500, in the subsets the Latin and Cyrillic hellos need. */
+@import '@fontsource/caveat/latin-500.css';
+@import '@fontsource/caveat/latin-ext-500.css';
+@import '@fontsource/caveat/cyrillic-500.css';
+
+/* Daylight */
+:root {
+  --bg: #EEF1F6; --lane: #E4E8EF; --card: #fff; --card-hover: #fff;
+  /* One shadow scale, soft and Mac-like: a card at rest and lifted, a popover, the window. */
+  --sh-card: 0 0 0 1px rgba(27,34,48,.08), 0 1px 2px rgba(27,34,48,.06);
+  --sh-card-hover: 0 0 0 1px rgba(27,34,48,.10), 0 2px 4px rgba(27,34,48,.06), 0 6px 16px rgba(27,34,48,.09);
+  --sh-window: 0 10px 30px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.18);
+  --tx: #1B2230; --mt: #4F5B6E; --fa: #556075; --btn: #fff; --btnb: #DCE2EB; --ac: #4255CB;
+  --bad: #B42D41; --mrg: #6449C2; --ok: #1A6A3F; --track: #D5DBE5; --due: #7F5600; --sep: #EEF1F6; --pcb: #F8F9FC;
+  --pop: #fff; --sh-pop: 0 8px 24px rgba(27,34,48,.14), 0 0 0 1px rgba(27,34,48,.06); --hover: #F2F4F8;
+  /* The active row in a popover: --hover is too close to --pop in Night shift. */
+  --pop-hover: #EEF1F6;
+  /* A switch: off, a hollow track and knob in --sw-off (3:1 at least on the menu and on a hovered row); on, the
+     accent with a --sw-knob knob (theme.contrast.test.ts). */
+  --sw-off: #768195; --sw-knob: #fff;
+  /* The changed-card pulse: the accent, softened. */
+  --glow: rgba(66,85,203,.28);
+  /* Loading bones and their sweep. */
+  --sk: #E3E8EF; --sk-hi: rgba(255,255,255,.6);
+  /* Tints behind a failing and a running checks pill. */
+  --badbg: #FBEAEC; --duebg: #FBF0D6;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
+  /* One radius scale, nesting outward: window, column, card, chip, a small control inside a chip or row, the
+     smallest (key caps, inline links), and pills. Tiny marks (2-3px) and round avatars are shapes, not the scale. */
+  --r-window: 16px; --r-col: 14px; --r-card: 10px; --r-chip: 8px; --r-ctl: 6px; --r-xs: 4px; --r-key: 5px; --r-pill: 999px;
+  /* Motion: the only durations and curves in the file; motion.ts holds the same numbers (a test checks they
+     match). Fast for hover and press, med for folds, popovers and tokens, slow for layout. */
+  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-open: 180ms; --t-glow: 900ms; --t-shimmer: 1600ms;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  /* The window's own curve: gentler, still no overshoot. */
+  --ease-window: cubic-bezier(.22,1,.36,1);
+  /* How long a fold takes: Collapse.tsx's FOLD_MS is MOTION.med. */
+  --fold-ms: var(--t-med);
+  --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
+  /* The day shown's plate in the week bar, 1.5:1 on the header's --bg, and its label's ink on it. */
+  --day-pl: #B8C1EF; --day-ink: #2F40AE;
+  /* A past day's bar in the week bar: the accent at about half strength, "been" (1.4:1 at least, theme.contrast.test.ts). */
+  --day-past: rgba(66,85,203,.45);
+  /* A future day's hollow bar, its 1px ring: 1.6:1 on the header, weaker than the past tint (theme.contrast.test.ts). */
+  --day-future-ring: #B8C0CD;
+  /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
+  --key: #E2E7EF; --keyb: #B4BCC9;
+  /* The same caps on a popover's surface. */
+  --key-pop: #EEF1F6; --keyb-pop: #B4BCC9;
+  --rv: #6F40B8; --rvbg: #F1EAFB;
+  /* Lanes: a soft tint through the column, and the lane's ink on its pills, its name and its legend mark. */
+  --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
+  --lane-doing: #F7E8CC; --lane-doing-pill: #FBE5BF; --lane-doing-ink: #875000;
+  --lane-done: #DCEEE1; --lane-done-pill: #D3EDDC; --lane-done-ink: #1C6B40;
+  /* A browsed day's other work: its text steps down to these (3:1 at least, checked in theme.contrast.test.ts). */
+  --dim-tx: #6B7588; --dim-mt: #717B8D;
+  /* Done work's titles and numbers: quieter than the rest, still 4.5:1 everywhere. */
+  --done-tx: #4F5B6E; --done-mt: #556075;
+  /* Project colour marks: small squares, never text. */
+  --p0: #E0884A; --p1: #4C5FD5; --p2: #2FA39A; --p3: #7A4BC4; --p4: #2C8A57; --p5: #C2508A;
+  color-scheme: light;
+}
+
+/* Night shift: darkest background, lanes a step up, cards clearly lighter with a 1px edge. Text pairs are checked in theme.contrast.test.ts. */
+[data-theme=dark] {
+  --bg: #0B0E15; --lane: #1A202D; --card: #2F3747; --card-hover: #343D4F;
+  --sh-card: 0 0 0 1px #404A5E; --sh-card-hover: 0 0 0 1px #56627A, 0 6px 16px rgba(0,0,0,.35);
+  --sh-window: 0 10px 30px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10);
+  --tx: #F3F5F9; --mt: #B7BFCF; --fa: #A9B1C2; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
+  --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
+  --pop: #2A3242; --sh-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357; --glow: rgba(140,203,255,.32);
+  --sw-off: #8F99AC; --sw-knob: #0B0E15;
+  --badbg: #43222A; --duebg: #3A2F15;
+  --sk: #3A4357; --sk-hi: rgba(255,255,255,.06);
+  --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
+  --day-pl: #1D3550; --day-ink: #8CCBFF; --day-past: rgba(140,203,255,.5); --day-future-ring: #465066;
+  --key: #2A3244; --keyb: #4A556B; --key-pop: #3A4459; --keyb-pop: #64718A;
+  --rv: #CDB6FF; --rvbg: #33294F;
+  /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
+  --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
+  --lane-doing: #26231B; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
+  --lane-done: #17251F; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
+  --dim-tx: #959EAF; --dim-mt: #868FA1;
+  --done-tx: #B7BFCF; --done-mt: #A9B1C2;
+  --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+/* Reduced motion: every transition and animation becomes an instant change, here once for the whole app.
+   Motion driven from JS (motion.ts) checks the same preference itself. A pressed card stays put too. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* The refresh line's streak cannot glide: a steady accent line says the same. */
+  .rf-line.busy { background: var(--ac); }
+}
+/* Movement that is decoration, not feedback, exists only when motion is welcome: overriding it under reduce would
+   lose to the plain rules' order or specificity, so it is never declared there at all. */
+@media (prefers-reduced-motion: no-preference) {
+  .cd:hover { transform: translateY(-1px); }
+  /* A switch's knob slides and its track fills; under reduce they change at once. */
+  .sw, .sw i { transition: background-color var(--t-fast) var(--ease), inset-inline-start var(--t-fast) var(--ease); }
+  .cd:active { transform: translateY(0); }
+  .ft-refresh:not([aria-disabled=true]):active { transform: scale(.96); }
+  /* The refresh line's streak: a light accent glint gliding left to right along the line, looping. */
+  .rf-line.busy::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 28%;
+    background: linear-gradient(90deg, transparent, var(--ac), transparent);
+    animation: rf-streak var(--t-shimmer) linear infinite;
+  }
+}
+@keyframes rf-streak { from { transform: translateX(-100%); } to { transform: translateX(360%); } }
+html, body { margin: 0; background: var(--bg); }
+body {
+  font-family: 'Instrument Sans', system-ui, sans-serif; color: var(--tx); text-align: left; line-height: 1.5;
+  -webkit-font-smoothing: antialiased; font-synthesis: none; text-rendering: optimizeLegibility;
+}
+button { font: inherit; color: inherit; }
+
+.ic { flex-shrink: 0; fill: currentColor; }
+
+/* Window */
+/* --col-max: a board column at most, a 460px card plus its list's 8px sides. --frame-max: the board at most,
+   three such columns and their two 16px gaps; the header, banners and footer line up with it. */
+.app {
+  --col-max: 476px; --frame-max: calc(3 * var(--col-max) + 2 * 16px);
+  padding: 16px 24px 24px; min-height: 100vh;
+}
+/* Visually hidden, still read by screen readers. */
+.vh {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; border: 0;
+}
+
+/* Header: one line (brand, greeting and date, week bar, window controls), then the command bar, then
+   the saved view chips with the table's tools. */
+.hd { margin-bottom: 16px; }
+.hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
+/* One optical centre line, from the fonts' own metrics. Each text item's box is trimmed to its x-height band (the
+   top at the font's x-height, the bottom on its alphabetic baseline), so the row's align-items: center lands the
+   centre of every x-band, the brand's (13px), the greeting's (22px) and the date's (14px), on the same line as the
+   centres of the mark, the divider, the week bar and the controls. Each baseline then sits half its own x-height
+   (.5ex) below that line: the brand's and the date's within half a pixel of each other, the greeting's lower by
+   half the difference of the x-heights, which is what puts the three x-bands on one centre. */
+.hd-row > .brand, .hd-row > .h1, .hd-row > .hdate { text-box: trim-both ex alphabetic; }
+/* The brand, the same in the dropdown (.yd-brand) and here: a heavy name in Plus Jakarta Sans 800 at 14px, and a
+   small mark in accent, 13px, its strokes thickened by half a unit to match the name's stems. The mark centres on
+   the name's capitals, as a logo does: vertical-align lifts its bottom by half the font's cap height (.745em, from
+   its metrics) less half its own 13px. The word's box stays trimmed to its x-band, so the name sits on the line. */
+.brand, .yd-brand {
+  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 14px; font-weight: 800;
+  line-height: 20px; letter-spacing: -.02em; white-space: nowrap; flex-shrink: 0;
+}
+.brand .ic, .yd-brand .ic {
+  width: 13px; height: 13px; margin-inline-end: 6px; color: var(--ac); vertical-align: calc(.3725em - 6.5px);
+  overflow: visible; stroke: currentColor; stroke-width: .5px; stroke-linejoin: round;
+}
+/* The divider, centred by the row on the same line, with 4px more room on each side than the row's gap. */
+.brand-rule { width: 1px; height: 22px; margin-inline: 4px; background: var(--btnb); flex-shrink: 0; }
+.h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }
+/* The greeting's box is its x-band (above), not the 28px line a heading elsewhere keeps. */
+.hd-row > .h1 { height: auto; }
+/* The date takes the room the line leaves, so on a narrow window it gives way first: it truncates, then, once
+   too little of it would show, it hides. The greeting, week and controls keep their size. Its box is trimmed to
+   the x-band, so it clips (for the ellipsis) a padding box an em taller on each side, the extra cancelled by the
+   margins: the ascenders and descenders show and the row keeps its height. */
+.hdate {
+  flex: 1 1 0; container: hdate / inline-size; color: var(--mt); font-size: 14px; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; padding-block: 1em; margin-block: -1em;
+}
+@container hdate (max-width: 80px) { .hdate-t { display: none; } }
+.hd-row > .week, .hd-row > .sprint { margin-left: auto; flex-shrink: 0; }
+.week { position: relative; display: flex; gap: 2px; }
+/* The day shown's soft accent plate: one, under the days, gliding to the day chosen (Header.tsx). */
+.day-mark {
+  position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--r-chip); background: var(--day-pl);
+  pointer-events: none; transition: transform var(--t-slow) var(--ease);
+}
+/* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. A past day's bar is the
+   accent softened (--day-past), a day been; today's is the solid accent; a future day's is hollow, a 1px ring
+   (--day-future-ring), a day to come. Sprint days follow the same rules. A day after today cannot be chosen
+   (aria-disabled): its name in --fa, no hover. */
+.day {
+  position: relative; display: flex; flex-direction: column; gap: 4px; width: 52px; padding: 4px 8px 4px;
+  border: 0; border-radius: var(--r-chip); background: none; font-size: 11px; line-height: 14px; color: var(--fa);
+  text-align: left; cursor: default;
+}
+.day i { height: 4px; border-radius: 2px; background: var(--track); }
+.day.past i { background: var(--day-past); }
+.day.past span { color: var(--mt); }
+.day.future i { background: none; box-shadow: inset 0 0 0 1px var(--day-future-ring); }
+.day.today i { background: var(--ac); }
+.day.today span { color: var(--tx); font-weight: 600; }
+.day:not(:disabled):not([aria-disabled=true]):not([aria-pressed=true]):hover { background: var(--hover); }
+.day[aria-pressed=true] span { color: var(--day-ink); font-weight: 600; }
+.day:disabled span, .day[aria-disabled=true] span { color: var(--fa); }
+.day:disabled i { opacity: .5; }
+.day:focus-visible { outline: none; box-shadow: var(--focus); }
+.sprint { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--fa); }
+.sprint .day { width: 30px; text-align: center; padding: 4px 4px 2px; }
+.sprint-dates { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 0 4px; line-height: 14px; }
+.sprint-name { color: var(--mt); font-weight: 500; }
+/* Window controls: borderless icon buttons that read as chrome, theme and the gear first, then pin and
+   collapse after a hairline. */
+.wc { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.wc-rule { width: 1px; height: 18px; background: var(--btnb); margin: 0 8px; }
+.ib {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--r-chip); background: none; color: var(--mt); cursor: default;
+}
+.ib:hover, .ib[aria-expanded=true] { background: var(--hover); color: var(--tx); }
+.ib[aria-pressed=true] { background: var(--acbg); color: var(--ac); }
+.ib:focus-visible { outline: none; box-shadow: var(--focus); }
+.hd-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+/* No saved views: no row, so no empty gap. */
+.hd-bar:empty { display: none; }
+.tools { display: flex; gap: 8px; align-items: center; }
+.slot { display: contents; }
+/* The keys worth knowing, in the settings menu. */
+.menu-keys { list-style: none; margin: 4px 0; padding: 4px 8px; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep); }
+.menu-keys li { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 22px; color: var(--mt); }
+.menu-keys .keys { width: 64px; flex-shrink: 0; }
+/* Key caps: one style everywhere, a fill and a 1px edge from --key and --keyb. Surfaces whose own colour
+   would swallow the cap (popovers) re-point those two. */
+kbd {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px;
+  border-radius: var(--r-key); background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb);
+  font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; color: var(--mt); white-space: nowrap;
+}
+.menu, .cmd-pop, .dict { --key: var(--key-pop); --keyb: var(--keyb-pop); }
+.menu-item kbd { margin-left: auto; }
+
+.bt {
+  display: inline-flex; align-items: center; gap: 4px; font-weight: 500; font-size: 13px; line-height: 18px;
+  padding: 8px 12px; border-radius: var(--r-chip); background: var(--btn); border: 1px solid var(--btnb); color: var(--tx);
+  cursor: default;
+}
+.bt:hover { background: var(--hover); }
+.bt:focus-visible, .kid:focus-visible, .more:focus-visible,
+.menu-item:focus-visible, .lnk:focus-visible { outline: none; box-shadow: var(--focus); }
+
+/* The command bar: the current tokens, then "Filter or jump to…", the Board | Table switch, the star and ⌘K. */
+.cmd-wrap { position: relative; margin-top: 12px; }
+.cmd {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 12px; border-radius: var(--r-card);
+  background: var(--btn); border: 1px solid var(--btnb); cursor: text;
+}
+.cmd:focus-within { box-shadow: var(--focus); }
+.cmd-i { color: var(--fa); margin-right: 2px; }
+.naming .cmd-i { color: var(--ac); }
+.toks { display: flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1; overflow: hidden; }
+.toks:empty { display: none; }
+.tok {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 8px; border-radius: var(--r-chip);
+  background: var(--pill); box-shadow: inset 0 0 0 1px var(--btnb); font-size: 13px; font-weight: 500; line-height: 18px;
+  white-space: nowrap; color: var(--tx); cursor: default;
+}
+.tok .ic { color: var(--mt); }
+.tok.saved { background: var(--acbg); box-shadow: none; color: var(--ac); }
+.tok.saved .ic { color: var(--ac); }
+.tok-x {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0;
+  border-radius: var(--r-ctl); background: none; color: var(--mt); cursor: default;
+}
+.tok .tok-x .ic { color: inherit; }
+.tok-x:hover { background: var(--hover); color: var(--tx); }
+.cmd-in {
+  flex: 1; min-width: 120px; border: 0; outline: none; background: none; font: inherit; font-size: 14px; line-height: 20px;
+  padding: 8px 4px; color: var(--tx);
+}
+.cmd-in::placeholder { color: var(--fa); }
+/* Board | Table: a two-part switch, both always showing, the current one raised on a card plate. */
+.cmd-seg {
+  display: inline-flex; flex-shrink: 0; gap: 2px; padding: 2px; border-radius: var(--r-chip); background: var(--pill);
+  box-shadow: inset 0 0 0 1px var(--btnb);
+}
+.seg {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 0; border-radius: var(--r-ctl);
+  background: none; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--mt); cursor: default;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.seg:hover { color: var(--tx); }
+.seg-on { background: var(--card); color: var(--tx); box-shadow: var(--sh-card); }
+.cmd-star { flex-shrink: 0; }
+/* The active view's own tools, after the Board | Table switch: the table's Columns icon. Hidden while a view is
+   being named, as the switch is; kept mounted so the tools never fall back to a row of their own. */
+.cmd-tools.off > * { display: none; }
+.cmd-tools > .filter { flex-shrink: 0; }
+.cmd-k { flex-shrink: 0; margin: 0 4px 0 2px; }
+.cmd-hint { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding-right: 8px; font-size: 12px; color: var(--fa); }
+.tok-x:focus-visible, .seg:focus-visible { outline: none; box-shadow: var(--focus); }
+.cmd-pop {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; width: 420px;
+  background: var(--pop); border-radius: var(--r-card); box-shadow: var(--sh-pop);
+}
+/* Capped by its placement on a short window, the list gives way and scrolls. */
+.cmd-list { position: relative; max-height: 420px; min-height: 0; overflow: auto; padding: 4px; }
+/* The active option's plate: one, sliding between options as the arrows or the pointer move. The options sit
+   over it (positioned, later in order). */
+.sg-hl {
+  position: absolute; left: 6px; right: 6px; top: 0; border-radius: var(--r-chip); background: var(--pop-hover);
+  pointer-events: none; transition: transform var(--t-fast) var(--ease), height var(--t-fast) var(--ease);
+}
+.sg + .sg { border-top: 1px solid var(--sep); margin-top: 4px; padding-top: 4px; }
+.sg-h { padding: 4px 8px 2px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.sg-o {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--r-chip); font-size: 13px; line-height: 18px;
+  color: var(--tx); cursor: default;
+}
+.sg-o .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-o mark { background: none; color: var(--ac); font-weight: 600; }
+.sg-i { color: var(--mt); }
+.sg-ck { color: var(--ac); }
+.sg-hint { flex-shrink: 0; font-size: 12px; color: var(--fa); }
+.sg-empty { padding: 8px 8px; font-size: 13px; color: var(--fa); }
+.sg-f {
+  display: flex; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--sep); font-size: 12px; color: var(--fa);
+}
+.sg-f span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Saved views: one-click chips under the bar. The default carries a star; the applied one is pressed,
+   and says "edited" with Save and Revert once the tokens move on. */
+.vchips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; margin: 0; padding: 0; min-width: 0; }
+.vchip {
+  position: relative; display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 2px 0 0;
+  border-radius: var(--r-chip); background: var(--btn); box-shadow: inset 0 0 0 1px var(--btnb); font-size: 13px; line-height: 18px;
+}
+.vchip.on { background: var(--acbg); box-shadow: none; }
+.vchip.drop { box-shadow: inset 0 0 0 2px var(--ac); }
+.vc-b {
+  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 12px; border: 0; border-radius: var(--r-chip);
+  background: none; font-weight: 500; color: var(--tx); cursor: default; white-space: nowrap;
+}
+.vchip.on .vc-b { color: var(--ac); }
+.vc-star { color: var(--due); }
+.vchip.on .vc-star { color: var(--ac); }
+.vc-n { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.vc-ed { font-size: 12px; color: var(--mt); padding: 0 4px; }
+.vchip.on .vc-ed { color: var(--ac); }
+.vc-act {
+  height: 22px; padding: 0 8px; border: 0; border-radius: var(--r-ctl); background: var(--btn); font-size: 12px; font-weight: 500;
+  line-height: 16px; color: var(--tx); cursor: default;
+}
+.vc-act:hover { background: var(--hover); }
+.vc-more {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0;
+  border-radius: var(--r-ctl); background: none; color: var(--mt); cursor: default; visibility: hidden;
+}
+.vchip:hover .vc-more, .vchip:focus-within .vc-more, .vc-more[aria-expanded=true] { visibility: visible; }
+.vc-more:hover, .vc-more[aria-expanded=true] { background: var(--hover); color: var(--tx); }
+.vc-name {
+  width: 160px; height: 28px; padding: 0 12px; border: 0; border-radius: var(--r-chip); outline: none; background: none;
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--tx);
+}
+.vc-b:focus-visible, .vc-act:focus-visible, .vc-more:focus-visible { outline: none; box-shadow: var(--focus); }
+.vchip:has(.vc-name) { box-shadow: inset 0 0 0 1px var(--ac); }
+.menu.vc-menu { width: 200px; }
+.menu-item:disabled { color: var(--fa); }
+.menu-item:disabled:hover { background: none; }
+.menu-item.danger { color: var(--bad); }
+
+/* One popover motion: the suggestion list, menus, chip menus and the dictionary card unfold from where they
+   open (a slight vertical scale and a fade, --t-med), and go at once. */
+.cmd-pop, .menu, .dict { animation: pop-in var(--t-med) var(--ease); transform-origin: top left; }
+/* Popovers placed against their trigger (placement.ts): each opens on the trigger's start edge, below it, flipping
+   to the end edge or upward when the window has no room, and unfolds from the corner it opens at. */
+[data-pop-x=start][data-pop-y=below] { transform-origin: top left; }
+[data-pop-x=end][data-pop-y=below] { transform-origin: top right; }
+[data-pop-x=start][data-pop-y=above] { transform-origin: bottom left; }
+[data-pop-x=end][data-pop-y=above] { transform-origin: bottom right; }
+@keyframes pop-in { from { opacity: 0; transform: scaleY(.96); } }
+
+/* Header and table menus: .filter anchors the popover (the settings menu, the table's column menus) */
+.filter { position: relative; }
+.menu {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 10; width: 260px; padding: 4px; overflow-y: auto;
+  background: var(--pop); border-radius: var(--r-card); box-shadow: var(--sh-pop);
+}
+.menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left;
+  font-size: 13px; padding: 8px 8px; border-radius: var(--r-ctl); cursor: default;
+}
+.menu-item:hover, .menu-item.active { background: var(--pop-hover); }
+.menu-item .tick { width: 14px; color: var(--ac); display: inline-flex; }
+.menu-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Folding: one motion for everything that folds. The row's height eases from nothing to its content while
+   the wrapper fades; at rest it is fully opaque. The chevron turns with it. */
+.collapse {
+  display: grid; grid-template-rows: 0fr; opacity: 0; min-width: 0;
+  transition: grid-template-rows var(--fold-ms) var(--ease), opacity var(--fold-ms) var(--ease);
+}
+.collapse.open { grid-template-rows: 1fr; opacity: 1; }
+.collapse-in { min-height: 0; overflow: hidden; min-width: 0; }
+.chev { transition: transform var(--fold-ms) var(--ease); }
+[aria-expanded=false] .chev { transform: rotate(-90deg); }
+
+/* Counts, times and numbers keep their width as they change. */
+.cc, .gc, .nm, .pr-n, .ft-note, .day span, .sprint-dates, .av-more, .cd-upd, .mbc, .pb-t, .dt, .also, .hdate,
+.lbl-more { font-variant-numeric: tabular-nums; }
+
+/* Notices */
+.notice {
+  display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; padding: 8px 12px; border-radius: var(--r-card);
+  font-size: 13px; background: var(--lane); color: var(--mt);
+}
+.notice.bad { color: var(--bad); font-weight: 500; }
+.notice .msg { flex: 1; }
+.notice .bt { padding: 4px 12px; font-size: 12px; }
+/* The day being browsed: which day, what it holds, and the way back. */
+.notice.day-bar { color: var(--mt); }
+.day-bar .ic { color: var(--ac); }
+.day-bar .msg { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.day-bar .db-day { color: var(--tx); font-weight: 600; }
+
+/* The board: three tinted columns, edge to edge, each listing its cards in groups. No row gutter. The columns
+   share the width up to --col-max, a 460px card plus the list's 8px sides; past that the board centres and the
+   rest goes to its sides, so a large window never stretches cards. */
+/* Relative: a card that leaves fades out where it was, from a stand-in laid over the board (useFlip). */
+.board {
+  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, var(--col-max)));
+  grid-template-rows: minmax(0, 1fr); justify-content: center; gap: 16px;
+}
+/* A column is its fixed title over its own scrolling list, so a long Next never pushes the others away. */
+.col { border-radius: var(--r-col); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.col.next { background: var(--lane-next); }
+.col.doing { background: var(--lane-doing); }
+.col.done { background: var(--lane-done); }
+.ch { display: flex; gap: 8px; align-items: baseline; padding: 8px 8px 0; }
+.col > .ch { flex: none; padding: 8px 16px 4px; }
+.col-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 8px; }
+.cn { font-weight: 600; font-size: 14px; line-height: 20px; margin: 0; }
+.next > .ch .cn { color: var(--lane-next-ink); }
+.doing > .ch .cn { color: var(--lane-doing-ink); }
+.done > .ch .cn { color: var(--lane-done-ink); }
+.cc { color: var(--mt); font-size: 12px; }
+.col-empty { margin: 2px 8px; font-size: 12px; color: var(--fa); }
+.col-empty .lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ac); border-radius: var(--r-xs); cursor: default; }
+.col-empty .lnk:hover { text-decoration: underline; }
+/* A group: its heading line (the fold control), then its cards. Folded, it is just the heading. */
+.cg { display: flex; flex-direction: column; }
+/* The cards sit under the heading in their own box, so the fold animates them as one; the gap above them
+   lives inside it and closes with it. */
+.cg-cards { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+/* Room for the cards' shadow and the 4px focus ring inside the fold's clipping box; the same allowance in a
+   parent card's sub-issue list. The padding and negative margin cancel out in layout. */
+.cg .collapse-in, .pc .collapse-in { margin: 0 -8px; padding: 0 8px 4px; }
+.cg .collapse, .pc .collapse { margin-bottom: -4px; }
+/* A table cell's fold: room on every side, as a cell's control can sit against any of its edges. */
+.tbl .collapse-in { margin: -4px -8px; padding: 4px 8px; }
+/* Except past the table's right edge, where that room would make the table scroll sideways by 6px. */
+.tbl td:last-child .collapse-in { margin-right: 0; padding-right: 0; }
+.cgh {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 4px;
+  width: 100%; margin: 2px 0 -2px; padding: 4px 12px; border: 0; border-radius: var(--r-ctl); background: none;
+  font-size: 12px; font-weight: 600; line-height: 16px; color: var(--mt); text-align: left; cursor: default;
+  /* Folding grows the tile around the label: its side padding never changes, so the label never moves sideways;
+     the surface and the height ease in with the fold. */
+  transition: background-color var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease),
+              border-radius var(--t-med) var(--ease), padding var(--t-med) var(--ease), margin var(--t-med) var(--ease);
+}
+/* The icon keeps the group's meaning colour; the label is always plain text ink, a heading and not a warning. */
+.cgh .gi { color: var(--mt); }
+.cgh.bugs .gi { color: var(--bad); }
+.cgh.reviews .gi { color: var(--rv); }
+.cgh .gl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cgh .gn { color: var(--mt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cgh:hover .gn { color: var(--tx); }
+.cgh .gc {
+  margin: 0; padding: 0 4px; min-width: 16px; border-radius: var(--r-pill); background: var(--pill); color: var(--mt);
+  font-size: 11px; font-weight: 600; line-height: 16px; text-align: center;
+}
+.cgh .gf { grid-column: 3; grid-row: 1; color: var(--fa); }
+.cgh:focus-visible { outline: none; box-shadow: var(--focus); }
+/* Folded, the heading becomes a tile on the card surface. One sheet peeks 3px out under it, inset 6px each side,
+   with a 1px edge: drawn as two offset shadows, so it rides the tile's own radius. It is a depth cue, decorative
+   (not a control boundary), and so not held to the 1.5:1 non-text minimum; the tile's own edge carries that. */
+.cg.folded .cgh {
+  margin: 0; padding: 8px 12px; border-radius: var(--r-card); background: var(--card);
+  box-shadow: var(--sh-card), 0 9px 0 -6px var(--card), 0 9px 0 -5px var(--btnb);
+}
+.cg.folded .cgh:hover {
+  background: var(--card-hover);
+  box-shadow: var(--sh-card-hover), 0 9px 0 -6px var(--card-hover), 0 9px 0 -5px var(--btnb);
+}
+.cg.folded .cgh:focus-visible { box-shadow: var(--focus); }
+.cg.folded .cgh .gn { color: var(--tx); }
+/* What the folded cards still need, under the label: each part in its own ink with its icon. */
+.cgh .gsum {
+  grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0;
+  font-size: 12px; font-weight: 500; line-height: 16px;
+}
+.cgh .gsum-i { display: flex; }
+
+/* Cards: one card, two sizes. Hover lifts it and shows where a click goes, pressing nudges it, and the
+   title button's focus rings the whole card. */
+.cd {
+  position: relative; background: var(--card); border-radius: var(--r-card); padding: 12px 16px; box-shadow: var(--sh-card);
+  cursor: default; transition: box-shadow var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.cd:hover { background: var(--card-hover); box-shadow: var(--sh-card-hover); --av-ring: var(--card-hover); }
+.cd:active { box-shadow: var(--sh-card); }
+/* The title button is the focus target; the ring goes round the whole card. */
+.tl {
+  display: inline; border: 0; background: none; padding: 0; margin: 0; font: inherit; line-height: inherit;
+  color: inherit; text-align: left; cursor: default; outline: none;
+}
+.cd:has(.tl:focus-visible) { box-shadow: var(--focus); }
+/* Changed since the last refresh: one soft accent pulse round the card, then its own edge again. */
+.cd.glow { animation: card-glow var(--t-glow) var(--ease) 1; }
+@keyframes card-glow { 35% { box-shadow: var(--sh-card), 0 0 0 4px var(--glow); } }
+.cd-go { position: absolute; top: 14px; right: 12px; color: var(--fa); visibility: hidden; }
+.cd:hover .cd-go { visibility: visible; }
+/* Done titles step down to the done pair, in colour, never by opacity. */
+.cd.done .tt, .tbl tr.done .tl { color: var(--done-tx); }
+.cd.done .tt .nm, .tbl tr.done .tl .nm { color: var(--done-mt); }
+/* A past day is about what was finished on it: its Done cards keep full strength. */
+.past-day { --done-tx: var(--tx); --done-mt: var(--fa); }
+/* De-emphasised for the browsed day: every text and mark token steps down to the dim pair, so the
+   contrast test sees the real colours. Photos go grey. */
+.dim {
+  --tx: var(--dim-tx); --mt: var(--dim-mt); --fa: var(--dim-mt); --bad: var(--dim-mt); --due: var(--dim-mt);
+  --ok: var(--dim-mt); --mrg: var(--dim-mt); --rv: var(--dim-mt); --ac: var(--dim-mt);
+  --lane-next-ink: var(--dim-mt); --lane-doing-ink: var(--dim-mt); --lane-done-ink: var(--dim-mt);
+  --done-tx: var(--dim-tx); --done-mt: var(--dim-mt);
+  color: var(--tx);
+}
+.dim .av { filter: grayscale(1); opacity: .55; }
+/* A bug is marked by its icon before the number, never by a coloured edge. */
+.tl .nb { margin-right: 4px; vertical-align: -1px; }
+.tt { font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; padding-right: 16px; }
+.nm { color: var(--fa); font-weight: 400; margin-right: 8px; }
+/* The real space after the number (0.197em in Instrument Sans) plus this margin keep the 6px gap. */
+.tl .nm { margin-right: calc(4px - .197em); }
+/* The meta row: the project (and a pill worth showing) on the left; the signal and the people right. */
+.ft {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 8px; margin-top: 8px;
+  font-size: 12px; line-height: 16px; min-height: 20px;
+}
+/* When the row is too narrow, the right side drops to a line of its own rather than cutting the project. */
+.ft-l { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.ft-r { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
+.spill {
+  display: inline-block; flex-shrink: 0; max-width: 110px; padding: 1px 8px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.spill.next { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.spill.doing { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.spill.done { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.avs { display: inline-flex; align-items: center; flex-shrink: 0; }
+.av {
+  width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--track);
+  box-shadow: 0 0 0 1.5px var(--av-ring, var(--card));
+}
+/* An overlap, not spacing: little enough to keep whole initials. */
+.av + .av { margin-left: -3px; }
+/* Initials stand in for a photo: the hue's tint behind, the hue itself for the letters (AA pairs). */
+.av-x { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; letter-spacing: -.02em; }
+.av-x.h0 { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.av-x.h1 { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.av-x.h2 { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.av-x.h3 { background: var(--acbg); color: var(--ac); }
+.av-x.h4 { background: var(--rvbg); color: var(--rv); }
+.av-more { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--mt); }
+.pj { display: inline-flex; align-items: center; gap: 4px; color: var(--mt); min-width: 0; }
+.pj-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.also { color: var(--fa); flex-shrink: 0; white-space: nowrap; }
+/* The project's square colour mark, the same on cards and in the legend. */
+.pm { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; background: var(--track); }
+.pm.c0 { background: var(--p0); } .pm.c1 { background: var(--p1); } .pm.c2 { background: var(--p2); }
+.pm.c3 { background: var(--p3); } .pm.c4 { background: var(--p4); } .pm.c5 { background: var(--p5); }
+.st { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }
+.sts { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.muted { color: var(--mt); }
+.bad { color: var(--bad); font-weight: 600; }
+.merged { color: var(--mrg); }
+.ok { color: var(--ok); }
+.due { color: var(--due); font-weight: 500; }
+.tc.l2 { -webkit-line-clamp: 2; line-clamp: 2; }
+/* The board's three card sizes. Clamped titles keep the whole title in their tooltip. */
+.cd.sm .tl, .cd.md .tl, .cd.lg .tl { display: block; width: 100%; }
+.cd.sm .tc, .cd.md .tc, .cd.lg .tc { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.tc.l4 { -webkit-line-clamp: 4; line-clamp: 4; }
+/* Small: one line, 34px (an 18px line in 8px padding): mark, bug icon, number, the title cut with an ellipsis, then one signal. */
+.cd.sm { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 8px 12px; }
+.cd.sm .tt { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 18px; padding-right: 0; }
+.cd.sm .tc.l1 { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.cd.sm .pm { margin-right: 4px; vertical-align: 1px; }
+.cd.sm .st { font-size: 12px; line-height: 16px; }
+.rv { color: var(--rv); }
+/* Medium, the default: tighter than the large card. One meta line, the project name giving way first. */
+.cd.md { padding: 8px 12px; }
+.cd.md .tt { font-size: 13px; line-height: 17px; padding-right: 16px; }
+.cd.md .ft { flex-wrap: nowrap; margin-top: 2px; min-height: 18px; }
+/* A narrow medium card keeps the project's colour mark and drops its name (it stays in the tooltip) rather
+   than show a lone "A…". The meta's left side is a size container, so it takes what the right side leaves;
+   the name goes once that space can't hold a readable piece of it beside the pill and "+N projects".
+   Container conditions cannot read custom properties, so the thresholds are numbers, built up at 12px:
+   72 is the mark and its gap (14) plus about seven characters of name with the ellipsis (58); 150 adds a
+   status pill as long as "In review" with its gap (78); 210 adds "+1 project" with its gap (60). */
+.cd.md .ft-l { container: meta / inline-size; }
+@container meta (max-width: 72px) { .pj-n { display: none; } }
+@container meta (max-width: 150px) { .ft-l:is(:has(.spill), :has(.also)) .pj-n { display: none; } }
+@container meta (max-width: 210px) { .ft-l:has(.spill):has(.also) .pj-n { display: none; } }
+.cd.md .av { width: 18px; height: 18px; }
+.cd.md .cd-go { top: 9px; right: 9px; }
+/* Large: the title on up to four lines, the pull requests, then labels and when it last changed. */
+.prl { list-style: none; margin: 8px 0 0; padding: 4px 0 0; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 2px; }
+.prl-b {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 0; border: 0; background: none; border-radius: var(--r-xs);
+  font-size: 12px; line-height: 18px; color: var(--mt); text-align: left; cursor: default; white-space: nowrap; overflow: hidden;
+}
+.prl-b .nm { margin-right: 0; }
+.prl-b:hover .nm { color: var(--tx); }
+.prl-b:focus-visible { outline: none; box-shadow: var(--focus); }
+.lg-ft { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; line-height: 16px; }
+.lbls { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.lbl { padding: 1px 8px; border-radius: var(--r-pill); background: var(--pill); color: var(--mt); white-space: nowrap; }
+.lbl-more { color: var(--mt); }
+.cd-upd { margin-left: auto; color: var(--mt); white-space: nowrap; }
+/* The space between cards follows the size. */
+.board.size-small .cg-cards { gap: 4px; padding-top: 4px; }
+.board.size-medium .cg-cards, .board.size-medium .col-list { gap: 8px; }
+.board.size-medium .cg-cards { padding-top: 4px; }
+
+/* Parent card */
+.pc { background: var(--pcb); --av-ring: var(--pcb); }
+.ph { display: flex; gap: 8px; }
+.pi { color: var(--ac); margin-top: 2px; }
+.pb { display: flex; gap: 2px; height: 4px; margin-top: 8px; padding: 4px 0; box-sizing: content-box; }
+.pb i { border-radius: 3px; }
+.pb .d { background: var(--ok); }
+.pb .p { background: var(--ac); }
+.pb .t { background: var(--track); }
+.pc .ft { margin-top: 8px; }
+/* Medium folds the sub-issues into the bar and its count; the bar is the button that opens them. */
+.pb-b {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 4px; padding: 2px 0; border: 0;
+  background: none; border-radius: var(--r-xs); font-size: 12px; line-height: 16px; color: var(--mt); cursor: default;
+}
+.pb-b .pb { flex: 1; margin-top: 0; }
+.pb-b:hover .pb-t { color: var(--tx); }
+.pb-b:focus-visible { outline: none; box-shadow: var(--focus); }
+.pb-t { white-space: nowrap; }
+.pc.md .ft { margin-top: 4px; }
+.pc.md .kids { margin-top: 4px; padding-top: 4px; }
+.kids { margin-top: 8px; border-top: 1px solid var(--sep); padding-top: 4px; }
+.kid {
+  display: flex; gap: 8px; align-items: center; width: 100%; font-size: 13px; padding: 4px 0;
+  border: 0; background: none; text-align: left; border-radius: var(--r-xs); cursor: default;
+}
+.kid .nm { margin-right: 0; }
+.kid .kt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kid .st { margin-left: auto; }
+.kid.not-mine {
+  --fa: var(--dim-mt); --ac: var(--dim-mt); --ok: var(--dim-mt); --bad: var(--dim-mt); --lane-doing-ink: var(--dim-mt);
+  color: var(--dim-tx);
+}
+.km { display: inline-flex; }
+.kp { color: var(--lane-doing-ink); }
+.kt2 { color: var(--fa); }
+.kd { color: var(--ok); }
+.kt.dn { color: var(--fa); text-decoration: line-through; }
+.more {
+  display: inline-block; border: 0; background: none; padding: 0; font-size: 12px; color: var(--ac); font-weight: 500;
+  margin-top: 4px; border-radius: var(--r-xs); cursor: default;
+}
+
+/* Table */
+.table-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+/* The Columns menu: a heading with the count, each column by icon, name and switch (Title locked), then Reset. */
+.cols-menu { width: 232px; }
+.cols-h { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 8px 4px; }
+.cols-t { font-size: 11px; font-weight: 600; line-height: 16px; letter-spacing: .04em; text-transform: uppercase; color: var(--fa); }
+.cols-n { font-size: 11px; line-height: 16px; color: var(--fa); font-variant-numeric: tabular-nums; }
+.col-row { padding: 4px 8px; min-height: 32px; }
+.col-ic, .col-reset .ic { flex: none; color: var(--mt); }
+.hidden-col, .hidden-col .col-ic { color: var(--fa); }
+.col-lock { flex: none; color: var(--fa); }
+.sw {
+  position: relative; flex: none; width: 28px; height: 16px; border-radius: var(--r-pill); background: none;
+  box-shadow: inset 0 0 0 1.5px var(--sw-off);
+}
+.sw i { position: absolute; top: 3px; inset-inline-start: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--sw-off); }
+.sw.on { background: var(--ac); box-shadow: none; }
+.sw.on i { inset-inline-start: 15px; background: var(--sw-knob); }
+.cols-sep { height: 1px; margin: 4px; background: var(--sep); }
+.col-reset { color: var(--mt); }
+.col-reset[aria-disabled=true], .col-reset[aria-disabled=true] .ic { color: var(--fa); }
+.col-reset[aria-disabled=true]:hover { background: none; }
+/* The ring and corners sit on the outer box, so the sideways fade on the scroller never masks them. */
+.tw { background: var(--panel); border-radius: var(--r-col); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.tw-wrap { overflow: auto; min-height: 0; }
+/* Size, Priority and PR take only what they need; the title takes the rest and ends in an ellipsis. */
+.tbl th.h-size, .tbl th.h-priority, .tbl th.h-prs, .tbl th.h-checks { width: 1%; }
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+/* The head stays put while the rows scroll under it (a separate border model, so its line sticks too). */
+.tbl thead th { position: sticky; top: 0; z-index: 1; }
+/* Row heights follow the card size. */
+.tbl.size-small { --row-h: 28px; }
+.tbl.size-medium { --row-h: 36px; }
+.tbl.size-large { --row-h: 44px; }
+.tbl th {
+  background: var(--head); text-align: left; font-weight: 500; font-size: 12px; color: var(--mt); padding: 0;
+  border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.tbl th.sorted { color: var(--tx); }
+.tbl .sort {
+  display: inline-flex; align-items: center; gap: 4px; width: 100%; padding: 8px 12px; border: 0; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: default;
+}
+.tbl .sort:hover { color: var(--tx); }
+.tbl td { padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; color: var(--mt); }
+/* Each body cell's content sits in its own fold (.cell), which carries the padding and the row height (less
+   the 1px line), so a folding row shrinks to nothing. A shut row drops its line too. */
+.tbl tr.row td, .tbl tr.sub-more td { padding: 0; }
+.tbl tr.row .cell { display: flex; align-items: center; min-height: calc(var(--row-h, 36px) - 1px); padding: 0 12px; }
+.tbl tr.shut td { border-bottom-color: transparent; }
+/* The fold clips sideways too; outside the title, cells still take their content's width. */
+.tbl td:not(.c-t) .collapse { grid-template-columns: max-content; }
+/* A row a fold adds grows in from nothing. */
+@starting-style {
+  .collapse.open.enter { grid-template-rows: 0fr; opacity: 0; }
+}
+.tbl tbody tr:last-child td { border-bottom: 0; }
+/* The title cell stays a table cell; its contents lay out in the inner .ct flex box. */
+.tbl td.c-t { color: var(--tx); font-weight: 500; width: 100%; max-width: 0; }
+/* The title never narrows past 200px; on a narrow window the table scrolls sideways instead. */
+.tbl th.h-title { min-width: 200px; }
+.ct { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ct .tl { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+.tbl .tl .nm { margin-right: calc(4px - .197em); }
+.tbl .tl:focus-visible { box-shadow: var(--focus); border-radius: var(--r-xs); }
+.fold {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0;
+  background: none; color: var(--mt); border-radius: var(--r-ctl); cursor: default; flex-shrink: 0; margin-left: -2px;
+}
+.fold:hover { color: var(--tx); }
+.fold:focus-visible, .gt:focus-visible, .tbl .sort:focus-visible, .tbl .more:focus-visible { outline: none; box-shadow: var(--focus); }
+.i-bad { color: var(--bad); }
+.i-ok { color: var(--ok); }
+.i-rv { color: var(--rv); }
+.i-ac { color: var(--ac); }
+.i-mrg { color: var(--mrg); }
+.tbl tr.row:hover td { background: var(--hover); }
+/* Parent rows look like any other row; their open sub-issues sit in a subtle, indented tinted block. */
+.tbl tr.child td, .tbl tr.sub-more td { background: var(--grp); }
+.tbl tr.child td.c-t { font-weight: 400; }
+.tbl tr.child .c-t .cell { padding-left: 32px; }
+.tbl tr.sub-more .cell { padding: 8px 12px 8px 56px; }
+.tbl .more { margin-top: 0; font-size: 12px; }
+/* Group headings are section headings: no band, a larger label, a muted count, a hairline below, space above. */
+.tbl tr.gr td { background: none; padding: 24px 0 0; }
+.tbl tbody tr.gr:first-child td { padding-top: 8px; }
+.gh { margin: 0; font: inherit; }
+.gt {
+  display: flex; align-items: center; width: 100%; padding: 4px 12px 8px; border: 0; background: none; font: inherit;
+  font-size: 14px; font-weight: 600; color: var(--tx); text-align: left; cursor: default; border-radius: var(--r-ctl);
+}
+.gt .ic { color: var(--mt); margin-right: 8px; }
+.gc { color: var(--mt); font-weight: 500; font-size: 13px; margin-left: 8px; }
+.pl {
+  display: inline-block; padding: 2px 8px; border-radius: var(--r-pill); font-size: 12px; font-weight: 500;
+  background: var(--pill); color: var(--mt);
+}
+.pl.p { background: var(--acbg); color: var(--ac); }
+.pl.r { background: var(--rvbg); color: var(--rv); }
+.pri.hi { color: var(--bad); font-weight: 600; }
+.dt { display: inline-flex; align-items: center; gap: 4px; }
+.dt.soon { color: var(--due); font-weight: 500; }
+.dt.over { color: var(--bad); font-weight: 600; }
+/* Pull request and Checks: two columns whose lines pair up, one per pull, each the height of a pill. */
+.pr-lines { display: flex; flex-direction: column; }
+.pr-line { display: flex; align-items: center; gap: 4px; height: 22px; color: var(--mt); }
+.pr-more { font-size: 12px; color: var(--fa); }
+/* A checks pill: as tall as the table's other pills, never bold; tinted only when it needs the eye. */
+.ck {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-pill); font-size: 12px;
+  font-weight: 400; line-height: 18px; color: var(--mt);
+}
+.ck.bad { background: var(--badbg); color: var(--bad); font-weight: 400; }
+.ck.due { background: var(--duebg); color: var(--due); font-weight: 400; }
+.ck.ok { padding-left: 0; }
+.pr-from { gap: 4px; font-size: 12px; }
+.pr-from .av { width: 16px; height: 16px; box-shadow: none; }
+.mb { display: inline-flex; gap: 2px; width: 84px; height: 5px; margin-left: 4px; flex-shrink: 0; }
+.mb i { border-radius: 3px; }
+.mb .d { background: var(--ok); }
+.mb .p { background: var(--ac); }
+.mb .t { background: var(--track); }
+.mbc { color: var(--fa); font-size: 12px; font-weight: 400; margin-left: 1px; }
+
+/* Loading: bones shaped like the real cards, a low-contrast sweep crossing each slowly. */
+.sk-card {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; border-radius: var(--r-card);
+  background: var(--card); box-shadow: var(--sh-card);
+}
+.sk-card.md { padding: 8px 12px 8px; }
+.sk-card::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--sk-hi), transparent);
+  animation: sk-sweep var(--t-shimmer) linear infinite;
+}
+@keyframes sk-sweep { to { transform: translateX(100%); } }
+.sk-line { display: block; height: 10px; border-radius: var(--r-xs); background: var(--sk); }
+.sk-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.sk-mark { width: 8px; height: 8px; border-radius: 2px; background: var(--sk); }
+.sk-short { width: 72px; height: 8px; }
+.sk-av { width: 18px; height: 18px; border-radius: 50%; background: var(--sk); margin-left: auto; }
+.sk-board .col-list { overflow: hidden; }
+
+/* Full-window states */
+.center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 28px; }
+.panel { width: 420px; background: var(--card); border-radius: var(--r-col); box-shadow: var(--sh-card); padding: 28px; }
+.panel h1 { font-size: 22px; font-weight: 600; letter-spacing: -.015em; margin: 0; }
+.panel p { color: var(--mt); font-size: 13px; line-height: 1.5; margin: 8px 0 0; }
+.panel .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); justify-content: center; }
+.panel .bt.wide { width: 100%; justify-content: center; margin-top: 20px; }
+.panel .or { display: flex; align-items: center; gap: 8px; color: var(--fa); font-size: 12px; margin: 16px 0 12px; }
+.panel .or::before, .panel .or::after { content: ''; flex: 1; height: 1px; background: var(--sep); }
+.panel label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+.panel input {
+  width: 100%; font: inherit; font-size: 13px; padding: 8px 12px; border-radius: var(--r-chip); border: 1px solid var(--btnb);
+  background: var(--btn); color: var(--tx); outline: none;
+}
+.panel input:focus-visible { box-shadow: var(--focus); }
+.panel .row { display: flex; gap: 8px; }
+.panel .row input { flex: 1; }
+.panel .hint { font-size: 12px; color: var(--fa); margin-top: 8px; line-height: 1.45; }
+.panel .err { display: flex; gap: 8px; align-items: flex-start; color: var(--bad); font-size: 13px; margin-top: 12px; }
+.panel .err .ic { margin-top: 2px; }
+
+/* The menu-bar dropdown, Dayline's only window. The page is transparent so the window's vibrancy shows
+   through "Your day"; the expanded app and sign-in sit on the theme's background, with the window's corners. */
+html.dropdown-page, html.dropdown-page body { background: transparent; }
+html.dropdown-page body { overflow: hidden; }
+/* No system scroll bar anywhere: whatever scrolls, now or later, scrolls without one, so a bar never takes
+   space or shifts the content. Where it matters the edge with more content fades instead (useScrollFade
+   sets the classes). The window may be shrunk to fit a small screen; the content then scrolls inside it. */
+html, body, * { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.dd { max-height: 100vh; overflow: auto; }
+/* The measured content box; the view a size change leaves fades out over it (useWindowMotion). */
+.dd-root { position: relative; }
+.more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+.more-above { -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
+.more-above.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); }
+.more-left.more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.dd-sheet { background: var(--bg); border-radius: var(--r-window); }
+.dd-sheet .center { min-height: 0; }
+/* Radii nest from the scale in :root: the window 16 (the vibrancy's own corner), columns 14, cards 10. */
+.dd-x { position: relative; height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: var(--r-window); overflow: hidden; }
+.dd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.dd-body .app, .dd-body .settings { min-height: 0; }
+.dd-body .center { min-height: 100%; }
+/* The expanded view is a fixed frame: header, command bar, chips, banners and footer stay put, and only
+   the content area's own scrollers move (each board column's list, or the table's rows). */
+.dd-x .app { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 16px 24px 0; }
+.dd-x .app > * { flex: none; }
+.dd-x .app > .content { flex: 1; min-height: 0; }
+/* On a large window the header and banners keep to the board's width, centred, so the brand and the controls
+   sit over the board's edges rather than the window's. */
+.dd-x .app > .hd, .dd-x .app > .notice { width: 100%; max-width: var(--frame-max); margin-inline: auto; }
+/* Positioned: the Board/Table crossfade lays the old view over it as a ghost. */
+.content { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.content > .board { flex: 1; min-height: 0; }
+.content > .tw { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* Both axes fade on the table's one scroller: two mask layers, intersected. The top fade starts under the
+   sticky head, so the head never fades. */
+.tw > .tw-wrap.fade-xy {
+  --hh: 0px; --f-t: #000; --f-b: #000; --f-l: #000; --f-r: #000;
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 var(--hh), var(--f-t) var(--hh), #000 calc(var(--hh) + 24px), #000 calc(100% - 24px), var(--f-b)),
+    linear-gradient(to right, var(--f-l), #000 24px, #000 calc(100% - 24px), var(--f-r));
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 var(--hh), var(--f-t) var(--hh), #000 calc(var(--hh) + 24px), #000 calc(100% - 24px), var(--f-b)),
+    linear-gradient(to right, var(--f-l), #000 24px, #000 calc(100% - 24px), var(--f-r));
+  mask-composite: intersect;
+}
+.tw > .tw-wrap.more-above { --f-t: transparent; }
+.tw > .tw-wrap.more-below { --f-b: transparent; }
+.tw > .tw-wrap.more-left { --f-l: transparent; }
+.tw > .tw-wrap.more-right { --f-r: transparent; }
+/* The footer: one quiet line across the window's foot. */
+.app-ft {
+  position: relative; display: flex; align-items: center; gap: 8px; height: 32px; margin: 12px -24px 0; padding: 0 16px 0 16px;
+  border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap;
+}
+/* Its hairline spans the window; its content moves in with the board, by the board's own inset past the frame. */
+.dd-x .app-ft { padding-inline: max(16px, calc(16px + (100% - var(--frame-max)) / 2)); }
+/* Refresh: the refresh icon and its label, as wide as its widest label (StableText), so nothing beside it moves.
+   Pressing settles it to .96. The icon never turns: busy, it takes the accent ink; landed, a check and the success
+   ink. */
+.ft-refresh {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 0; border-radius: var(--r-ctl);
+  background: none; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--mt); cursor: default;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-med) var(--ease), transform var(--t-fast) var(--ease);
+}
+.ft-refresh:hover { background: var(--hover); color: var(--tx); }
+.ft-refresh.done, .ft-refresh.done:hover { color: var(--ok); }
+.ft-refresh:focus-visible { outline: none; box-shadow: var(--focus); }
+/* The icon's slot holds the arc and the check in one cell; they crossfade in place. */
+.rf-icon { display: inline-grid; transition: color var(--t-med) var(--ease); }
+.rf-icon > * { grid-area: 1 / 1; display: inline-flex; }
+.ft-refresh[aria-busy=true] .rf-icon { color: var(--ac); }
+.rf-check { visibility: hidden; }
+.ft-refresh.done .rf-check { visibility: visible; }
+.ft-refresh.done .rf-arc { visibility: hidden; }
+/* The refresh line: 2px laid over a hairline, out of the layout. Its streak (busy) is drawn only when motion is
+   welcome, and a steady accent line otherwise (both at the top of the file); done, the success ink, once. */
+.rf-line { position: absolute; left: 0; right: 0; height: 2px; overflow: hidden; pointer-events: none; }
+.app-ft > .rf-line { top: -1px; }
+.rf-line.done { background: var(--ok); }
+/* The label's leaving and arriving words share one cell while they crossfade. */
+.rf-l { display: inline-grid; }
+.rf-l > * { grid-area: 1 / 1; }
+.ft-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Standup: the week as a script to read out, over the whole expanded window (its frame, rounded corners included).
+   Teleprompter: the week strip, then every topic rising past a reading line, the one on it lit in its project's colour
+   and set large, the read ones faded. Cards: one topic at a time, its items under it. Play rises or turns it on its own;
+   numbers are chips that open their item. */
+.wk { display: inline-flex; }
+.su { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); outline: none; animation: su-in var(--t-med) var(--ease); }
+/* Four bands, each across the whole window, their content in one centred column (.su-w): the header and the controls
+   on the panel, each with a hairline toward the script; the summary on a tinted band; the script on the window. */
+.su-w { width: 100%; max-width: 880px; margin-inline: auto; padding-inline: 32px; }
+.su-band { flex: none; }
+.su-top { background: var(--panel); border-bottom: 1px solid var(--line); }
+.su-sum { background: var(--head); border-bottom: 1px solid var(--line); }
+.su-body { flex: 1; min-height: 0; display: flex; }
+.su-main { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+.su-f { background: var(--panel); border-top: 1px solid var(--line); }
+@keyframes su-in { from { opacity: 0; } }
+/* The bar on top: a segment per topic in its colour, the read ones full, the current one filling as it is read. */
+/* How far through the week: a segment per day above the controls, read ones full, the current one filling. */
+.su-prog { display: flex; gap: 4px; padding-top: 12px; }
+.su-prog i { flex: 1; height: 4px; border-radius: 2px; background: var(--track); }
+.su-prog i.done { background: var(--ac); }
+.su-prog i.now { background: linear-gradient(90deg, var(--ac) calc(var(--fill, 0) * 100%), var(--track) 0); }
+.su-h { display: flex; align-items: center; gap: 8px; padding-block: 16px; }
+.su-hl { flex: 1; min-width: 0; }
+.su-t {
+  margin: 0; font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 28px;
+  font-weight: 800; letter-spacing: -.01em; color: var(--tx);
+}
+.su-range { margin: 0; font-size: 13px; line-height: 20px; color: var(--fa); }
+/* The clock: how long the standup has run, a red dot breathing beside it while motion is welcome. */
+.su-live {
+  display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; margin-inline-end: 8px; border-radius: var(--r-pill);
+  background: var(--panel); box-shadow: var(--sh-card); font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx); font-variant-numeric: tabular-nums;
+}
+.su-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+@media (prefers-reduced-motion: no-preference) { .su-live i { animation: su-beat var(--t-shimmer) var(--ease) infinite; } }
+@keyframes su-beat { 50% { opacity: .35; } }
+.su-seg {
+  display: inline-flex; gap: 2px; padding: 2px; margin-inline-end: 8px; border-radius: var(--r-chip); background: var(--pill);
+  box-shadow: inset 0 0 0 1px var(--btnb);
+}
+.su-copy.done { color: var(--ok); }
+.su-note { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; color: var(--mt); }
+.su-note.bad { color: var(--bad); }
+.su-bones { flex: 1; display: flex; flex-direction: column; gap: 12px; padding-top: 16px; }
+/* The summary: where the week went (one bar split by project, a legend with each count), then the four totals in
+   cells divided by hairlines, the dividers running the band's height. */
+.su-sumi { display: flex; align-items: stretch; }
+.su-mix { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding-block: 12px; padding-inline-end: 24px; }
+.su-bar { display: flex; gap: 2px; height: 8px; border-radius: var(--r-xs); overflow: hidden; }
+.su-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 16px; color: var(--mt); }
+.su-leg li { display: inline-flex; align-items: center; gap: 8px; }
+.su-leg b { font-weight: 600; color: var(--tx); font-variant-numeric: tabular-nums; }
+.su-tot { display: flex; margin: 0; }
+.su-tot div { display: flex; flex-direction: column; justify-content: center; padding: 12px 20px; border-inline-start: 1px solid var(--line); }
+.su-tot div:last-child { padding-inline-end: 0; }
+.su-tot dd {
+  margin: 0; font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 28px;
+  font-weight: 800; color: var(--tx); font-variant-numeric: tabular-nums;
+}
+.su-tot dt { order: 1; font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap; }
+/* The script scrolls under a fade at its bottom edge, its bar hidden; each day's heading stays pinned at its top while
+   the day is read, the next pushing it away. Room below the last day lets each reach the reading line, a third of the
+   way down; inline room keeps the lit day's ring and glow inside the scroller. */
+.su-script {
+  position: relative; flex: 1; min-height: 0; overflow-y: auto; padding-inline: 24px; margin-inline: -24px; scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 48px), transparent);
+}
+.su-script::-webkit-scrollbar { display: none; }
+.su-script::after { content: ''; display: block; height: 65%; }
+.su-topic { padding-bottom: 8px; cursor: default; }
+.su-dh {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 -24px; padding: 12px 24px 8px;
+  background: var(--bg); font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 14px;
+  font-weight: 800; line-height: 20px; color: var(--tx);
+}
+.su-dh span { font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--mt); }
+.su-dh::after { content: ''; flex: 1; order: 1; height: 1px; background: var(--line); }
+/* The day's count by kind sits at the end of the heading's line, after the hairline. The text keeps 4px below the
+   heading, so the lit day's ring and glow clear the pinned heading that paints over them. */
+.su-dh .su-tally { order: 2; }
+.su-topic.read .su-dh { color: var(--mt); }
+.su-mk { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; }
+/* Every day is set alike, so the day being read changes no line break when it lights: only its ink, tint and ring
+   change, fading in. The ring is always there, transparent until lit, so it fades rather than appears. */
+.su-say {
+  margin: 4px 0 0; padding: 12px 20px; border-radius: var(--r-card); overflow-wrap: anywhere;
+  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 32px; font-weight: 700;
+  letter-spacing: -.01em; color: var(--mt);
+  box-shadow: 0 0 0 1px transparent, 0 4px 12px transparent;
+  transition: color var(--t-slow) var(--ease), background-color var(--t-slow) var(--ease), box-shadow var(--t-slow) var(--ease);
+}
+.su-topic:not(.cur) .su-say:hover { background: var(--hover); }
+.su-say b { font-weight: 800; color: inherit; }
+.su-topic.read .su-say { color: var(--fa); }
+.su-topic.cur .su-say {
+  background: color-mix(in srgb, var(--ac) 9%, var(--panel)); color: var(--tx);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac) 35%, transparent), 0 4px 12px color-mix(in srgb, var(--ac) 14%, transparent);
+}
+.su.cards .su-big {
+  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 32px; font-weight: 700;
+  letter-spacing: -.01em; color: var(--tx);
+}
+.su-ref {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; margin-inline: 2px; border-radius: var(--r-xs);
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--btnb); font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 12px; font-weight: 500; line-height: 20px; letter-spacing: 0; color: var(--tx); text-decoration: none;
+  white-space: nowrap; vertical-align: 2px; font-variant-numeric: tabular-nums;
+}
+.su-topic.cur .su-ref, .su.cards .su-ref { font-size: 14px; line-height: 24px; vertical-align: 4px; }
+.su-ref:hover { box-shadow: inset 0 0 0 1px var(--ac); }
+.su-ref:focus-visible, .su-items a:focus-visible { outline: none; box-shadow: var(--focus); }
+.su .k-bad { color: var(--bad); } .su .k-ok { color: var(--ok); } .su .k-mrg { color: var(--mrg); }
+.su .k-fa { color: var(--fa); } .su .k-doing { color: var(--lane-doing-ink); }
+/* A card: the topic in its colour's tint, its items under it, room around for its ring. */
+.su-card {
+  flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 24px 32px; margin-bottom: 16px;
+  border-radius: var(--r-col); background: var(--panel); box-shadow: var(--sh-card);
+}
+/* Centred while it fits; a day longer than the card starts at its heading and scrolls, never cut at the top as
+   justify-content: center would. */
+.su-card > :first-child { margin-top: auto; }
+.su-card > :last-child { margin-bottom: auto; }
+.su-card-top { display: flex; align-items: center; gap: 8px; }
+.su-card-top .su-dh { position: static; flex: 1; margin: 0; padding: 0; background: none; }
+.su-count { margin-inline-start: auto; font-size: 12px; line-height: 16px; color: var(--mt); font-variant-numeric: tabular-nums; }
+.su-big { margin: 0; overflow-wrap: anywhere; }
+.su-big b { font-weight: 800; }
+.su-items {
+  list-style: none; margin: 12px 0 0; padding: 4px; border-radius: var(--r-card); background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.su-items a {
+  display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: var(--r-ctl); font-size: 13px; line-height: 20px;
+  color: var(--tx); text-decoration: none;
+}
+.su-items a:hover { background: var(--hover); }
+.su-it { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.su-n { color: var(--mt); font-variant-numeric: tabular-nums; }
+/* The transport: play or pause, the speed, the keys; then where it is, or what comes next. */
+.su-fi { display: flex; align-items: center; gap: 12px; padding-block: 12px; }
+.su-play {
+  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 50%;
+  background: var(--ac); color: var(--bg); cursor: default;
+}
+.su-play:focus-visible { outline: none; box-shadow: var(--focus); }
+.su-play[aria-disabled=true] { background: var(--track); color: var(--fa); }
+.su-speed {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px; border-radius: var(--r-pill); background: var(--panel);
+  box-shadow: var(--sh-card);
+}
+.su-speed .ib { border-radius: 50%; }
+.su-speed .su-x {
+  min-width: 40px; text-align: center; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+.su-next { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--mt); }
+.su-next b { font-weight: 600; color: var(--tx); }
+.su-sp { flex: 1; }
+.su-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap; }
+.su-hint kbd {
+  padding: 0 4px; border-radius: var(--r-xs); background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); font: inherit;
+  font-size: 11px; color: var(--tx);
+}
+.su .bt { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; font-size: 12px; }
+.su .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); }
+.su .bt.primary:hover { background: var(--ac); }
+.su .bt[aria-disabled=true] { background: var(--btn); border-color: var(--btnb); color: var(--fa); }
+.ft-size { display: inline-flex; margin-left: auto; padding: 2px; gap: 2px; border-radius: var(--r-chip); background: var(--pill); }
+.ft-size button {
+  min-width: 22px; height: 20px; padding: 0 4px; border: 0; border-radius: var(--r-ctl); background: none; font-size: 11px;
+  font-weight: 600; line-height: 20px; color: var(--mt); cursor: default;
+}
+.ft-size button:hover { color: var(--tx); }
+.ft-size button[aria-pressed=true] { background: var(--btn); color: var(--tx); box-shadow: 0 0 0 1px var(--btnb); }
+.ft-size button:focus-visible { outline: none; box-shadow: var(--focus); }
+.ft-keys { display: inline-flex; gap: 12px; margin-left: 12px; }
+/* The footer sits on the window background, so its key caps and size track carry their own fill and edge. */
+.ft-size { background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); }
+.ft-keys > span { display: inline-flex; align-items: center; gap: 4px; }
+/* Settings: the header stays, the sections scroll. */
+.dd-body .settings { height: 100%; display: flex; flex-direction: column; padding: 0; }
+.dd-body .st-head { flex: none; padding: 28px 28px 12px; }
+.dd-body .st-scroll { flex: 1; min-height: 0; padding: 8px 28px 56px; }
+.st-scroll { overflow-y: auto; }
+.yd {
+  --yd-pn: rgba(248,249,252,.9); --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
+  /* A column's well, and the neutral count pill on it. */
+  --yd-well: rgba(27,34,48,.05); --yd-pill: rgba(27,34,48,.07);
+  background: var(--yd-pn); border-radius: var(--r-window); padding: 4px 0; box-shadow: inset 0 0 0 1px var(--yd-line);
+  display: flex; flex-direction: column; max-height: 100vh;
+  line-height: 1.5; cursor: default; user-select: none; -webkit-user-select: none;
+}
+[data-theme=dark] .yd {
+  --yd-pn: rgba(16,20,30,.92); --yd-hov: rgba(255,255,255,.05); --yd-line: #343C4E;
+  --yd-well: rgba(255,255,255,.05); --yd-pill: rgba(255,255,255,.08);
+}
+.yd ul { list-style: none; margin: 0; padding: 0; }
+.yd button { border: 0; background: none; padding: 0; text-align: left; cursor: default; }
+.yd button:focus-visible { outline: none; box-shadow: var(--focus); }
+.yd-h, .yd-notice, .yd-msg, .yd-act { flex: none; }
+/* The mini board: the brand and expand on top, then three columns. No footer. */
+.yd-h { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 16px; }
+/* The refresh line lies along the header's foot, over the space above the columns. */
+.yd-h > .rf-line { bottom: -2px; }
+.yd .yd-expand { width: 24px; height: 24px; border-radius: var(--r-ctl); color: var(--fa); }
+/* The brand's x-band centred on the row, as in the expanded header. */
+.yd-h > .yd-brand { text-box: trim-both ex alphabetic; }
+.yd-sp { flex: 1; }
+.yd-notice {
+  display: flex; align-items: center; gap: 4px; margin: 4px 4px 0; padding: 4px 12px; border-radius: var(--r-chip);
+  font-size: 11.5px; line-height: 16px; color: var(--mt); background: var(--yd-hov); white-space: nowrap;
+}
+.yd-notice .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.yd .yd-notice-act {
+  flex: none; margin-left: auto; padding: 0 8px; border-radius: var(--r-ctl); font-size: 11.5px; font-weight: 600;
+  line-height: 16px; color: var(--ac);
+}
+.yd .yd-notice-act:hover { background: var(--yd-hov); }
+/* On a screen too short for it all, the columns scroll under the fixed header. The panel's inline padding lives
+   here, inside the scroller, so the cards' edges and their 2px focus ring are not clipped by its overflow. */
+.yd-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 4px 4px 0; }
+.yd-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-items: start; }
+/* A column: a subtle well, the lane's mark, name and total on top. */
+.yd-col { display: flex; flex-direction: column; min-width: 0; padding: 0 4px 4px; border-radius: var(--r-card); background: var(--yd-well); }
+.yd-col h2 {
+  display: flex; align-items: center; gap: 4px; margin: 0; padding: 8px 4px 4px; font-size: 10.5px; font-weight: 600;
+  line-height: 14px; color: var(--fa);
+}
+.yd-count {
+  padding: 0 4px; border-radius: var(--r-pill); background: var(--yd-pill); color: var(--fa); font-size: 10.5px; line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.yd-list { display: flex; flex-direction: column; gap: 4px; }
+/* A card: type, number and signal on top, the title below on two lines at most. */
+.yd .yd-card {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border-radius: var(--r-chip);
+  background: var(--card); box-shadow: var(--sh-card); font-size: 11.5px; line-height: 15px; color: var(--tx);
+}
+/* Under the pointer, the panel's wash over whatever surface the card has, its tint included. */
+.yd .yd-card:hover { background-image: linear-gradient(var(--yd-hov), var(--yd-hov)); }
+.yd .yd-card.t-bad { background-color: var(--badbg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
+/* Keyboard focus (the arrows, Tab): a 2px accent ring, the card's own edge replaced. */
+.yd .yd-card:focus-visible { box-shadow: 0 0 0 2px var(--ac); }
+.yd-ct { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.yd-ti { display: flex; color: var(--fa); }
+.yd-ti.bad { color: var(--bad); }
+.yd-ti.rv { color: var(--rv); }
+.yd-ti.ok { color: var(--ok); }
+.yd-n { color: var(--fa); font-size: 11px; font-variant-numeric: tabular-nums; }
+.yd-t {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.yd .yd-card.dim .yd-t { color: var(--mt); font-weight: 400; }
+.yd-pill {
+  display: inline-flex; align-items: center; gap: 4px; height: 17px; margin-left: auto; padding: 0 8px 0 4px;
+  border-radius: var(--r-pill); font-size: 10.5px; font-weight: 600; line-height: 17px; white-space: nowrap;
+}
+.yd-pill .ic { width: 11px; height: 11px; }
+.yd-pill.bad { background: var(--badbg); color: var(--bad); }
+.yd-pill.rv { background: var(--rvbg); color: var(--rv); }
+.yd-pill.due { background: var(--duebg); color: var(--due); }
+/* How many more: quiet text under the cards that opens the board. */
+.yd .yd-more {
+  align-self: flex-start; margin-top: 4px; padding: 0 4px; border-radius: var(--r-ctl); font-size: 10.5px; line-height: 16px;
+  color: var(--fa); font-variant-numeric: tabular-nums;
+}
+.yd .yd-more:hover { color: var(--tx); }
+.yd-none { margin: 0; padding: 4px; font-size: 11px; line-height: 16px; color: var(--fa); }
+.yd-empty { margin: 0; padding: 16px 12px; font-size: 12px; color: var(--mt); }
+.yd-msg { font-size: 12px; color: var(--mt); margin: 8px 16px 0; }
+.yd-err { display: block; color: var(--bad); margin-top: 4px; }
+.yd-act { margin: 8px 16px 4px; }
+/* Loading: three columns of bones shaped like cards. */
+.sk-head { width: 40%; height: 8px; margin: 12px 4px 8px; }
+.sk-mini {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 8px;
+  border-radius: var(--r-chip); background: var(--card); box-shadow: 0 0 0 1px var(--line);
+}
+.sk-mini::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--sk-hi), transparent);
+  animation: sk-sweep var(--t-shimmer) linear infinite;
+}
+.sk-mini .sk-line { height: 8px; }
+
+/* The greeting: "<hello> <name>". The hello is regular weight in accent ink, the name bold in primary
+   text, the same size; they differ by weight and colour, never by font family, so every script renders
+   in the system font its lang picks. */
+.h1 { white-space: nowrap; }
+.h1 { height: 28px; }
+.greet { display: inline; }
+.hello {
+  position: relative; font-style: normal; font-weight: 400; color: var(--ac); letter-spacing: -.01em;
+  border-radius: var(--r-ctl); outline: none; cursor: default;
+}
+.hello:focus-visible { box-shadow: var(--focus); }
+.gname { font-weight: 700; color: var(--tx); }
+/* The word's box. Tall scripts get room for their marks. */
+.hw { display: inline-block; position: relative; white-space: nowrap; vertical-align: baseline; }
+.hw .tall { line-height: 1.25; }
+/* Latin and Cyrillic hellos in Caveat, a little larger so it matches the sans name optically. It shares the
+   name's baseline with no offset: measured, its letters already dip 1-2px below it, as handwriting does. Same
+   accent ink; its strokes are thin, so never lighter. */
+.hw .script {
+  font-family: 'Caveat', cursive; font-weight: 500; font-size: 1.15em; letter-spacing: 0;
+  /* Caveat's tight sidebearing would let "Hola" run into the name. Padding, not margin, so the gap sits inside
+     the word's own box. */
+  padding-inline-end: .15em;
+}
+/* The dictionary card, an overlay that never moves the line: opened by a 300ms hover, focus, or ↓. The word and
+   its language, how to say it, its part of speech, and what it means in the user's own language. */
+.dict {
+  position: absolute; left: -10px; top: calc(100% + 8px); z-index: 30; display: flex; flex-direction: column; gap: 2px;
+  min-width: 240px; padding: 12px 16px; border-radius: var(--r-card); background: var(--pop); box-shadow: var(--sh-pop);
+  font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: normal; color: var(--tx); white-space: nowrap;
+  text-align: left; cursor: default;
+}
+.dict[hidden] { display: none; }
+.dict-h { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+.dict-w { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.dict-l { font-size: 12px; color: var(--mt); }
+.dict-sep { margin: 0 4px; color: var(--fa); }
+.dict-s { color: var(--mt); }
+.dict-pos { font-size: 12px; font-style: italic; font-synthesis: style; color: var(--mt); }
+.dict-m { margin-top: 4px; color: var(--tx); }
+
+/* Settings: one calm column */
+.settings { min-height: 100vh; padding: 28px 28px 56px; }
+.st-col { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.settings .st-back { align-self: flex-start; }
+.st-back kbd { margin-left: 2px; }
+.settings .h1 { margin: 4px 0 2px; }
+.st-sec {
+  margin: 0; min-width: 0; padding: 16px 20px; border: 0; border-radius: var(--r-col); background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 8px;
+}
+/* A fieldset's legend sits on its border; floated, it lays out like the sections' h2. */
+.st-sec > legend, .st-sec > h2 { float: left; width: 100%; padding: 0; margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+.st-sec > legend + * { clear: both; }
+.st-hint { margin: 0; font-size: 13px; color: var(--mt); line-height: 1.45; }
+.st-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.st-check.sub { padding-left: 24px; color: var(--mt); }
+.st-check:has(input:disabled) { color: var(--fa); }
+.st-check input:disabled { opacity: .5; }
+.settings input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--ac); }
+.settings input:focus-visible, .settings select:focus-visible { outline: none; box-shadow: var(--focus); }
+.st-project { margin: 4px 0 0; padding: 0; border: 0; min-width: 0; }
+.st-project > legend {
+  padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--fa); text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.st-map, .st-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; min-height: 34px;
+}
+.st-map + .st-map { border-top: 1px solid var(--line); }
+.st-field { color: var(--fa); margin-right: 8px; }
+.st-select, .st-num {
+  font: inherit; font-size: 13px; color: var(--tx); background: var(--btn); border: 1px solid var(--btnb);
+  border-radius: var(--r-chip); padding: 4px 8px;
+}
+.st-select { min-width: 130px; }
+.st-num { width: 64px; text-align: right; }
+.st-days { display: inline-flex; align-items: center; gap: 8px; color: var(--mt); }
+.st-err { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; color: var(--bad); }
+
+/* StableText: every value a changing label can take, stacked hidden in one cell, so the box keeps the widest
+   and nothing beside it moves. The shown value sits at the start, or the end. */
+.stable { display: inline-grid; }
+.stable > * { grid-area: 1 / 1; white-space: nowrap; }
+.stable-v { visibility: hidden; }
+.stable-shown { justify-self: start; }
+.stable.end > .stable-shown { justify-self: end; }

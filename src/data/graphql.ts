@@ -1,0 +1,80 @@
+const ENDPOINT = 'https://api.github.com/graphql'
+
+export class GithubError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'GithubError'
+    this.status = status
+  }
+}
+
+export class TokenScopeError extends Error {
+  missing: string[]
+  constructor(missing: string[]) {
+    super(`The GitHub token is missing the ${missing.join(', ')} scope${missing.length === 1 ? '' : 's'}.`)
+    this.name = 'TokenScopeError'
+    this.missing = missing
+  }
+}
+
+/** GitHub's rate limit is spent; nothing is fetched before `resetAt` (ISO). */
+export class RateLimitError extends Error {
+  resetAt: string
+  constructor(resetAt: string) {
+    super('GitHub rate limit reached')
+    this.name = 'RateLimitError'
+    this.resetAt = resetAt
+  }
+}
+
+/** Without a reset time, a minute is waited. */
+const FALLBACK_WAIT_MS = 60_000
+
+/** When the limit resets, from x-ratelimit-reset (epoch seconds). */
+function resetAt(headers: Headers): string {
+  const reset = Number(headers.get('x-ratelimit-reset'))
+  return new Date(reset > 0 ? reset * 1000 : Date.now() + FALLBACK_WAIT_MS).toISOString()
+}
+
+interface GqlError { type?: string; message?: string }
+
+// GitHub names the needed scopes as "requires one of the following scopes: ['read:project']".
+function missingScopes(errors: GqlError[]): string[] {
+  const found = new Set<string>()
+  for (const e of errors) {
+    const list = /requires one of the following scopes: \[([^\]]*)\]/.exec(e.message ?? '')?.[1] ?? ''
+    for (const m of list.matchAll(/'([^']+)'/g)) found.add(m[1])
+  }
+  return [...found]
+}
+
+export async function gql<T>(
+  token: string, query: string, variables: object, fetchImpl: typeof fetch = fetch,
+): Promise<T> {
+  const res = await fetchImpl(ENDPOINT, {
+    method: 'POST',
+    headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables }),
+  })
+  if (!res.ok) {
+    if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
+      throw new RateLimitError(resetAt(res.headers))
+    }
+    throw new GithubError(`GitHub answered ${res.status} ${res.statusText}`.trim(), res.status)
+  }
+
+  const body = (await res.json()) as { data?: T | null; errors?: GqlError[] }
+  const errors = body.errors ?? []
+  if (errors.some((e) => e.type === 'RATE_LIMITED')) throw new RateLimitError(resetAt(res.headers))
+  if (errors.some((e) => e.type === 'INSUFFICIENT_SCOPES')) {
+    const missing = missingScopes(errors)
+    throw new TokenScopeError(missing.length > 0 ? missing : ['read:project'])
+  }
+  // A node the token cannot see comes back null with NOT_FOUND or FORBIDDEN
+  // (for example an org with SAML); the rest of the data is still good.
+  const partial = body.data != null && errors.every((e) => e.type === 'NOT_FOUND' || e.type === 'FORBIDDEN')
+  if (errors.length > 0 && !partial) throw new GithubError(errors.map((e) => e.message ?? 'Unknown error').join('; '), res.status)
+  if (body.data == null) throw new GithubError('GitHub returned no data', res.status)
+  return body.data
+}

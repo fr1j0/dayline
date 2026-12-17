@@ -1,0 +1,315 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import type { Board, WorkItem } from '../../domain/types'
+import { pickColumns, pillText, type Column, type MiniCard, type MiniLane, type MiniType, type TodaySignal } from '../../rules/today'
+import type { ReadyNotice } from '../../state/viewState'
+import { RefreshLine, type RefreshLineState } from '../Footer'
+import { Brand, noticeText } from '../Header'
+import { Icon, type OcticonName } from '../Icon'
+import { useNow } from '../useNow'
+import { useScrollFade } from '../useScrollFade'
+
+/** A signal's tint and ink, on its pill, and its Octicon. */
+const TONE: Record<TodaySignal['kind'], { tone: 'bad' | 'rv' | 'due'; icon: OcticonName }> = {
+  failing: { tone: 'bad', icon: 'x-circle' },
+  review: { tone: 'rv', icon: 'eye' },
+  late: { tone: 'due', icon: 'clock' },
+  due_today: { tone: 'due', icon: 'clock' },
+}
+
+/** What the card is: its Octicon, ink and name. Finished work is closed or merged, in the review ink as GitHub has it. */
+const TYPE: Record<MiniType, { icon: OcticonName; tone: string; label: string }> = {
+  review: { icon: 'eye', tone: 'rv', label: 'Review' },
+  bug: { icon: 'bug', tone: 'bad', label: 'Bug' },
+  pr: { icon: 'git-pull-request', tone: 'ok', label: 'Pull request' },
+  issue: { icon: 'issue-opened', tone: '', label: 'Issue' },
+  closed: { icon: 'issue-closed', tone: 'rv', label: 'Closed issue' },
+  merged: { icon: 'git-merge', tone: 'rv', label: 'Merged pull request' },
+}
+
+/** The columns, in board order, with the lane marks the board uses. */
+const LANES: { lane: MiniLane; name: string; icon: OcticonName }[] = [
+  { lane: 'next', name: 'Next', icon: 'circle' },
+  { lane: 'progress', name: 'In progress', icon: 'dot-fill' },
+  { lane: 'done', name: 'Done', icon: 'check-circle' },
+]
+
+/**
+ * One card: type, "#n" and the signal's pill on top, the title below on two lines at most. A failing card is tinted;
+ * Done's titles are quieter. Click or Enter opens it on GitHub.
+ */
+function CardView({ card, first, lane, onOpen }: { card: MiniCard; first: boolean; lane: MiniLane; onOpen(url: string): void }) {
+  const type = TYPE[card.type]
+  const tone = card.signal ? TONE[card.signal.kind] : null
+  const cls = ['yd-card', card.signal?.kind === 'failing' && 't-bad', lane === 'done' && 'dim'].filter(Boolean).join(' ')
+  return (
+    <li>
+      <button
+        type="button" className={cls} data-row={card.id} data-anchor={first ? `yd-card-${lane}` : undefined} title={card.title}
+        onClick={() => onOpen(card.url)}
+      >
+        <span className="yd-ct">
+          <span className={`yd-ti ${type.tone}`} role="img" aria-label={type.label}><Icon name={type.icon} size={12} /></span>
+          <span className="yd-n">#{card.number}</span>
+          {card.signal && tone && (
+            <span className={`yd-pill ${tone.tone}`}><Icon name={tone.icon} size={12} />{pillText(card.signal)}</span>
+          )}
+        </span>
+        <span className="yd-t">{card.title}</span>
+      </button>
+    </li>
+  )
+}
+
+/** A column on its tinted well: the lane's mark, name and total, its first cards, and "+N more", which opens the board. */
+function ColumnView({ column, name, icon, onOpen, onOpenBoard }: {
+  column: Column; name: string; icon: OcticonName; onOpen(url: string): void; onOpenBoard(): void
+}) {
+  const { lane, cards, total, more } = column
+  return (
+    <section className="yd-col" data-col={lane} aria-labelledby={`yd-h-${lane}`}>
+      <h2 id={`yd-h-${lane}`} data-anchor={`yd-h-${lane}`}>
+        <Icon name={icon} size={12} />{name}<span className="yd-count">{total}</span>
+      </h2>
+      {cards.length > 0
+        ? (
+          <ul className="yd-list">
+            {cards.map((c, i) => <CardView key={c.id} card={c} first={i === 0} lane={lane} onOpen={onOpen} />)}
+          </ul>
+        )
+        : <p className="yd-none">Nothing here</p>}
+      {more > 0 && (
+        <button type="button" className="yd-more" data-anchor={`yd-more-${lane}`} title="Open the board" onClick={onOpenBoard}>
+          +{more} more
+        </button>
+      )}
+    </section>
+  )
+}
+
+const columnsIn = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>('[data-col]')].map((c) => [...c.querySelectorAll<HTMLElement>('[data-row]')])
+
+const STEP: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }
+
+/** The column `el` sits in, by its place among the columns; -1 outside any. */
+const columnOf = (list: HTMLElement, el: Element) => [...list.querySelectorAll('[data-col]')].findIndex((c) => c.contains(el))
+
+/**
+ * The arrow keys move between the cards: Up and Down within a column, Left and Right to the next column with cards,
+ * at the same row or that column's last. "+N more" counts as the row under its column's last card: Up goes to that
+ * card, Down stays, Left and Right go to the next column's last card. With no card focused, any arrow starts at the
+ * first card.
+ */
+function useCardKeys(list: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      const t = e.target
+      if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      const step = STEP[e.key]
+      const el = list.current
+      if (!step || !el) return
+      const cols = columnsIn(el)
+      const active = document.activeElement
+      const more = active instanceof HTMLElement && active.classList.contains('yd-more') && el.contains(active) ? active : null
+      const col = more ? columnOf(el, more) : cols.findIndex((c) => c.some((card) => card === active))
+      let target: HTMLElement | undefined
+      if (col < 0) {
+        target = cols.find((c) => c.length > 0)?.[0]
+      } else {
+        const row = more ? cols[col].length : cols[col].findIndex((card) => card === active)
+        const here = more ?? cols[col][row]
+        const [dx, dy] = step
+        if (dy !== 0) {
+          target = more && dy > 0 ? more : cols[col][Math.min(Math.max(row + dy, 0), cols[col].length - 1)]
+        } else {
+          let to = col + dx
+          while (cols[to] && cols[to].length === 0) to += dx
+          target = cols[to] ? cols[to][Math.min(row, cols[to].length - 1)] : here
+        }
+      }
+      if (!target) return
+      e.preventDefault()
+      target.focus({ preventScroll: true })
+      target.scrollIntoView?.({ block: 'nearest' })
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [list])
+}
+
+/** Where a card sits: its item, its column, and its place in that column. */
+function placeOf(el: HTMLElement, card: HTMLElement): { id: string | null; col: number; index: number } {
+  const cols = columnsIn(el)
+  const col = cols.findIndex((c) => c.includes(card))
+  return { id: card.dataset.row!, col, index: col < 0 ? 0 : cols[col].indexOf(card) }
+}
+
+/**
+ * Keeps keyboard focus on its item across a refresh: a card that moves within or between columns is a new element,
+ * so focus would fall to the page. It goes back to the same item, by its id; if the item is gone, to the card now
+ * at the same place in its column, or that column's last. A focused "+N more" stays while its column still has
+ * more; when a refresh takes it away, focus goes to that column's last card. Focus the user moved elsewhere is
+ * left alone.
+ */
+function useKeepFocus(list: RefObject<HTMLElement | null>, shown: unknown) {
+  const held = useRef<ReturnType<typeof placeOf> | null>(null)
+  useEffect(() => {
+    const el = list.current
+    if (!el) return
+    const onIn = (e: FocusEvent) => {
+      const t = e.target instanceof HTMLElement ? e.target : null
+      const card = t?.closest<HTMLElement>('[data-row]')
+      // "+N more" holds no item: its place is under its column's last card.
+      held.current = card ? placeOf(el, card)
+        : t?.classList.contains('yd-more') ? { id: null, col: columnOf(el, t), index: Infinity } : null
+    }
+    // A card removed by a refresh is disconnected by the time it loses focus: that focus is kept.
+    const onOut = (e: FocusEvent) => {
+      const to = e.relatedTarget
+      if (e.target instanceof Node && e.target.isConnected && !(to instanceof Node && el.contains(to))) held.current = null
+    }
+    el.addEventListener('focusin', onIn)
+    el.addEventListener('focusout', onOut)
+    return () => {
+      el.removeEventListener('focusin', onIn)
+      el.removeEventListener('focusout', onOut)
+    }
+  }, [list])
+  useLayoutEffect(() => {
+    const el = list.current
+    const was = held.current
+    if (!el || !was || el.contains(document.activeElement)) return
+    const cards = [...el.querySelectorAll<HTMLElement>('[data-row]')]
+    const column = columnsIn(el)[was.col] ?? []
+    const target = (was.id !== null ? cards.find((c) => c.dataset.row === was.id) : undefined)
+      ?? column[Math.min(was.index, column.length - 1)]
+    if (!target) {
+      held.current = null
+      return
+    }
+    target.focus({ preventScroll: true })
+    held.current = placeOf(el, target)
+  }, [list, shown])
+}
+
+/**
+ * The brand on the left; on the right, the one control: expand to the board, as E does. Refresh and Settings live in
+ * the expanded view, and the menu-bar icon's dot says something needs the user. The refresh line runs under it.
+ */
+function Header({ onOpenBoard, line }: { onOpenBoard(): void; line: RefreshLineState }) {
+  return (
+    <header className="yd-h">
+      <Brand className="yd-brand" anchor="yd-brand" />
+      <span className="yd-sp" />
+      <button
+        type="button" className="ib yd-expand" data-anchor="yd-expand" aria-label="Open the board (E)"
+        title="Open the board (E)" onClick={onOpenBoard}
+      >
+        <Icon name="screen-full" />
+      </button>
+      <RefreshLine state={line} />
+    </header>
+  )
+}
+
+export interface YourDayProps {
+  board: Board
+  /** The fetched work, the weekly recap's: Done is what of it finished this week. */
+  items: WorkItem[]
+  onOpen(url: string): void
+  onOpenBoard(): void
+  now?: Date
+  /** The refresh line under the header: a streak while any fetch runs. */
+  line?: RefreshLineState
+  /** Offline, rate-limited and the like: one line under the header. */
+  notice?: ReadyNotice | null
+  /** A refused token or a missing scope: the notice line offers to sign in again, with a new token. */
+  onSignIn?(): void
+  /** Signing in again failed (the Keychain refused to sign out first): said under the notice. */
+  signInError?: string | null
+}
+
+/**
+ * The collapsed dropdown: a mini board. Next, In progress and Done side by side, each on its own well with its
+ * total; the first three cards of each, what needs the user first, and "+N more" to open the board. Done is the
+ * week so far. Data refreshes by itself (each show, every five minutes, ⌘R); the line under the header says so.
+ */
+export function YourDay({
+  board, items, onOpen, onOpenBoard, now: fixedNow, line = 'idle', notice = null, onSignIn, signInError = null,
+}: YourDayProps) {
+  const now = useNow(fixedNow)
+  const columns = useMemo(() => pickColumns(board, items, now), [board, items, now])
+  const fade = useScrollFade<HTMLDivElement>()
+  const list = useRef<HTMLDivElement | null>(null)
+  useCardKeys(list)
+  useKeepFocus(list, columns)
+  const setList = useCallback((el: HTMLDivElement | null) => { list.current = el; fade(el) }, [fade])
+  const empty = LANES.every(({ lane }) => columns[lane].total === 0)
+  return (
+    <div className="yd">
+      <Header onOpenBoard={onOpenBoard} line={line} />
+      {notice && (
+        <p className="yd-notice" role="status" title={noticeText(notice)}>
+          <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />
+          <span className="msg">{noticeText(notice)}</span>
+          {(notice.kind === 'auth' || notice.kind === 'scope') && onSignIn && (
+            <button type="button" className="yd-notice-act" onClick={onSignIn}>Sign in</button>
+          )}
+        </p>
+      )}
+      {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
+      {/* The header stays put; when the screen is too short for it all, only this part scrolls. */}
+      <div className="yd-scroll" ref={setList} data-fit-scroll="">
+        {empty
+          ? <p className="yd-empty">Nothing open. Enjoy the quiet.</p>
+          : (
+            <div className="yd-cols">
+              {LANES.map(({ lane, name, icon }) => (
+                <ColumnView key={lane} column={columns[lane]} name={name} icon={icon} onOpen={onOpen} onOpenBoard={onOpenBoard} />
+              ))}
+            </div>
+          )}
+      </div>
+    </div>
+  )
+}
+
+/** Loading stand-ins: three columns of cards, shaped like them. They say nothing themselves: the status speaks. */
+export function SkeletonColumns() {
+  return (
+    <div className="yd-scroll" role="status" aria-label="Loading your work">
+      <div className="yd-cols" aria-hidden="true">
+        {[[78, 62, 70], [66, 74], [70, 58, 64]].map((widths, i) => (
+          <div key={i} className="yd-col">
+            <i className="sk-line sk-head" />
+            <div className="yd-list">
+              {widths.map((w, j) => (
+                <div key={j} className="sk-mini"><i className="sk-line sk-short" /><i className="sk-line" style={{ width: `${w}%` }} /></div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** The collapsed dropdown before the board is ready: failed, or (`children` the skeleton columns) loading. */
+export function YourDayMessage({ children, action, plain = false, onOpenBoard, line = 'idle' }: {
+  children: ReactNode
+  /** `children` is laid out as it is, not as a line of text (the loading skeleton). */
+  plain?: boolean
+  /** What the user can do about it, under the message. */
+  action?: ReactNode
+  onOpenBoard(): void
+  line?: RefreshLineState
+}) {
+  return (
+    <div className="yd">
+      <Header onOpenBoard={onOpenBoard} line={line} />
+      {plain ? children : <p className="yd-msg">{children}</p>}
+      {action && <div className="yd-act">{action}</div>}
+    </div>
+  )
+}

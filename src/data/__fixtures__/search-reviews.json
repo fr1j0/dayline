@@ -1,0 +1,338 @@
+{
+  "requested": {
+    "search": {
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": null
+      },
+      "nodes": [
+        {
+          "__typename": "PullRequest",
+          "id": "PR_60",
+          "number": 60,
+          "title": "Change set 60",
+          "url": "https://github.com/acme-corp/kite-web/pull/60",
+          "state": "OPEN",
+          "closedAt": null,
+          "updatedAt": "2026-12-15T10:00:00Z",
+          "isDraft": false,
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "acme-corp/kite-web"
+          },
+          "author": {
+            "login": "mira-k",
+            "avatarUrl": "https://avatars.githubusercontent.com/u/1002?s=40"
+          },
+          "labels": {
+            "nodes": []
+          },
+          "projectItems": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2026-12-15T09:00:00Z",
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "reviews": {
+            "nodes": [
+              {
+                "submittedAt": "2026-12-11T09:00:00Z",
+                "author": {
+                  "login": "rowan-dev"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "reviewed": {
+    "search": {
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": null
+      },
+      "nodes": [
+        {
+          "__typename": "PullRequest",
+          "id": "PR_60",
+          "number": 60,
+          "title": "Change set 60",
+          "url": "https://github.com/acme-corp/kite-web/pull/60",
+          "state": "OPEN",
+          "closedAt": null,
+          "updatedAt": "2026-12-15T10:00:00Z",
+          "isDraft": false,
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "acme-corp/kite-web"
+          },
+          "author": {
+            "login": "mira-k"
+          },
+          "labels": {
+            "nodes": []
+          },
+          "projectItems": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2026-12-15T09:00:00Z",
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "reviews": {
+            "nodes": [
+              {
+                "submittedAt": "2026-12-11T09:00:00Z",
+                "author": {
+                  "login": "rowan-dev"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "__typename": "PullRequest",
+          "id": "PR_61",
+          "number": 61,
+          "title": "Change set 61",
+          "url": "https://github.com/acme-corp/kite-web/pull/61",
+          "state": "OPEN",
+          "closedAt": null,
+          "updatedAt": "2026-12-15T10:00:00Z",
+          "isDraft": false,
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "acme-corp/kite-web"
+          },
+          "author": {
+            "login": "jonas-p"
+          },
+          "labels": {
+            "nodes": []
+          },
+          "projectItems": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2026-12-14T09:00:00Z",
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "reviews": {
+            "nodes": [
+              {
+                "submittedAt": "2026-12-12T09:00:00Z",
+                "author": {
+                  "login": "rowan-dev"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "__typename": "PullRequest",
+          "id": "PR_62",
+          "number": 62,
+          "title": "Change set 62",
+          "url": "https://github.com/acme-corp/kite-web/pull/62",
+          "state": "MERGED",
+          "closedAt": "2026-12-14T09:00:00Z",
+          "updatedAt": "2026-12-15T10:00:00Z",
+          "isDraft": false,
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "acme-corp/kite-web"
+          },
+          "author": {
+            "login": "mira-k"
+          },
+          "labels": {
+            "nodes": []
+          },
+          "projectItems": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2026-12-10T09:00:00Z",
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "reviews": {
+            "nodes": [
+              {
+                "submittedAt": "2026-12-13T09:00:00Z",
+                "author": {
+                  "login": "rowan-dev"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "__typename": "PullRequest",
+          "id": "PR_63",
+          "number": 63,
+          "title": "Change set 63",
+          "url": "https://github.com/acme-corp/kite-web/pull/63",
+          "state": "OPEN",
+          "closedAt": null,
+          "updatedAt": "2026-12-15T10:00:00Z",
+          "isDraft": false,
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "acme-corp/kite-web"
+          },
+          "author": {
+            "login": "jonas-p"
+          },
+          "labels": {
+            "nodes": []
+          },
+          "projectItems": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2026-12-09T09:00:00Z",
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "reviews": {
+            "nodes": [
+              {
+                "submittedAt": "2026-12-13T09:00:00Z",
+                "author": {
+                  "login": "rowan-dev"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "__typename": "PullRequest",
+          "id": "PR_64",
+          "number": 64,
+          "title": "Change set 64",
+          "url": "https://github.com/acme-corp/kite-web/pull/64",
+          "state": "OPEN",
+          "closedAt": null,
+          "updatedAt": "2026-12-15T10:00:00Z",
+          "isDraft": false,
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "acme-corp/kite-web"
+          },
+          "author": {
+            "login": "rowan-dev"
+          },
+          "labels": {
+            "nodes": []
+          },
+          "projectItems": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2026-12-14T09:00:00Z",
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "reviews": {
+            "nodes": [
+              {
+                "submittedAt": "2026-12-12T09:00:00Z",
+                "author": {
+                  "login": "rowan-dev"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "__typename": "PullRequest",
+          "id": "PR_65",
+          "number": 65,
+          "title": "Change set 65",
+          "url": "https://github.com/acme-corp/kite-web/pull/65",
+          "state": "OPEN",
+          "closedAt": null,
+          "updatedAt": "2026-12-15T10:00:00Z",
+          "isDraft": false,
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "acme-corp/kite-web"
+          },
+          "author": {
+            "login": "jonas-p"
+          },
+          "labels": {
+            "nodes": []
+          },
+          "projectItems": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2026-12-14T09:00:00Z",
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "reviews": {
+            "nodes": []
+          }
+        }
+      ]
+    }
+  }
+}

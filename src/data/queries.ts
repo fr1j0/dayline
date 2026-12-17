@@ -1,0 +1,151 @@
+// Read-only queries for GitHub GraphQL API v4. GitHub charges by the `first:`
+// sizes asked for, not by what comes back, so the search stays light: it
+// returns a sub-issue count and the parent's id, and PARENTS_QUERY fetches
+// sub-issue lists only for the issues that are parents.
+
+const FIELD_VALUES = (first: number) => `
+  fieldValues(first: ${first}) {
+    nodes {
+      __typename
+      ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
+      ... on ProjectV2ItemFieldIterationValue { iterationId field { ... on ProjectV2FieldCommon { name } } }
+      ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { name } } }
+      ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
+    }
+  }`
+
+const PROJECT_ITEMS = (first: number, values: number) => `
+  projectItems(first: ${first}) {
+    nodes { updatedAt project { id } ${FIELD_VALUES(values)} }
+  }`
+
+const LAST_COMMIT = `
+  commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }`
+
+const CLOSING_PULLS = `
+  closedByPullRequestsReferences(first: 5, includeClosedPrs: true) {
+    nodes { number url state isDraft reviewDecision ${LAST_COMMIT} }
+  }`
+
+const ASSIGNEES = `
+  assignees(first: 5) { nodes { login avatarUrl(size: 40) } }`
+
+// The fields every issue needs, sub-issues included.
+const ISSUE_CORE = (items: number, values: number) => `
+  id number title url state stateReason closedAt updatedAt
+  repository { nameWithOwner }
+  issueType { name }
+  labels(first: 10) { nodes { name } }
+  ${ASSIGNEES}
+  ${PROJECT_ITEMS(items, values)}
+  ${CLOSING_PULLS}`
+
+// Sub-issues only need state, type, status and their pulls.
+const SUB_ISSUE = `
+  id number title url state stateReason closedAt updatedAt
+  repository { nameWithOwner }
+  issueType { name }
+  labels(first: 5) { nodes { name } }
+  ${PROJECT_ITEMS(3, 20)}
+  closedByPullRequestsReferences(first: 3, includeClosedPrs: true) {
+    nodes { number url state isDraft reviewDecision ${LAST_COMMIT} }
+  }`
+
+// An issue or pull request as the board reads it, from a search or from a project's items. My reviews on a pull
+// request: the latest is enough for its state, except in the reviewed-by search, where a browsed past day's Done
+// reads each review I submitted.
+const ITEM = (myReviews: number) => `
+      __typename
+      ... on Issue {
+        ${ISSUE_CORE(5, 20)}
+        subIssuesSummary { total }
+        parent { id }
+      }
+      ... on PullRequest {
+        id number title url state closedAt updatedAt isDraft reviewDecision
+        repository { nameWithOwner }
+        author { login avatarUrl(size: 40) }
+        ${ASSIGNEES}
+        labels(first: 10) { nodes { name } }
+        ${PROJECT_ITEMS(5, 20)}
+        ${LAST_COMMIT}
+        reviews(author: $viewer, last: ${myReviews}, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
+          nodes { submittedAt author { login } }
+        }
+      }`
+
+// One search page.
+const SEARCH = (myReviews: number) => `
+query Search($q: String!, $cursor: String, $viewer: String!) {
+  search(type: ISSUE, query: $q, first: 50, after: $cursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ${ITEM(myReviews)} }
+  }
+}`
+
+// One page of a project's items, filtered on GitHub's side with the project's own filter syntax ("is:open"), so
+// the closed history behind the done window is never paged through. Draft issues have no content type the board
+// reads and are skipped.
+export const PROJECT_ITEMS_QUERY = `
+query ProjectItems($id: ID!, $q: String!, $cursor: String, $viewer: String!) {
+  node(id: $id) {
+    ... on ProjectV2 {
+      items(first: 50, after: $cursor, query: $q) {
+        pageInfo { hasNextPage endCursor }
+        nodes { content { ${ITEM(1)} } }
+      }
+    }
+  }
+}`
+
+export const SEARCH_QUERY = SEARCH(1)
+export const REVIEWED_SEARCH_QUERY = SEARCH(10)
+
+// Parents with their sub-issues, by id: issues of mine that have sub-issues,
+// and the parents of mine that the searches did not return.
+export const PARENTS_QUERY = `
+query Parents($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    __typename
+    ... on Issue {
+      ${ISSUE_CORE(5, 20)}
+      subIssuesSummary { total }
+      subIssues(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${SUB_ISSUE} } }
+    }
+  }
+}`
+
+// The next page of one parent's sub-issues.
+export const SUB_ISSUES_PAGE_QUERY = `
+query SubIssues($id: ID!, $cursor: String) {
+  node(id: $id) {
+    ... on Issue {
+      subIssues(first: 50, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { ${SUB_ISSUE} } }
+    }
+  }
+}`
+
+export const PROJECT_QUERY = `
+query Project($id: ID!) {
+  node(id: $id) {
+    ... on ProjectV2 {
+      id number title url
+      owner { ... on Organization { login } ... on User { login } }
+      fields(first: 50) {
+        nodes {
+          __typename
+          ... on ProjectV2FieldCommon { id name dataType }
+          ... on ProjectV2SingleSelectField { options { name } }
+          ... on ProjectV2IterationField {
+            configuration {
+              iterations { id title startDate duration }
+              completedIterations { id title startDate duration }
+            }
+          }
+        }
+      }
+    }
+  }
+}`
+
+export const VIEWER_QUERY = `query Viewer { viewer { login name } }`

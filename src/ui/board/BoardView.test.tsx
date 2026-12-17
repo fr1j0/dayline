@@ -1,0 +1,377 @@
+import { describe, it, expect, vi } from 'vitest'
+import { useState } from 'react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { board } from '../../preview/fixtures'
+import type { Board, ProjectMeta, RowKind, WorkItem } from '../../domain/types'
+import { buildBoard } from '../../rules/board'
+import { CLOSE_MS } from '../Collapse'
+import { BoardView } from './BoardView'
+
+const LANES = ['next', 'progress', 'done'] as const
+const NAMES = ['Next', 'In progress', 'Done this week']
+const items = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
+
+/** The board with the group fold state kept, as the app keeps it in settings. */
+function Folding({ b = board }: { b?: Board }) {
+  const [groups, setGroups] = useState<RowKind[]>([])
+  return <BoardView board={b} onOpen={() => {}} foldedGroups={groups} onFoldedGroupsChange={setGroups} />
+}
+
+const column = (name: string) => screen.getByRole('region', { name })
+// A folded heading's name goes on with what still needs attention ("Bugs 1, Due tomorrow").
+const groupButtons = (name: string) => screen.getAllByRole('button', { name: new RegExp(`^${name} \\d+(,|$)`) })
+const groupButton = (col: string, name: string) =>
+  within(column(col)).getByRole('button', { name: new RegExp(`^${name} \\d+(,|$)`) })
+
+describe('BoardView columns and groups', () => {
+  it('shows three tinted columns, each named in its lane colour with a muted count', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    const cols = [...container.querySelectorAll('.col')]
+    expect(cols.map((c) => c.className)).toEqual(['col next', 'col doing', 'col done'])
+    expect(cols.map((c) => c.querySelector('.cn')!.textContent)).toEqual(NAMES)
+    const total = (l: typeof LANES[number]) => board.cells.bugs[l].length + board.cells.work[l].length + board.cells.reviews[l].length
+    expect(cols.map((c) => c.querySelector('.cc')!.textContent)).toEqual(LANES.map((l) => items(total(l))))
+  })
+
+  it('has no row-label gutter: the columns take the full width', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    expect(container.querySelector('.rh, .fold-line, .lane-col, .cell')).toBeNull()
+  })
+
+  it('lists cards in groups inside each column, leaving empty groups out', () => {
+    render(<BoardView board={board} onOpen={() => {}} />)
+    const groupsOf = (col: string) => within(column(col)).getAllByRole('region').map((g) => g.getAttribute('aria-label'))
+    expect(groupsOf('Next')).toEqual(['Bugs, Next', 'Features and tasks, Next', 'Your reviews, Next'])
+    // No reviews in progress: no "Your reviews" heading there, and never a "None".
+    expect(groupsOf('In progress')).toEqual(['Bugs, In progress', 'Features and tasks, In progress'])
+    expect(within(column('In progress')).queryByText('None')).toBeNull()
+    const bugs = screen.getByRole('region', { name: 'Bugs, Next' })
+    expect(within(bugs).getAllByRole('article')).toHaveLength(board.cells.bugs.next.length)
+  })
+
+  it('heads each group with its icon, name, count and a chevron at the end', () => {
+    render(<BoardView board={board} onOpen={() => {}} />)
+    const head = groupButton('Next', 'Features and tasks')
+    expect(head).toHaveAttribute('aria-expanded', 'true')
+    expect(head.querySelector('.gn')).toHaveTextContent('Features and tasks')
+    expect(head.querySelector('.gc')).toHaveTextContent(String(board.cells.work.next.length))
+    const icons = head.querySelectorAll('svg')
+    expect(icons).toHaveLength(2)
+    expect(head.lastElementChild).toBe(icons[1])
+    expect(groupButton('Next', 'Bugs')).toHaveClass('cgh', 'bugs')
+  })
+
+  it('folds a group in every column from any of its headings, and unfolds it again', () => {
+    // The closing cards stay mounted for CLOSE_MS on a timer: the fake clock moves past it, so the test never
+    // races a real timer under load.
+    vi.useFakeTimers()
+    try {
+      const onChange = vi.fn()
+      const { rerender } = render(<BoardView board={board} onOpen={() => {}} foldedGroups={[]} onFoldedGroupsChange={onChange} />)
+      fireEvent.click(groupButton('Done this week', 'Bugs'))
+      expect(onChange).toHaveBeenLastCalledWith(['bugs'])
+
+      rerender(<BoardView board={board} onOpen={() => {}} foldedGroups={['bugs']} onFoldedGroupsChange={onChange} />)
+      // A folded group is only its heading line, in every column, once its cards have closed.
+      for (const head of groupButtons('Bugs')) expect(head).toHaveAttribute('aria-expanded', 'false')
+      expect(groupButtons('Bugs')).toHaveLength(3)
+      expect(screen.queryByRole('button', { name: /#412/, hidden: true })).not.toBeNull()
+      act(() => { vi.advanceTimersByTime(CLOSE_MS) })
+      expect(screen.queryByRole('button', { name: /#412/, hidden: true })).toBeNull()
+      for (const name of NAMES) expect(within(screen.getByRole('region', { name: `Bugs, ${name}` })).queryAllByRole('article')).toHaveLength(0)
+      fireEvent.click(groupButton('Next', 'Bugs'))
+      expect(onChange).toHaveBeenLastCalledWith([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('moves focus to the heading in the same column when folding the group that holds the focused card', () => {
+    render(<Folding />)
+    const bugCard = within(screen.getByRole('region', { name: 'Bugs, In progress' })).getAllByRole('button')[1]
+    expect(bugCard).toHaveAttribute('data-card')
+    bugCard.focus()
+    fireEvent.click(groupButton('Next', 'Bugs'))
+    expect(groupButton('In progress', 'Bugs')).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(groupButton('In progress', 'Bugs'))
+  })
+
+  it('leaves focus alone when folding a group that does not hold it', () => {
+    render(<Folding />)
+    const workCard = within(screen.getByRole('region', { name: 'Features and tasks, Next' })).getAllByRole('button')[1]
+    workCard.focus()
+    fireEvent.click(groupButton('Next', 'Bugs'))
+    expect(document.activeElement).toBe(workCard)
+  })
+
+  it('counts a group under the project filter by the filtered project only', () => {
+    const today = new Date(2026, 11, 16, 10, 0)
+    const meta = (id: string, title: string): ProjectMeta => ({
+      id, number: 1, title, owner: 'acme', url: 'u', colorIndex: 0, statusFields: [], iteration: null, size: null,
+      estimateFieldName: null, targetDateFieldName: null, priority: null,
+    })
+    const issue = (n: number, projectId: string, option: string): WorkItem => ({
+      id: `I_${n}`, kind: 'issue', number: n, repo: 'acme/app', title: `Task ${n}`, url: `u${n}`, state: 'open',
+      closedReason: null, closedAt: null, updatedAt: '2026-12-15T00:00:00Z', issueType: null, labels: [],
+      reasons: ['assigned'], parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], people: [],
+      projectValues: [{
+        projectId, updatedAt: '2026-12-15T00:00:00Z', status: { fieldName: 'Status', option }, iterationId: null,
+        size: null, estimate: null, targetDate: null, priority: null,
+      }],
+    })
+    const input = {
+      items: [issue(1, 'p1', 'Todo'), issue(2, 'p1', 'Todo'), issue(3, 'p2', 'Todo'), issue(4, 'p2', 'In progress')],
+      reviews: [], projects: [meta('p1', 'Web'), meta('p2', 'Mobile')], mappings: {}, doneWindowDays: 7, today,
+    }
+    const counts = (filterProjectId: string | null) => {
+      const { unmount } = render(
+        <BoardView board={buildBoard({ ...input, filterProjectId })} onOpen={() => {}} foldedGroups={['work']} onFoldedGroupsChange={() => {}} />,
+      )
+      const text = groupButtons('Features and tasks').map((b) => b.textContent)
+      unmount()
+      return text
+    }
+    expect(counts(null)).toEqual(['Features and tasks 3', 'Features and tasks 1'])
+    expect(counts('p1')).toEqual(['Features and tasks 2'])
+    expect(counts('p2')).toEqual(['Features and tasks 1', 'Features and tasks 1'])
+  })
+
+  it('says so quietly when a column is empty', () => {
+    const today = new Date(2026, 11, 16, 10, 0)
+    const b = buildBoard({ items: [], reviews: [], projects: [], mappings: {}, filterProjectId: null, doneWindowDays: 7, today })
+    render(<BoardView board={b} onOpen={() => {}} />)
+    expect(within(column('Next')).getByText('Nothing here')).toBeInTheDocument()
+    expect(within(column('Next')).queryAllByRole('region')).toHaveLength(0)
+  })
+
+  it('shows no pill that only repeats the column', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    const pills = [...container.querySelectorAll('.spill')].map((p) => p.textContent)
+    expect(pills).not.toContain('In progress')
+    expect(pills).not.toContain('Done')
+    expect(pills).not.toContain('Done this week')
+    expect(pills).not.toContain('Next')
+  })
+
+  it('walks the cards in visual order with J and K, column by column, skipping folded groups', () => {
+    render(<BoardView board={board} onOpen={() => {}} foldedGroups={['bugs']} onFoldedGroupsChange={() => {}} />)
+    const order = [
+      ...board.cells.work.next, ...board.cells.reviews.next, ...board.cells.work.progress, ...board.cells.work.done,
+      ...board.cells.reviews.done,
+    ].map((c) => `#${c.item.number}`)
+    const seen: string[] = []
+    for (let i = 0; i < order.length; i++) {
+      fireEvent.keyDown(document.body, { key: 'j' })
+      seen.push(/#\d+/.exec(document.activeElement!.textContent!)![0])
+    }
+    expect(seen).toEqual(order)
+    fireEvent.keyDown(document.body, { key: 'k' })
+    expect(document.activeElement).toHaveTextContent(order[order.length - 2])
+  })
+
+  it('walks the cards with the up and down arrows once a card has focus, leaving them to scroll otherwise', () => {
+    render(<BoardView board={board} onOpen={() => {}} />)
+    const down = fireEvent.keyDown(document.body, { key: 'ArrowDown' })
+    expect(down).toBe(true)
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.keyDown(document.body, { key: 'j' })
+    expect(document.activeElement).toHaveTextContent('#412')
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    expect(document.activeElement).toHaveTextContent(`#${board.cells.work.next[0].item.number}`)
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+    expect(document.activeElement).toHaveTextContent('#412')
+  })
+})
+
+describe('BoardView on a browsed day', () => {
+  it("names a past day's Done column for that day", () => {
+    render(<BoardView board={{ ...board, day: { date: '2026-12-15' } }} onOpen={() => {}} />)
+    expect(screen.getAllByText('Done on Tuesday').length).toBeGreaterThan(0)
+  })
+
+  it('dims parent cards too', () => {
+    const progress = board.cells.work.progress.map((c) => ({ ...c, dim: 'now' as const }))
+    const b = { ...board, cells: { ...board.cells, work: { ...board.cells.work, progress } } }
+    const { container } = render(<BoardView board={b} onOpen={() => {}} />)
+    expect(container.querySelectorAll('article.pc.dim')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /^#264 Component library: form controls, as it is now$/ })).toBeInTheDocument()
+  })
+})
+
+describe('BoardView on a past day', () => {
+  it("keeps that day's finishes at full strength", () => {
+    const { container, rerender } = render(<BoardView board={{ ...board, day: { date: '2026-12-15' } }} onOpen={() => {}} />)
+    expect(container.querySelector('.board')).toHaveClass('past-day')
+    rerender(<BoardView board={board} onOpen={() => {}} />)
+    expect(container.querySelector('.board')).not.toHaveClass('past-day')
+  })
+})
+
+describe('BoardView with filters', () => {
+  const empty = (lane: typeof LANES[number]) => ({
+    ...board, cells: { ...board.cells, bugs: { ...board.cells.bugs, [lane]: [] }, work: { ...board.cells.work, [lane]: [] }, reviews: { ...board.cells.reviews, [lane]: [] } },
+  })
+
+  it('says a column is empty because of the filters, with a way to clear them', () => {
+    const onClearFilters = vi.fn()
+    render(<BoardView board={empty('done')} onOpen={() => {}} filtersActive onClearFilters={onClearFilters} />)
+    const done = column('Done this week')
+    expect(done).toHaveTextContent('Nothing here with these filters')
+    expect(within(column('Next')).queryByText(/with these filters/)).toBeNull()
+    fireEvent.click(within(done).getByRole('button', { name: 'Clear filters' }))
+    expect(onClearFilters).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the plain empty line without filters', () => {
+    render(<BoardView board={empty('done')} onOpen={() => {}} />)
+    expect(column('Done this week')).toHaveTextContent(/^Done this week0 itemsNothing here$/)
+  })
+})
+
+describe('BoardView card sizes', () => {
+  it('renders every card at the chosen size, medium by default, and spaces them to match', () => {
+    const { container, rerender } = render(<BoardView board={board} onOpen={() => {}} />)
+    const cards = () => [...container.querySelectorAll('article.cd')]
+    expect(container.querySelector('.board')).toHaveClass('size-medium')
+    expect(cards().every((c) => c.classList.contains('md'))).toBe(true)
+    for (const [size, cls] of [['small', 'sm'], ['large', 'lg']] as const) {
+      rerender(<BoardView board={board} onOpen={() => {}} cardSize={size} />)
+      expect(container.querySelector('.board')).toHaveClass(`size-${size}`)
+      expect(cards().length).toBeGreaterThan(0)
+      expect(cards().every((c) => c.classList.contains(cls))).toBe(true)
+    }
+  })
+})
+
+describe('BoardView scrolling', () => {
+  it('gives each column its own scroller under a fixed title, with the groups inside it', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    const cols = [...container.querySelectorAll('section.col')]
+    expect(cols).toHaveLength(3)
+    for (const col of cols) {
+      expect([...col.children].map((c) => c.className)).toEqual(['ch', 'col-list'])
+      const list = col.querySelector('.col-list')!
+      // Group headings scroll with their cards.
+      expect(list.querySelectorAll('.cg').length + list.querySelectorAll('.col-empty').length).toBeGreaterThan(0)
+    }
+  })
+
+  it('fades a column list at the edge with more cards', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    const list = container.querySelector('.col-list') as HTMLElement
+    for (const [k, v] of Object.entries({ scrollHeight: 900, clientHeight: 300, scrollTop: 100 })) {
+      Object.defineProperty(list, k, { configurable: true, value: v, writable: true })
+    }
+    fireEvent.scroll(list)
+    expect(list).toHaveClass('more-above', 'more-below')
+  })
+
+  it('scrolls a card focused by J or K into view within its column', () => {
+    const scroll = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scroll
+    try {
+      render(<BoardView board={board} onOpen={() => {}} />)
+      fireEvent.keyDown(document.body, { key: 'j' })
+      expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+      expect(scroll.mock.contexts[0]).toBe(document.activeElement!.closest('article'))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
+  it('has no status legend: the column titles and group headings carry the meaning', () => {
+    render(<BoardView board={board} onOpen={() => {}} />)
+    expect(screen.queryByRole('list', { name: 'Status legend' })).toBeNull()
+  })
+})
+
+describe('BoardView folded tiles', () => {
+  const folded = () => render(<BoardView board={board} onOpen={() => {}} foldedGroups={['bugs', 'work', 'reviews']} onFoldedGroupsChange={() => {}} />)
+
+  it('sums up what still needs attention on a second line, each part with its own ink and icon', () => {
+    folded()
+    const head = groupButton('Next', 'Features and tasks')
+    const parts = [...head.querySelectorAll('.gsum .st')]
+    expect(parts.map((p) => p.textContent)).toEqual(['1 overdue', 'Due Friday'])
+    expect(parts.map((p) => p.className)).toEqual(['st bad', 'st due'])
+    for (const p of parts) expect(p.querySelector('svg')).not.toBeNull()
+    expect([...groupButton('In progress', 'Features and tasks').querySelectorAll('.gsum .st')].map((p) => p.textContent))
+      .toEqual(['1 failing check', 'Due Friday'])
+  })
+
+  it('adds the summary to the heading\'s name, and keeps it a single line when nothing needs attention', () => {
+    folded()
+    expect(groupButton('Next', 'Features and tasks')).toHaveAccessibleName(
+      `Features and tasks ${board.cells.work.next.length}, 1 overdue, Due Friday`,
+    )
+    const done = groupButton('Done this week', 'Features and tasks')
+    expect(done.querySelector('.gsum')).toBeNull()
+    expect(done).toHaveAccessibleName(`Features and tasks ${board.cells.work.done.length}`)
+  })
+
+  it('shows no summary while the group is open', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    expect(container.querySelector('.gsum')).toBeNull()
+  })
+
+  it('marks the folded group for its tile, and keeps the chevron last, turning with the state', () => {
+    folded()
+    const head = groupButton('Next', 'Bugs')
+    expect(head.closest('.cg')).toHaveClass('folded')
+    expect(head).toHaveAttribute('aria-expanded', 'false')
+    expect(head.lastElementChild).toHaveClass('chev')
+  })
+})
+
+describe('BoardView folding motion', () => {
+  it('folds a group into an inert wrapper, its chevron turning, and J skips the closing cards', () => {
+    const { container } = render(<Folding />)
+    const head = groupButton('Next', 'Bugs')
+    const wrap = head.nextElementSibling!
+    expect(wrap).toHaveClass('collapse', 'open')
+    expect(head.querySelector('.chev')).not.toBeNull()
+    fireEvent.click(head)
+    expect(head).toHaveAttribute('aria-expanded', 'false')
+    expect(wrap).toHaveAttribute('inert')
+    // Mid-animation the bug cards are still in the DOM, but J passes over them.
+    expect(wrap.querySelector('[data-card]')).not.toBeNull()
+    fireEvent.keyDown(document.body, { key: 'j' })
+    expect(document.activeElement).toHaveTextContent(`#${board.cells.work.next[0].item.number}`)
+    expect(container.querySelector('[inert] [data-card]:focus')).toBeNull()
+  })
+})
+
+describe('BoardView motion', () => {
+  const firstKey = board.cells.work.next[0].key
+  /** The fixture board with its first Next card moved to In progress. */
+  const moved = (): Board => {
+    const cells = structuredClone(board.cells)
+    const [card] = cells.work.next.splice(0, 1)
+    cells.work.progress.unshift({ ...card, lane: 'progress' })
+    return { ...board, cells }
+  }
+
+  it('marks every card for the layout animation by its key, and lets each column clip it', () => {
+    const { container } = render(<BoardView board={board} onOpen={() => {}} />)
+    const cards = [...container.querySelectorAll('article.cd')]
+    expect(cards.length).toBeGreaterThan(5)
+    for (const c of cards) expect(c).toHaveAttribute('data-flip')
+    expect(container.querySelector(`[data-flip="${firstKey}"]`)).not.toBeNull()
+    for (const list of container.querySelectorAll('.col-list')) expect(list).toHaveAttribute('data-flip-clip')
+  })
+
+  it('glows a card whose state changed with a refresh, once, and never on the first load', () => {
+    vi.useFakeTimers()
+    const { container, rerender } = render(<BoardView board={board} onOpen={() => {}} refreshId="r1" />)
+    expect(container.querySelector('.cd.glow')).toBeNull()
+    // The same refresh with other data (a filter, a day) is not a refresh: nothing glows.
+    rerender(<BoardView board={moved()} onOpen={() => {}} refreshId="r1" />)
+    expect(container.querySelector('.cd.glow')).toBeNull()
+    rerender(<BoardView board={board} onOpen={() => {}} refreshId="r2" />)
+    expect([...container.querySelectorAll('.cd.glow')].map((c) => c.getAttribute('data-flip'))).toEqual([firstKey])
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(container.querySelector('.cd.glow')).toBeNull()
+    vi.useRealTimers()
+  })
+})

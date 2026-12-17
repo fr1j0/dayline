@@ -1,0 +1,40 @@
+{
+  "node": {
+    "id": "PVT_kite1",
+    "number": 4,
+    "title": "Kite roadmap",
+    "url": "https://github.com/orgs/acme-corp/projects/4",
+    "owner": { "login": "acme-corp" },
+    "fields": {
+      "nodes": [
+        { "__typename": "ProjectV2Field", "id": "F_title", "name": "Title", "dataType": "TITLE" },
+        { "__typename": "ProjectV2SingleSelectField", "id": "F_status", "name": "Status", "dataType": "SINGLE_SELECT",
+          "options": [{ "name": "Todo" }, { "name": "In progress" }, { "name": "Done" }] },
+        { "__typename": "ProjectV2SingleSelectField", "id": "F_bugstatus", "name": "Bug Status", "dataType": "SINGLE_SELECT",
+          "options": [{ "name": "Triage" }, { "name": "Fixing" }, { "name": "Fixed" }] },
+        { "__typename": "ProjectV2SingleSelectField", "id": "F_statusnotes", "name": "Statusboard", "dataType": "SINGLE_SELECT",
+          "options": [{ "name": "Yes" }] },
+        { "__typename": "ProjectV2SingleSelectField", "id": "F_priority", "name": "Priority", "dataType": "SINGLE_SELECT",
+          "options": [{ "name": "Urgent" }, { "name": "High" }, { "name": "Low" }] },
+        { "__typename": "ProjectV2SingleSelectField", "id": "F_size", "name": "Size", "dataType": "SINGLE_SELECT",
+          "options": [{ "name": "S" }, { "name": "M" }, { "name": "L" }] },
+        { "__typename": "ProjectV2Field", "id": "F_points", "name": "Story points", "dataType": "NUMBER" },
+        { "__typename": "ProjectV2Field", "id": "F_estimate", "name": "Estimate", "dataType": "NUMBER" },
+        { "__typename": "ProjectV2Field", "id": "F_end", "name": "End date", "dataType": "DATE" },
+        { "__typename": "ProjectV2Field", "id": "F_target", "name": "Target date", "dataType": "DATE" },
+        { "__typename": "ProjectV2IterationField", "id": "F_sprint", "name": "Sprint", "dataType": "ITERATION",
+          "configuration": {
+            "iterations": [
+              { "id": "it_b", "title": "Sprint 12", "startDate": "2026-12-14", "duration": 14 },
+              { "id": "it_c", "title": "Sprint 13", "startDate": "2026-12-28", "duration": 14 }
+            ],
+            "completedIterations": [
+              { "id": "it_a", "title": "Sprint 11", "startDate": "2026-11-30", "duration": 14 }
+            ]
+          } },
+        { "__typename": "ProjectV2IterationField", "id": "F_quarter", "name": "Quarter", "dataType": "ITERATION",
+          "configuration": { "iterations": [], "completedIterations": [] } }
+      ]
+    }
+  }
+}

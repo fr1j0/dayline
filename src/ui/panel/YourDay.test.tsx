@@ -1,0 +1,373 @@
+import { describe, it, expect, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import type { Board, Card, Lane, PullSignal, RowKind, WorkItem } from '../../domain/types'
+import { SkeletonColumns, YourDay, YourDayMessage } from './YourDay'
+
+// Invented data. Wednesday 16 December 2026, 11:36 in the test zone (+07:00).
+const now = new Date('2026-12-16T04:36:00Z')
+
+const failing: PullSignal = {
+  number: 900, url: 'https://github.com/acme/app/pull/900', state: 'open', isDraft: false, checks: 'fail', reviewDecision: null,
+}
+
+function card(row: RowKind, lane: Lane, number: number, title: string, over: {
+  due?: string; pulls?: PullSignal[]; kind?: 'issue' | 'pr'
+} = {}): Card {
+  const item: WorkItem = {
+    id: `I_${number}`, kind: over.kind ?? 'issue', number, repo: 'acme/app', title,
+    url: `https://github.com/acme/app/issues/${number}`, state: lane === 'done' ? 'closed' : 'open',
+    closedReason: null, closedAt: null, updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [], reasons: ['assigned'],
+    projectValues: [{
+      projectId: 'P_app', updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null,
+      targetDate: over.due ?? null, priority: null,
+    }],
+    parentId: null, subIssues: [], subIssuesTotal: 0, pulls: over.pulls ?? [], people: [],
+  }
+  return {
+    key: item.id, item, row, lane, isBug: row === 'bugs', project: { id: 'P_app', title: 'Acme App', colorIndex: 0 },
+    alsoIn: 0, signal: null, parent: null,
+  }
+}
+
+const empty = (): Record<Lane, Card[]> => ({ next: [], progress: [], done: [] })
+function boardOf(cards: Card[]): Board {
+  const cells: Board['cells'] = { bugs: empty(), work: empty(), reviews: empty() }
+  for (const c of cards) cells[c.row][c.lane].push(c)
+  return {
+    mode: { kind: 'week', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], todayIndex: 2, doneSince: '2026-12-09' },
+    cells, needsYou: 0, generatedAt: now.toISOString(),
+  }
+}
+
+const board = boardOf([
+  card('work', 'progress', 584, 'Move the status icon next to the title', { pulls: [failing] }),
+  card('reviews', 'next', 436, 'Add retry to the sync worker', { kind: 'pr' }),
+  card('bugs', 'next', 420, 'Date picker opens on the wrong month', { due: '2026-12-14' }),
+  card('work', 'next', 401, 'Invite teammates screen', { due: '2026-12-16' }),
+  card('work', 'progress', 398, 'Keyboard shortcuts for the board', { kind: 'pr' }),
+  card('work', 'next', 405, 'Onboarding checklist copy'),
+  card('work', 'next', 406, 'Empty state art'),
+  card('work', 'next', 407, 'Retry banner wording'),
+  card('work', 'done', 350, 'Empty state copy'),
+])
+
+/** This week's finished work, as the fetch has it: closed as completed, assigned to me. */
+function finished(number: number, title: string, closedAt: string, over: Partial<WorkItem> = {}): WorkItem {
+  return { ...card('work', 'done', number, title).item, state: 'closed', closedReason: 'completed', closedAt, ...over }
+}
+const items: WorkItem[] = [
+  finished(340, 'Swipe action gets stuck halfway', '2026-12-14T03:00:00Z'),
+  finished(433, 'Paginate the activity feed', '2026-12-15T10:45:00Z', { kind: 'pr', state: 'merged', reasons: ['created'] }),
+  finished(410, 'Toast hides behind the keyboard', '2026-12-16T01:30:00Z'),
+  finished(371, 'Retry banner wording', '2026-12-15T04:20:00Z'),
+  // Closed last week: not this week's.
+  finished(300, 'Old work', '2026-12-10T04:20:00Z'),
+]
+
+const props = (over: Partial<Parameters<typeof YourDay>[0]> = {}) => ({
+  board, items, onOpen: () => {}, onOpenBoard: () => {}, now, ...over,
+})
+
+const column = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) })
+const titles = (name: string) => [...column(name).querySelectorAll('[data-row]')].map((b) => b.querySelector('.yd-t')?.textContent)
+const card$ = (title: string) => screen.getByTitle(title)
+const allCards = () => [...document.querySelectorAll<HTMLElement>('[data-row]')]
+
+describe('YourDay header', () => {
+  it('shows the brand and the expand icon: no "need you" count, no Refresh, no gear, no pin', () => {
+    const onOpenBoard = vi.fn()
+    render(<YourDay {...props({ onOpenBoard })} />)
+    const header = document.querySelector<HTMLElement>('.yd-h')!
+    expect(header.querySelector('.yd-brand')).toHaveTextContent(/^Dayline$/)
+    expect(header).not.toHaveTextContent(/need/)
+    const buttons = within(header).getAllByRole('button')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]).toHaveAccessibleName('Open the board (E)')
+    expect(buttons[0]).toHaveAttribute('title', 'Open the board (E)')
+    expect(buttons[0].querySelector('svg')).not.toBeNull()
+    fireEvent.click(buttons[0])
+    expect(onOpenBoard).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: /Refresh|Settings|Keep open/ })).toBeNull()
+    expect(document.querySelector('footer')).toBeNull()
+  })
+
+  it('carries the refresh line under the header, quiet by default, streaking while a fetch runs', () => {
+    const { rerender } = render(<YourDay {...props()} />)
+    const line = () => document.querySelector('.yd-h > .rf-line')!
+    expect(line()).toHaveClass('idle')
+    expect(line()).toHaveAttribute('aria-hidden', 'true')
+    rerender(<YourDay {...props({ line: 'busy' })} />)
+    expect(line()).toHaveClass('busy')
+    rerender(<YourDay {...props({ line: 'done' })} />)
+    expect(line()).toHaveClass('done')
+  })
+})
+
+describe('YourDay columns', () => {
+  it('shows Next, In progress and Done, each with its lane icon and its total in a count pill', () => {
+    render(<YourDay {...props()} />)
+    const heads = [...document.querySelectorAll('.yd-col h2')]
+    expect(heads.map((h) => h.textContent)).toEqual(['Next6', 'In progress2', 'Done4'])
+    expect(heads.map((h) => h.querySelector('.yd-count')?.textContent)).toEqual(['6', '2', '4'])
+    for (const h of heads) expect(h.querySelector('svg')).not.toBeNull()
+  })
+
+  it('orders Next and In progress by what needs the user, then board order, three cards each at most', () => {
+    render(<YourDay {...props()} />)
+    expect(titles('Next')).toEqual([
+      'Add retry to the sync worker', 'Date picker opens on the wrong month', 'Invite teammates screen',
+    ])
+    expect(titles('In progress')).toEqual(['Move the status icon next to the title', 'Keyboard shortcuts for the board'])
+  })
+
+  it('fills Done with this week\'s finished work, newest first, leaving last week and the board\'s Done lane out', () => {
+    render(<YourDay {...props()} />)
+    expect(titles('Done')).toEqual(['Toast hides behind the keyboard', 'Paginate the activity feed', 'Retry banner wording'])
+    expect(screen.queryByText('Old work')).toBeNull()
+    expect(screen.queryByText('Empty state copy')).toBeNull()
+  })
+
+  it('counts what a column leaves out as "+N more", which opens the board', () => {
+    const onOpenBoard = vi.fn()
+    render(<YourDay {...props({ onOpenBoard })} />)
+    const more = (name: string) => column(name).querySelector('.yd-more')
+    expect(more('Next')).toHaveTextContent('+3 more')
+    expect(more('In progress')).toBeNull()
+    expect(more('Done')).toHaveTextContent('+1 more')
+    expect(more('Next')).toHaveAttribute('title', 'Open the board')
+    fireEvent.click(more('Next')!)
+    expect(onOpenBoard).toHaveBeenCalledTimes(1)
+  })
+
+  it('says "Nothing here" quietly in a column with no cards', () => {
+    render(<YourDay {...props({ items: [] })} />)
+    expect(within(column('Done')).getByText('Nothing here')).toHaveClass('yd-none')
+    expect(within(column('Next')).queryByText('Nothing here')).toBeNull()
+  })
+
+  it('says so when nothing is open and nothing finished this week, with the board still a click away', () => {
+    render(<YourDay {...props({ board: boardOf([]), items: [] })} />)
+    expect(screen.getByText('Nothing open. Enjoy the quiet.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('region')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Open the board (E)' })).toBeInTheDocument()
+  })
+})
+
+describe('YourDay cards', () => {
+  it('shows the type, "#n" and the signal pill on top, the title below', () => {
+    render(<YourDay {...props()} />)
+    const c = card$('Date picker opens on the wrong month')
+    expect(c.querySelector('.yd-ti')).toHaveAccessibleName('Bug')
+    expect(c.querySelector('.yd-n')).toHaveTextContent('#420')
+    expect(c.querySelector('.yd-pill')).toHaveTextContent('2d late')
+    expect(c.querySelector('.yd-pill')).toHaveClass('due')
+    expect(c.querySelector('.yd-t')).toHaveTextContent('Date picker opens on the wrong month')
+    expect(c.querySelector('.yd-ct')!.compareDocumentPosition(c.querySelector('.yd-t')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('names each type: bug, review, pull request, issue, closed issue and merged pull request', () => {
+    render(<YourDay {...props()} />)
+    const type = (title: string) => card$(title).querySelector('.yd-ti')
+    expect(type('Add retry to the sync worker')).toHaveAccessibleName('Review')
+    expect(type('Keyboard shortcuts for the board')).toHaveAccessibleName('Pull request')
+    expect(type('Invite teammates screen')).toHaveAccessibleName('Issue')
+    expect(type('Toast hides behind the keyboard')).toHaveAccessibleName('Closed issue')
+    expect(type('Paginate the activity feed')).toHaveAccessibleName('Merged pull request')
+  })
+
+  it('pills each signal: Failing, Review, late, Due today; tints a failing card; quiets Done', () => {
+    render(<YourDay {...props()} />)
+    const pill = (title: string) => card$(title).querySelector('.yd-pill')
+    expect(pill('Move the status icon next to the title')).toHaveTextContent('Failing')
+    expect(pill('Add retry to the sync worker')).toHaveTextContent('Review')
+    expect(pill('Invite teammates screen')).toHaveTextContent('Due today')
+    expect(pill('Keyboard shortcuts for the board')).toBeNull()
+    expect(card$('Move the status icon next to the title')).toHaveClass('yd-card', 't-bad')
+    expect(card$('Add retry to the sync worker').className).not.toMatch(/\bt-/)
+    expect(card$('Toast hides behind the keyboard')).toHaveClass('dim')
+    expect(card$('Toast hides behind the keyboard').querySelector('.yd-pill')).toBeNull()
+  })
+
+  it('opens a card on GitHub on click (Enter on a button clicks it)', () => {
+    const onOpen = vi.fn()
+    render(<YourDay {...props({ onOpen })} />)
+    fireEvent.click(card$('Add retry to the sync worker'))
+    fireEvent.click(card$('Paginate the activity feed'))
+    expect(onOpen.mock.calls).toEqual([['https://github.com/acme/app/issues/436'], ['https://github.com/acme/app/issues/433']])
+  })
+})
+
+describe('YourDay keyboard', () => {
+  const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(document.activeElement ?? document.body, { key, ...init })
+
+  it('starts on the first card, moves down and up a column, stopping at its ends', () => {
+    render(<YourDay {...props()} />)
+    press('ArrowDown')
+    expect(card$('Add retry to the sync worker')).toHaveFocus()
+    press('ArrowDown')
+    press('ArrowDown')
+    press('ArrowDown')
+    expect(card$('Invite teammates screen')).toHaveFocus()
+    press('ArrowUp')
+    expect(card$('Date picker opens on the wrong month')).toHaveFocus()
+  })
+
+  it('moves across columns with Left and Right, keeping the row, clamped to a shorter column', () => {
+    render(<YourDay {...props()} />)
+    press('ArrowDown')
+    press('ArrowDown')
+    press('ArrowDown')
+    expect(card$('Invite teammates screen')).toHaveFocus()
+    // In progress has two cards: the third row clamps to its second.
+    press('ArrowRight')
+    expect(card$('Keyboard shortcuts for the board')).toHaveFocus()
+    press('ArrowRight')
+    expect(card$('Paginate the activity feed')).toHaveFocus()
+    press('ArrowRight')
+    expect(card$('Paginate the activity feed')).toHaveFocus()
+    press('ArrowLeft')
+    press('ArrowLeft')
+    expect(card$('Date picker opens on the wrong month')).toHaveFocus()
+  })
+
+  it('skips a column with no cards', () => {
+    render(<YourDay {...props({ board: boardOf([card('work', 'next', 1, 'Only next')]) })} />)
+    press('ArrowDown')
+    press('ArrowRight')
+    expect(card$('Toast hides behind the keyboard')).toHaveFocus()
+    press('ArrowLeft')
+    expect(card$('Only next')).toHaveFocus()
+  })
+
+  it('leaves J, K and arrows with a modifier alone', () => {
+    render(<YourDay {...props()} />)
+    press('j')
+    expect(document.body).toHaveFocus()
+    press('ArrowDown')
+    press('j')
+    press('k')
+    expect(card$('Add retry to the sync worker')).toHaveFocus()
+    press('ArrowDown', { metaKey: true })
+    expect(card$('Add retry to the sync worker')).toHaveFocus()
+  })
+
+  it('lets Tab walk every card and "+N more" in reading order', () => {
+    render(<YourDay {...props()} />)
+    const order = [...document.querySelectorAll<HTMLElement>('.yd-cols button')].map((b) => b.title || b.textContent)
+    expect(order).toEqual([
+      'Add retry to the sync worker', 'Date picker opens on the wrong month', 'Invite teammates screen', 'Open the board',
+      'Move the status icon next to the title', 'Keyboard shortcuts for the board',
+      'Toast hides behind the keyboard', 'Paginate the activity feed', 'Retry banner wording', 'Open the board',
+    ])
+    for (const b of document.querySelectorAll('.yd-cols button')) expect(b).not.toHaveAttribute('tabindex')
+  })
+
+  it('keeps focus on its item when a refresh moves it to another place, else on the card at the same place', () => {
+    const calm = boardOf([card('work', 'next', 1, 'First calm'), card('work', 'next', 2, 'Second calm'), card('work', 'next', 3, 'Third calm')])
+    const { rerender } = render(<YourDay {...props({ board: calm, items: [] })} />)
+    act(() => card$('Second calm').focus())
+    // #2 becomes due today: it moves to the top of Next, a new element.
+    const moved = boardOf([card('work', 'next', 1, 'First calm'), card('work', 'next', 2, 'Second calm', { due: '2026-12-16' }),
+      card('work', 'next', 3, 'Third calm')])
+    rerender(<YourDay {...props({ board: moved, items: [] })} />)
+    expect(card$('Second calm')).toHaveFocus()
+    expect(allCards()[0]).toHaveFocus()
+    // #2 is gone: focus goes to the card now at its place in the column, clamped to the cards there are.
+    rerender(<YourDay {...props({ board: boardOf([card('work', 'next', 1, 'First calm')]), items: [] })} />)
+    expect(card$('First calm')).toHaveFocus()
+  })
+
+  it('moves from "+N more" within its column: Up to its last card, Down stays, Left and Right to the next column', () => {
+    render(<YourDay {...props()} />)
+    const more = (name: string) => column(name).querySelector<HTMLElement>('.yd-more')!
+    act(() => more('Next').focus())
+    press('ArrowUp')
+    expect(card$('Invite teammates screen')).toHaveFocus()
+    act(() => more('Next').focus())
+    press('ArrowDown')
+    expect(more('Next')).toHaveFocus()
+    // Below the last card: the next column's last card, clamped as a row is.
+    press('ArrowRight')
+    expect(card$('Keyboard shortcuts for the board')).toHaveFocus()
+    act(() => more('Done').focus())
+    press('ArrowLeft')
+    expect(card$('Keyboard shortcuts for the board')).toHaveFocus()
+    // Nothing further left of Next: focus stays on its "+N more".
+    act(() => more('Next').focus())
+    press('ArrowLeft')
+    expect(more('Next')).toHaveFocus()
+  })
+
+  it('moves focus to the last card of its column when a refresh takes away a focused "+N more"', () => {
+    const { rerender } = render(<YourDay {...props()} />)
+    act(() => column('Next').querySelector<HTMLElement>('.yd-more')!.focus())
+    // Next now fits its cards: no "+N more" any longer.
+    const fits = boardOf([card('work', 'next', 1, 'First calm'), card('work', 'next', 2, 'Second calm')])
+    rerender(<YourDay {...props({ board: fits })} />)
+    expect(column('Next').querySelector('.yd-more')).toBeNull()
+    expect(card$('Second calm')).toHaveFocus()
+  })
+
+  it('leaves focus the user moved elsewhere alone across a refresh', () => {
+    const { rerender } = render(<YourDay {...props()} />)
+    act(() => allCards()[1].focus())
+    const expand = screen.getByRole('button', { name: 'Open the board (E)' })
+    act(() => expand.focus())
+    rerender(<YourDay {...props({ board: boardOf([card('work', 'next', 1, 'Calm task')]) })} />)
+    expect(expand).toHaveFocus()
+  })
+})
+
+describe('YourDay notices', () => {
+  it('puts an offline or rate-limit notice on one line under the header, above the columns', () => {
+    const { rerender } = render(<YourDay {...props({ notice: { kind: 'offline', since: '2026-12-16T04:00:00Z' } })} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Offline, showing data from 11:00')
+    rerender(<YourDay {...props({ notice: { kind: 'rate_limited', until: '2026-12-16T05:00:00Z' } })} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/rate limit/i)
+    const notice = document.querySelector('.yd-notice')!
+    expect(document.querySelector('.yd-h')!.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(notice.compareDocumentPosition(document.querySelector('.yd-scroll')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it.each([
+    ['auth', { kind: 'auth' as const }],
+    ['scope', { kind: 'scope' as const, missing: ['read:project'] }],
+  ])('offers Sign in on the %s notice line', (_, notice) => {
+    const onSignIn = vi.fn()
+    render(<YourDay {...props({ notice, onSignIn })} />)
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Sign in' }))
+    expect(onSignIn).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers nothing on an offline or rate-limit line', () => {
+    render(<YourDay {...props({ notice: { kind: 'offline', since: '2026-12-16T04:00:00Z' }, onSignIn: () => {} })} />)
+    expect(within(screen.getByRole('status')).queryByRole('button')).toBeNull()
+  })
+
+  it('says so when signing in again failed', () => {
+    render(<YourDay {...props({ notice: { kind: 'auth' }, onSignIn: () => {}, signInError: 'Could not sign out. Try again.' })} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.')
+  })
+})
+
+describe('YourDayMessage', () => {
+  it('shows three columns of loading cards as one status, under the header', () => {
+    const { container } = render(<YourDayMessage onOpenBoard={() => {}} plain><SkeletonColumns /></YourDayMessage>)
+    expect(screen.getByRole('status', { name: 'Loading your work' })).toBeInTheDocument()
+    expect(container.querySelectorAll('.yd-cols > .yd-col')).toHaveLength(3)
+    expect(container.querySelectorAll('.sk-mini').length).toBeGreaterThanOrEqual(3)
+    expect(screen.getByRole('button', { name: 'Open the board (E)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Refresh|Settings/ })).toBeNull()
+  })
+
+  it('shows a message and what to do about it', () => {
+    render(<YourDayMessage onOpenBoard={() => {}} action={<button type="button">Sign in again</button>}>GitHub refused the token.</YourDayMessage>)
+    expect(screen.getByText('GitHub refused the token.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
+  })
+
+  it('carries the refresh line too', () => {
+    render(<YourDayMessage onOpenBoard={() => {}} line="busy" plain><SkeletonColumns /></YourDayMessage>)
+    expect(document.querySelector('.yd-h > .rf-line')).toHaveClass('busy')
+  })
+})

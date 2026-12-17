@@ -1,0 +1,159 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+const data = new Map<string, unknown>()
+vi.mock('@tauri-apps/plugin-store', () => ({
+  load: vi.fn(async () => ({
+    get: async (k: string) => data.get(k),
+    set: async (k: string, v: unknown) => { data.set(k, v) },
+    save: async () => {},
+  })),
+}))
+
+import { DEFAULT_SETTINGS, loadSettings, mergeSettings, saveSettings } from './settings'
+
+beforeEach(() => data.clear())
+
+describe('DEFAULT_SETTINGS', () => {
+  it('has the agreed defaults', () => {
+    expect(DEFAULT_SETTINGS.mine).toEqual({
+      assigned: true, reviews: true, created: false, mentions: false, teamReviews: false,
+    })
+    expect(DEFAULT_SETTINGS.doneWindowDays).toBe(7)
+    expect(DEFAULT_SETTINGS.tableHiddenColumns).toEqual(['updated'])
+    expect(DEFAULT_SETTINGS.theme).toBe('system')
+    expect(DEFAULT_SETTINGS.foldedGroups).toEqual([])
+    expect(DEFAULT_SETTINGS).not.toHaveProperty('collapsedRows')
+    expect(DEFAULT_SETTINGS.pinned).toBe(false)
+    expect(DEFAULT_SETTINGS.expanded).toBe(false)
+    expect(DEFAULT_SETTINGS.cardSize).toBe('medium')
+    expect(DEFAULT_SETTINGS.expandedSize).toBeNull()
+  })
+})
+
+describe('the expanded size', () => {
+  it('keeps a stored size, raised to the minimum, and reads a malformed one as none', () => {
+    expect(mergeSettings({ expandedSize: { w: 1280, h: 800 } }).expandedSize).toEqual({ w: 1280, h: 800 })
+    expect(mergeSettings({ expandedSize: { w: 500, h: 400 } }).expandedSize).toEqual({ w: 820, h: 520 })
+    expect(mergeSettings({ expandedSize: { w: 'wide', h: 800 } }).expandedSize).toBeNull()
+    expect(mergeSettings({ expanded: true }).expandedSize).toBeNull()
+  })
+})
+
+describe('loadSettings', () => {
+  it('keeps a stored card size and reads an unknown one as medium', async () => {
+    data.set('settings', { cardSize: 'small' })
+    expect((await loadSettings()).cardSize).toBe('small')
+    data.set('settings', { cardSize: 'jumbo' })
+    expect((await loadSettings()).cardSize).toBe('medium')
+  })
+  it('opens with the default view\'s card size', async () => {
+    data.set('settings', {
+      cardSize: 'small', defaultViewId: 'v', savedViews: [{ id: 'v', name: 'Big', view: 'board', project: null, filters: [], size: 'large' }],
+    })
+    expect((await loadSettings()).cardSize).toBe('large')
+  })
+  it('saves the card size', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, cardSize: 'large' })
+    expect((await loadSettings()).cardSize).toBe('large')
+  })
+  it('returns defaults when nothing is stored', async () => {
+    expect(await loadSettings()).toEqual(DEFAULT_SETTINGS)
+  })
+  it('merges a stored partial object over the defaults', async () => {
+    data.set('settings', { theme: 'dark', mine: { created: true } })
+    const s = await loadSettings()
+    expect(s.theme).toBe('dark')
+    expect(s.mine).toEqual({ assigned: true, reviews: true, created: true, mentions: false, teamReviews: false })
+    expect(s.doneWindowDays).toBe(7)
+    expect(s.notifications).toEqual(DEFAULT_SETTINGS.notifications)
+  })
+  it('keeps folded card groups, and gives older stored settings none', async () => {
+    data.set('settings', { theme: 'dark' })
+    expect((await loadSettings()).foldedGroups).toEqual([])
+    data.set('settings', { foldedGroups: ['reviews'] })
+    expect((await loadSettings()).foldedGroups).toEqual(['reviews'])
+  })
+  it('turns folded board rows into folded groups, so a folded Bugs row folds Bugs in every column', async () => {
+    data.set('settings', { collapsedRows: ['bugs', 'reviews'] })
+    const s = await loadSettings()
+    expect(s.foldedGroups).toEqual(['bugs', 'reviews'])
+    expect(s).not.toHaveProperty('collapsedRows')
+    // Once groups are stored, they win over a leftover row list.
+    data.set('settings', { collapsedRows: ['bugs'], foldedGroups: ['work'] })
+    expect((await loadSettings()).foldedGroups).toEqual(['work'])
+  })
+  it('keeps only known group names in an array, and anything else becomes none', async () => {
+    data.set('settings', { foldedGroups: 'bugs' })
+    expect((await loadSettings()).foldedGroups).toEqual([])
+    data.set('settings', { foldedGroups: { bugs: true } })
+    expect((await loadSettings()).foldedGroups).toEqual([])
+    data.set('settings', { foldedGroups: ['bugs', 'rows', 3, null, 'reviews'] })
+    expect((await loadSettings()).foldedGroups).toEqual(['bugs', 'reviews'])
+    data.set('settings', { collapsedRows: 'work' })
+    expect((await loadSettings()).foldedGroups).toEqual([])
+    data.set('settings', { collapsedRows: ['work', 'swimlane'] })
+    expect((await loadSettings()).foldedGroups).toEqual(['work'])
+  })
+  it('starts version 3 on my work (Mine), no saved views and no default', () => {
+    expect(DEFAULT_SETTINGS.version).toBe(3)
+    expect(DEFAULT_SETTINGS.filters).toEqual(['mine'])
+    expect(DEFAULT_SETTINGS.savedViews).toEqual([])
+    expect(DEFAULT_SETTINGS.defaultViewId).toBeNull()
+    expect(DEFAULT_SETTINGS.appliedViewId).toBeNull()
+  })
+  it('migrates version 1 settings: its view and project stay, on my work as before', async () => {
+    data.set('settings', { view: 'table', filterProjectId: 'P_a', theme: 'dark' })
+    const s = await loadSettings()
+    expect(s.version).toBe(3)
+    expect(s.view).toBe('table')
+    expect(s.filterProjectId).toBe('P_a')
+    expect(s.filters).toEqual(['mine'])
+  })
+  it('adds Mine to version 2 filters and saved views, which held only my work; version 3 keeps them as stored', async () => {
+    const savedViews = [{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: ['bugs'] }]
+    data.set('settings', { version: 2, filters: [], savedViews })
+    let s = await loadSettings()
+    expect(s.filters).toEqual(['mine'])
+    expect(s.savedViews[0].filters).toEqual(['mine', 'bugs'])
+    data.set('settings', { version: 3, filters: [], savedViews })
+    s = await loadSettings()
+    expect(s.filters).toEqual([])
+    expect(s.savedViews[0].filters).toEqual(['bugs'])
+  })
+  it('drops unknown keys and validates views, filters and the view ids', async () => {
+    data.set('settings', {
+      version: 3, legacy: true, filters: ['bugs', 'nope'], view: 'list', filterProjectId: 4,
+      savedViews: [{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: ['bugs'], extra: 1 }, { id: 'v2' }],
+      defaultViewId: 'v9', appliedViewId: 'v1',
+    })
+    const s = await loadSettings()
+    expect(s).not.toHaveProperty('legacy')
+    expect(s.filters).toEqual(['bugs'])
+    expect(s.view).toBe('board')
+    expect(s.filterProjectId).toBeNull()
+    expect(s.savedViews).toEqual([{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: ['bugs'], size: 'medium' }])
+    expect(s.defaultViewId).toBeNull()
+    expect(s.appliedViewId).toBe('v1')
+  })
+  it('opens on the default view when one is set, else on the last-used tokens', async () => {
+    const savedViews = [{ id: 'v1', name: 'Acme bugs', view: 'table', project: 'P_a', filters: ['bugs'] }]
+    data.set('settings', { version: 3, view: 'board', filterProjectId: null, filters: ['needsMe'], savedViews, defaultViewId: 'v1' })
+    let s = await loadSettings()
+    expect([s.view, s.filterProjectId, s.filters, s.appliedViewId]).toEqual(['table', 'P_a', ['bugs'], 'v1'])
+    data.set('settings', { version: 3, view: 'table', filterProjectId: 'P_b', filters: ['needsMe'], savedViews })
+    s = await loadSettings()
+    expect([s.view, s.filterProjectId, s.filters, s.appliedViewId]).toEqual(['table', 'P_b', ['needsMe'], null])
+  })
+  it('round-trips through saveSettings', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, view: 'table' })
+    expect((await loadSettings()).view).toBe('table')
+  })
+})
+
+describe('table columns', () => {
+  it('maps a hidden PR column from before the split onto both Pull request and Checks', () => {
+    expect(mergeSettings({ tableHiddenColumns: ['pull', 'updated'] }).tableHiddenColumns).toEqual(['prs', 'checks', 'updated'])
+    expect(mergeSettings({ tableHiddenColumns: ['updated'] }).tableHiddenColumns).toEqual(['updated'])
+    expect(mergeSettings({ tableHiddenColumns: ['checks'] }).tableHiddenColumns).toEqual(['checks'])
+  })
+})
