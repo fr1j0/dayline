@@ -9,11 +9,14 @@ const DOMAIN_END = '(?![.\\w-]*\\w)'
 
 /**
  * What must never be in the shared repo: anyone's real name or login, an employer or client, a local path, a real
- * email address. Words match whole and in any case. People in tests and the preview are invented ("Alex",
+ * email address. Words match in any case. People in tests and the preview are invented ("Alex",
  * "alex-dev"); the signed-in user's own details come from GitHub at run time.
  */
 const DENYLIST: readonly { what: string; pattern: RegExp }[] = [
-  { what: 'personal or company word', pattern: /\b(?:alex|rivera|fr1j0|acme|example)\b/i },
+  // Distinctive names match anywhere, inside identifiers too (alex_rivera, AlexRivera).
+  { what: 'personal or company word', pattern: /alex|rivera|fr1j0|employer|quantum[- ]wealth/i },
+  // Short words that sit inside ordinary ones (reminder, codyssey) match whole, with _ as a separator (nbf_api).
+  { what: 'personal or company word', pattern: /(?<![a-z0-9])(?:acme)(?![a-z0-9])/i },
   { what: 'local path', pattern: /\/Users\// },
   {
     what: 'email address',
@@ -52,6 +55,10 @@ describe('privacy guard', () => {
     expect(hits('a.ts', 'mail 1234@corp.com')).toEqual(['email address'])
     expect(hits('a.ts', 'mail bob@example.com.evil.io')).toEqual(['email address'])
     expect(hits('a.ts', 'set a reminder for the codyssey')).toEqual([])
+    expect(hits('a.ts', 'const alex_rivera = 1')).toEqual(['personal or company word'])
+    expect(hits('a.ts', 'class AlexRivera {}')).toEqual(['personal or company word'])
+    expect(hits('a.ts', 'const nbf_api = 1')).toEqual(['personal or company word'])
+    expect(hits('a.md', 'org example-corp, Example Corp')).toEqual(['personal or company word'])
   })
 
   it('lets GitHub no-reply and example.com addresses, file names with @2x and lockfile hashes through', () => {
