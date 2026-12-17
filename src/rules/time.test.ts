@@ -119,4 +119,10 @@ describe('weekdayOf', () => {
     expect(weekdayOf(dayNumber('2026-12-16'))).toBe(3)
     expect(weekdayOf(dayNumber('2026-12-19'))).toBe(6)
   })
+
+  it('stays in 0 to 6 for days before 1970', () => {
+    expect(weekdayOf(dayNumber('1969-12-31'))).toBe(3)
+    expect(weekdayOf(dayNumber('1969-12-28'))).toBe(0)
+    expect(weekdayOf(-7 * 1000 - 5)).toBe(6)
+  })
 })

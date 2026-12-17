@@ -19,8 +19,8 @@ export function addDays(date: string, days: number): string {
   return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`
 }
 
-/** 0 Sunday .. 6 Saturday, for a day number: day 0 (1970-01-01) was a Thursday. */
-export const weekdayOf = (n: number): number => (n + 4) % 7
+/** 0 Sunday .. 6 Saturday, for a day number (negative before 1970): day 0 (1970-01-01) was a Thursday. */
+export const weekdayOf = (n: number): number => ((n + 4) % 7 + 7) % 7
 
 /** Weekdays after `date` (YYYY-MM-DD, local) up to and including today's local date. */
 export function workingDaysSince(date: string, today: Date): number {
