@@ -48,9 +48,19 @@ function hits(file: string, line: string): string[] {
   return DENYLIST.filter((d) => d.pattern.test(line)).map((d) => d.what)
 }
 
-const trackedFiles = (): string[] =>
-  execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean)
-
+/** The tracked files, or null outside a git checkout (an unpacked archive), where there is nothing to scan. */
+function listTracked(): string[] | null {
+  try {
+    return execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      .split('\0').filter(Boolean)
+  } catch {
+    return null
+  }
+}
+const TRACKED = listTracked()
+/** Said in the skipped tests' names, so the run shows why they did not run. */
+const whyNot = TRACKED === null ? ' (skipped: not a git checkout, so there are no tracked files to scan)' : ''
+const trackedFiles = (): string[] => TRACKED ?? []
 // A tracked file deleted in the working tree has nothing left to scan.
 const trackedTextFiles = (): string[] => trackedFiles().filter((f) => existsSync(join(ROOT, f)))
 
@@ -83,12 +93,12 @@ describe('privacy guard', () => {
     expect(hits('package.json', `"integrity": "${bank}"`)).toEqual([WORD])
   })
 
-  it('finds none of it in any tracked file path', () => {
+  it.skipIf(TRACKED === null)(`finds none of it in any tracked file path${whyNot}`, () => {
     expect(hits('', `docs/${FIRST}-notes.md`)).toEqual([WORD])
     expect(trackedFiles().flatMap((f) => hits('', f).map((what) => `${f}: ${what}`))).toEqual([])
   })
 
-  it('finds none of it in any tracked text file, this one included', () => {
+  it.skipIf(TRACKED === null)(`finds none of it in any tracked text file, this one included${whyNot}`, () => {
     expect(trackedTextFiles()).toContain('src/privacy.test.ts')
     const found: string[] = []
     for (const file of trackedTextFiles()) {
