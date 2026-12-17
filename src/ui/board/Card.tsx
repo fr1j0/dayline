@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Card as CardModel, Lane, Person, PullSignal, Signal } from '../../domain/types'
 import { urgentSignal, type CardSize, type UrgentSignal } from '../../rules/cardSize'
+import { cardValues } from '../../rules/signal'
 import { extraStatus } from '../../rules/statusPill'
 import { updatedAgo } from '../../rules/time'
 import { Icon, type OcticonName } from '../Icon'
@@ -28,10 +29,7 @@ export const LANE_TONE: Record<Lane, 'next' | 'doing' | 'done'> = { next: 'next'
 
 /** The card's project status, as a pill in the lane's colour, only when it says more than the column does. */
 export function StatusPill({ card }: { card: CardModel }) {
-  const status = card.project
-    ? card.item.projectValues.find((v) => v.projectId === card.project!.id)?.status?.option
-    : undefined
-  const shown = extraStatus(card.lane, status)
+  const shown = extraStatus(card.lane, cardValues(card)?.status?.option)
   return shown ? <span className={`spill ${LANE_TONE[card.lane]}`}>{shown}</span> : null
 }
 

@@ -386,9 +386,7 @@ export function useMyWork(): {
         doneWindowDays: settings.doneWindowDays, today: new Date(), day,
       })
       : todayBoard
-    const filtered = filterBoard(shown, settings.filters, {
-      mode: shown.mode, today: new Date(), projectId: settings.filterProjectId,
-    })
+    const filtered = filterBoard(shown, settings.filters, { mode: shown.mode, today: new Date() })
     return { ...filtered, needsYou }
   }, [snapshot, settings, todayBoard, day, needsYou])
 

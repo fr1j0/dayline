@@ -206,7 +206,7 @@ function Preview() {
   const contentRef = React.useRef<HTMLDivElement>(null)
   useDaySlide(contentRef, browse.day, bounds.today)
   const data = refreshed ? refreshedBoard(refreshed) : boardFor(browse.day)
-  const shown = filterBoard(data, tokens.filters, { mode: board.mode, today, projectId: filter })
+  const shown = filterBoard(data, tokens.filters, { mode: board.mode, today })
   useEffectiveTheme(theme)
   const ui = params.get('ui') ?? navigator.language
   const forced = params.get('hello')

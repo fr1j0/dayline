@@ -4,6 +4,7 @@ import type { Board, Card, ChecksState, Lane, ParentSummary, Person, ProjectValu
 import type { CardSize } from '../../rules/cardSize'
 import { isHighPriority } from '../../rules/note'
 import { chooseValues } from '../../rules/projectChoice'
+import { cardValues } from '../../rules/signal'
 import { dueSignal } from '../../rules/time'
 import { laneName, stepFocus } from '../board/BoardView'
 import { DimNote } from '../board/Card'
@@ -50,11 +51,6 @@ interface RowData {
   requester: Person | null
   /** A browsed day's de-emphasis, from the card; a sub-issue follows its parent. */
   dim: Card['dim']
-}
-
-/** The card's own project entry: the one the board chose and named in `card.project`. */
-function cardValues(card: Card): ProjectValues | null {
-  return card.project ? card.item.projectValues.find((v) => v.projectId === card.project!.id) ?? null : null
 }
 
 function cardRow(card: Card): RowData {

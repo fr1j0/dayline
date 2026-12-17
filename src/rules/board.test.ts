@@ -127,7 +127,7 @@ describe('buildBoard: parents', () => {
     expect(all(b)[0].signal).toEqual({ kind: 'overdue', text: '#31 overdue 2 days', tone: 'bad' })
     // The menu-bar dot and Needs me see it.
     expect(b.needsYou).toBe(1)
-    expect(matchesFilter(all(b)[0], 'needsMe', { mode: b.mode, today, projectId: null })).toBe(true)
+    expect(matchesFilter(all(b)[0], 'needsMe', { mode: b.mode, today })).toBe(true)
     const single = build({ items: [mk({ id: 'P', subIssues: [one] }), one] })
     expect(all(single)[0].signal?.text).toBe('#32 overdue 1 day')
     // Failing checks on a sub-issue of mine come first.

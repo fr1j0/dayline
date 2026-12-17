@@ -1,13 +1,12 @@
 import type { Board, Card } from '../domain/types'
+import { cardValues } from './signal'
 
 /** Each card's state, by its key: what a refresh can change that is worth noticing. */
 export type CardStates = Map<string, string>
 
 /** The state worth noticing: its lane, open or closed, its status, its signal, and its pulls' checks and reviews. */
 function stateOf(card: Card): string {
-  const status = card.project
-    ? card.item.projectValues.find((v) => v.projectId === card.project!.id)?.status?.option ?? null
-    : null
+  const status = cardValues(card)?.status?.option ?? null
   const pulls = card.item.pulls.map((p) => `${p.number}:${p.state}:${p.checks}:${p.reviewDecision ?? ''}`)
   const kids = card.parent ? `${card.parent.done}/${card.parent.total}` : ''
   return JSON.stringify([card.lane, card.item.state, status, card.signal?.kind ?? null, pulls, kids])

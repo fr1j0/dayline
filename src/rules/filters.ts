@@ -1,6 +1,6 @@
 import type { Board, Card, Lane, RowKind, TimeMode } from '../domain/types'
 import { knownSize, type CardSize } from './cardSize'
-import { chooseValues } from './projectChoice'
+import { cardTargetDate } from './signal'
 import { addDays, dayNumber, localDate } from './time'
 
 /** The quick filters, in the order the command bar offers them. */
@@ -34,8 +34,6 @@ export interface FilterContext {
   /** The board's time mode: Due this week follows the sprint when there is one. */
   mode: TimeMode
   today: Date
-  /** The chosen project, whose date a card shows; null for All projects. */
-  projectId: string | null
 }
 
 /** A review asked of me now (Next), the same rule as the menu-bar dot; re-reviews and submitted ones are not. */
@@ -67,7 +65,8 @@ export function matchesFilter(card: Card, key: FilterKey, ctx: FilterContext): b
     case 'needsMe': return card.signal?.kind === 'checks_failing' || card.signal?.kind === 'overdue' || reviewWaiting(card)
     case 'bugs': return card.isBug
     case 'dueThisWeek': {
-      const date = chooseValues(item, ctx.projectId).values?.targetDate
+      // The date the card shows: its own project's.
+      const date = cardTargetDate(card)
       if (!date) return false
       const [from, to] = dueRange(ctx.mode, ctx.today)
       return date >= from && date <= to

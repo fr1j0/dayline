@@ -8,7 +8,7 @@ import {
 // Wednesday 16 December 2026, local (the tests run at +07:00).
 const today = new Date(2026, 11, 16, 9, 30)
 const week: TimeMode = { kind: 'week', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], todayIndex: 2, doneSince: '2026-12-09' }
-const ctx: FilterContext = { mode: week, today, projectId: null }
+const ctx: FilterContext = { mode: week, today }
 
 function item(over: Partial<WorkItem> = {}): WorkItem {
   return {
@@ -27,6 +27,7 @@ function card(over: Partial<Card> = {}, it: Partial<WorkItem> = {}): Card {
     parent: null, ...over,
   }
 }
+const PA = { id: 'P_a', title: 'Acme App', colorIndex: 0 }
 const signal = (kind: Signal['kind']): Signal => ({ kind, text: kind, tone: 'bad' })
 const openPull = { number: 9, url: 'https://github.com/acme/app/pull/9', state: 'open' as const, isDraft: false, checks: 'none' as const, reviewDecision: null }
 
@@ -64,7 +65,7 @@ describe('quick filters', () => {
   })
 
   it('Due this week runs Monday to Sunday of the current week', () => {
-    const on = (d: string) => matchesFilter(card({}, { projectValues: due(d) }), 'dueThisWeek', ctx)
+    const on = (d: string) => matchesFilter(card({ project: PA }, { projectValues: due(d) }), 'dueThisWeek', ctx)
     expect(on('2026-12-14')).toBe(true)
     expect(on('2026-12-20')).toBe(true)
     expect(on('2026-12-13')).toBe(false)
@@ -74,7 +75,7 @@ describe('quick filters', () => {
 
   it('Due this week on a Sunday is the coming week, while the week bar shows the one just ended', () => {
     const sunday = { ...ctx, today: new Date(2026, 11, 20, 9, 30) }
-    const on = (d: string) => matchesFilter(card({}, { projectValues: due(d) }), 'dueThisWeek', sunday)
+    const on = (d: string) => matchesFilter(card({ project: PA }, { projectValues: due(d) }), 'dueThisWeek', sunday)
     expect(on('2026-12-21')).toBe(true)
     expect(on('2026-12-27')).toBe(true)
     expect(on('2026-12-20')).toBe(false)
@@ -83,7 +84,7 @@ describe('quick filters', () => {
 
   it('Due this week on a Saturday is the coming week too', () => {
     const saturday = { ...ctx, today: new Date(2026, 11, 19, 9, 30) }
-    const on = (d: string) => matchesFilter(card({}, { projectValues: due(d) }), 'dueThisWeek', saturday)
+    const on = (d: string) => matchesFilter(card({ project: PA }, { projectValues: due(d) }), 'dueThisWeek', saturday)
     expect(on('2026-12-21')).toBe(true)
     expect(on('2026-12-18')).toBe(false)
   })
@@ -95,12 +96,14 @@ describe('quick filters', () => {
     expect(dueWeekMonday('2026-12-21')).toBe('2026-12-21')
   })
 
-  it('Due this week follows the sprint when the board shows one, and the chosen project’s date', () => {
+  it('Due this week follows the sprint when the board shows one, and the date the card shows', () => {
     const sprint: TimeMode = { kind: 'sprint', title: 'Sprint 9', start: '2026-12-10', end: '2026-12-23', daysLeft: 7 }
-    const sctx: FilterContext = { mode: sprint, today, projectId: 'P_b' }
+    const sctx: FilterContext = { mode: sprint, today }
     const two = [...due('2027-01-05', 'P_a'), ...due('2026-12-22', 'P_b')]
-    expect(matchesFilter(card({}, { projectValues: two }), 'dueThisWeek', sctx)).toBe(true)
-    expect(matchesFilter(card({}, { projectValues: due('2026-12-11') }), 'dueThisWeek', { ...sctx, projectId: null })).toBe(true)
+    const PB = { id: 'P_b', title: 'Acme Web', colorIndex: 1 }
+    expect(matchesFilter(card({ project: PB }, { projectValues: two }), 'dueThisWeek', sctx)).toBe(true)
+    expect(matchesFilter(card({ project: PA }, { projectValues: two }), 'dueThisWeek', sctx)).toBe(false)
+    expect(matchesFilter(card({ project: PA }, { projectValues: due('2026-12-11') }), 'dueThisWeek', sctx)).toBe(true)
   })
 
   it('Has an open pull request', () => {
