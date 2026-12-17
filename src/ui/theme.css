@@ -142,7 +142,7 @@ button { font: inherit; color: inherit; }
 /* Header: one line (brand, greeting and date, week bar, window controls), then the command bar, then
    the saved view chips with the table's tools. */
 .hd { margin-bottom: 16px; }
-.hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; container: hdrow / inline-size; }
+.hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
 /* One optical centre line, from the fonts' own metrics. Each text item's box is trimmed to its x-height band (the
    top at the font's x-height, the bottom on its alphabetic baseline), so the row's align-items: center lands the
    centre of every x-band, the brand's (13px), the greeting's (22px) and the date's (14px), on the same line as the
@@ -162,13 +162,6 @@ button { font: inherit; color: inherit; }
   width: 13px; height: 13px; margin-inline-end: 6px; color: var(--ac); vertical-align: calc(.3725em - 6.5px);
   overflow: visible; stroke: currentColor; stroke-width: .5px; stroke-linejoin: round;
 }
-/* The version after the name: quiet, in the body face at 11px, on the name's baseline. */
-.brand-ver {
-  margin-inline-start: 4px; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 11px; font-weight: 500;
-  letter-spacing: 0; color: var(--mt); font-variant-numeric: tabular-nums;
-}
-/* It gives way first: on a narrow window (a row under 852px, a window under 900) the date keeps its room. */
-@container hdrow (max-width: 851px) { .brand-ver { display: none; } }
 /* The divider, centred by the row on the same line, with 4px more room on each side than the row's gap. */
 .brand-rule { width: 1px; height: 22px; margin-inline: 4px; background: var(--btnb); flex-shrink: 0; }
 .h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }
@@ -231,9 +224,12 @@ button { font: inherit; color: inherit; }
 .tools { display: flex; gap: 8px; align-items: center; }
 .slot { display: contents; }
 /* The keys worth knowing, in the settings menu. */
-.menu-keys { list-style: none; margin: 4px 0; padding: 4px 8px; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep); }
-.menu-keys li { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 22px; color: var(--mt); }
-.menu-keys .keys { width: 64px; flex-shrink: 0; }
+/* The keys in the settings menu: a row of 28px each, so the 20px caps stand apart, and a caps column wide enough
+   for the widest pair. The settings menu is wider than the others, so the longest line keeps clear of its edge. */
+.menu.menu-settings { width: 320px; }
+.menu-keys { list-style: none; margin: 4px 0; padding: 8px; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep); }
+.menu-keys li { display: flex; align-items: center; gap: 12px; min-height: 28px; font-size: 12px; line-height: 16px; color: var(--mt); }
+.menu-keys .keys { display: inline-flex; gap: 4px; width: 76px; flex-shrink: 0; }
 /* Key caps: one style everywhere, a fill and a 1px edge from --key and --keyb. Surfaces whose own colour
    would swallow the cap (popovers) re-point those two. */
 kbd {
@@ -1114,10 +1110,10 @@ html, body, * { scrollbar-width: none; }
 .ft-size button:hover { color: var(--tx); }
 .ft-size button[aria-pressed=true] { background: var(--btn); color: var(--tx); box-shadow: 0 0 0 1px var(--btnb); }
 .ft-size button:focus-visible { outline: none; box-shadow: var(--focus); }
-.ft-keys { display: inline-flex; gap: 12px; margin-left: 12px; }
-/* The footer sits on the window background, so its key caps and size track carry their own fill and edge. */
+/* The app's version, last on the line, after the size control. */
+.ft-ver { margin-left: 8px; font-variant-numeric: tabular-nums; }
+/* The footer sits on the window background, so its size track carries its own fill and edge. */
 .ft-size { background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); }
-.ft-keys > span { display: inline-flex; align-items: center; gap: 4px; }
 /* Settings: the header stays, the sections scroll. */
 .dd-body .settings { height: 100%; display: flex; flex-direction: column; padding: 0; }
 .dd-body .st-head { flex: none; padding: 28px 28px 12px; }

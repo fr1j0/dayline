@@ -11,6 +11,5 @@ describe('the shortcut list', () => {
       ['⌘⇧S', 'Standup: your week, to read out'],
       ['Esc', 'Back to today, then close'], ['⌘Q', 'Quit Dayline'],
     ])
-    expect(SHORTCUTS.filter((s) => s.short).map((s) => s.short)).toEqual(['Filter', 'Move', 'Quit'])
   })
 })

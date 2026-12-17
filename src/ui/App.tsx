@@ -363,7 +363,7 @@ export default function App() {
         <main className="app">
           <header className="hd">
             <div className="hd-row">
-              <Brand version={__APP_VERSION__} />
+              <Brand />
               <span className="brand-rule" aria-hidden="true" />
               <h1 className="h1">{greeting}</h1>
               <div className="wc">{controls('ib')}</div>
