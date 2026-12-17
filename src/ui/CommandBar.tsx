@@ -5,6 +5,7 @@ import {
 } from '../rules/filters'
 import type { GoToItem } from '../state/useMyWork'
 import { Icon, type OcticonName } from './Icon'
+import { usePopoverPlacement } from './placement'
 import { MOTION } from './motion'
 import { useFlip } from './useFlip'
 
@@ -109,6 +110,8 @@ export function CommandBar(props: CommandBarProps) {
   const input = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const highlight = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  usePopoverPlacement(pop, open && !naming)
   const listId = useId()
   const optionId = (i: number) => `${listId}-o${i}`
   // aria-labelledby is a space-separated id list, so a group name like "Go to" is slugged.
@@ -371,7 +374,7 @@ export function CommandBar(props: CommandBarProps) {
           )}
       </div>
       {open && !naming && (
-        <div className="cmd-pop">
+        <div className="cmd-pop" ref={pop}>
           <div className="cmd-list" role="listbox" id={listId} aria-label="Suggestions">
             <div className="sg-hl" ref={highlight} aria-hidden="true" />
             {suggestions.map((g) => (

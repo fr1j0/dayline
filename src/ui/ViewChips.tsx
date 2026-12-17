@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { MAX_CHIPS, sameTokens, type SavedView, type ViewTokens } from '../rules/filters'
 import { isTyping } from './CommandBar'
 import { Icon } from './Icon'
+import { usePopoverPlacement } from './placement'
 
 export interface ViewChipsProps {
   /** Every saved view, in order; the first six are chips. */
@@ -29,6 +30,8 @@ function ChipMenu({ view, isDefault, first, last, onClose, actions }: {
   actions: { makeDefault(): void; rename(): void; move(dir: -1 | 1): void; remove(): void }
 }) {
   const root = useRef<HTMLDivElement>(null)
+  // Against its chip: on the chip's start edge, or its end near the window's right.
+  usePopoverPlacement(root, true)
   // The first item takes focus when the menu opens, never again on a re-render.
   useEffect(() => { root.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus() }, [])
   useEffect(() => {

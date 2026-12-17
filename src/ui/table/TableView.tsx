@@ -10,6 +10,7 @@ import { laneName, stepFocus } from '../board/BoardView'
 import { DimNote } from '../board/Card'
 import { Collapse, FoldRows } from '../Collapse'
 import { Icon, type OcticonName } from '../Icon'
+import { usePopoverPlacement } from '../placement'
 import { useScrollFade } from '../useScrollFade'
 
 export type ColumnId = 'title' | 'project' | 'status' | 'size' | 'priority' | 'target' | 'prs' | 'checks' | 'updated'
@@ -252,6 +253,7 @@ function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: st
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  usePopoverPlacement(list, open)
 
   const close = (refocus: boolean) => { setOpen(false); if (refocus) button.current?.focus() }
   const toggle = (id: ColumnId) =>

@@ -5,6 +5,7 @@ import { clockTime, rateLimitText } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
 import { Icon, type OcticonName } from './Icon'
+import { usePopoverPlacement } from './placement'
 import { SHORTCUTS } from './shortcuts'
 import type { ThemeSetting } from './theme'
 
@@ -214,6 +215,8 @@ function SettingsMenu({ onOpenSettings, onQuit }: { onOpenSettings(): void; onQu
   const root = useRef<HTMLDivElement>(null)
   const gear = useRef<HTMLButtonElement>(null)
   const first = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  usePopoverPlacement(menu, open)
   const close = (refocus: boolean) => { setOpen(false); if (refocus) gear.current?.focus() }
 
   useEffect(() => {
@@ -245,7 +248,7 @@ function SettingsMenu({ onOpenSettings, onQuit }: { onOpenSettings(): void; onQu
         <Icon name="gear" />
       </button>
       {open && (
-        <div className="menu" onKeyDown={onKey}>
+        <div className="menu" ref={menu} onKeyDown={onKey}>
           <button ref={first} type="button" className="menu-item" onClick={() => { setOpen(false); onOpenSettings() }}>
             <span className="grow">Settings</span>
           </button>

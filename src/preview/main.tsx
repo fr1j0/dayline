@@ -58,6 +58,8 @@ const SAMPLE_VIEWS: SavedView[] = [
   { id: 'v2', name: 'My reviews', view: 'table', project: null, filters: ['review'] },
   { id: 'v3', name: 'Bugs this week', view: 'board', project: null, filters: ['bugs', 'dueThisWeek'] },
   { id: 'v4', name: 'Design system', view: 'board', project: 'P_ds', filters: [] },
+  // A fifth, so on the narrowest window the last chip ends near the right edge and its menu has to flip.
+  { id: 'v5', name: 'Due soon', view: 'board', project: null, filters: ['dueThisWeek'] },
 ]
 
 const goTo = Object.values(board.cells).flatMap((lanes) => Object.values(lanes).flat())
@@ -178,7 +180,8 @@ function CollapsedPreview({ board: shown, notice, refresh, fetching }: {
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
 // ?notice=offline|scope|auth|rate, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD, ?week=loading. ?dropdown=collapsed|expanded shows the dropdown in its scene;
-// expanded combines with ?view=table.
+// expanded combines with ?view=table; ?frame=window draws the expanded window filling the page, as the app's own
+// window does, so the page's size is the window's.
 function Preview() {
   const params = new URLSearchParams(location.search)
   const asked = params.get('theme')
@@ -298,6 +301,7 @@ function Preview() {
     </main>
   )
   if (dropdown !== 'expanded') return app
+  if (params.get('frame') === 'window') return <div className="dd-x"><ScrollBody>{app}</ScrollBody></div>
   return (
     <Scene>
       <div className="dd-x">

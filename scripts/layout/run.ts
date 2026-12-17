@@ -5,7 +5,8 @@
 // To add a scenario: append to SCENARIOS (and its anchors to EXPECTED, if the view is new).
 import type { Browser, Page } from 'playwright-core'
 import {
-  advance, AXES, launch, openPage, resolveBrowser, runStep, servePreview, type Allowance, type Move, type Step,
+  advance, AXES, launch, openPage, resolveBrowser, runStep, servePreview, settle, TOLERANCE, type Allowance, type Move,
+  type Step,
 } from './harness'
 
 const THEMES = ['light', 'dark'] as const
@@ -335,6 +336,33 @@ async function brandFont(page: Page, selector: string): Promise<string[]> {
   }, selector)
 }
 
+/** The expanded window at its smallest (windowSize.ts), and what a popover keeps from its sides (placement.ts). */
+const MIN_WINDOW = { width: 820, height: 520 }
+const POP_MARGIN = 8
+
+/** Opens a popover, lets it unfold, and says whether it left the window or came within 8px of a side; then Esc. */
+async function opensInside(page: Page, what: string, open: (p: Page) => Promise<unknown>, selector: string) {
+  await open(page)
+  await page.waitForSelector(selector)
+  await settle(page)
+  const r = await page.$eval(selector, (el) => {
+    const b = el.getBoundingClientRect()
+    return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: innerWidth, height: innerHeight }
+  })
+  const m = POP_MARGIN - TOLERANCE
+  const out = r.left < m || r.top < m || r.right > r.width - m || r.bottom > r.height - m
+  await page.keyboard.press('Escape')
+  await page.waitForSelector(selector, { state: 'detached' })
+  const at = [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n)).join(', ')
+  return out ? [`${what} leaves the ${r.width}×${r.height} window, or comes within 8px of its side: ${at}`] : []
+}
+
+/** The preview at the smallest window, its page the window (?frame=window), settled. */
+async function atMinimumWindow(page: Page) {
+  await page.setViewportSize(MIN_WINDOW)
+  await settle(page)
+}
+
 const CHECKS: Check[] = [
   {
     // The x-band of a text: a probe one x-height tall standing on the text's baseline, in the text's own font.
@@ -370,6 +398,38 @@ const CHECKS: Check[] = [
       }, CENTRE_TOLERANCE),
       ...await brandFont(page, '.hd-row > .brand'),
     ],
+  },
+  {
+    // The table's Columns button sits at the left of the header: its menu must open rightward, not off the edge.
+    name: 'Menus at 820×520: Columns at the left edge, Settings at the right, Copy week at the foot, the suggestions',
+    view: 'expanded',
+    params: 'frame=window&view=table',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      const columns = page.getByRole('button', { name: 'Columns' })
+      const left = (await columns.boundingBox())?.x ?? Infinity
+      if (left > MIN_WINDOW.width / 4) return [`the Columns button is not near the left edge (at ${Math.round(left)}px)`]
+      return [
+        ...await opensInside(page, 'the Columns menu', () => columns.click(), '.menu.narrow'),
+        ...await opensInside(page, 'the settings menu', (p) => p.click('[aria-label="Settings menu"]'), '.hd-row .menu'),
+        ...await opensInside(page, 'the Copy week popover', (p) => p.click('[data-anchor=week]'), '.wk-pop'),
+        ...await opensInside(page, 'the command bar suggestions', (p) => p.click('.cmd input'), '.cmd-pop'),
+      ]
+    },
+  },
+  {
+    name: "Menus at 820×520: the saved view's ⋯ menu, its chip near the right edge",
+    view: 'expanded',
+    params: 'frame=window&views=1',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      // The chip that ends furthest right.
+      const chips = await page.$$eval('.vchip', (els) => els.map((el) => el.getBoundingClientRect().right))
+      const last = chips.indexOf(Math.max(...chips))
+      if (chips[last] < MIN_WINDOW.width * 0.75) return [`no chip ends near the right edge (furthest at ${Math.round(chips[last])}px)`]
+      const chip = page.locator('.vchip').nth(last)
+      return opensInside(page, 'the ⋯ menu', async () => { await chip.hover(); await chip.locator('.vc-more').click() }, '.vc-menu')
+    },
   },
   {
     name: 'Dropdown: the brand is the expanded one, in Instrument Sans 600 at 13px with its 16px mark',

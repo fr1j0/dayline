@@ -4,6 +4,7 @@ import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { inCommandBar, isTyping } from './CommandBar'
 import { noticeText } from './Header'
+import { usePopoverPlacement } from './placement'
 import { Icon } from './Icon'
 import { StableText } from './StableText'
 import { DONE_MS } from './useRefresh'
@@ -52,6 +53,9 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
   const button = useRef<HTMLButtonElement>(null)
   const copyButton = useRef<HTMLButtonElement>(null)
   const textRef = useRef<HTMLPreElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  // Above the button, the footer being the window's foot; below only if the window is too short for it there.
+  usePopoverPlacement(pop, open, { gap: 8, prefer: 'above' })
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const popId = useId()
   // Past its height the note scrolls, its bar hidden as everywhere; the edge with more fades instead.
@@ -149,7 +153,7 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
         <StableText values={['Copy week']}>Copy week</StableText>
       </button>
       {open && (
-        <div className="wk-pop" id={popId} role="dialog" aria-label="Your week so far">
+        <div className="wk-pop" ref={pop} id={popId} role="dialog" aria-label="Your week so far">
           {notice && (
             <p className="wk-note" role="status">
               <Icon name={notice.kind === 'offline' ? 'cloud-offline' : notice.kind === 'rate_limited' ? 'clock' : 'alert'} size={12} />
