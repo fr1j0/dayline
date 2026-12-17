@@ -528,3 +528,52 @@ describe('useMyWork: reaching back', () => {
     await waitFor(() => expect(hook.current.browse.failed).toBe(false))
   })
 })
+
+describe('useMyWork: the week for the recap', () => {
+  // Wednesday 16 December 2026, 10:00 in the test zone: the week runs from Monday the 14th.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('reads the fetched work and today over every project, whatever the quick filters', async () => {
+    const hook = await loaded([failing])
+    act(() => hook.current.setSettings({ ...hook.current.settings, filters: ['bugs'] }))
+    const { data } = hook.current.week
+    expect(data?.items.map((i) => i.id)).toEqual(['I_310'])
+    expect(data?.board.cells.work.progress.map((c) => c.item.id)).toEqual(['I_310'])
+    // The quick filters shape the board only: Bugs leaves #310 out of it.
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board.cells.work.progress).toEqual([])
+    expect(data?.board.cells).toBe(hook.current.yourDay?.cells)
+  })
+
+  it('fetches nothing more when the Done window already reaches Monday', async () => {
+    const hook = await loaded()
+    act(() => hook.current.week.load())
+    await act(async () => {})
+    expect(fetchMineMock).toHaveBeenCalledTimes(1)
+    expect(hook.current.week.loading).toBe(false)
+  })
+
+  it('reaches back to Monday once when the Done window is shorter, saying it is loading meanwhile', async () => {
+    files.set('settings.json', new Map([['settings', { ...DEFAULT_SETTINGS, doneWindowDays: 1 }]]))
+    const hook = await loaded()
+    expect(fetchMineMock.mock.calls[0][2]).toBe('2026-12-15')
+    let finish!: () => void
+    fetchMineMock.mockImplementationOnce(() => new Promise((r) => { finish = () => r(result) }))
+    act(() => hook.current.week.load())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    expect(fetchMineMock.mock.calls[1][2]).toBe('2026-12-14')
+    expect(hook.current.week.loading).toBe(true)
+    await act(async () => { finish() })
+    await waitFor(() => expect(hook.current.week.loading).toBe(false))
+    act(() => hook.current.week.load())
+    await act(async () => {})
+    expect(fetchMineMock).toHaveBeenCalledTimes(2)
+    // Later refreshes keep reaching back, as for a browsed day.
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
+    expect(fetchMineMock.mock.calls[2][2]).toBe('2026-12-14')
+  })
+})

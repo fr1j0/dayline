@@ -10,6 +10,7 @@ import { buildBoard } from '../rules/board'
 import { filterBoard, withKnownProject } from '../rules/filters'
 import { firstName } from '../rules/greeting'
 import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
+import { recapMonday, type RecapData } from '../rules/recap'
 import { searchSince } from '../rules/time'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 import { deriveViewState, type ViewState } from './viewState'
@@ -45,6 +46,15 @@ export interface Browse {
   bounds: BrowseBounds | null
   select(day: string | null): void
   step(dir: -1 | 1): void
+}
+/** The weekly recap's source: the week so far, over every project, unfiltered, as "Your day" sees it. */
+export interface Week {
+  /** Null before the first fetch. */
+  data: RecapData | null
+  /** True while the week's earlier days, before what the last fetch covered, are on their way. */
+  loading: boolean
+  /** Reaches back to the week's Monday when the last fetch did not: through the same fetch as a browsed past day. */
+  load(): void
 }
 /** The last failed refresh, kept with the cache for the next launch. Never holds the token. */
 interface StoredError {
@@ -119,6 +129,7 @@ export function useMyWork(): {
    * app browses, so it never leaves work out. Null before the first board.
    */
   yourDay: Board | null
+  week: Week
 } {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -400,6 +411,24 @@ export function useMyWork(): {
     refresh()
   }, [reaching, day, refresh])
 
+  // The recap's week reaches back like a browsed day: the earliest of the two is what every fetch covers.
+  const coveredRef = useRef(covered)
+  coveredRef.current = covered
+  const weekStart = recapMonday(new Date())
+  const loadWeek = useCallback(() => {
+    const monday = recapMonday(new Date())
+    const have = coveredRef.current
+    if (have === null || !needsReachBack(monday, have) || (reachBack.current !== null && reachBack.current <= monday)) return
+    reachBack.current = monday
+    refresh()
+  }, [refresh])
+  const weekData = useMemo<RecapData | null>(() => (snapshot && allToday
+    ? { items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects, board: allToday }
+    : null), [snapshot, allToday])
+  const week: Week = {
+    data: weekData, loading: covered !== null && needsReachBack(weekStart, covered) && loading, load: loadWeek,
+  }
+
   const select = useCallback((d: string | null) => setBrowsedDay(d), [])
   // Stable, and from the latest state, so quick presses each take a step.
   const boundsRef = useRef(bounds)
@@ -425,6 +454,6 @@ export function useMyWork(): {
   return {
     state, refresh, refreshNow, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
     projects: snapshot?.projects ?? [], browse, goTo,
-    name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay,
+    name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay, week,
   }
 }
