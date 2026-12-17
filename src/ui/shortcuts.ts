@@ -11,7 +11,7 @@ export interface Shortcut {
   /** Shown in the settings menu (Quit has its own menu item there). */
   menu: boolean
   /** Where the handler lives. */
-  handledIn: 'CommandBar' | 'BoardView' | 'App' | 'Footer' | 'ViewChips'
+  handledIn: 'CommandBar' | 'BoardView' | 'App' | 'Footer' | 'ViewChips' | 'CopyWeek'
 }
 
 export const SHORTCUTS: Shortcut[] = [
@@ -23,6 +23,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ['⌘−', '⌘='], what: 'Card size', menu: true, handledIn: 'Footer' },
   { keys: ['⌥1–9'], what: 'Apply a saved view', menu: true, handledIn: 'ViewChips' },
   { keys: ['⌘R'], what: 'Refresh', menu: true, handledIn: 'App' },
+  { keys: ['⌘⇧C'], what: 'Copy the week so far', menu: true, handledIn: 'CopyWeek' },
   { keys: ['Esc'], what: 'Back to today, then close', menu: true, handledIn: 'App' },
   { keys: ['⌘Q'], what: 'Quit Dayline', short: 'Quit', menu: false, handledIn: 'App' },
 ]

@@ -1,7 +1,8 @@
 import { markDay } from '../rules/browse'
 import type {
-  Board, BoardDay, Card, Lane, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, Signal, WorkItem,
+  Board, BoardDay, Card, Lane, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, ReviewItem, Signal, WorkItem,
 } from '../domain/types'
+import type { RecapData } from '../rules/recap'
 
 // Invented data for the dev preview. Repos, titles and logins are made up.
 export const today = new Date(2026, 11, 16, 9, 30)
@@ -220,4 +221,49 @@ export function refreshedBoard(kind: 'more' | 'top' | 'needs' = 'more'): Board {
       },
     },
   }
+}
+
+// The week so far for "Copy week" (Monday 14 to Wednesday 16 December), all invented: closed issues and merged pulls
+// of mine, reviews, and an open pull of mine waiting on review. Today's board says what is still going.
+const weekItems: WorkItem[] = [
+  item(405, 'fix: Toast hides behind the keyboard', {
+    issueType: 'Bug', state: 'closed', closedReason: 'completed', closedAt: '2026-12-15T08:10:00Z', projectValues: pv(0, 'Done', 'S'),
+  }),
+  item(340, 'Swipe action gets stuck halfway', {
+    issueType: 'Bug', state: 'closed', closedReason: 'completed', closedAt: '2026-12-14T03:00:00Z', projectValues: pv(0, 'Done', 'S'),
+  }),
+  item(371, 'Retry banner wording (APP-118)', {
+    state: 'closed', closedReason: 'completed', closedAt: '2026-12-15T04:20:00Z', projectValues: pv(0, 'Done', 'XS'),
+  }),
+  item(350, 'Empty state translations.', {
+    state: 'closed', closedReason: 'completed', closedAt: '2026-12-16T01:30:00Z', projectValues: pv(0, 'Done', 'S'),
+  }),
+  item(352, 'feat(funding): New funding screen', {
+    issueType: 'Feature', state: 'closed', closedReason: 'completed', closedAt: '2026-12-16T02:00:00Z', projectValues: pv(0, 'Done', 'L'),
+  }),
+  item(359, 'Top bar spec', {
+    state: 'closed', closedReason: 'completed', closedAt: '2026-12-14T09:00:00Z', repo: 'acme/ui', projectValues: pv(1, 'Done', 'M'),
+  }),
+  item(433, 'Paginate the activity feed', {
+    kind: 'pr', state: 'merged', repo: 'acme/api', reasons: ['created'], closedAt: '2026-12-15T10:45:00Z', projectValues: pv(2, 'Done', 2),
+    pulls: [{ number: 433, url: 'https://github.com/acme/api/pull/433', state: 'merged', isDraft: false, checks: 'pass', reviewDecision: 'approved' }],
+  }),
+  item(427, 'Cache project fields between refreshes', {
+    kind: 'pr', repo: 'acme/api', reasons: ['created'], projectValues: pv(2, 'In review', 3),
+    pulls: [{ number: 427, url: 'https://github.com/acme/api/pull/427', state: 'open', isDraft: false, checks: 'pass', reviewDecision: 'review_required' }],
+  }),
+]
+const weekReview = (number: number, title: string, dates: string[]): ReviewItem => ({
+  pr: item(number, title, { kind: 'pr', repo: 'acme/api', reasons: ['review'], people: who('sam-lee') }),
+  reviewState: 'submitted', requestedBy: 'sam-lee', submittedAt: dates[dates.length - 1], submittedDates: dates,
+})
+export const weekData: RecapData = {
+  items: weekItems,
+  reviews: [
+    weekReview(368, 'Rate limiter for search', ['2026-12-14T06:00:00Z', '2026-12-15T02:00:00Z']),
+    weekReview(362, 'Pricing page copy', ['2026-12-15T07:00:00Z']),
+    weekReview(383, 'Seed data for the staging tests', ['2026-12-16T01:00:00Z']),
+  ],
+  projects,
+  board,
 }

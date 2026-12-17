@@ -27,7 +27,7 @@ import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import type { ReadyNotice } from '../state/viewState'
 import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
-import { board, boardFor, projects, refreshedBoard, today } from './fixtures'
+import { board, boardFor, projects, refreshedBoard, today, weekData } from './fixtures'
 import '../ui/theme.css'
 
 // The dropdown on a stand-in for the desktop: the wall, the menu bar with the icon near its right end, and a
@@ -165,7 +165,7 @@ function CollapsedPreview({ board: shown, notice, refresh }: { board: Board; not
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
-// ?notice=offline|scope|auth|rate, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// ?notice=offline|scope|auth|rate, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD, ?week=loading. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table.
 function Preview() {
   const params = new URLSearchParams(location.search)
@@ -175,6 +175,9 @@ function Preview() {
   const [kind, setKind] = useState(params.get('notice'))
   const [refreshed, setRefreshed] = useState<'more' | 'top' | 'needs' | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
+  // ?week=loading: Copy week waits for the week's earlier days (bones) until the harness lands them.
+  const [weekLoading, setWeekLoading] = useState(params.get('week') === 'loading')
+  const week = React.useMemo(() => ({ data: weekData, loading: weekLoading, load: () => {} }), [weekLoading])
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
       : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() } : null
@@ -182,7 +185,11 @@ function Preview() {
   // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh: with new counts
   // ('more'), with a new card first in Next ('top'), or with a new failing item first in "Needs you" ('needs').
   React.useEffect(() => {
-    if (params.has('harness')) Object.assign(window, { harness: { notice: setKind, refreshData: (kind: 'more' | 'top' | 'needs' = 'more') => setRefreshed(kind) } })
+    if (params.has('harness')) Object.assign(window, {
+      harness: {
+        notice: setKind, refreshData: (kind: 'more' | 'top' | 'needs' = 'more') => setRefreshed(kind), weekLoading: setWeekLoading,
+      },
+    })
   }, [])
   const [tokens, setTokens] = useState<ViewTokens>(() => ({
     view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
@@ -269,7 +276,7 @@ function Preview() {
       </div>
       <AppFooter
         refresh={refresh} notice={notice} cardSize={cardSize}
-        onCardSize={(size) => setTokens({ ...tokens, size })}
+        onCardSize={(size) => setTokens({ ...tokens, size })} week={week}
       />
     </main>
   )

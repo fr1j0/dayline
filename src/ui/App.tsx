@@ -124,7 +124,9 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
-  const { state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, browse, goTo, name, yourDay } = useMyWork()
+  const {
+    state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, browse, goTo, name, yourDay, week,
+  } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
   const hello = useHello()
   const greeting = <Greeting hello={hello} name={name} />
@@ -222,7 +224,8 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (signedOut || e.metaKey || e.ctrlKey || e.altKey) return
-      if (document.querySelector('header.hd [aria-expanded="true"]')) return
+      // An open header menu or the footer's Copy week popover keeps its own keys.
+      if (document.querySelector('header.hd [aria-expanded="true"], .app-ft [aria-expanded="true"]')) return
       if (!showingDays || isTyping(e.target) || inCommandBar(e.target)) return
       if (e.key === 'Escape') {
         // An open sub-issue list folds on its own Esc first.
@@ -422,7 +425,7 @@ export default function App() {
         </div>
         <AppFooter
           refresh={refreshControl} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
-          onCardSize={onCardSize}
+          onCardSize={onCardSize} week={week}
         />
       </main>
     )

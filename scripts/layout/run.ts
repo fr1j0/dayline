@@ -63,7 +63,7 @@ const ALLOWED = {
 /** The anchors each view must show at rest, so a lost anchor fails instead of passing quietly. */
 const EXPECTED: Record<View, string[]> = {
   expanded: [
-    'brand', 'name', 'date', 'command', 'refresh', 'size', 'keys',
+    'brand', 'name', 'date', 'command', 'refresh', 'week', 'size', 'keys',
     'heading-next', 'heading-progress', 'heading-done', 'card-next', 'card-progress', 'card-done',
   ],
   collapsed: [
@@ -128,6 +128,27 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   { name: 'Refresh: idle, busy, success, idle', view: 'expanded', steps: refreshSteps },
+  {
+    // An overlay: opening, the bones giving way to the note, Copy saying "Copied" and back, and closing move nothing.
+    name: 'Copy week: open over the board, the week lands, copy, Copied and back, Esc closes',
+    view: 'expanded',
+    params: 'week=loading',
+    steps: [
+      { name: 'open', act: click('[data-anchor=week]'), until: shows('.wk-pop .wk-bones') },
+      { name: 'landed', act: harness('weekLoading(false)'), until: shows('.wk-pop pre.wk-text') },
+      {
+        name: 'copied',
+        act: async (p) => {
+          // The preview's clipboard is a stand-in: the guard measures the button, not the system clipboard.
+          await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true }))
+          await p.click('.wk-acts .bt.primary')
+        },
+        until: shows('.wk-acts .bt.primary.done'),
+      },
+      { name: 'copy again', act: (p) => advance(p, DONE_MS), until: gone('.wk-acts .bt.primary.done') },
+      { name: 'closed', act: (p) => p.keyboard.press('Escape'), until: gone('.wk-pop') },
+    ],
+  },
   {
     name: 'Notices: offline, then rate-limited, in the banner and the footer',
     view: 'expanded',

@@ -172,6 +172,15 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('mt'), c('acbg'))).toBeGreaterThanOrEqual(3)
   })
 
+  // The Copy week popover sits on --pop (its note in --tx, the notice line in --mt, both in the lists above). Its
+  // primary Copy button carries --bg ink on the accent fill, and on the success fill while it says "Copied".
+  it("the recap's Copy button reads in --bg ink on its accent and success fills", () => {
+    expect(ratio(c('bg'), c('ac'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('bg'), c('ok'))).toBeGreaterThanOrEqual(4.5)
+    // Waiting for the week, it is a plain button with faint ink.
+    expect(ratio(c('fa'), c('btn'))).toBeGreaterThanOrEqual(4.5)
+  })
+
   it("the greeting's hello reads in accent ink on the header and on Your day's tint", () => {
     expect(ratio(c('ac'), c('bg'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('ac'), panelBg)).toBeGreaterThanOrEqual(4.5)

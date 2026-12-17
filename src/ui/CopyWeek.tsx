@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { buildRecap } from '../rules/recap'
+import type { Week } from '../state/useMyWork'
+import type { ReadyNotice } from '../state/viewState'
+import { noticeText } from './Header'
+import { Icon } from './Icon'
+import { StableText } from './StableText'
+import { DONE_MS } from './useRefresh'
+import { useScrollFade } from './useScrollFade'
+
+const COPY_LABELS = ['Copy', 'Copied']
+
+/** ⌘⇧C, the shortcut that opens the recap. */
+export const isCopyWeekKey = (e: KeyboardEvent) =>
+  e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'c'
+
+/** Writes to the clipboard; WebKit without the async clipboard falls back to copying a selection of the text. */
+async function writeClipboard(text: string, source: HTMLElement | null): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    if (!source) return false
+    const range = document.createRange()
+    range.selectNodeContents(source)
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    const done = document.execCommand?.('copy') ?? false
+    selection?.removeAllRanges()
+    return done
+  }
+}
+
+/**
+ * "Copy week": the week so far as a short note for the standup, in a popover over the board (it never pushes
+ * anything). The note shows first, selectable, then Copy writes it to the clipboard and says "Copied" for 2s, as
+ * Refresh says "Up to date". ⌘⇧C opens it; Esc or Close closes it and gives the focus back to the button.
+ */
+export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | null }) {
+  const [open, setOpen] = useState(false)
+  // The moment it opened: the recap covers the week up to then.
+  const [openedAt, setOpenedAt] = useState(() => new Date())
+  const [copied, setCopied] = useState(false)
+  const [said, setSaid] = useState('')
+  const [failed, setFailed] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const copyButton = useRef<HTMLButtonElement>(null)
+  const textRef = useRef<HTMLPreElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const popId = useId()
+  // Past its height the note scrolls, its bar hidden as everywhere; the edge with more fades instead.
+  const fade = useScrollFade<HTMLPreElement>()
+  const textEl = useCallback((el: HTMLPreElement | null) => {
+    textRef.current = el
+    return fade(el)
+  }, [fade])
+  const { load } = week
+
+  const text = useMemo(
+    () => (open && week.data && !week.loading ? buildRecap(week.data, openedAt) : null),
+    [open, week.data, week.loading, openedAt],
+  )
+
+  const show = useCallback(() => {
+    setOpenedAt(new Date())
+    setOpen(true)
+    setFailed(false)
+    load()
+  }, [load])
+  const close = useCallback((refocus: boolean) => {
+    setOpen(false)
+    if (refocus) button.current?.focus()
+  }, [])
+
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+
+  // ⌘⇧C opens it from anywhere in the expanded view.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isCopyWeekKey(e)) return
+      e.preventDefault()
+      show()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [show])
+
+  // Open, the focus goes to Copy; a click outside closes it.
+  useEffect(() => {
+    if (!open) return
+    copyButton.current?.focus()
+    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  const copy = async () => {
+    if (text === null) return
+    const ok = await writeClipboard(text, textRef.current)
+    setFailed(!ok)
+    if (!ok) {
+      setSaid("Couldn't copy. Select the text and press ⌘C.")
+      return
+    }
+    setCopied(true)
+    // The same words twice would not be read again; a trailing no-break space makes each one new.
+    setSaid((was) => (was === 'Copied' ? 'Copied ' : 'Copied'))
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => setCopied(false), DONE_MS)
+  }
+
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    if (e.key !== 'Escape' || !open) return
+    e.preventDefault()
+    close(true)
+  }
+
+  return (
+    <div className="wk" ref={root} onKeyDown={onKeyDown}>
+      <button
+        ref={button} type="button" data-anchor="week" className="ft-refresh ft-week" title="Copy week (⌘⇧C)"
+        aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? popId : undefined}
+        onClick={() => (open ? close(false) : show())}
+      >
+        <Icon name="copy" size={12} />
+        <StableText values={['Copy week']}>Copy week</StableText>
+      </button>
+      {open && (
+        <div className="wk-pop" id={popId} role="dialog" aria-label="Your week so far">
+          {notice && (
+            <p className="wk-note" role="status">
+              <Icon name={notice.kind === 'offline' ? 'cloud-offline' : notice.kind === 'rate_limited' ? 'clock' : 'alert'} size={12} />
+              <span>{noticeText(notice)}</span>
+            </p>
+          )}
+          {text === null
+            ? (
+              <div className="wk-text wk-bones" role="status" aria-label="Loading your week">
+                {['94%', '80%', '88%', '56%'].map((w) => <i key={w} className="sk-line" style={{ width: w }} aria-hidden="true" />)}
+              </div>
+            )
+            : <pre className="wk-text" ref={textEl} tabIndex={0} aria-label="Recap">{text}</pre>}
+          {failed && <p className="wk-note bad">Couldn't copy. Select the text and press ⌘C.</p>}
+          <div className="wk-acts">
+            <button
+              ref={copyButton} type="button" className={copied ? 'bt primary done' : 'bt primary'}
+              aria-disabled={text === null || undefined} onClick={() => { void copy() }}
+            >
+              <Icon name={copied ? 'check' : 'copy'} size={12} />
+              <StableText values={COPY_LABELS}>{copied ? 'Copied' : 'Copy'}</StableText>
+            </button>
+            <button type="button" className="bt" onClick={() => close(true)}>Close</button>
+          </div>
+        </div>
+      )}
+      <span className="vh" aria-live="polite">{said}</span>
+    </div>
+  )
+}

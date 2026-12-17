@@ -867,6 +867,31 @@ html, body, * { scrollbar-width: none; }
 .rf-l { display: inline-grid; }
 .rf-l > * { grid-area: 1 / 1; }
 .ft-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Copy week: Refresh's quiet look, and a popover above it that never pushes anything (an overlay). The note shows
+   as it will paste, selectable and wrapped, scrolling past its height; Copy is the one primary action, and says
+   "Copied" in the success fill for 2s. */
+.wk { position: relative; display: inline-flex; }
+.wk-pop {
+  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 20; width: 420px; display: flex; flex-direction: column;
+  gap: 8px; padding: 12px; border-radius: var(--r-card); background: var(--pop); box-shadow: var(--sh-pop);
+  white-space: normal; color: var(--tx); animation: pop-in var(--t-med) var(--ease); transform-origin: bottom left;
+}
+.wk-text {
+  margin: 0; max-height: 220px; overflow-y: auto; font-family: inherit; font-size: 12.5px; line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tx); user-select: text; -webkit-user-select: text;
+  cursor: text;
+}
+.wk-text:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-xs); }
+.wk-bones { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; cursor: default; }
+.wk-note { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; color: var(--mt); }
+.wk-note.bad { color: var(--bad); }
+.wk-acts { display: flex; gap: 8px; }
+.wk-acts .bt { padding: 4px 12px; font-size: 12px; }
+.wk-acts .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); }
+.wk-acts .bt.primary:hover { background: var(--ac); }
+.wk-acts .bt.primary.done { background: var(--ok); border-color: var(--ok); }
+.wk-acts .bt[aria-disabled=true] { background: var(--btn); border-color: var(--btnb); color: var(--fa); }
+.wk-acts .bt { transition: background-color var(--t-med) var(--ease), border-color var(--t-med) var(--ease); }
 .ft-size { display: inline-flex; margin-left: auto; padding: 2px; gap: 2px; border-radius: var(--r-chip); background: var(--pill); }
 .ft-size button {
   min-width: 22px; height: 20px; padding: 0 4px; border: 0; border-radius: var(--r-ctl); background: none; font-size: 11px;

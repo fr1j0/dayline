@@ -8,6 +8,7 @@ import chevronDown from '@primer/octicons/build/svg/chevron-down-16.svg?raw'
 import chevronRight from '@primer/octicons/build/svg/chevron-right-16.svg?raw'
 import circle from '@primer/octicons/build/svg/circle-16.svg?raw'
 import columns from '@primer/octicons/build/svg/columns-16.svg?raw'
+import copy from '@primer/octicons/build/svg/copy-16.svg?raw'
 import clock from '@primer/octicons/build/svg/clock-16.svg?raw'
 import cloudOffline from '@primer/octicons/build/svg/cloud-offline-16.svg?raw'
 import deviceDesktop from '@primer/octicons/build/svg/device-desktop-16.svg?raw'
@@ -51,7 +52,7 @@ import x from '@primer/octicons/build/svg/x-16.svg?raw'
 // Only the Octicons the app uses are bundled, as their 16 px drawings.
 const SOURCES = {
   alert, 'arrow-left': arrowLeft, bug, calendar, check, 'check-circle-fill': checkCircleFill, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
-  circle, clock, 'cloud-offline': cloudOffline, columns, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye,
+  circle, clock, 'cloud-offline': cloudOffline, columns, copy, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye,
   gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,

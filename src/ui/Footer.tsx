@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSyncTurn } from './useSyncTurn'
 import { CARD_SIZES, stepSize, type CardSize } from '../rules/cardSize'
 import { clockTime } from '../rules/time'
+import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { isTyping } from './CommandBar'
+import { CopyWeek } from './CopyWeek'
 import { noticeText } from './Header'
 import { Icon } from './Icon'
 import { canAnimate, EASE, MOTION, reducedMotion } from './motion'
@@ -151,13 +153,15 @@ export interface AppFooterProps {
   noticeInBanner?: boolean
   cardSize: CardSize
   onCardSize(size: CardSize): void
+  /** The week so far, for "Copy week" beside Refresh. */
+  week?: Week
 }
 
 /**
- * The expanded view's one quiet line: Refresh (and the offline note) on the left; the card size control and the
- * keys worth knowing on the right. ⌘− and ⌘= step the size.
+ * The expanded view's one quiet line: Refresh, Copy week (and the offline note) on the left; the card size control
+ * and the keys worth knowing on the right. ⌘− and ⌘= step the size.
  */
-export function AppFooter({ refresh, notice, noticeInBanner = false, cardSize, onCardSize }: AppFooterProps) {
+export function AppFooter({ refresh, notice, noticeInBanner = false, cardSize, onCardSize, week }: AppFooterProps) {
   const latest = useRef({ cardSize, onCardSize })
   latest.current = { cardSize, onCardSize }
   useEffect(() => {
@@ -177,6 +181,7 @@ export function AppFooter({ refresh, notice, noticeInBanner = false, cardSize, o
   return (
     <footer className="app-ft">
       <RefreshButton control={refresh} />
+      {week && <CopyWeek week={week} notice={notice} />}
       {offline && <span className="ft-note">{noticeText(notice)}</span>}
       <div className="ft-size" data-anchor="size" role="group" aria-label="Card size">
         {CARD_SIZES.map((size) => (

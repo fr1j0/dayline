@@ -119,7 +119,7 @@ describe('Header', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Settings' }))
     const keys = screen.getByRole('list', { name: 'Keyboard shortcuts' })
     expect(within(keys).getAllByRole('listitem').map((k) => k.textContent)).toEqual([
-      '⌘K /Filter or jump to', 'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘1 ⌘2Board or table', '⌘− ⌘=Card size', '⌥1–9Apply a saved view', '⌘RRefresh', 'EscBack to today, then close',
+      '⌘K /Filter or jump to', 'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘1 ⌘2Board or table', '⌘− ⌘=Card size', '⌥1–9Apply a saved view', '⌘RRefresh', '⌘⇧CCopy the week so far', 'EscBack to today, then close',
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
     expect(onQuit).toHaveBeenCalledTimes(1)

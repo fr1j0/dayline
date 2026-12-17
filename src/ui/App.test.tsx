@@ -26,6 +26,7 @@ const selectMock = vi.fn()
 const stepMock = vi.fn()
 let browse: Browse
 let projects: { id: string; title: string; colorIndex: number }[] = []
+const weekLoadMock = vi.fn()
 vi.mock('./signin/SignIn', () => ({
   SignIn: ({ onSignedIn }: { onSignedIn(): void }) => <button type="button" onClick={onSignedIn}>Signed in</button>,
 }))
@@ -33,6 +34,7 @@ vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock,
     signOut: signOutMock, projects, browse, goTo: [], name: 'Rowan', yourDay,
+    week: { data: { items: [], reviews: [], projects: [], board }, loading: false, load: weekLoadMock },
   }),
 }))
 
@@ -651,6 +653,21 @@ describe('browsing days', () => {
     expect(hideMock).not.toHaveBeenCalled()
   })
 
+  it('leaves Esc and the arrows to an open Copy week popover: it closes, the day and the dropdown stay', () => {
+    browse = { ...browse, day: '2026-12-15' }
+    settings = EXPANDED
+    render(<App />)
+    const button = screen.getByRole('button', { name: 'Copy week' })
+    fireEvent.click(button)
+    key('ArrowLeft', {}, document.activeElement!)
+    expect(stepMock).not.toHaveBeenCalled()
+    key('Escape', {}, document.activeElement!)
+    expect(screen.queryByRole('dialog', { name: 'Your week so far' })).toBeNull()
+    expect(button).toHaveFocus()
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(hideMock).not.toHaveBeenCalled()
+  })
+
   it('leaves Esc to a text field first', () => {
     browse = { ...browse, day: '2026-12-15' }
     settings = EXPANDED
@@ -822,6 +839,12 @@ describe('every key in the shortcut list', () => {
       render(<App />)
       key('q', { metaKey: true })
       expect(calls('app_quit')).toHaveLength(1)
+    },
+    '⌘⇧C': () => {
+      render(<App />)
+      key('C', { metaKey: true, shiftKey: true })
+      expect(screen.getByRole('dialog', { name: 'Your week so far' })).toBeInTheDocument()
+      expect(weekLoadMock).toHaveBeenCalled()
     },
     '⌘R': () => {
       render(<App />)
