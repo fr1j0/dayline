@@ -1008,11 +1008,12 @@ html, body, * { scrollbar-width: none; }
 }
 .su-dh span { font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--mt); }
 .su-dh::after { content: ''; flex: 1; order: 1; height: 1px; background: var(--line); }
-/* The day's count by kind sits at the end of the heading's line, after the hairline. */
+/* The day's count by kind sits at the end of the heading's line, after the hairline. The text keeps 4px below the
+   heading, so the lit day's ring and glow clear the pinned heading that paints over them. */
 .su-dh .su-tally { order: 2; }
 .su-topic.read .su-dh { color: var(--mt); }
 .su-mk { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; }
-.su-say { margin: 0; padding: 12px 20px; border-radius: var(--r-card); font-size: 17px; line-height: 28px; color: var(--mt); overflow-wrap: anywhere; }
+.su-say { margin: 4px 0 0; padding: 12px 20px; border-radius: var(--r-card); font-size: 17px; line-height: 28px; color: var(--mt); overflow-wrap: anywhere; }
 .su-topic:not(.cur) .su-say:hover { background: var(--hover); }
 .su-say b { font-weight: 600; color: var(--tx); }
 .su-topic.read .su-say, .su-topic.read .su-say b { color: var(--fa); }
