@@ -6,6 +6,8 @@ const gate = {
   settingsLoad: null as Promise<void> | null, cacheFail: false, cacheSet: null as Promise<void> | null,
   /** A cache key whose write throws. */
   cacheSetThrows: null as string | null,
+  /** Holds a cache read after it has read its value. */
+  cacheGet: null as Promise<void> | null,
 }
 const invokeMock = vi.fn()
 const fetchMineMock = vi.fn()
@@ -18,7 +20,11 @@ vi.mock('@tauri-apps/plugin-store', () => ({
     if (!files.has(name)) files.set(name, new Map())
     const m = files.get(name)!
     return {
-      get: async (k: string) => m.get(k),
+      get: async (k: string) => {
+        const v = m.get(k)
+        if (name === 'cache.json' && gate.cacheGet) await gate.cacheGet
+        return v
+      },
       set: async (k: string, v: unknown) => {
         if (name === 'cache.json' && gate.cacheSet) await gate.cacheSet
         if (name === 'cache.json' && gate.cacheSetThrows === k) throw new Error('disk full')
@@ -55,6 +61,7 @@ beforeEach(() => {
   gate.cacheFail = false
   gate.cacheSet = null
   gate.cacheSetThrows = null
+  gate.cacheGet = null
   invokeMock.mockReset()
   fetchMineMock.mockReset()
   invokeMock.mockImplementation(async (cmd: string) => (cmd === 'token_exists' ? true : cmd === 'token_get' ? 'tok' : undefined))
@@ -296,6 +303,30 @@ describe('useMyWork', () => {
     await act(async () => {})
     expect(files.get('cache.json')!.has('snapshot')).toBe(false)
     expect(hook.current.state.kind).toBe('signed_out')
+  })
+
+  it('shows nothing of a cached snapshot read before a sign-out during the initial load', async () => {
+    files.set('cache.json', new Map<string, unknown>([['snapshot', { ...result, fetchedAt: '2026-12-15T10:00:00Z' }]]))
+    let release!: () => void
+    gate.cacheGet = new Promise<void>((r) => { release = r })
+    // Every render after the sign-out: the old account's snapshot must never show, not even for a moment.
+    let signedOut = false
+    const shown: (string | null)[] = []
+    const { result: hook } = renderHook(() => {
+      const work = useMyWork()
+      if (signedOut) shown.push(work.lastUpdated)
+      return work
+    })
+    await act(async () => {})
+    // The Keychain is slow to answer the fetch that follows: whatever the initial load set stays on screen meanwhile.
+    invokeMock.mockImplementation((cmd: string) => (cmd === 'token_get' ? new Promise(() => {}) : Promise.resolve(undefined)))
+    await act(async () => { await hook.current.signOut() })
+    signedOut = true
+    await act(async () => { release() })
+    await act(async () => {})
+    expect(shown.filter((u) => u !== null)).toEqual([])
+    expect(hook.current.state.kind).toBe('signed_out')
+    expect(fetchMineMock).not.toHaveBeenCalled()
   })
 
   it('persists no refresh error from before the sign-out', async () => {

@@ -252,24 +252,30 @@ export function useMyWork(): {
 
   // Initial load of settings, cache and token presence. Fetching waits for it.
   const init = useCallback(async () => {
+    const started = session.current
     try {
       const [s, cache, exists] = await Promise.all([loadSettings(), openCache(), invoke<boolean>('token_exists')])
       const snap = (await cache.get<Snapshot>(SNAPSHOT_KEY)) ?? null
       const err = toError(await cache.get<StoredError | null>(ERROR_KEY))
       settingsRef.current = s
-      snapshotRef.current = snap
       setSettingsState(s)
-      setHasToken(exists)
-      setSnapshot(snap)
-      setLastError(err)
-      // A rate limit from the last session still holds until it resets.
-      if (err instanceof RateLimitError && Date.parse(err.resetAt) > Date.now()) backOff(err)
+      // Signed out meanwhile: what was read belongs to the old account, and the sign-out already set the rest.
+      if (session.current === started) {
+        snapshotRef.current = snap
+        setHasToken(exists)
+        setSnapshot(snap)
+        setLastError(err)
+        // A rate limit from the last session still holds until it resets.
+        if (err instanceof RateLimitError && Date.parse(err.resetAt) > Date.now()) backOff(err)
+      }
       ready.current = true
       setInitialised(true)
       return true
     } catch (e) {
-      setHasToken(true)
-      setLastError(e instanceof Error ? e : new Error('Could not load Dayline'))
+      if (session.current === started) {
+        setHasToken(true)
+        setLastError(e instanceof Error ? e : new Error('Could not load Dayline'))
+      }
       return false
     }
   }, [backOff])
