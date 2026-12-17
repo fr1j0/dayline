@@ -8,7 +8,11 @@ const gate = {
   cacheSetThrows: null as string | null,
   /** Holds a cache read after it has read its value. */
   cacheGet: null as Promise<void> | null,
+  /** Every cache delete throws. */
+  cacheDeleteThrows: false,
 }
+/** What each save of the cache wrote, in order. */
+const cacheSaves: Map<string, unknown>[] = []
 const invokeMock = vi.fn()
 const fetchMineMock = vi.fn()
 
@@ -30,8 +34,11 @@ vi.mock('@tauri-apps/plugin-store', () => ({
         if (name === 'cache.json' && gate.cacheSetThrows === k) throw new Error('disk full')
         m.set(k, v)
       },
-      delete: async (k: string) => { m.delete(k) },
-      save: async () => {},
+      delete: async (k: string) => {
+        if (name === 'cache.json' && gate.cacheDeleteThrows) throw new Error('disk')
+        m.delete(k)
+      },
+      save: async () => { if (name === 'cache.json') cacheSaves.push(new Map(m)) },
       onKeyChange: async () => () => {},
     }
   }),
@@ -62,6 +69,8 @@ beforeEach(() => {
   gate.cacheSet = null
   gate.cacheSetThrows = null
   gate.cacheGet = null
+  gate.cacheDeleteThrows = false
+  cacheSaves.length = 0
   invokeMock.mockReset()
   fetchMineMock.mockReset()
   invokeMock.mockImplementation(async (cmd: string) => (cmd === 'token_exists' ? true : cmd === 'token_get' ? 'tok' : undefined))
@@ -310,10 +319,37 @@ describe('useMyWork', () => {
     await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
     await act(async () => {})
     await act(async () => { await hook.current.signOut() })
+    const saves = cacheSaves.length
     await act(async () => { release() })
     await act(async () => {})
     expect(files.get('cache.json')!.has('snapshot')).toBe(false)
+    // The undone cache is saved, so what the store holds and what is on disk agree.
+    expect(cacheSaves.length).toBeGreaterThan(saves)
+    expect(cacheSaves[cacheSaves.length - 1].has('snapshot')).toBe(false)
     expect(hook.current.state.kind).toBe('signed_out')
+  })
+
+  it('keeps the write error when undoing it after a sign-out fails too, and logs the failed undo', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const hook = await loaded()
+      let release!: () => void
+      gate.cacheSet = new Promise<void>((r) => { release = r })
+      gate.cacheSetThrows = 'refreshError'
+      fetchMineMock.mockResolvedValueOnce({ ...result, items: [failing] })
+      act(() => hook.current.refresh())
+      await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+      await act(async () => {})
+      await act(async () => { await hook.current.signOut() })
+      gate.cacheDeleteThrows = true
+      await act(async () => { release() })
+      await act(async () => {})
+      expect(warn).toHaveBeenCalledWith('Could not clear the cache after a sign-out')
+      expect(warn).toHaveBeenCalledWith('Could not write the cache')
+      expect(hook.current.state.kind).toBe('signed_out')
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('shows nothing of a cached snapshot read before a sign-out during the initial load', async () => {

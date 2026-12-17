@@ -177,17 +177,24 @@ export function useMyWork(): {
   useEffect(() => () => { if (retryTimer.current) clearTimeout(retryTimer.current) }, [])
 
   // Writes the cache for the session that `started` it. A write still under way when the user signs out is
-  // undone before it is saved, so nothing of the signed-out account is persisted, even when the write throws.
+  // undone and the undone cache saved, so nothing of the signed-out account is persisted, even when the write
+  // throws. Then the write's own error is the one passed on: an undo that fails as well is logged.
   const writeCache = useCallback(async (started: number, write: (cache: Cache) => Promise<void>) => {
     if (session.current !== started) return
     const cache = await openCache()
     if (session.current !== started) return
+    const undo = async () => {
+      await clearCachedData(cache)
+      await cache.save()
+    }
     try {
       await write(cache)
-    } finally {
-      if (session.current !== started) await clearCachedData(cache)
+    } catch (e) {
+      if (session.current !== started) await undo().catch(() => console.warn('Could not clear the cache after a sign-out'))
+      throw e
     }
-    await cache.save()
+    if (session.current !== started) await undo()
+    else await cache.save()
   }, [])
 
   // The board covers every project, whatever the filter, and a board fetched for other
