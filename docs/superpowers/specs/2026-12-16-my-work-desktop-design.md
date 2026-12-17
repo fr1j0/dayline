@@ -38,7 +38,7 @@ The person this is for wants one place that answers four things at a glance: wha
 ## Constraints
 
 - **Data comes only from the GitHub GraphQL API**, using the user's own token. The token needs `repo` and `read:project`.
-- **Org projects have very different setups.** An example org board:
+- **Org projects have very different setups.** Real example, a real org board:
   - It has no sprint (iteration) field.
   - Status options are Backlog, Ready, In progress, In review and Done.
   - Size is XS to XL, plus a separate Estimate number.

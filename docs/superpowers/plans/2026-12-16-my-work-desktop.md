@@ -170,7 +170,7 @@ export interface Board {
 }
 ```
 
-- [ ] **Step 1: Initialise the repo.** In `the repo root`, run `git init -b main`. Add `.gitignore` with `node_modules/`, `dist/`, `src-tauri/target/`, `.superpowers/`. Commit only `docs/` on `main` ("docs: design and plan for My Work"). Then run `git switch -c feat/my-work-v1`.
+- [ ] **Step 1: Initialise the repo.** In the repo root, run `git init -b main`. Add `.gitignore` with `node_modules/`, `dist/`, `src-tauri/target/`, `.superpowers/`. Commit only `docs/` on `main` ("docs: design and plan for My Work"). Then run `git switch -c feat/my-work-v1`.
 - [ ] **Step 2: Scaffold.** Run `npm create tauri-app@latest . -- --template react-ts --manager npm --yes`. Keep the generated files and add `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `@primer/octicons`, `@fontsource/instrument-sans`. Set `"strict": true`. Add the scripts `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
 - [ ] **Step 3: Write `src/domain/types.ts`** exactly as above. Write `src/domain/types.test.ts` with one test that builds a minimal `WorkItem` literal and asserts `item.subIssues.length === 0`. This proves the types compile under Vitest.
 - [ ] **Step 4: Verify.** `npm run typecheck && npm test` passes. `npm run tauri dev` opens the template window.
@@ -531,9 +531,9 @@ The rules come together in one assembler, fed by the data layer. They ship toget
 - [ ] **Step 1: Write the failing tests.**
   - `diffForNotifications`:
     - `prev === null` gives `[]`, so the first load never sends a burst.
-    - A card whose signal changed to `checks_failing` gives `{title:'Checks failed', body:'#510 InputField', url}`.
+    - A card whose signal changed to `checks_failing` gives `{title:'Checks failed', body:'#510 TextField', url}`.
     - A new `requested` review gives `{title:'Review requested', body:'#583 Seed demo data, from Sam Rivera'}`.
-    - A card newly `overdue` gives `{title:'Overdue', body:'#598 Funding limits copy'}`.
+    - A card newly `overdue` gives `{title:'Overdue', body:'#598 Onboarding checklist copy'}`.
     - Each kind is suppressed when its pref is false.
     - An unchanged board gives `[]`.
   - `SettingsView`:
