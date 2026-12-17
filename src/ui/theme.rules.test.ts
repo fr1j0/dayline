@@ -443,11 +443,11 @@ describe('theme.css header centre line', () => {
 })
 
 describe('theme.css week bar days', () => {
-  it("fills a past day's bar with the soft accent tint, rings a future day's hollow in the track colour, keeps today solid", () => {
+  it("fills a past day's bar with the soft accent tint, rings a future day's hollow in its own ring colour, keeps today solid", () => {
     expect(bodyOf('.day.past i')).toMatch(/background:\s*var\(--day-past\)/)
     const future = bodyOf('.day.future i')
     expect(future).toMatch(/background:\s*none/)
-    expect(future).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--track\)/)
+    expect(future).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--day-future-ring\)/)
     expect(future).not.toMatch(/opacity/)
     expect(bodyOf('.day.today i')).toMatch(/background:\s*var\(--ac\)/)
     // The labels keep their inks: a past day's in --mt, a future (disabled) day's in --fa.

@@ -221,14 +221,17 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('ac'), c('day-pl'))).toBeGreaterThanOrEqual(3)
   })
 
-  // Not text and not a control's boundary: a state marker, so WCAG 1.4.11's 3:1 is relaxed, but it must still show.
-  // A past day's bar is the accent at about half strength; a future day's bar is hollow, a --track ring on the
-  // header. The tint stands 1.4:1 off the header (the hollow bar's inside) and off the ring, so the two never merge.
-  it("the week bar's past-day tint shows on the header and apart from the hollow future bar", () => {
+  // Not text and not a control's boundary: state markers, so WCAG 1.4.11's 3:1 is relaxed, but they must still show.
+  // A past day's bar is the accent at about half strength; a future day's bar is hollow, a 1px --day-future-ring on
+  // the header. The ring shows at 1.6:1 at least, and reads clearly weaker than the filled tint: the tint stands at
+  // least 1.2 times as far off the header. Filled against hollow keeps the two apart by shape as well.
+  it("the week bar's past-day tint and future-day ring show on the header, the ring the weaker", () => {
     const tint = over(parse(main['day-past']), c('bg'))
     expect(parse(main['day-past'])[3]).toBeLessThan(1)
     expect(ratio(tint, c('bg'))).toBeGreaterThanOrEqual(1.4)
-    expect(ratio(tint, c('track'))).toBeGreaterThanOrEqual(1.4)
+    const ring = ratio(c('day-future-ring'), c('bg'))
+    expect(ring).toBeGreaterThanOrEqual(1.6)
+    expect(ratio(tint, c('bg'))).toBeGreaterThanOrEqual(1.2 * ring)
   })
 
   // A browsed past day: its bar's tint lies over the day plate, and still shows on it.
