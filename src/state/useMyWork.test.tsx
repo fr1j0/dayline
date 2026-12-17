@@ -371,6 +371,19 @@ describe('useMyWork', () => {
     expect(requestMock).toHaveBeenCalledTimes(1)
   })
 
+  it('drops a notification whose session ended while permission was being asked', async () => {
+    notify.granted = false
+    let answer!: (a: NotificationPermission) => void
+    requestMock.mockImplementationOnce(() => new Promise((r) => { answer = r }))
+    const hook = await loaded()
+    await refreshWith(hook, [failing])
+    await waitFor(() => expect(requestMock).toHaveBeenCalledTimes(1))
+    await act(async () => { await hook.current.signOut() })
+    await act(async () => { answer('granted') })
+    await act(async () => {})
+    expect(sendMock).not.toHaveBeenCalled()
+  })
+
   it('does not notify when "what counts as mine" changed between the two loads', async () => {
     const hook = await loaded()
     fetchMineMock.mockResolvedValue({ ...result, items: [failing] })

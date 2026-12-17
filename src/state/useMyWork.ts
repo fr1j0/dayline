@@ -81,15 +81,18 @@ function toError(e: StoredError | null | undefined): Error | null {
   return e.status !== null && e.status !== undefined ? new GithubError(e.message, e.status) : new Error(e.message)
 }
 
-/** Sends through macOS; asks for permission the first time it is needed, and stays quiet if refused. */
-async function deliver(list: AppNotification[], asked: { current: boolean }): Promise<void> {
+/**
+ * Sends through macOS; asks for permission the first time it is needed, and stays quiet if refused. Sends nothing
+ * once `live` says the session that found the changes has ended: the user signed out while permission was asked.
+ */
+async function deliver(list: AppNotification[], asked: { current: boolean }, live: () => boolean): Promise<void> {
   if (list.length === 0) return
   let granted = await isPermissionGranted()
   if (!granted && !asked.current) {
     asked.current = true
     granted = (await requestPermission()) === 'granted'
   }
-  if (!granted) return
+  if (!granted || !live()) return
   for (const n of list) sendNotification({ title: n.title, body: n.body })
 }
 
@@ -196,7 +199,8 @@ export function useMyWork(): {
     const known = baseline.current?.query === query ? baseline.current.known : null
     const diff = diffForNotifications(known, board, s.notifications)
     baseline.current = { known: diff.known, query }
-    deliver(diff.notifications, askedPermission).catch(() => console.warn('Could not send notifications'))
+    const started = session.current
+    deliver(diff.notifications, askedPermission, () => session.current === started).catch(() => console.warn('Could not send notifications'))
   }, [])
 
   const fetchOnce = useCallback(async () => {
