@@ -29,8 +29,33 @@ const TICKET = new RegExp(`\\s*(?:(?:[-–—|:]\\s*)?(?:\\(\\s*${ID}\\s*\\)|\\[
 const isUpper = (ch: string | undefined) => ch !== undefined && ch !== ch.toLowerCase() && ch === ch.toUpperCase()
 
 /**
+ * Words that keep their capital at the start of a title: languages, days, months, and the platforms, tools and
+ * companies a title is likely to start with. Matched on the whole first word, as written.
+ */
+export const PROPER_NOUNS: ReadonlySet<string> = new Set([
+  'Arabic', 'English', 'Spanish', 'French', 'German', 'Chinese', 'Japanese', 'Thai', 'Hindi', 'Urdu', 'Russian', 'Portuguese',
+  'Italian', 'Korean',
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
+  'Android', 'Apple', 'Google', 'Microsoft', 'Windows', 'Mac', 'macOS', 'Xcode', 'Swift', 'Kotlin', 'React', 'Tauri', 'Rust',
+  'TypeScript', 'JavaScript', 'Slack', 'Figma',
+])
+
+/**
+ * Whether the title's first word keeps its capital: "I" and its contractions (I'm, I've), a word with a capital
+ * or a digit after its first letter (iOS, GitHub, V2), or a proper noun from PROPER_NOUNS.
+ */
+function keepsCapital(title: string): boolean {
+  const word = title.split(/\s/, 1)[0]
+  if (/^I(['’]\p{L}+)?$/u.test(word)) return true
+  const [, ...rest] = [...word]
+  if (/[\p{Lu}\p{N}]/u.test(rest.join(''))) return true
+  return PROPER_NOUNS.has(word.replace(/[^\p{L}\p{N}]+$/u, ''))
+}
+
+/**
  * A title as it reads inside a sentence: no conventional-commit prefix, no trailing ticket id or period, and its
- * first letter lowercased unless the word looks like an acronym or a name (its second letter is uppercase).
+ * first letter lowercased unless the first word keeps its capital (see keepsCapital).
  */
 export function sentenceTitle(title: string): string {
   let t = title.trim().replace(PREFIX, '')
@@ -40,8 +65,8 @@ export function sentenceTitle(title: string): string {
   }
   t = t.replace(/[.\s]+$/, '')
   if (t === '') return title.trim()
-  const [first, second] = [...t]
-  if (isUpper(first) && !isUpper(second)) t = first.toLowerCase() + t.slice(first.length)
+  const [first] = [...t]
+  if (isUpper(first) && !keepsCapital(t)) t = first.toLowerCase() + t.slice(first.length)
   return t
 }
 

@@ -65,7 +65,15 @@ describe('sentenceTitle', () => {
     ['fix: Date picker clips on small screens', 'date picker clips on small screens'],
     ['feat(funding)!: New funding screen', 'new funding screen'],
     ['Chore(deps): Bump the date library.', 'bump the date library'],
-    ['Arabic number formatting (ALPM-1234)', 'arabic number formatting'],
+    ['Arabic number formatting (ALPM-1234)', 'Arabic number formatting'],
+    ['I can\'t log in', 'I can\'t log in'],
+    ['I\'m stuck on the sign-in screen', 'I\'m stuck on the sign-in screen'],
+    ['Xcode build fails', 'Xcode build fails'],
+    ['Add dark mode', 'add dark mode'],
+    ['Monday digest is empty', 'Monday digest is empty'],
+    ['Android: back button closes the app', 'Android: back button closes the app'],
+    ['V2 importer', 'V2 importer'],
+    ['GitHub sign-in loops', 'GitHub sign-in loops'],
     ['Export stays disabled [OPS-9]', 'export stays disabled'],
     ['Retry banner wording - APP-42', 'retry banner wording'],
     ['Paginate the feed (#433)', 'paginate the feed'],
@@ -118,7 +126,7 @@ describe('buildRecap', () => {
     const lines = text.split('\n')
     expect(lines).toHaveLength(5)
     expect(lines[0]).toMatch(/^This week I (wrapped up|closed out|got through) 6 things on the mobile app: /)
-    expect(lines[0]).toContain('fixed date picker clipping on small screens (#405), arabic number formatting (#406), '
+    expect(lines[0]).toContain('fixed date picker clipping on small screens (#405), Arabic number formatting (#406), '
       + 'toast hides behind the keyboard (#407), and 1 other bug, and ')
     // Three bugs fill the names; the feature and the task fold into a clause of their own.
     expect(lines[0]).toMatch(/, and (wrapped up|closed out) 2 other things\.$/)
