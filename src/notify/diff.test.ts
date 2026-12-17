@@ -133,6 +133,20 @@ describe('diffForNotifications', () => {
     expect(sent([], [parentWith(sub('2026-12-14', { state: 'closed' }))])).toEqual([])
   })
 
+  it('tells about failing checks on a sub-issue of mine only while it is open and not in Done', () => {
+    const sub = (over: Partial<WorkItem> = {}) => item(412, 'Empty state art', { pulls: pull('fail'), ...over })
+    const parentWith = (child: WorkItem, lane: Lane) => ({
+      ...card('work', 'progress', item(400, 'Onboarding')),
+      parent: { done: 0, progress: 0, next: 1, total: 1, bugCount: 0, unfetched: 0,
+        children: [{ item: child, lane, mine: true, checksFailing: true, targetDate: null }] },
+    })
+    expect(sent([], [parentWith(sub(), 'progress')])).toEqual([
+      { title: 'Checks failed', body: '#412 Empty state art', url: 'https://github.com/acme/app/issues/412' },
+    ])
+    expect(sent([], [parentWith(sub(), 'done')])).toEqual([])
+    expect(sent([], [parentWith(sub({ state: 'closed' }), 'progress')])).toEqual([])
+  })
+
   it('remembers conditions while their preference is off, so turning it on sends no backlog', () => {
     const off = diffForNotifications(after([field]), board([fieldFailing]), { ...ALL_ON, checksFailed: false })
     expect(off.notifications).toEqual([])
