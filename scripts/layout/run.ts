@@ -38,6 +38,11 @@ const ALLOWED = {
     anchors: /^command$/, axes: ['x', 'w'],
     reason: 'The user applied filters: they show as tokens at the start of the command bar, and its input follows them.',
   },
+  viewTools: {
+    anchors: /^command$/, axes: ['w'],
+    reason: 'The user switched to the table: its Columns icon joins the command bar after the Board | Table switch, '
+      + 'and the input gives up that room; back on the board it takes it again.',
+  },
   scroll: {
     anchors: /^card-next$/, axes: ['y'], reason: 'The user scrolled the Next column: its own cards move up, nothing else.',
   },
@@ -176,11 +181,17 @@ const SCENARIOS: Scenario[] = [
     }],
   },
   {
-    name: 'Board to Table and back: the header and footer hold',
+    name: 'Board to Table and back: the header and footer hold (allowed: view tools)',
     view: 'expanded',
     steps: [
-      { name: 'table', act: click('.cmd-seg button:nth-child(2)'), until: shows('.content table'), leaves: BOARD },
-      { name: 'board', act: click('.cmd-seg button:nth-child(1)'), until: shows('[data-anchor=heading-next]') },
+      {
+        name: 'table', act: click('.cmd-seg button:nth-child(2)'), until: shows('.content table'), leaves: BOARD,
+        allow: [ALLOWED.viewTools],
+      },
+      {
+        name: 'board', act: click('.cmd-seg button:nth-child(1)'), until: shows('[data-anchor=heading-next]'),
+        allow: [ALLOWED.viewTools],
+      },
     ],
   },
   {
@@ -432,15 +443,17 @@ const CHECKS: Check[] = [
   // The smallest window: the header shrinks sideways, its centre line holds.
   headerLine(' at 820×520', 'frame=window', true),
   {
-    // The table's Columns button sits at the left of the header: its menu must open rightward, not off the edge.
-    name: 'Menus at 820×520: Columns at the left edge, Settings at the right, Copy week at the foot, the suggestions',
+    // The table's Columns icon sits in the command bar, after the Board | Table switch, near the right edge: its
+    // menu must open leftward, not off the edge. With no saved views, nothing else takes a row under the bar.
+    name: 'Menus at 820×520: Columns in the command bar, Settings at the right, Copy week at the foot, the suggestions',
     view: 'expanded',
     params: 'frame=window&view=table',
     run: async (page) => {
       await atMinimumWindow(page)
-      const columns = page.getByRole('button', { name: 'Columns' })
-      const left = (await columns.boundingBox())?.x ?? Infinity
-      if (left > MIN_WINDOW.width / 4) return [`the Columns button is not near the left edge (at ${Math.round(left)}px)`]
+      const columns = page.locator('.cmd').getByRole('button', { name: 'Columns' })
+      const [icon, seg] = await Promise.all([columns.boundingBox(), page.locator('.cmd-seg').boundingBox()])
+      if (!icon || !seg || icon.x < seg.x + seg.width) return ['the Columns icon is not in the command bar after the Board | Table switch']
+      if (await page.locator('.hd-bar').isVisible()) return ['an empty row shows under the command bar']
       return [
         ...await opensInside(page, 'the Columns menu', () => columns.click(), '.menu.narrow'),
         ...await opensInside(page, 'the settings menu', (p) => p.click('[aria-label="Settings menu"]'), '.hd-row .menu'),

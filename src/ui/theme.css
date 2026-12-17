@@ -203,9 +203,8 @@ button { font: inherit; color: inherit; }
 .ib[aria-pressed=true] { background: var(--acbg); color: var(--ac); }
 .ib:focus-visible { outline: none; box-shadow: var(--focus); }
 .hd-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-/* No saved views and no view tools (the slot the table's Columns menu mounts into): no row, so no empty gap.
-   CSS, not React, decides: the slot must stay mounted for the tools to portal into. */
-.hd-bar:has(> .slot:only-child:empty) { display: none; }
+/* No saved views: no row, so no empty gap. */
+.hd-bar:empty { display: none; }
 .tools { display: flex; gap: 8px; align-items: center; }
 .slot { display: contents; }
 /* The keys worth knowing, in the settings menu. */
@@ -274,6 +273,10 @@ kbd {
 .seg:hover { color: var(--tx); }
 .seg-on { background: var(--card); color: var(--tx); box-shadow: var(--sh-card); }
 .cmd-star { flex-shrink: 0; }
+/* The active view's own tools, after the Board | Table switch: the table's Columns icon. Hidden while a view is
+   being named, as the switch is; kept mounted so the tools never fall back to a row of their own. */
+.cmd-tools.off > * { display: none; }
+.cmd-tools > .filter { flex-shrink: 0; }
 .cmd-k { flex-shrink: 0; margin: 0 4px 0 2px; }
 .cmd-hint { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding-right: 8px; font-size: 12px; color: var(--fa); }
 .tok-x:focus-visible, .seg:focus-visible { outline: none; box-shadow: var(--focus); }

@@ -249,7 +249,7 @@ function Preview() {
         mode={board.mode} today={today} projects={projects} filterProjectId={filter}
         doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
         onOpenSettings={() => {}} onQuit={() => console.info('quit')} notice={notice} onSignIn={() => {}}
-        toolsSlot={setSlot} browse={browse} greeting={greeting}
+        browse={browse} greeting={greeting}
         bar={(
           <CommandBar
             tokens={tokens} onTokens={setTokens} projects={projects} views={views} appliedViewId={applied}
@@ -259,7 +259,7 @@ function Preview() {
               setViews([...views, { id, name, ...tokens }])
               setApplied(id)
             }}
-            suggestedName={suggestName(tokens, projects)}
+            suggestedName={suggestName(tokens, projects)} toolsSlot={setSlot}
           />
         )}
         chips={(

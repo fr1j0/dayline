@@ -11,6 +11,7 @@ import { BoardView } from './board/BoardView'
 import { TableView } from './table/TableView'
 import { browseBounds } from '../rules/browse'
 import { Header, noticeText, type HeaderProps } from './Header'
+import { CommandBar } from './CommandBar'
 
 // Vitest leaves CSS imports empty, so the theme is read from disk.
 const css = readFileSync(join(__dirname, 'theme.css'), 'utf8')
@@ -85,11 +86,9 @@ describe('Header', () => {
     expect(row.nextElementSibling?.nextElementSibling).toHaveClass('hd-bar')
   })
 
-  it('leaves the chips row holding only the empty tools slot when there are no chips, so CSS can drop it', () => {
+  it('leaves the chips row empty when there are no chips, so CSS can drop it', () => {
     const { container } = render(<Header {...props()} />)
-    const bar = container.querySelector('.hd-bar')!
-    expect([...bar.children].map((c) => c.className)).toEqual(['slot'])
-    expect(bar.firstElementChild).toBeEmptyDOMElement()
+    expect(container.querySelector('.hd-bar')).toBeEmptyDOMElement()
   })
 
   it('says what Done covers in the week bar tooltip and to screen readers, not in a line of its own', () => {
@@ -232,15 +231,21 @@ describe('Header', () => {
     expect(document.activeElement).toHaveAttribute('data-card')
   })
 
-  it('ignores J and K in the table while the Columns menu in the header is open', () => {
+  it('ignores J and K in the table while the Columns menu in the command bar is open', () => {
     const Host = () => {
       const [host, setHost] = useState<HTMLElement | null>(null)
-      return (<><Header {...props({ toolsSlot: setHost })} />
+      const bar = (
+        <CommandBar
+          tokens={{ view: 'table', project: null, filters: [] }} onTokens={() => {}} projects={[]} views={[]}
+          appliedViewId={null} onApplyView={() => {}} items={[]} onOpen={() => {}} toolsSlot={setHost}
+        />
+      )
+      return (<><Header {...props({ bar })} />
         <TableView board={board} hidden={[]} onHiddenChange={() => {}} onOpen={() => {}} menuHost={host} /></>)
     }
     render(<Host />)
     const columns = screen.getByRole('button', { name: 'Columns' })
-    expect(columns.closest('header')).not.toBeNull()
+    expect(columns.closest('.cmd')).not.toBeNull()
     fireEvent.click(columns)
     ;(document.activeElement as HTMLElement).blur()
     fireEvent.keyDown(document.body, { key: 'j' })

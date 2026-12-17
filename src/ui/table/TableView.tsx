@@ -279,10 +279,10 @@ function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: st
   return (
     <div className="filter" ref={root}>
       <button
-        ref={button} type="button" className="bt" aria-haspopup="menu" aria-expanded={open}
-        onClick={() => (open ? close(false) : setOpen(true))}
+        ref={button} type="button" className="ib" aria-label="Columns" title="Columns" aria-haspopup="menu"
+        aria-expanded={open} onClick={() => (open ? close(false) : setOpen(true))}
       >
-        <Icon name="columns" />Columns
+        <Icon name="columns" />
       </button>
       {open && (
         <div className="menu narrow" role="menu" aria-label="Columns" ref={list} onKeyDown={onMenuKey}>
@@ -326,7 +326,7 @@ export interface TableViewProps {
   onHiddenChange: (cols: string[]) => void
   onOpen: (url: string) => void
   doneWindowDays?: number
-  /** Where the Columns menu goes, normally a slot in the app header. Without one it sits above the table. */
+  /** Where the Columns icon goes, normally the command bar's tools slot. Without one it sits above the table. */
   menuHost?: HTMLElement | null
   /** The card size sets the row height: 28, 36 or 44px. */
   cardSize?: CardSize

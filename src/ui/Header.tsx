@@ -292,8 +292,6 @@ export interface HeaderProps {
   bar?: ReactNode
   /** Saved view chips, under the bar. */
   chips?: ReactNode
-  /** Receives the element where the active view puts its own tools (the table's Columns menu). */
-  toolsSlot?: (el: HTMLElement | null) => void
   /** The dropdown's own controls (pin, collapse), after the settings gear. */
   controls?: ReactNode
   /** The day shown and how to choose another; without it the bar shows today and its days do nothing. */
@@ -341,10 +339,7 @@ export function Header(props: HeaderProps) {
           </div>
         </div>
         {props.bar}
-        <div className="hd-bar">
-          {props.chips}
-          <span className="slot" ref={props.toolsSlot} />
-        </div>
+        <div className="hd-bar">{props.chips}</div>
       </header>
       <DayBanner
         day={browse.day} today={browse.bounds.today} loading={browse.loading} failed={browse.failed}

@@ -393,12 +393,12 @@ export default function App() {
           mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId}
           doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
           onOpenSettings={openSettings} onQuit={quit} notice={state.notice} onSignIn={signInAgain}
-          toolsSlot={setToolsSlot} controls={controls('ib')} browse={browseProps} greeting={greeting}
+          controls={controls('ib')} browse={browseProps} greeting={greeting}
           bar={(
             <CommandBar
               tokens={tokens} onTokens={onTokens} projects={projects} views={shownViews}
               appliedViewId={settings.appliedViewId} onApplyView={onApplyView} items={goTo} onOpen={open}
-              onSaveView={onSaveView} suggestedName={suggestName(tokens, projects)}
+              onSaveView={onSaveView} suggestedName={suggestName(tokens, projects)} toolsSlot={setToolsSlot}
             />
           )}
           chips={(

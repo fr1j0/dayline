@@ -95,6 +95,9 @@ export interface CommandBarProps {
   onSaveView?(name: string): void
   /** The name the prompt starts with. */
   suggestedName?: string
+  /** Receives the element after the Board | Table switch where the active view puts its own tools (the table's
+   * Columns icon). It stays mounted while naming, hidden, so the tools never fall back to a row of their own. */
+  toolsSlot?: (el: HTMLElement | null) => void
 }
 
 /**
@@ -352,26 +355,25 @@ export function CommandBar(props: CommandBarProps) {
         {naming
           ? <span className="cmd-hint"><kbd>Enter</kbd> Save <kbd>Esc</kbd> Cancel</span>
           : (
-            <>
-              {/* Both views always show; the current one sits on the plate. One click switches, ⌘1 and ⌘2 too. */}
-              <span className="cmd-seg" role="group" aria-label="Board or table">
-                {(['board', 'table'] as const).map((v, i) => (
-                  <button
-                    key={v} type="button" className={tokens.view === v ? 'seg seg-on' : 'seg'} aria-pressed={tokens.view === v}
-                    title={`${VIEW_LABEL[v]} (⌘${i + 1})`} onClick={() => { if (tokens.view !== v) set({ view: v }) }}
-                  >
-                    <Icon name={VIEW_ICON[v]} size={14} />{VIEW_LABEL[v]}
-                  </button>
-                ))}
-              </span>
-              {props.onSaveView && (
-                <button type="button" className="ib cmd-star" aria-label="Save as a view" title="Save as a view" onClick={startNaming}>
-                  <Icon name="star" />
+            /* Both views always show; the current one sits on the plate. One click switches, ⌘1 and ⌘2 too. */
+            <span className="cmd-seg" role="group" aria-label="Board or table">
+              {(['board', 'table'] as const).map((v, i) => (
+                <button
+                  key={v} type="button" className={tokens.view === v ? 'seg seg-on' : 'seg'} aria-pressed={tokens.view === v}
+                  title={`${VIEW_LABEL[v]} (⌘${i + 1})`} onClick={() => { if (tokens.view !== v) set({ view: v }) }}
+                >
+                  <Icon name={VIEW_ICON[v]} size={14} />{VIEW_LABEL[v]}
                 </button>
-              )}
-              <kbd className="cmd-k" aria-hidden="true">⌘K</kbd>
-            </>
+              ))}
+            </span>
           )}
+        <span className={naming ? 'slot cmd-tools off' : 'slot cmd-tools'} ref={props.toolsSlot} />
+        {!naming && props.onSaveView && (
+          <button type="button" className="ib cmd-star" aria-label="Save as a view" title="Save as a view" onClick={startNaming}>
+            <Icon name="star" />
+          </button>
+        )}
+        {!naming && <kbd className="cmd-k" aria-hidden="true">⌘K</kbd>}
       </div>
       {open && !naming && (
         <div className="cmd-pop" ref={pop}>
