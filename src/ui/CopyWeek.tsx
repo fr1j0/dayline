@@ -59,13 +59,19 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
   }, [fade])
   const { load } = week
 
-  const text = useMemo(
-    () => (open && week.data && !week.loading ? buildRecap(week.data, openedAt) : null),
-    [open, week.data, week.loading, openedAt],
+  // The note is built once the week has landed and then kept while the popover stays open, so a refresh never
+  // rewrites what the user is reading or copying; each opening builds it afresh.
+  const [kept, setKept] = useState<string | null>(null)
+  const built = useMemo(
+    () => (open && kept === null && week.data && !week.loading ? buildRecap(week.data, openedAt) : null),
+    [open, kept, week.data, week.loading, openedAt],
   )
+  useEffect(() => { if (built !== null) setKept(built) }, [built])
+  const text = kept ?? built
 
   const show = useCallback(() => {
     setOpenedAt(new Date())
+    setKept(null)
     setOpen(true)
     setFailed(false)
     load()

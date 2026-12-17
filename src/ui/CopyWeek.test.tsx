@@ -115,6 +115,19 @@ describe('Copy week', () => {
     expect(e.defaultPrevented).toBe(true)
   })
 
+  it('keeps the note as it was once the week landed: a refresh while open does not rewrite it, reopening does', () => {
+    const { rerender } = render(<CopyWeek week={week({ loading: true })} notice={null} />)
+    open()
+    rerender(<CopyWeek week={week()} notice={null} />)
+    expect(screen.getByLabelText('Recap').textContent).toMatch(EXPECTED)
+    const quiet = week({ data: { items: [], reviews: [], projects, board } })
+    rerender(<CopyWeek week={quiet} notice={null} />)
+    expect(screen.getByLabelText('Recap').textContent).toMatch(EXPECTED)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    open()
+    expect(screen.getByLabelText('Recap')).toHaveTextContent('Quiet week so far: nothing closed yet.')
+  })
+
   it('opens with ⌘⇧C', () => {
     render(<CopyWeek week={week()} notice={null} />)
     const e = new KeyboardEvent('keydown', { key: 'C', metaKey: true, shiftKey: true, bubbles: true, cancelable: true })
