@@ -322,8 +322,9 @@ interface Check {
 const CENTRE_TOLERANCE = 1
 
 /**
- * The brand under `selector` is drawn in Instrument Sans 600 for real: the computed weight and family, the bundled
- * 600 face loaded (not a system fallback), and no synthetic bold that could thicken or thin it.
+ * The brand under `selector` is drawn in Plus Jakarta Sans 800 for real: the computed weight and family, the bundled
+ * 800 face loaded (not a system fallback), and no synthetic bold that could thicken or thin it. Its 13px mark
+ * centres on the name's capitals.
  */
 async function brandFont(page: Page, selector: string): Promise<string[]> {
   return page.evaluate((sel) => {
@@ -331,18 +332,27 @@ async function brandFont(page: Page, selector: string): Promise<string[]> {
     if (!el) return [`${sel} is missing`]
     const style = getComputedStyle(el)
     const problems: string[] = []
-    if (style.fontWeight !== '600') problems.push(`${sel} weight is ${style.fontWeight}, not 600`)
+    if (style.fontWeight !== '800') problems.push(`${sel} weight is ${style.fontWeight}, not 800`)
     const family = style.fontFamily.split(',')[0].trim().replace(/["']/g, '')
-    if (family !== 'Instrument Sans') problems.push(`${sel} font is ${family}, not Instrument Sans`)
+    if (family !== 'Plus Jakarta Sans') problems.push(`${sel} font is ${family}, not Plus Jakarta Sans`)
     if (style.fontSynthesisWeight !== 'none') problems.push(`${sel} may synthesise its weight (${style.fontSynthesisWeight})`)
-    const face = [...document.fonts].find((f) => f.family.replace(/["']/g, '') === 'Instrument Sans' && f.weight === '600'
+    const face = [...document.fonts].find((f) => f.family.replace(/["']/g, '') === 'Plus Jakarta Sans' && f.weight === '800'
       && f.status === 'loaded')
-    if (!face || !document.fonts.check(`600 ${style.fontSize} "Instrument Sans"`, el.textContent ?? '')) {
-      problems.push(`${sel}: the Instrument Sans 600 face is not loaded`)
+    if (!face || !document.fonts.check(`800 ${style.fontSize} "Plus Jakarta Sans"`, el.textContent ?? '')) {
+      problems.push(`${sel}: the Plus Jakarta Sans 800 face is not loaded`)
     }
-    if (style.fontSize !== '13px') problems.push(`${sel} is ${style.fontSize}, not 13px`)
-    const mark = el.querySelector('svg')?.getBoundingClientRect()
-    if (!mark || mark.width !== 16 || mark.height !== 16) problems.push(`${sel}'s mark is not 16px`)
+    if (style.fontSize !== '14px') problems.push(`${sel} is ${style.fontSize}, not 14px`)
+    const svg = el.querySelector('svg')
+    const mark = svg?.getBoundingClientRect()
+    if (!svg || !mark || mark.width !== 13 || mark.height !== 13) return [...problems, `${sel}'s mark is not 13px`]
+    // The capitals' band: a probe one cap height tall standing on the name's baseline.
+    const probe = document.createElement('span')
+    probe.style.cssText = 'display: inline-block; width: 0; height: 1cap; vertical-align: baseline'
+    el.append(probe)
+    const caps = probe.getBoundingClientRect()
+    probe.remove()
+    const off = (mark.top + mark.height / 2) - (caps.top + caps.height / 2)
+    if (Math.abs(off) > 0.5) problems.push(`${sel}'s mark centres ${off.toFixed(2)}px off the name's capitals`)
     return problems
   }, selector)
 }
@@ -385,9 +395,10 @@ async function atMinimumWindow(page: Page) {
  * language the hello stays inside the header row, top to bottom, and the name follows it on the right.
  */
 const headerLine = (label: string, params?: string, narrow = false): Check => ({
-  // The x-band of a text: a probe one x-height tall standing on the text's baseline, in the text's own font.
-  name: `Header${label}: the mark, the brand's and the date's x-bands, the divider, the week bar and the controls `
-    + "centre on the greeting's x-band; the hello stays in the row, the name after it",
+  // The x-band of a text: a probe one x-height tall standing on the text's baseline, in the text's own font. The
+  // brand's mark centres on the name's capitals instead (brandFont).
+  name: `Header${label}: the brand's and the date's x-bands, the divider, the week bar and the controls centre on `
+    + "the greeting's x-band; the hello stays in the row, the name after it",
   view: 'expanded',
   params,
   run: async (page) => {
@@ -409,7 +420,6 @@ const headerLine = (label: string, params?: string, narrow = false): Check => ({
       }
       const centre = xBand('.hd-row .gname')
       const parts: [string, number][] = [
-        ['the brand mark', mid('.hd-row > .brand .ic')],
         ["the brand word's x-band", xBand('.hd-row > .brand')],
         ['the divider', mid('.hd-row > .brand-rule')],
         ["the date's x-band", xBand('.hd-row .hdate-t')],
@@ -477,7 +487,7 @@ const CHECKS: Check[] = [
     },
   },
   {
-    name: 'Dropdown: the brand is the expanded one, in Instrument Sans 600 at 13px with its 16px mark',
+    name: 'Dropdown: the brand is the expanded one, in Plus Jakarta Sans 800 at 14px, its 13px mark on the capitals',
     view: 'collapsed',
     run: (page) => brandFont(page, '.yd-h > .yd-brand'),
   },

@@ -2,6 +2,8 @@
 @import '@fontsource/instrument-sans/500.css';
 @import '@fontsource/instrument-sans/600.css';
 @import '@fontsource/instrument-sans/700.css';
+/* Plus Jakarta Sans, for the brand's name only, at 800, in Latin: the name is "Dayline". */
+@import '@fontsource/plus-jakarta-sans/latin-800.css';
 /* Caveat, for the hello only, at 500, in the subsets the Latin and Cyrillic hellos need. */
 @import '@fontsource/caveat/latin-500.css';
 @import '@fontsource/caveat/latin-ext-500.css';
@@ -141,11 +143,18 @@ button { font: inherit; color: inherit; }
    (.5ex) below that line: the brand's and the date's within half a pixel of each other, the greeting's lower by
    half the difference of the x-heights, which is what puts the three x-bands on one centre. */
 .hd-row > .brand, .hd-row > .h1, .hd-row > .hdate { text-box: trim-both ex alphabetic; }
-/* The brand, the same in the dropdown (.yd-brand) and here: the mark and the word in Instrument Sans 600, the mark
-   in accent. The mark is raised so its centre sits half an x-height above the baseline, the word's x-band centre:
-   vertical-align lifts its bottom by .5ex less half its own 16px. */
-.brand, .yd-brand { font-size: 13px; font-weight: 600; line-height: 20px; letter-spacing: -.01em; white-space: nowrap; flex-shrink: 0; }
-.brand .ic, .yd-brand .ic { width: 16px; height: 16px; margin-inline-end: 7px; color: var(--ac); vertical-align: calc(.5ex - 8px); }
+/* The brand, the same in the dropdown (.yd-brand) and here: a heavy name in Plus Jakarta Sans 800 at 14px, and a
+   small mark in accent, 13px, its strokes thickened by half a unit to match the name's stems. The mark centres on
+   the name's capitals, as a logo does: vertical-align lifts its bottom by half the font's cap height (.745em, from
+   its metrics) less half its own 13px. The word's box stays trimmed to its x-band, so the name sits on the line. */
+.brand, .yd-brand {
+  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 14px; font-weight: 800;
+  line-height: 20px; letter-spacing: -.02em; white-space: nowrap; flex-shrink: 0;
+}
+.brand .ic, .yd-brand .ic {
+  width: 13px; height: 13px; margin-inline-end: 6px; color: var(--ac); vertical-align: calc(.3725em - 6.5px);
+  overflow: visible; stroke: currentColor; stroke-width: .5px; stroke-linejoin: round;
+}
 /* The divider, centred by the row on the same line, with 4px more room on each side than the row's gap. */
 .brand-rule { width: 1px; height: 22px; margin-inline: 4px; background: var(--btnb); flex-shrink: 0; }
 .h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }

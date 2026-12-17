@@ -40,9 +40,9 @@ describe('theme.css spacing', () => {
       .flatMap((m) => [...m[2].matchAll(/(-?\d+(?:\.\d+)?)px/g)].map((v) => [m[0].trim(), Math.abs(Number(v[1]))] as const))
       .filter(([, px]) => px > 2 && px % 4 !== 0)
       .map(([decl]) => decl)
-    // Three exceptions: the brand's 7px from mark to word (the approved header mockup's), the avatars' overlap (not
+    // Three exceptions: the brand's 6px from mark to name (the approved lockup's), the avatars' overlap (not
     // spacing, tested below), and the dropdown's mini cards, padded 6px top and bottom at the approved mockup's density.
-    expect(off).toEqual(['margin-inline-end: 7px', 'margin-left: -3px', 'padding: 6px 8px'])
+    expect(off).toEqual(['margin-inline-end: 6px', 'margin-left: -3px', 'padding: 6px 8px'])
   })
 })
 
@@ -420,15 +420,20 @@ describe('theme.css header centre line', () => {
     expect(body).toMatch(/margin-block:\s*-1em/)
   })
 
-  it('draws the brand once for the dropdown and the expanded header: 13px, 600, a 16px mark 7px from the word', () => {
+  it('draws the brand once for the dropdown and the expanded header: Plus Jakarta Sans 800 at 14px, a 13px mark 6px from it', () => {
+    expect(css).toMatch(/@import '@fontsource\/plus-jakarta-sans\/latin-800\.css';/)
     for (const sel of ['.brand', '.yd-brand']) {
-      expect(bodyOf(sel)).toMatch(/font-size:\s*13px/)
-      expect(bodyOf(sel)).toMatch(/font-weight:\s*600/)
+      expect(bodyOf(sel)).toMatch(/font-family:\s*'Plus Jakarta Sans'/)
+      expect(bodyOf(sel)).toMatch(/font-size:\s*14px/)
+      expect(bodyOf(sel)).toMatch(/font-weight:\s*800/)
       const mark = bodyOf(`${sel} .ic`)
-      expect(mark).toMatch(/width:\s*16px; height:\s*16px/)
-      expect(mark).toMatch(/margin-inline-end:\s*7px/)
-      // Raised so its centre sits half an x-height above the baseline: the word's x-band centre.
-      expect(mark).toMatch(/vertical-align:\s*calc\(\.5ex - 8px\)/)
+      expect(mark).toMatch(/width:\s*13px; height:\s*13px/)
+      expect(mark).toMatch(/margin-inline-end:\s*6px/)
+      // Raised so its centre sits on the middle of the capitals: half the font's .745em cap height.
+      expect(mark).toMatch(/vertical-align:\s*calc\(\.3725em - 6\.5px\)/)
+      // Its strokes thickened to the name's weight, and allowed past the 16-unit box they grow over.
+      expect(mark).toMatch(/stroke:\s*currentColor; stroke-width:\s*\.5px/)
+      expect(mark).toMatch(/overflow:\s*visible/)
       expect(mark).toMatch(/color:\s*var\(--ac\)/)
     }
     expect(bodyOf('.yd-h > .yd-brand')).toMatch(/text-box:\s*trim-both ex alphabetic/)
