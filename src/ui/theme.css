@@ -941,8 +941,8 @@ html, body, * { scrollbar-width: none; }
 /* The bar on top: a segment per topic in its colour, the read ones full, the current one filling as it is read. */
 .su-prog { display: flex; gap: 4px; padding: 12px 16px 0; }
 .su-prog i { flex: 1; height: 4px; border-radius: 2px; background: var(--track); }
-.su-prog i.done { background: var(--c); }
-.su-prog i.now { background: linear-gradient(90deg, var(--c) calc(var(--fill, 0) * 100%), var(--track) 0); }
+.su-prog i.done { background: var(--ac); }
+.su-prog i.now { background: linear-gradient(90deg, var(--ac) calc(var(--fill, 0) * 100%), var(--track) 0); }
 .su-in { flex: 1; min-height: 0; width: 100%; max-width: 880px; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; padding: 16px 32px 20px; }
 .su-h { display: flex; align-items: center; gap: 8px; }
 .su-hl { flex: 1; min-width: 0; }
@@ -967,49 +967,51 @@ html, body, * { scrollbar-width: none; }
 .su-note { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; color: var(--mt); }
 .su-note.bad { color: var(--bad); }
 .su-bones { flex: 1; display: flex; flex-direction: column; gap: 12px; padding-top: 16px; }
-/* The week strip: a column per day, its dots stacked from the bottom; the totals beside it. */
+/* Where the week went: one bar split by project, a legend with each count, then the totals divided by hairlines. */
 .su-week {
-  display: flex; align-items: flex-end; gap: 24px; padding: 12px 16px; border-radius: var(--r-card); background: var(--panel);
+  display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--r-card); background: var(--panel);
   box-shadow: var(--sh-card);
 }
-.su-days { flex: 1; display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.su-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.su-dots { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-start; gap: 4px; min-height: 28px; max-width: 48px; }
-.su-dots i { width: 8px; height: 8px; border-radius: 50%; }
-.su-dots i.rv { box-shadow: inset 0 0 0 2px var(--ac); }
-.su-dn { font-size: 11px; line-height: 16px; color: var(--mt); }
-.su-day.today .su-dn { font-weight: 600; color: var(--tx); }
-.su-day.later .su-dn { color: var(--fa); }
-.su-tot { display: flex; gap: 20px; margin: 0; }
-.su-tot div { display: flex; flex-direction: column-reverse; }
+.su-bar { display: flex; gap: 2px; height: 8px; border-radius: var(--r-xs); overflow: hidden; }
+.su-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 16px; color: var(--mt); }
+.su-leg li { display: inline-flex; align-items: center; gap: 8px; }
+.su-leg li .su-mk { margin: 0; }
+.su-leg b { font-weight: 600; color: var(--tx); font-variant-numeric: tabular-nums; }
+.su-tot { display: flex; margin: 0; }
+.su-tot div { display: flex; align-items: baseline; gap: 8px; padding-inline: 16px; }
+.su-tot div:first-child { padding-inline-start: 0; }
+.su-tot div + div { border-inline-start: 1px solid var(--line); }
 .su-tot dd {
   margin: 0; font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 28px;
   font-weight: 800; color: var(--tx); font-variant-numeric: tabular-nums;
 }
-.su-tot dt { font-size: 11px; line-height: 16px; color: var(--mt); white-space: nowrap; }
-/* The script scrolls under a fade at both edges, its bar hidden. Room above the first topic and below the last lets each
-   reach the reading line, a third of the way down. Inline room keeps the lit topic's ring and glow inside the scroller. */
+.su-tot dt { order: 1; font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap; }
+/* The script scrolls under a fade at its bottom edge, its bar hidden; each day's heading stays pinned at its top while
+   the day is read, the next pushing it away. Room below the last day lets each reach the reading line, a third of the
+   way down; inline room keeps the lit day's ring and glow inside the scroller. */
 .su-script {
   position: relative; flex: 1; min-height: 0; overflow-y: auto; padding-inline: 24px; margin-inline: -24px; scrollbar-width: none;
-  mask-image: linear-gradient(transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 48px), transparent);
 }
 .su-script::-webkit-scrollbar { display: none; }
-.su-script::before { content: ''; display: block; height: 35%; }
 .su-script::after { content: ''; display: block; height: 65%; }
-.su-topic { padding: 12px 20px; margin-block: 4px; border-radius: var(--r-card); cursor: default; }
-.su-topic:not(.cur):hover { background: var(--hover); }
-.su-pill {
-  display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px; margin-bottom: 8px; border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--c) 14%, var(--panel)); font-size: 12px; font-weight: 600; line-height: 16px; color: var(--tx);
+.su-topic { padding-bottom: 8px; cursor: default; }
+.su-dh {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 -24px; padding: 12px 24px 8px;
+  background: var(--bg); font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 14px;
+  font-weight: 800; line-height: 20px; color: var(--tx);
 }
-.su-pill svg { color: var(--c); }
-.su-sq { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
-.su-say { margin: 0; font-size: 17px; line-height: 28px; color: var(--mt); overflow-wrap: anywhere; }
+.su-dh span { font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--mt); }
+.su-dh::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.su-topic.read .su-dh { color: var(--mt); }
+.su-mk { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.su-say { margin: 0; padding: 12px 20px; border-radius: var(--r-card); font-size: 17px; line-height: 28px; color: var(--mt); overflow-wrap: anywhere; }
+.su-topic:not(.cur) .su-say:hover { background: var(--hover); }
 .su-say b { font-weight: 600; color: var(--tx); }
 .su-topic.read .su-say, .su-topic.read .su-say b { color: var(--fa); }
-.su-topic.cur {
-  background: color-mix(in srgb, var(--c) 9%, var(--panel)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent),
-    0 8px 24px color-mix(in srgb, var(--c) 18%, transparent);
+.su-topic.cur .su-say {
+  background: color-mix(in srgb, var(--ac) 9%, var(--panel)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac) 35%, transparent),
+    0 4px 12px color-mix(in srgb, var(--ac) 14%, transparent);
 }
 .su-topic.cur .su-say, .su.cards .su-big {
   font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 28px; line-height: 40px; font-weight: 700;
@@ -1029,11 +1031,10 @@ html, body, * { scrollbar-width: none; }
 /* A card: the topic in its colour's tint, its items under it, room around for its ring. */
 .su-card {
   flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 24px 32px;
-  border-radius: var(--r-col); background: color-mix(in srgb, var(--c) 9%, var(--panel));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent);
+  border-radius: var(--r-col); background: var(--panel); box-shadow: var(--sh-card);
 }
 .su-card-top { display: flex; align-items: center; gap: 8px; }
-.su-card-top .su-pill { margin-bottom: 0; }
+.su-card-top .su-dh { position: static; flex: 1; padding: 0; background: none; }
 .su-count { margin-inline-start: auto; font-size: 12px; line-height: 16px; color: var(--mt); font-variant-numeric: tabular-nums; }
 .su-big { margin: 0; overflow-wrap: anywhere; }
 .su-big b { font-weight: 800; }
@@ -1066,7 +1067,7 @@ html, body, * { scrollbar-width: none; }
   font-variant-numeric: tabular-nums;
 }
 .su-next { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--mt); }
-.su-next .su-pill { margin-bottom: 0; }
+.su-next b { font-weight: 600; color: var(--tx); }
 .su-sp { flex: 1; }
 .su-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap; }
 .su-hint kbd {

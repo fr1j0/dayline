@@ -25,7 +25,7 @@ const projects = [{
   statusFields: [], iteration: null, size: null, estimateFieldName: null, targetDateFieldName: null, priority: null,
 }]
 const SAID = /^(Fixed) toast hides behind the keyboard #405\.$/
-const COPIED = /^Acme App: Fixed toast hides behind the keyboard #405\.$/
+const COPIED = /^Monday: Fixed toast hides behind the keyboard #405\.$/
 
 const load = vi.fn()
 const week = (over: Partial<Week> = {}): Week => ({
@@ -56,7 +56,7 @@ const script = () => screen.getByLabelText('Script')
 const current = () => document.querySelector('[aria-current=step][data-topic]')
 const press = (key: string, over: KeyboardEventInit = {}) => fireEvent.keyDown(document.activeElement!, { key, ...over })
 
-// Two projects done, one review, one in progress: four topics to step through.
+// Two done on Monday in two projects, a review on Tuesday, one in progress today: three days to step through.
 const busy = (): Week => {
   const other = { ...fixed, id: 'I_7', number: 7, title: 'Write the spec', issueType: 'Task',
     url: 'https://github.com/acme/app/issues/7', projectValues: [{ ...fixed.projectValues[0], projectId: 'P_ds' }] }
@@ -80,7 +80,7 @@ describe('weekRange', () => {
 
 describe('cardSeconds', () => {
   const topic = (words: number): Topic => ({
-    id: 't', kind: 'reviews', label: 'Reviews', colorIndex: 0, say: [{ text: Array(words).fill('word').join(' ') }], items: [],
+    id: 't', kind: 'day', label: 'Monday', date: '2026-12-14', say: [{ text: Array(words).fill('word').join(' ') }], items: [],
   })
   it('gives a card its words at 150 a minute, 4s at least, divided by the speed', () => {
     expect(cardSeconds(topic(5), 1)).toBe(4)
@@ -102,48 +102,49 @@ describe('Standup', () => {
     expect(load).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Monday 14 – Wednesday 16 December')).toBeInTheDocument()
     expect(script().querySelector('.su-say')!.textContent).toMatch(SAID)
-    expect(script().querySelector('.su-pill')).toHaveTextContent('Acme App')
+    expect(script().querySelector('.su-dh')!.textContent).toBe('Monday14 Dec')
   })
 
-  it('shows the week by day above the teleprompter, then the totals', () => {
+  it('shows where the week went above the teleprompter: done by project, then the totals', () => {
     render(<Harness w={busy()} />)
     open()
-    const days = within(screen.getByRole('list', { name: 'Your week by day' })).getAllByRole('listitem')
-    expect(days.map((d) => d.getAttribute('aria-label'))).toEqual([
-      'Monday: 2 done', 'Tuesday: 1 review', 'Wednesday: nothing yet', 'Thursday: nothing yet', 'Friday: nothing yet',
-    ])
-    expect(days[2]).toHaveClass('today')
-    expect(days[3]).toHaveClass('later')
-    // A dot per thing done, in its project's colour, and a ring per PR reviewed.
-    expect(days[0].querySelectorAll('.su-dots i:not(.rv)')).toHaveLength(2)
-    expect(days[1].querySelectorAll('.su-dots i.rv')).toHaveLength(1)
+    const legend = within(screen.getByRole('list', { name: 'Done by project' })).getAllByRole('listitem')
+    expect(legend.map((l) => l.textContent)).toEqual(['Acme App1', 'Design system1'])
+    expect([...document.querySelectorAll<HTMLElement>('.su-bar i')].map((i) => i.style.background)).toEqual(['var(--p0)', 'var(--p3)'])
     const totals = [...document.querySelectorAll('.su-tot div')].map((d) => d.textContent)
     expect(totals).toEqual(['done2', 'reviewed1', 'in progress1', 'waiting on review0'])
   })
 
-  it('steps through the topics with the arrows, Home and End, never past either end', () => {
+  it('tells the week by day, each item marked with its project colour', () => {
     render(<Harness w={busy()} />)
     open()
-    const label = () => current()!.querySelector('.su-pill')!.textContent
-    expect(label()).toBe('Acme App')
+    expect([...script().querySelectorAll('.su-dh')].map((h) => h.firstChild!.textContent)).toEqual(['Monday', 'Tuesday', 'Today'])
+    const marks = [...document.querySelectorAll<HTMLElement>('[data-topic="0"] .su-ref .su-mk')].map((m) => m.style.background)
+    expect(marks).toEqual(['var(--p0)', 'var(--p3)'])
+  })
+
+  it('steps through the days with the arrows, Home and End, never past either end', () => {
+    render(<Harness w={busy()} />)
+    open()
+    const label = () => current()!.querySelector('.su-dh')!.firstChild!.textContent
+    expect(label()).toBe('Monday')
     press('ArrowDown')
-    expect(label()).toBe('Design system')
+    expect(label()).toBe('Tuesday')
     press('ArrowRight')
-    expect(label()).toBe('Reviews')
+    expect(label()).toBe('Today')
     press('ArrowLeft')
-    expect(label()).toBe('Design system')
+    expect(label()).toBe('Tuesday')
     press('End')
-    expect(label()).toBe('Still going')
     press('ArrowDown')
-    expect(label()).toBe('Still going')
+    expect(label()).toBe('Today')
     press('Home')
     press('ArrowUp')
-    expect(label()).toBe('Acme App')
+    expect(label()).toBe('Monday')
     // What was read fades; the bar on top and the count say where the reader is.
     press('ArrowRight')
     expect(document.querySelector('[data-topic="0"]')).toHaveClass('read')
-    expect([...document.querySelectorAll('.su-prog i')].map((i) => i.className)).toEqual(['done', 'now', '', ''])
-    expect(screen.getByText('2 of 4')).toBeInTheDocument()
+    expect([...document.querySelectorAll('.su-prog i')].map((i) => i.className)).toEqual(['done', 'now', ''])
+    expect(screen.getByText('2 of 3')).toBeInTheDocument()
   })
 
   it('jumps to a topic on a click', () => {
@@ -190,27 +191,26 @@ describe('Standup', () => {
   it('turns the cards on its own while playing, each up for its words at the speed, stopping on the last', () => {
     render(<Harness w={busy()} view="cards" />)
     open()
+    // Monday has 13 words: 5.2s at 1×.
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
-    act(() => { vi.advanceTimersByTime(3900) })
-    expect(screen.getByText('1 of 4')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(5100) })
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
     act(() => { vi.advanceTimersByTime(200) })
-    expect(screen.getByText('2 of 4')).toBeInTheDocument()
-    // Paused, it stays; at 2×, half the time.
+    expect(screen.getByText('2 of 3')).toBeInTheDocument()
+    // Paused, it stays; at 2×, Tuesday's 4s take 2s.
     press(' ')
     act(() => { vi.advanceTimersByTime(10_000) })
-    expect(screen.getByText('2 of 4')).toBeInTheDocument()
+    expect(screen.getByText('2 of 3')).toBeInTheDocument()
     press('=')
     press('=')
     press('=')
     press('=')
     press(' ')
     act(() => { vi.advanceTimersByTime(2100) })
-    expect(screen.getByText('3 of 4')).toBeInTheDocument()
+    expect(screen.getByText('3 of 3')).toBeInTheDocument()
     // Each turn re-renders, which act() holds until it ends: one card per step here.
-    act(() => { vi.advanceTimersByTime(2100) })
-    expect(screen.getByText('4 of 4')).toBeInTheDocument()
     act(() => { vi.advanceTimersByTime(10_000) })
-    expect(screen.getByText('4 of 4')).toBeInTheDocument()
+    expect(screen.getByText('3 of 3')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   })
 
@@ -240,21 +240,21 @@ describe('Standup', () => {
     expect(onView).toHaveBeenCalledWith('cards')
   })
 
-  it('shows one card at a time, its items under it, Back and Next, keeping the place across the views', () => {
+  it('shows one day at a time, its items under it, Back and Next, keeping the place across the views', () => {
     const { rerender } = render(<Harness w={busy()} />)
     open()
     press('ArrowDown')
+    press('ArrowUp')
     rerender(<Harness w={busy()} view="cards" />)
-    expect(screen.getByText('2 of 4')).toBeInTheDocument()
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
     const card = script()
-    expect(card.querySelector('.su-pill')).toHaveTextContent('Design system')
+    expect(card.querySelector('.su-dh')!.firstChild!.textContent).toBe('Monday')
     expect(within(card).getByRole('link', { name: /Write the spec\s*#7/ })).toBeInTheDocument()
-    expect(screen.getByText('Up next')).toHaveTextContent('Up next Reviews')
+    expect(screen.getByText('Up next')).toHaveTextContent('Up next Tuesday')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByText('3 of 4')).toBeInTheDocument()
+    expect(screen.getByText('2 of 3')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByText('1 of 4')).toBeInTheDocument()
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Back' })).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(within(script()).getByRole('link', { name: /Toast hides behind the keyboard/ }))
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/405')

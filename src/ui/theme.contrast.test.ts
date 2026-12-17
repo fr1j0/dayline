@@ -180,10 +180,10 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('mt'), c('acbg'))).toBeGreaterThanOrEqual(3)
   })
 
-  // Standup sits on --bg: its script in --tx and --mt, read topics in --fa. The lit topic and the card sit on their
-  // colour's 9% tint over the panel, each pill on its 14% tint, all in --tx; the colour is a project's (--p0 to --p5)
-  // or the ink of what the topic is about. The week strip and the items read in --mt and --fa on the panel; the clock
-  // and the speed in --tx on --pill, the keys in --tx on --key. Play and Next carry --bg ink on the accent.
+  // Standup sits on --bg: its script in --tx and --mt, read days in --fa, the day headings in --tx and --mt. The lit
+  // day sits on the accent's 9% tint over the panel, in --tx; the tints of every project colour are checked too, so a
+  // project-tinted surface stays safe. The bar's legend, the totals and the items read in --mt and --tx on the panel;
+  // the clock and the speed in --tx, the keys in --tx on --key. Play and Next carry --bg ink on the accent.
   const mix = (top: RGBA, under: RGBA, share: number): RGBA =>
     [0, 1, 2].map((i) => top[i] * share + under[i] * (1 - share)).concat(1) as RGBA
   const TOPIC_COLOURS = ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'fa', 'ac', 'lane-doing-ink', 'mrg']

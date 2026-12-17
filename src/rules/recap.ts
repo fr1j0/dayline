@@ -95,37 +95,36 @@ function pick<T>(options: T[], seed: number, salt: string): T {
 
 /** What an item's number stands for, which its icon shows: done, fixed, merged, reverted, still open or in review. */
 export type RefKind = 'bug' | 'done' | 'merged' | 'reverted' | 'open' | 'review'
-/** An item the script names: its number, link, title as a list shows it (cleanTitle) and kind. */
-export interface Ref { number: number; url: string; title: string; kind: RefKind }
-/** A piece of a spoken sentence: plain words, a stressed count, or an item's number. */
+/**
+ * An item the script names: its number, link, title as a list shows it (cleanTitle), kind, and its project's colour
+ * (ProjectMeta.colorIndex; null outside the user's projects).
+ */
+export interface Ref { number: number; url: string; title: string; kind: RefKind; colorIndex: number | null }
+/** A piece of a spoken sentence: plain words, a stressed count, or an item's number (shown with its project's colour). */
 export type Part = { text: string } | { strong: string } | { ref: Ref }
-/** One thing to say: a project's done work, the reviews, what is still going, what waits on review. */
+/** One day to tell: what closed that day and the PRs reviewed; today also what is still going and waits on review. */
 export interface Topic {
+  /** The day, YYYY-MM-DD local; "quiet" for a week with nothing to tell. */
   id: string
-  kind: 'project' | 'outside' | 'reviews' | 'going' | 'waiting' | 'quiet'
+  kind: 'day' | 'today' | 'quiet'
+  /** "Monday", "Today", or "This week" when quiet. */
   label: string
-  /** The project's colour (ProjectMeta.colorIndex); null for anything that is not a project. */
-  colorIndex: number | null
-  /** The sentence to say, in parts. */
+  /** The day, YYYY-MM-DD local; null when quiet. */
+  date: string | null
+  /** The sentences to say, in parts. */
   say: Part[]
-  /** Every item the topic covers, the folded ones too, in the order said. */
+  /** Every item the day covers, the folded ones too, in the order said. */
   items: Ref[]
 }
-/** One day of the week strip: what closed that day, each by its project's colour, and the PRs reviewed. */
-export interface Day {
-  /** YYYY-MM-DD, local. */
-  date: string
-  /** One per item done that day, in the order done: its project's colour, null for no project. */
-  done: (number | null)[]
-  reviewed: number
-}
-/** The week so far as a script to read out: the counts, the days, then the topics in order. */
+/** One project's share of the week's done work, for the bar over the script. */
+export interface Share { id: string | null; label: string; colorIndex: number | null; done: number }
+/** The week so far as a script to read out: the counts, where the done work went, then the days in order. */
 export interface Script {
   /** The week's Monday and the day it was built, YYYY-MM-DD, local. */
   monday: string; today: string
   counts: { done: number; reviewed: number; going: number; waiting: number }
-  /** Monday to Friday, then Saturday and Sunday only when something happened on them. */
-  days: Day[]
+  /** The done work by project, the busiest first, work in no project last. */
+  projects: Share[]
   topics: Topic[]
 }
 
@@ -160,11 +159,15 @@ const doneKind = (i: WorkItem): RefKind => (isRevert(i) ? 'reverted' : isBug(i) 
 /** Open work's: a PR in review, a bug, or anything else still open. */
 const openKind = (i: WorkItem): RefKind => (i.kind === 'pr' ? 'review' : isBug(i) ? 'bug' : 'open')
 
-const refOf = (item: WorkItem, kind: RefKind): Ref =>
-  ({ number: item.number, url: item.url, title: cleanTitle(reverted(item.title) ?? item.title), kind })
+/** Each item's project colour, set while a script is built. */
+type Colours = ReadonlyMap<string, number | null>
+const refOf = (item: WorkItem, kind: RefKind, colours: Colours): Ref => ({
+  number: item.number, url: item.url, title: cleanTitle(reverted(item.title) ?? item.title), kind,
+  colorIndex: colours.get(item.id) ?? null,
+})
 /** An item said in a sentence: its title, then its number. */
-const named = (item: WorkItem, kind: RefKind): Phrase =>
-  [words(`${sentenceTitle(reverted(item.title) ?? item.title)} `), { ref: refOf(item, kind) }]
+const named = (item: WorkItem, kind: RefKind, colours: Colours): Phrase =>
+  [words(`${sentenceTitle(reverted(item.title) ?? item.title)} `), { ref: refOf(item, kind, colours) }]
 /** The rest, folded: "2 other bugs" when they are all bugs, otherwise "2 other things". */
 const others = (rest: WorkItem[]): Phrase => [words(plural(rest.length, rest.every(isBug) ? 'other bug' : 'other thing'))]
 
@@ -220,7 +223,7 @@ function groupByProject(done: WorkItem[], projects: ProjectMeta[]): Group[] {
  * into a reverted clause that already ends the list ("reverted a, b, and 2 other reverts"), otherwise as a clause
  * of their own ("and reverted 2 other changes").
  */
-function clauses(items: WorkItem[], seed: number, salt: string): Phrase {
+function clauses(items: WorkItem[], seed: number, salt: string, colours: Colours): Phrase {
   const shown = items.slice(0, RECAP_NAMED)
   const rest = items.slice(RECAP_NAMED)
   const restReverts = rest.filter(isRevert)
@@ -232,8 +235,8 @@ function clauses(items: WorkItem[], seed: number, salt: string): Phrase {
   for (const item of shown) {
     const verb = isRevert(item) ? 'reverted' : verbs[kindOf(item)]
     const last = out[out.length - 1]
-    if (last?.verb === verb) last.parts.push(named(item, doneKind(item)))
-    else out.push({ verb, parts: [named(item, doneKind(item))], bugs: verb === 'fixed' })
+    if (last?.verb === verb) last.parts.push(named(item, doneKind(item), colours))
+    else out.push({ verb, parts: [named(item, doneKind(item), colours)], bugs: verb === 'fixed' })
   }
   if (restBugs.length > 0) out.find((c) => c.bugs)?.parts.push(others(restBugs))
   if (restOther.length > 0) {
@@ -261,16 +264,6 @@ function reviewDays(reviews: ReviewItem[], monday: string, now: Date): Map<strin
     }
   }
   return prs
-}
-
-/** The days of the week strip: Monday to Friday always, Saturday and Sunday when they hold something. */
-function weekDays(monday: string, done: WorkItem[], colorOf: (i: WorkItem) => number | null, reviewed: Map<string, Set<string>>): Day[] {
-  const days: Day[] = Array.from({ length: 7 }, (_, i) => ({ date: addDays(monday, i), done: [], reviewed: 0 }))
-  const at = new Map(days.map((d) => [d.date, d]))
-  const byTime = [...done].sort((a, b) => (a.closedAt ?? '').localeCompare(b.closedAt ?? ''))
-  for (const item of byTime) at.get(localDate(new Date(item.closedAt!)))?.done.push(colorOf(item))
-  for (const dates of reviewed.values()) for (const d of dates) { const day = at.get(d); if (day) day.reviewed += 1 }
-  return days.filter((d, i) => i < 5 || d.done.length > 0 || d.reviewed > 0)
 }
 
 /** The user's own open pull requests, out of draft, that wait on a review. */
@@ -306,72 +299,82 @@ function sentence(parts: Phrase): Phrase {
 }
 
 /** Up to three named, the rest folded. */
-function namedList(items: WorkItem[], kind: (i: WorkItem) => RefKind): Phrase {
-  const phrases = items.slice(0, RECAP_NAMED).map((i) => named(i, kind(i)))
+function namedList(items: WorkItem[], kind: (i: WorkItem) => RefKind, colours: Colours): Phrase {
+  const phrases = items.slice(0, RECAP_NAMED).map((i) => named(i, kind(i), colours))
   const rest = items.slice(RECAP_NAMED)
   if (rest.length > 0) phrases.push(others(rest))
   return list(phrases)
 }
 
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
+const weekdayName = (ymd: string) => {
+  const [y, m, d] = ymd.split('-').map(Number)
+  return WEEKDAY.format(new Date(y, m - 1, d))
+}
+
 /**
- * The week so far as a script to read out at the standup: the counts, then one topic per project with done work
- * (busiest first), the reviews, what is still going and what waits on review; a quiet week says so. Each topic is
- * one spoken sentence or two, "#n" references only. The same data gives the same script: the wording varies by
- * week, never at random.
+ * The week so far as a script to read out at the standup, told by day: one topic per day that has something, in
+ * order, each saying what closed that day (each number carrying its project's colour, bugs first, up to three named, the
+ * rest folded) and how many PRs were reviewed; today, always last, also what is still going and what waits on
+ * review. Past days with nothing are left out; a week with nothing at all says so. "#n" references only. The same
+ * data gives the same script: the wording varies by week and day, never at random.
  */
 export function buildScript(data: RecapData, now: Date): Script {
   const monday = recapMonday(now)
+  const today = localDate(now)
   const seed = dayNumber(monday)
   const items = dedupItems(data.items)
-  const topics: Topic[] = []
 
   const done = doneThisWeek(items, monday, now)
   const groups = groupByProject(done, data.projects)
-  const colours = new Map(groups.flatMap((g) => g.items.map((i) => [i.id, g.colorIndex] as const)))
-  for (const g of groups) {
-    const salt = g.id ?? ''
-    const said = clauses(g.items, seed, salt)
-    const lead: Phrase = g.items.length > 1
-      ? [words(`I ${pick(['wrapped up', 'closed out', 'got through'], seed, `${salt}:lead`)} `), { strong: plural(g.items.length, 'thing') }, words('. ')]
-      : []
-    topics.push({
-      id: g.id ?? 'outside', kind: g.id === null ? 'outside' : 'project', label: g.title ?? 'Outside my projects',
-      colorIndex: g.colorIndex, say: [...lead, ...sentence(said), words('.')],
-      items: g.items.map((i) => refOf(i, doneKind(i))),
-    })
-  }
-  if (topics.length === 0) {
-    topics.push({ id: 'quiet', kind: 'quiet', label: 'This week', colorIndex: null, say: [words('Quiet week so far: nothing closed yet.')], items: [] })
-  }
-
+  const colours: Colours = new Map(groups.flatMap((g) => g.items.map((i) => [i.id, g.colorIndex] as const)))
   const reviewing = reviewDays(data.reviews, monday, now)
-  const reviewed = reviewing.size
-  if (reviewed > 0) {
-    topics.push({
-      id: 'reviews', kind: 'reviews', label: 'Reviews', colorIndex: null, items: [],
-      say: [words('Reviewed '), { strong: plural(reviewed, 'PR') }, words(` for ${pick(['the team', 'others'], seed, 'reviews')}.`)],
-    })
-  }
-
   const waiting = waitingOnReview(items)
   const going = stillGoing(data.board, new Set(waiting.map((w) => w.id)))
-  if (going.length > 0) {
-    topics.push({
-      id: 'going', kind: 'going', label: 'Still going', colorIndex: null, items: going.map((i) => refOf(i, openKind(i))),
-      say: [words(`${pick(['Still working on', 'Still busy with'], seed, 'going')} `), ...namedList(going, openKind), words('.')],
-    })
+
+  const topics: Topic[] = []
+  const last = Math.max(dayNumber(today) - dayNumber(monday), 0)
+  for (let i = 0; i <= last; i++) {
+    const date = addDays(monday, i)
+    const isToday = date === today
+    const closed = done.filter((d) => localDate(new Date(d.closedAt!)) === date).sort(byKind)
+    const reviewed = [...reviewing.values()].filter((days) => days.has(date)).length
+    const say: Phrase = []
+    if (closed.length > 0) {
+      if (closed.length > RECAP_NAMED) {
+        say.push(words(`I ${pick(['wrapped up', 'closed out', 'got through'], seed, `${date}:lead`)} `),
+          { strong: plural(closed.length, 'thing') }, words('. '))
+      }
+      say.push(...sentence(clauses(closed, seed, date, colours)))
+      if (reviewed > 0) say.push(words(', and reviewed '), { strong: plural(reviewed, 'PR') })
+      say.push(words('.'))
+    } else if (reviewed > 0) {
+      say.push(words('Reviewed '), { strong: plural(reviewed, 'PR') }, words(` for ${pick(['the team', 'others'], seed, date)}.`))
+    }
+    const refs = closed.map((d) => refOf(d, doneKind(d), colours))
+    if (isToday) {
+      if (going.length > 0) {
+        if (say.length > 0) say.push(words(' '))
+        say.push(words(`${pick(['Still working on', 'Still busy with'], seed, 'going')} `), ...namedList(going, openKind, colours), words('.'))
+        refs.push(...going.map((g) => refOf(g, openKind(g), colours)))
+      }
+      if (waiting.length > 0) {
+        if (say.length > 0) say.push(words(' '))
+        say.push(...sentence(namedList(waiting, () => 'review', colours)),
+          words(waiting.length === 1 ? ' waits on a review.' : ' wait on a review.'))
+        refs.push(...waiting.map((w) => refOf(w, 'review', colours)))
+      }
+    }
+    if (say.length === 0) continue
+    topics.push({ id: date, kind: isToday ? 'today' : 'day', label: isToday ? 'Today' : weekdayName(date), date, say, items: refs })
   }
-  if (waiting.length > 0) {
-    topics.push({
-      id: 'waiting', kind: 'waiting', label: 'Waiting on review', colorIndex: null,
-      items: waiting.map((i) => refOf(i, 'review')),
-      say: [...sentence(namedList(waiting, () => 'review')), words(waiting.length === 1 ? ' waits on a review.' : ' wait on a review.')],
-    })
+  if (topics.length === 0) {
+    topics.push({ id: 'quiet', kind: 'quiet', label: 'This week', date: null, say: [words('Quiet week so far: nothing closed yet.')], items: [] })
   }
   return {
-    monday, today: localDate(now),
-    counts: { done: done.length, reviewed, going: going.length, waiting: waiting.length },
-    days: weekDays(monday, done, (i) => colours.get(i.id) ?? null, reviewing),
+    monday, today,
+    counts: { done: done.length, reviewed: reviewing.size, going: going.length, waiting: waiting.length },
+    projects: groups.map((g) => ({ id: g.id, label: g.title ?? 'Outside my projects', colorIndex: g.colorIndex, done: g.items.length })),
     topics,
   }
 }
@@ -381,5 +384,5 @@ const partText = (p: Part) => ('text' in p ? p.text : 'strong' in p ? p.strong :
 /** A topic's sentence as plain text. */
 export const sayText = (t: Topic) => t.say.map(partText).join('')
 
-/** The script as plain text to paste: one line per topic, "Label: what to say". */
+/** The script as plain text to paste: one line per day, "Monday: what to say". */
 export const scriptText = (s: Script) => s.topics.map((t) => `${t.label}: ${sayText(t)}`).join('\n')

@@ -122,7 +122,7 @@ describe('cleanTitle', () => {
 })
 
 describe('buildScript', () => {
-  it('names up to three per project, bugs first, folds the rest, and adds the other topics', () => {
+  it('tells the week by day: each day what closed and the PRs reviewed; today also what is going and waits', () => {
     const script = buildScript(data({
       items: [
         closed(412, 'feat: New funding screen', '2026-12-15T03:00:00Z', { issueType: 'Feature' }),
@@ -141,63 +141,75 @@ describe('buildScript', () => {
     expect(script.counts).toEqual({ done: 7, reviewed: 2, going: 1, waiting: 1 })
     expect(script.monday).toBe('2026-12-14')
     expect(script.today).toBe('2026-12-16')
-    expect(script.topics.map((t) => [t.kind, t.label])).toEqual([
-      ['project', 'the mobile app'], ['project', 'Design system'], ['reviews', 'Reviews'], ['going', 'Still going'],
-      ['waiting', 'Waiting on review'],
+    expect(script.topics.map((t) => [t.kind, t.label, t.date])).toEqual([
+      ['day', 'Monday', '2026-12-14'], ['day', 'Tuesday', '2026-12-15'], ['today', 'Today', '2026-12-16'],
     ])
-    const [app, ds, reviews, going, waiting] = script.topics.map(sayText)
-    expect(app).toMatch(/^I (wrapped up|closed out|got through) 6 things\. Fixed date picker clipping on small screens #405, /)
-    expect(app).toContain('Arabic number formatting #406, toast hides behind the keyboard #407, and 1 other bug, and ')
-    // Three bugs fill the names; the feature and the task fold into a clause of their own.
-    expect(app).toMatch(/, and (wrapped up|closed out) 2 other things\.$/)
-    expect(ds).toBe('Merged paginate the activity feed #433.')
-    expect(reviews).toMatch(/^Reviewed 2 PRs for (the team|others)\.$/)
+    const [mon, tue, today] = script.topics.map(sayText)
+    expect(mon).toBe('Fixed date picker clipping on small screens #405 and Arabic number formatting #406, and reviewed 1 PR.')
+    expect(tue).toMatch(/^Fixed toast hides behind the keyboard #407, (shipped|finished) new funding screen #412, and merged paginate the activity feed #433, and reviewed 1 PR\.$/)
     // #420 waits on review, so Still going leaves it out.
-    expect(going).toMatch(/^Still (working on|busy with) onboarding refactor #398\.$/)
-    expect(waiting).toBe('Cache project fields #420 waits on a review.')
+    expect(today).toMatch(/^Fixed swipe gets stuck #408, and (shipped|finished) release checklist #410, and reviewed 1 PR\. Still (working on|busy with) onboarding refactor #398\. Cache project fields #420 waits on a review\.$/)
+    expect(script.topics[2].items.map((r) => r.number)).toEqual([408, 410, 398, 420])
+    // Each number carries its project's colour.
+    expect(script.topics[1].items.map((r) => r.colorIndex)).toEqual([0, 0, 1])
   })
 
-  it('lays the week out by day: what closed each day by its project colour, the PRs reviewed, weekends only when used', () => {
+  it('leaves out past days with nothing, keeps today only when it has something, and adds a weekend day when used', () => {
+    const quietMiddle = buildScript(data({ items: [closed(1, 'A', '2026-12-14T02:00:00Z')] }), WED)
+    expect(quietMiddle.topics.map((t) => t.label)).toEqual(['Monday'])
+    const sun = buildScript(data({ items: [closed(1, 'A', '2026-12-14T02:00:00Z'), closed(9, 'Sunday fix', '2026-12-20T02:00:00Z')] }),
+      new Date('2026-12-20T18:00:00+07:00'))
+    expect(sun.topics.map((t) => t.label)).toEqual(['Monday', 'Today'])
+    const sat = buildScript(data({ items: [closed(8, 'Saturday fix', '2026-12-19T02:00:00Z')] }), new Date('2026-12-20T18:00:00+07:00'))
+    expect(sat.topics.map((t) => t.label)).toEqual(['Saturday'])
+  })
+
+  it('gives each project its share of the done work, the busiest first, work in no project last', () => {
     const script = buildScript(data({
-      items: [closed(1, 'A', '2026-12-14T02:00:00Z'), closed(2, 'B', '2026-12-15T02:00:00Z', { project: 'P_ds' }),
-        closed(3, 'C', '2026-12-15T01:00:00Z'), closed(4, 'D', '2026-12-16T01:00:00Z', { project: null })],
-      reviews: [review(500, ['2026-12-14T03:00:00Z', '2026-12-15T03:00:00Z']), review(501, ['2026-12-15T05:00:00Z'])],
+      projects: [...PROJECTS, meta('P_app2', 'the mobile app', 2)],
+      items: [closed(1, 'A', '2026-12-14T02:00:00Z', { project: null }), closed(2, 'B', '2026-12-15T02:00:00Z', { project: 'P_ds' }),
+        closed(3, 'C', '2026-12-15T01:00:00Z', { project: 'P_ds' }), closed(4, 'D', '2026-12-16T01:00:00Z'),
+        closed(5, 'E', '2026-12-16T02:00:00Z', { project: 'P_app2' })],
     }), WED)
-    expect(script.days.map((d) => [d.date, d.done, d.reviewed])).toEqual([
-      ['2026-12-14', [0], 1], ['2026-12-15', [0, 1], 2], ['2026-12-16', [null], 0], ['2026-12-17', [], 0], ['2026-12-18', [], 0],
+    // Two projects with one name stay two.
+    expect(script.projects).toEqual([
+      { id: 'P_ds', label: 'Design system', colorIndex: 1, done: 2 },
+      { id: 'P_app', label: 'the mobile app', colorIndex: 0, done: 1 },
+      { id: 'P_app2', label: 'the mobile app', colorIndex: 2, done: 1 },
+      { id: null, label: 'Outside my projects', colorIndex: null, done: 1 },
     ])
-    const sun = buildScript(data({ items: [closed(9, 'Sunday fix', '2026-12-20T02:00:00Z')] }), new Date('2026-12-20T18:00:00+07:00'))
-    expect(sun.days.map((d) => d.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-20'])
   })
 
   it('keeps every item of a topic, the folded ones too, with its link, list title and kind', () => {
     const items = [bug(1, 'fix: Crash on launch', '2026-12-14T01:00:00Z'), ...[2, 3, 4].map((n) => closed(n, `Task ${n}`, `2026-12-14T0${n}:00:00Z`)),
       pr(5, 'revert: Add dark mode', { closedAt: '2026-12-14T06:00:00Z' })]
     const [app] = buildScript(data({ items }), WED).topics
+    expect(app.label).toBe('Monday')
     expect(app.items.map((r) => [r.number, r.title, r.kind])).toEqual([
       [1, 'Crash on launch', 'bug'], [2, 'Task 2', 'done'], [3, 'Task 3', 'done'], [4, 'Task 4', 'done'], [5, 'Add dark mode', 'reverted'],
     ])
     expect(app.items[0].url).toBe(items[0].url)
-    expect(app.colorIndex).toBe(0)
+    expect(app.items[0].colorIndex).toBe(0)
   })
 
-  it('stresses the counts, and names one item without a count', () => {
-    const many = buildScript(data({ items: [closed(1, 'A', '2026-12-14T01:00:00Z'), closed(2, 'B', '2026-12-14T02:00:00Z')] }), WED)
-    expect(many.topics[0].say).toContainEqual({ strong: '2 things' })
-    const one = buildScript(data({ items: [closed(1, 'A', '2026-12-14T01:00:00Z')] }), WED)
-    expect(one.topics[0].say.some((p) => 'strong' in p)).toBe(false)
+  it('leads with a stressed count only when a day holds more than it names', () => {
+    const at = (n: number) => `2026-12-14T0${n}:00:00Z`
+    const many = buildScript(data({ items: [1, 2, 3, 4].map((n) => closed(n, `T${n}`, at(n))) }), WED)
+    expect(many.topics[0].say).toContainEqual({ strong: '4 things' })
+    const three = buildScript(data({ items: [1, 2, 3].map((n) => closed(n, `T${n}`, at(n))) }), WED)
+    expect(three.topics[0].say.some((p) => 'strong' in p)).toBe(false)
   })
 
   it('names a feature next to the bugs with its own verb', () => {
     const text = buildRecap(data({
       items: [bug(1, 'Crash on launch', '2026-12-14T02:00:00Z'), closed(2, 'Dark mode', '2026-12-14T03:00:00Z', { labels: ['enhancement'] })],
     }), WED)
-    expect(text).toMatch(/\. Fixed crash on launch #1, and (shipped|finished) dark mode #2\.$/)
+    expect(text).toMatch(/^Monday: Fixed crash on launch #1, and (shipped|finished) dark mode #2\.$/)
   })
 
   it('folds what is left after three named as other things, or a verb of its own when only bugs were named', () => {
     const bugs = [1, 2, 3, 4].map((n) => bug(n, `Bug ${n}`, `2026-12-14T0${n}:00:00Z`))
-    const text = buildRecap(data({ items: [...bugs, closed(9, 'Docs', '2026-12-15T01:00:00Z')] }), WED)
+    const text = buildRecap(data({ items: [...bugs, closed(9, 'Docs', '2026-12-14T06:00:00Z')] }), WED)
     expect(text).toMatch(/Fixed bug 1 #1, bug 2 #2, bug 3 #3, and 1 other bug, and (wrapped up|closed out) 1 other thing\.$/)
   })
 
@@ -213,7 +225,7 @@ describe('buildScript', () => {
         closed(45, 'Partly mine parent', '2026-12-15T02:00:00Z', { reasons: [] }),
       ],
     }), WED)
-    expect(text).toMatch(/^the mobile app: (Shipped|Finished) export broken #40\.$/)
+    expect(text).toMatch(/^Tuesday: (Shipped|Finished) export broken #40\.$/)
   })
 
   it('counts from Monday 00:00 local, not UTC', () => {
@@ -222,13 +234,9 @@ describe('buildScript', () => {
     expect(script.counts.done).toBe(1)
   })
 
-  it('puts work with no project last, as outside my projects, with no colour', () => {
-    const script = buildScript(data({
-      items: [closed(1, 'Notes', '2026-12-14T02:00:00Z', { project: null }), closed(2, 'Screen', '2026-12-14T02:00:00Z')],
-    }), WED)
-    const [, outside] = script.topics
-    expect([outside.kind, outside.label, outside.colorIndex]).toEqual(['outside', 'Outside my projects', null])
-    expect(sayText(outside)).toMatch(/^(Shipped|Finished) notes #1\.$/)
+  it('marks work in no project with no colour', () => {
+    const script = buildScript(data({ items: [closed(1, 'Notes', '2026-12-14T02:00:00Z', { project: null })] }), WED)
+    expect(script.topics[0].items[0].colorIndex).toBeNull()
   })
 
   it('tells a revert as reverted, with what it took back', () => {
@@ -238,7 +246,7 @@ describe('buildScript', () => {
         pr(61, 'Revert "Cache project fields"', { closedAt: '2026-12-14T03:00:00Z' }),
       ],
     }), WED)
-    expect(text).toMatch(/\. Reverted add dark mode #60 and cache project fields #61\.$/)
+    expect(text).toMatch(/^Monday: Reverted add dark mode #60 and cache project fields #61\.$/)
   })
 
   it('takes an ordinary title starting with the word Revert as it is', () => {
@@ -253,17 +261,17 @@ describe('buildScript', () => {
 
   it('counts reverts past the three named as other changes, in a clause of their own', () => {
     const bugs = [1, 2, 3].map((n) => bug(n, `Bug ${n}`, `2026-12-14T0${n}:00:00Z`))
-    const reverts = [pr(60, 'revert: Add dark mode', { closedAt: '2026-12-15T02:00:00Z' }),
-      pr(61, 'Revert "Cache project fields"', { closedAt: '2026-12-15T03:00:00Z' })]
+    const reverts = [pr(60, 'revert: Add dark mode', { closedAt: '2026-12-14T05:00:00Z' }),
+      pr(61, 'Revert "Cache project fields"', { closedAt: '2026-12-14T06:00:00Z' })]
     expect(buildRecap(data({ items: [...bugs, ...reverts] }), WED))
       .toMatch(/Fixed bug 1 #1, bug 2 #2, and bug 3 #3, and reverted 2 other changes\.$/)
-    const docs = closed(9, 'Docs', '2026-12-15T01:00:00Z')
+    const docs = closed(9, 'Docs', '2026-12-14T04:00:00Z')
     expect(buildRecap(data({ items: [...bugs, docs, reverts[0]] }), WED))
       .toMatch(/Fixed bug 1 #1, bug 2 #2, and bug 3 #3, (wrapped up|closed out) 1 other thing, and reverted 1 other change\.$/)
   })
 
   it('folds reverts past the three named into a reverted clause that ends the list', () => {
-    const reverts = [60, 61, 62, 63].map((n) => pr(n, `revert: Change ${n}`, { closedAt: `2026-12-15T0${n - 59}:00:00Z` }))
+    const reverts = [60, 61, 62, 63].map((n) => pr(n, `revert: Change ${n}`, { closedAt: `2026-12-14T0${n - 58}:00:00Z` }))
     const one = bug(1, 'Bug 1', '2026-12-14T01:00:00Z')
     expect(buildRecap(data({ items: [one, ...reverts] }), WED))
       .toMatch(/Fixed bug 1 #1, and reverted change 60 #60, change 61 #61, and 2 other reverts\.$/)
@@ -271,24 +279,16 @@ describe('buildScript', () => {
       .toMatch(/Reverted change 60 #60, change 61 #61, change 62 #62, and 1 other revert\.$/)
   })
 
-  it('groups by project, not by title: two projects with one name stay two topics', () => {
-    const script = buildScript(data({
-      projects: [...PROJECTS, meta('P_app2', 'the mobile app')],
-      items: [closed(1, 'Screen', '2026-12-14T02:00:00Z'), closed(2, 'Other screen', '2026-12-14T03:00:00Z', { project: 'P_app2' })],
-    }), WED)
-    expect(script.topics.filter((t) => t.label === 'the mobile app').map((t) => t.id)).toEqual(['P_app', 'P_app2'])
-  })
-
-  it('an empty week says so, then what is still going', () => {
+  it('an empty week says so; what is still going makes today', () => {
     expect(buildRecap(data(), WED)).toBe('This week: Quiet week so far: nothing closed yet.')
     const text = buildRecap(data({ board: board([item(398, 'Onboarding refactor')]) }), WED)
-    expect(text.split('\n')[1]).toMatch(/^Still going: Still (working on|busy with) onboarding refactor #398\.$/)
+    expect(text).toMatch(/^Today: Still (working on|busy with) onboarding refactor #398\.$/)
   })
 
-  it('says the reviews on their own', () => {
+  it('says a day of reviews on its own', () => {
     const script = buildScript(data({ reviews: [review(500, ['2026-12-15T03:00:00Z'])] }), WED)
-    expect(script.topics.map((t) => t.kind)).toEqual(['quiet', 'reviews'])
-    expect(sayText(script.topics[1])).toMatch(/^Reviewed 1 PR for (the team|others)\.$/)
+    expect(script.topics.map((t) => t.label)).toEqual(['Tuesday'])
+    expect(sayText(script.topics[0])).toMatch(/^Reviewed 1 PR for (the team|others)\.$/)
   })
 
   it('folds a long Still going and a long Waiting, keeping every item', () => {
@@ -297,9 +297,10 @@ describe('buildScript', () => {
     const script = buildScript(data({ items: waiting, board: board(going) }), WED)
     const text = scriptText(script)
     expect(text).toContain('task 1 #1, task 2 #2, task 3 #3, and 2 other things.')
-    expect(text).toContain('Waiting on review: PR 21 #21, PR 22 #22, PR 23 #23, and 1 other thing wait on a review.')
-    expect(script.topics.find((t) => t.kind === 'going')!.items).toHaveLength(5)
-    expect(script.topics.find((t) => t.kind === 'waiting')!.items.map((r) => r.kind)).toEqual(['review', 'review', 'review', 'review'])
+    expect(text).toContain('. PR 21 #21, PR 22 #22, PR 23 #23, and 1 other thing wait on a review.')
+    const [today] = script.topics
+    expect(today.items).toHaveLength(9)
+    expect(today.items.slice(5).map((r) => r.kind)).toEqual(['review', 'review', 'review', 'review'])
   })
 
   it('leaves drafts, approved and changes-requested PRs out of Waiting', () => {
@@ -311,7 +312,7 @@ describe('buildScript', () => {
       items: [open(1, { isDraft: true }), open(2, { reviewDecision: 'approved' }), open(3, { reviewDecision: 'changes_requested' }),
         open(4, { reviewDecision: null })],
     }), WED)
-    expect(script.topics.find((t) => t.kind === 'waiting')!.items.map((r) => r.number)).toEqual([4])
+    expect(script.topics[0].items.filter((r) => r.kind === 'review').map((r) => r.number)).toEqual([4])
   })
 
   it('on a weekend covers the week just ended, up to now', () => {

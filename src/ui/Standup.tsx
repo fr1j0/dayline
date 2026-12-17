@@ -1,8 +1,8 @@
 import {
-  useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent,
+  useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { buildScript, sayText, scriptText, type Day, type Part, type Ref, type RefKind, type Script, type Topic } from '../rules/recap'
+import { buildScript, sayText, scriptText, type Part, type Ref, type RefKind, type Script, type Topic } from '../rules/recap'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { inCommandBar, isTyping } from './CommandBar'
@@ -58,21 +58,12 @@ const REF_ICON: Record<RefKind, [OcticonName, string]> = {
   bug: ['bug', 'k-bad'], done: ['issue-closed', 'k-ok'], merged: ['git-merge', 'k-mrg'], reverted: ['undo', 'k-fa'],
   open: ['issue-opened', 'k-doing'], review: ['git-pull-request', 'k-mrg'],
 }
-/** The mark beside a topic that is not a project: what the topic is about. */
-const TOPIC_ICON: Record<Exclude<Topic['kind'], 'project'>, OcticonName> = {
-  outside: 'circle', reviews: 'eye', going: 'issue-opened', waiting: 'git-pull-request', quiet: 'calendar',
-}
-/** A topic's colour: its project's, or the ink of what it is about. */
-const topicColour = (t: Topic): string => {
-  if (t.kind === 'project') return `var(--p${t.colorIndex ?? 0})`
-  return { outside: 'var(--fa)', quiet: 'var(--fa)', reviews: 'var(--ac)', going: 'var(--lane-doing-ink)', waiting: 'var(--mrg)' }[t.kind]
-}
-const tinted = (t: Topic) => ({ '--c': topicColour(t) }) as CSSProperties
+/** A project's colour, or the faint ink for work outside the user's projects. */
+const colourOf = (c: number | null) => (c === null ? 'var(--fa)' : `var(--p${c})`)
 
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric' })
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long' })
-const SHORT = new Intl.DateTimeFormat('en-GB', { weekday: 'short' })
-const LONG = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
+const SHORT_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
 const dateOf = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d) }
 /** "Monday 14 – Wednesday 16 December"; a month on each side when the week crosses one; one day alone on Monday. */
 export function weekRange(monday: string, today: string): string {
@@ -84,21 +75,22 @@ export function weekRange(monday: string, today: string): string {
 }
 /** "0:42", "12:05". */
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 /** How long a card stays up in auto mode, in seconds, at a speed. */
 export const cardSeconds = (t: Topic, speed: number) =>
   Math.max(MIN_CARD_S, (sayText(t).split(/\s+/).length / WORDS_PER_MIN) * 60) / speed
 
-function Pill({ topic }: { topic: Topic }) {
+/** A day's heading: its name and date ("Tuesday 15 Dec"); sticky over its day in the teleprompter. */
+function DayHead({ topic }: { topic: Topic }) {
   return (
-    <span className="su-pill" style={tinted(topic)}>
-      {topic.kind === 'project'
-        ? <i className="su-sq" aria-hidden="true" />
-        : <Icon name={TOPIC_ICON[topic.kind]} size={12} />}
+    <h3 className="su-dh">
       {topic.label}
-    </span>
+      {topic.date && <span>{SHORT_DATE.format(dateOf(topic.date))}</span>}
+    </h3>
   )
 }
+
+/** A project's colour mark, the small square the board uses. */
+const Mark = ({ c }: { c: number | null }) => <i className="su-mk" style={{ background: colourOf(c) }} aria-hidden="true" />
 
 function RefChip({ r, onOpen }: { r: Ref; onOpen(url: string): void }) {
   const [icon, ink] = REF_ICON[r.kind]
@@ -107,7 +99,7 @@ function RefChip({ r, onOpen }: { r: Ref; onOpen(url: string): void }) {
       className="su-ref" href={r.url} title={r.title}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpen(r.url) }}
     >
-      <Icon name={icon} size={12} className={ink} />#{r.number}
+      <Mark c={r.colorIndex} /><Icon name={icon} size={12} className={ink} />#{r.number}
     </a>
   )
 }
@@ -122,29 +114,23 @@ function Say({ parts, onOpen }: { parts: Part[]; onOpen(url: string): void }) {
   )
 }
 
-/** The week at a glance: a dot per thing done each day in its project's colour, a ring per PR reviewed; the totals. */
-function WeekStrip({ script }: { script: Script }) {
-  const { counts } = script
-  const said = (d: Day) => {
-    const parts = [d.done.length > 0 && `${d.done.length} done`, d.reviewed > 0 && plural(d.reviewed, 'review')].filter(Boolean)
-    return `${LONG.format(dateOf(d.date))}: ${parts.length > 0 ? parts.join(', ') : 'nothing yet'}`
-  }
+/** Where the week went: the done work as one bar split by project, a legend with each count, then the totals. */
+function WeekMix({ script }: { script: Script }) {
+  const { counts, projects } = script
   return (
     <div className="su-week">
-      <ol className="su-days" aria-label="Your week by day">
-        {script.days.map((d) => (
-          <li
-            key={d.date} aria-label={said(d)}
-            className={d.date === script.today ? 'su-day today' : d.date > script.today ? 'su-day later' : 'su-day'}
-          >
-            <span className="su-dots" aria-hidden="true">
-              {d.done.map((c, i) => <i key={i} style={{ background: c === null ? 'var(--fa)' : `var(--p${c})` }} />)}
-              {Array.from({ length: d.reviewed }, (_, i) => <i key={`r${i}`} className="rv" />)}
-            </span>
-            <span className="su-dn" aria-hidden="true">{SHORT.format(dateOf(d.date))}</span>
-          </li>
-        ))}
-      </ol>
+      {projects.length > 0 && (
+        <>
+          <div className="su-bar" aria-hidden="true">
+            {projects.map((p) => <i key={p.id ?? 'outside'} style={{ flex: p.done, background: colourOf(p.colorIndex) }} />)}
+          </div>
+          <ul className="su-leg" aria-label="Done by project">
+            {projects.map((p) => (
+              <li key={p.id ?? 'outside'}><Mark c={p.colorIndex} />{p.label}<b>{p.done}</b></li>
+            ))}
+          </ul>
+        </>
+      )}
       <dl className="su-tot">
         {([[counts.done, 'done'], [counts.reviewed, 'reviewed'], [counts.going, 'in progress'], [counts.waiting, 'waiting on review']] as const)
           .map(([n, what]) => <div key={what}><dt>{what}</dt><dd>{n}</dd></div>)}
@@ -154,9 +140,9 @@ function WeekStrip({ script }: { script: Script }) {
 }
 
 /**
- * Standup: the week so far as a script to read out, over the whole expanded window. Teleprompter (the default) scrolls
- * every topic past a reading line, the one on it lit in its project's colour; Cards shows one topic at a time with
- * its items. Play rises the teleprompter slowly, or turns the cards, at a speed the user sets (− and +); Space plays
+ * Standup: the week so far as a script to read out, day by day, over the whole expanded window. Teleprompter (the
+ * default) scrolls every day past a reading line, its heading pinned while it is read, the day on the line lit; Cards
+ * shows one day at a time with its items. Play rises the teleprompter slowly, or turns the cards, at a speed the user sets (− and +); Space plays
  * and pauses, to stop for a question. ↓ or → moves on a topic, ↑ or ← goes back, a click jumps. The bar on top shows
  * how far through it is; a clock shows how long it has been open. A number opens its item. Copy puts the script on the
  * clipboard as text. ⌘⇧S opens it; Esc or Close closes it and gives the focus back to the button.
@@ -384,7 +370,7 @@ export function Standup({ week, notice, view, onView, onOpen }: {
     >
       <div className="su-prog" ref={progress} aria-hidden="true">
         {topics.map((t, i) => (
-          <i key={t.id} style={tinted(t)} className={i < place ? 'done' : i === place ? 'now' : undefined} />
+          <i key={t.id} className={i < place ? 'done' : i === place ? 'now' : undefined} />
         ))}
       </div>
       <div className="su-in">
@@ -436,14 +422,14 @@ export function Standup({ week, notice, view, onView, onOpen }: {
           : view === 'prompter'
             ? (
               <>
-                <WeekStrip script={script} />
+                <WeekMix script={script} />
                 <div className="su-script" ref={scroller} aria-label="Script" onScroll={onScroll}>
                   {topics.map((t, i) => (
                     <section
-                      key={t.id} data-topic={i} aria-current={i === place ? 'step' : undefined} style={tinted(t)}
+                      key={t.id} data-topic={i} aria-current={i === place ? 'step' : undefined}
                       className={i < place ? 'su-topic read' : i === place ? 'su-topic cur' : 'su-topic'} onClick={() => go(i)}
                     >
-                      <Pill topic={t} />
+                      <DayHead topic={t} />
                       <p className="su-say"><Say parts={t.say} onOpen={onOpen} /></p>
                     </section>
                   ))}
@@ -451,9 +437,9 @@ export function Standup({ week, notice, view, onView, onOpen }: {
               </>
             )
             : (
-              <div className="su-card" aria-label="Script" style={tinted(current)}>
+              <div className="su-card" aria-label="Script">
                 <div className="su-card-top">
-                  <Pill topic={current} />
+                  <DayHead topic={current} />
                   <span className="su-count">{place + 1} of {topics.length}</span>
                 </div>
                 <p className="su-big"><Say parts={current.say} onOpen={onOpen} /></p>
@@ -464,6 +450,7 @@ export function Standup({ week, notice, view, onView, onOpen }: {
                       return (
                         <li key={r.url}>
                           <a href={r.url} onClick={(e) => { e.preventDefault(); onOpen(r.url) }}>
+                            <Mark c={r.colorIndex} />
                             <Icon name={icon} size={14} className={ink} />
                             <span className="su-it">{r.title}</span>
                             <span className="su-n">#{r.number}</span>
@@ -505,7 +492,7 @@ export function Standup({ week, notice, view, onView, onOpen }: {
           {view === 'cards'
             ? (
               <>
-                {next && <span className="su-next">Up next <Pill topic={next} /></span>}
+                {next && <span className="su-next">Up next <b>{next.label}</b></span>}
                 <button type="button" className="bt primary" aria-disabled={!next || undefined} onClick={() => go(place + 1)}>
                   Next<Icon name="chevron-right" size={12} />
                 </button>
