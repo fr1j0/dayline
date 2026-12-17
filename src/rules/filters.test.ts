@@ -73,6 +73,11 @@ describe('quick filters', () => {
     expect(matchesFilter(card(), 'dueThisWeek', ctx)).toBe(false)
   })
 
+  it('Due this week is false for a dated card whose project metadata is unknown: it shows no date', () => {
+    expect(matchesFilter(card({ project: null }, { projectValues: due('2026-12-16') }), 'dueThisWeek', ctx)).toBe(false)
+    expect(matchesFilter(card({ project: null }, { projectValues: due('2026-12-16', 'P_unknown') }), 'dueThisWeek', ctx)).toBe(false)
+  })
+
   it('Due this week on a Sunday is the coming week, while the week bar shows the one just ended', () => {
     const sunday = { ...ctx, today: new Date(2026, 11, 20, 9, 30) }
     const on = (d: string) => matchesFilter(card({ project: PA }, { projectValues: due(d) }), 'dueThisWeek', sunday)
