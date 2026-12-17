@@ -173,6 +173,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - **Range:** from the Monday of the current week (00:00 local) up to now. On Saturday and Sunday it is the week just ended, Monday to now, as the week bar shows it. No settings.
   - **What it reads**, from GitHub only (no AI service; nothing leaves the Mac), over every project, unfiltered, as "Your day" sees it:
     - Done: issues assigned to the user that closed as completed in the range, and the user's own pull requests merged in it. A merged pull request that closed one of those issues is told through the issue.
+    - Done issues follow the Mine "assigned" setting, as "Your day" does: with it off, the fetch has no closed assigned issues, so the recap names none.
     - Reviews: pull requests the user reviewed in the range, each counted once.
     - Still going: today's In progress, as it is now.
     - Waiting: the user's own open pull requests, out of draft, not yet approved or sent back, by number.
