@@ -2,7 +2,11 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
 
 const files = new Map<string, Map<string, unknown>>()
-const gate = { settingsLoad: null as Promise<void> | null, cacheFail: false, cacheSet: null as Promise<void> | null }
+const gate = {
+  settingsLoad: null as Promise<void> | null, cacheFail: false, cacheSet: null as Promise<void> | null,
+  /** A cache key whose write throws. */
+  cacheSetThrows: null as string | null,
+}
 const invokeMock = vi.fn()
 const fetchMineMock = vi.fn()
 
@@ -17,6 +21,7 @@ vi.mock('@tauri-apps/plugin-store', () => ({
       get: async (k: string) => m.get(k),
       set: async (k: string, v: unknown) => {
         if (name === 'cache.json' && gate.cacheSet) await gate.cacheSet
+        if (name === 'cache.json' && gate.cacheSetThrows === k) throw new Error('disk full')
         m.set(k, v)
       },
       delete: async (k: string) => { m.delete(k) },
@@ -49,6 +54,7 @@ beforeEach(() => {
   gate.settingsLoad = null
   gate.cacheFail = false
   gate.cacheSet = null
+  gate.cacheSetThrows = null
   invokeMock.mockReset()
   fetchMineMock.mockReset()
   invokeMock.mockImplementation(async (cmd: string) => (cmd === 'token_exists' ? true : cmd === 'token_get' ? 'tok' : undefined))
@@ -273,6 +279,22 @@ describe('useMyWork', () => {
     const cache = files.get('cache.json')!
     expect(cache.has('snapshot')).toBe(false)
     expect(cache.get('refreshError') ?? null).toBeNull()
+    expect(hook.current.state.kind).toBe('signed_out')
+  })
+
+  it('still undoes a cache write that throws after the user signed out', async () => {
+    const hook = await loaded()
+    let release!: () => void
+    gate.cacheSet = new Promise<void>((r) => { release = r })
+    gate.cacheSetThrows = 'refreshError'
+    fetchMineMock.mockResolvedValueOnce({ ...result, items: [failing] })
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+    await act(async () => { await hook.current.signOut() })
+    await act(async () => { release() })
+    await act(async () => {})
+    expect(files.get('cache.json')!.has('snapshot')).toBe(false)
     expect(hook.current.state.kind).toBe('signed_out')
   })
 

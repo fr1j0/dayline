@@ -172,13 +172,16 @@ export function useMyWork(): {
   useEffect(() => () => { if (retryTimer.current) clearTimeout(retryTimer.current) }, [])
 
   // Writes the cache for the session that `started` it. A write still under way when the user signs out is
-  // undone before it is saved, so nothing of the signed-out account is persisted.
+  // undone before it is saved, so nothing of the signed-out account is persisted, even when the write throws.
   const writeCache = useCallback(async (started: number, write: (cache: Cache) => Promise<void>) => {
     if (session.current !== started) return
     const cache = await openCache()
     if (session.current !== started) return
-    await write(cache)
-    if (session.current !== started) await clearCachedData(cache)
+    try {
+      await write(cache)
+    } finally {
+      if (session.current !== started) await clearCachedData(cache)
+    }
     await cache.save()
   }, [])
 
