@@ -15,6 +15,13 @@ import { Header, noticeText, type HeaderProps } from './Header'
 // Vitest leaves CSS imports empty, so the theme is read from disk.
 const css = readFileSync(join(__dirname, 'theme.css'), 'utf8')
 
+/** The body of the last rule whose selector list names `selector`, wherever it sits in that list; comments ignored. */
+function lastRule(source: string, selector: string): string | undefined {
+  const rules = [...source.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}@]+)\{([^{}]*)\}/g)]
+    .filter((m) => m[1].split(',').some((s) => s.trim() === selector))
+  return rules[rules.length - 1]?.[2]
+}
+
 const props = (over: Partial<HeaderProps> = {}): HeaderProps => ({
   mode: board.mode, today, projects, filterProjectId: null, doneWindowDays: 7, theme: 'system',
   onCycleTheme: () => {}, onOpenSettings: () => {}, notice: null,
@@ -339,11 +346,16 @@ describe('Header: browsing days', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('reads the last rule naming a selector, past comments', () => {
+    const sample = '/* .day[aria-disabled=true] span { color: red } */\n'
+      + '/* the old one */ .x, .day[aria-disabled=true] span { color: var(--mu); }\n'
+      + '.day[aria-disabled=true] span /* later wins */ { color: var(--fa); }'
+    expect(lastRule(sample, '.day[aria-disabled=true] span')).toBe(' color: var(--fa); ')
+    expect(lastRule(sample, '.y')).toBeUndefined()
+  })
+
   it('styles a day after today in a colour token, with no hover and no faded text', () => {
-    // The rule whose selector list names it, wherever it sits in that list.
-    const disabled = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)]
-      .find((m) => m[1].split(',').some((s) => s.trim() === '.day[aria-disabled=true] span'))
-    expect(disabled?.[2]).toMatch(/color: var\(--fa\)/)
+    expect(lastRule(css, '.day[aria-disabled=true] span')).toMatch(/color: var\(--fa\)/)
     expect(css).toMatch(/\.day:not\(:disabled\):not\(\[aria-disabled=true\]\):not\(\[aria-pressed=true\]\):hover/)
   })
 
