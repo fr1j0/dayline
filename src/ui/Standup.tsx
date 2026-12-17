@@ -376,11 +376,6 @@ export function Standup({ week, notice, view, onView, onOpen }: {
       onKeyDown={onKey}
     >
       <header className="su-band su-top">
-        <div className="su-prog" ref={progress} aria-hidden="true">
-          {topics.map((t, i) => (
-            <i key={t.id} className={i < place ? 'done' : i === place ? 'now' : undefined} />
-          ))}
-        </div>
         <div className="su-w su-h">
           <div className="su-hl">
             <h2 className="su-t" id={titleId}>Standup</h2>
@@ -475,6 +470,11 @@ export function Standup({ week, notice, view, onView, onOpen }: {
         </div>
       </div>
       <footer className="su-band su-f">
+        <div className="su-w su-prog" ref={progress} aria-hidden="true">
+          {topics.map((t, i) => (
+            <i key={t.id} className={i < place ? 'done' : i === place ? 'now' : undefined} />
+          ))}
+        </div>
         <div className="su-w su-fi">
           {view === 'cards' && (
             <button type="button" className="bt" aria-disabled={place === 0 || undefined} onClick={() => go(place - 1)}>

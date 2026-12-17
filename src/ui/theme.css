@@ -948,11 +948,12 @@ html, body, * { scrollbar-width: none; }
 .su-f { background: var(--panel); border-top: 1px solid var(--line); }
 @keyframes su-in { from { opacity: 0; } }
 /* The bar on top: a segment per topic in its colour, the read ones full, the current one filling as it is read. */
-.su-prog { display: flex; gap: 4px; padding: 8px 16px 0; }
+/* How far through the week: a segment per day above the controls, read ones full, the current one filling. */
+.su-prog { display: flex; gap: 4px; padding-top: 12px; }
 .su-prog i { flex: 1; height: 4px; border-radius: 2px; background: var(--track); }
 .su-prog i.done { background: var(--ac); }
 .su-prog i.now { background: linear-gradient(90deg, var(--ac) calc(var(--fill, 0) * 100%), var(--track) 0); }
-.su-h { display: flex; align-items: center; gap: 8px; padding-block: 12px 16px; }
+.su-h { display: flex; align-items: center; gap: 8px; padding-block: 16px; }
 .su-hl { flex: 1; min-width: 0; }
 .su-t {
   margin: 0; font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 28px;
