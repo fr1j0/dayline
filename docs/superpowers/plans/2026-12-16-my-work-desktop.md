@@ -349,7 +349,7 @@ The rules come together in one assembler, fed by the data layer. They ship toget
     - With `filterProjectId` set to the other project, that project's values are used.
     - An issue in no project has `project: null`. With a filter set, items not in that project are left out.
   - **Done window:** a closed issue outside the done window is absent. An `excluded` one is absent.
-  - **Reviews row:** `requested` goes to `reviews.next`, `rereview` to `reviews.progress`, and `submitted` inside the window to `reviews.done`. The signal is `{kind:'from', text:'From Avery', tone:'review'}`.
+  - **Reviews row:** `requested` goes to `reviews.next`, `rereview` to `reviews.progress`, and `submitted` inside the window to `reviews.done`. The signal is `{kind:'from', text:'From Sam Rivera', tone:'review'}`.
   - **PRs:** an open PR of mine with no linked issue in `items` gets a card in Features and tasks, `progress` lane. A PR that closes an issue already in `items` gets no card of its own.
   - **Order in Next:** sprint order first (iteration start date), then priority (option index), then target date (earliest first, nulls last). An overdue item keeps its sorted position.
   - **needsYou:** counts cards with signal `checks_failing` or `overdue`, plus `requested` reviews.
