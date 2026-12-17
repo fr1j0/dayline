@@ -311,6 +311,16 @@ describe('useMyWork', () => {
     await waitFor(() => expect(hook.current.projects).toEqual([project]))
   })
 
+  it("greets the signed-in viewer: the profile name's first word, else the login", async () => {
+    fetchMineMock.mockResolvedValue({ ...result, viewer: 'alex-dev', viewerName: 'Alex Doe' })
+    const { result: hook } = renderHook(() => useMyWork())
+    expect(hook.current.name).toBeNull()
+    await waitFor(() => expect(hook.current.name).toBe('Alex'))
+    fetchMineMock.mockResolvedValue({ ...result, viewer: 'alex-dev', viewerName: null })
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(hook.current.name).toBe('alex-dev'))
+  })
+
   it('notifies what changed since the last refresh, never on the first load', async () => {
     const hook = await loaded([failing])
     expect(sendMock).not.toHaveBeenCalled()
