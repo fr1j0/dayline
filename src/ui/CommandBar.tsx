@@ -5,6 +5,7 @@ import {
 } from '../rules/filters'
 import type { GoToItem } from '../state/useMyWork'
 import { Icon, type OcticonName } from './Icon'
+import { ShortcutsMenu } from './MenuButton'
 import { usePopoverPlacement } from './placement'
 import { MOTION } from './motion'
 import { useFlip } from './useFlip'
@@ -374,6 +375,7 @@ export function CommandBar(props: CommandBarProps) {
           </button>
         )}
         {!naming && <kbd className="cmd-k" aria-hidden="true">⌘K</kbd>}
+        {!naming && <ShortcutsMenu />}
       </div>
       {open && !naming && (
         <div className="cmd-pop" ref={pop}>

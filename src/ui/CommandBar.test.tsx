@@ -51,6 +51,23 @@ describe('fuzzyMatch', () => {
 })
 
 describe('CommandBar', () => {
+  it('ends with a key cap beside ⌘K that lists every key worth knowing, and closes with Esc back on it', () => {
+    const { container } = render(<Harness />)
+    expect(container.querySelector('.cmd-k')!.nextElementSibling).toContainElement(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
+    const cap = screen.getByRole('button', { name: 'Keyboard shortcuts' })
+    expect(cap).toHaveTextContent('A')
+    fireEvent.click(cap)
+    expect(cap).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+    const keys = screen.getByRole('list', { name: 'Keyboard shortcuts' })
+    expect(within(keys).getAllByRole('listitem').map((k) => k.textContent)).toEqual([
+      '⌘K /Filter or jump to', 'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘1 ⌘2Board or table', '⌘− ⌘=Card size', '⌥1–9Apply a saved view', '⌘RRefresh', '⌘⇧SStandup: your week, to read out', 'EscBack to today, then close', '⌘QQuit Dayline',
+    ])
+    fireEvent.keyDown(keys, { key: 'Escape' })
+    expect(cap).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(cap)
+  })
+
   it('is a combobox with the placeholder, closed until asked', () => {
     render(<Harness />)
     expect(box()).toHaveAttribute('placeholder', 'Filter or jump to…')
