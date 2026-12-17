@@ -231,6 +231,11 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(tint, c('track'))).toBeGreaterThanOrEqual(1.4)
   })
 
+  // A browsed past day: its bar's tint lies over the day plate, and still shows on it.
+  it("the week bar's past-day tint shows on the day plate when that day is shown", () => {
+    expect(ratio(over(parse(main['day-past']), c('day-pl')), c('day-pl'))).toBeGreaterThanOrEqual(1.4)
+  })
+
   // A week bar day after today, or out of reach, is disabled: WCAG 1.4.3 exempts inactive controls from 4.5:1.
   // Its name still keeps to --fa, never an opacity, so it stays legible: at least 3:1 on the header.
   it("the week bar's disabled day names stay legible on the header", () => {
