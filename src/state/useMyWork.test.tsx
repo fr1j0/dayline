@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
 
 const files = new Map<string, Map<string, unknown>>()
-const gate = { settingsLoad: null as Promise<void> | null, cacheFail: false }
+const gate = { settingsLoad: null as Promise<void> | null, cacheFail: false, cacheSet: null as Promise<void> | null }
 const invokeMock = vi.fn()
 const fetchMineMock = vi.fn()
 
@@ -15,7 +15,10 @@ vi.mock('@tauri-apps/plugin-store', () => ({
     const m = files.get(name)!
     return {
       get: async (k: string) => m.get(k),
-      set: async (k: string, v: unknown) => { m.set(k, v) },
+      set: async (k: string, v: unknown) => {
+        if (name === 'cache.json' && gate.cacheSet) await gate.cacheSet
+        m.set(k, v)
+      },
       delete: async (k: string) => { m.delete(k) },
       save: async () => {},
       onKeyChange: async () => () => {},
@@ -45,6 +48,7 @@ beforeEach(() => {
   files.clear()
   gate.settingsLoad = null
   gate.cacheFail = false
+  gate.cacheSet = null
   invokeMock.mockReset()
   fetchMineMock.mockReset()
   invokeMock.mockImplementation(async (cmd: string) => (cmd === 'token_exists' ? true : cmd === 'token_get' ? 'tok' : undefined))
@@ -253,6 +257,50 @@ describe('useMyWork', () => {
     // Signed in again, the first load is a first load: it sends nothing.
     await refreshWith(hook, [failing])
     expect(sendMock).not.toHaveBeenCalled()
+  })
+
+  it('persists nothing from a cache write that was under way when the user signed out', async () => {
+    const hook = await loaded()
+    let release!: () => void
+    gate.cacheSet = new Promise<void>((r) => { release = r })
+    fetchMineMock.mockResolvedValueOnce({ ...result, items: [failing] })
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+    await act(async () => { await hook.current.signOut() })
+    await act(async () => { release() })
+    await act(async () => {})
+    const cache = files.get('cache.json')!
+    expect(cache.has('snapshot')).toBe(false)
+    expect(cache.get('refreshError') ?? null).toBeNull()
+    expect(hook.current.state.kind).toBe('signed_out')
+  })
+
+  it('persists no refresh error from before the sign-out', async () => {
+    const hook = await loaded()
+    let release!: () => void
+    gate.cacheSet = new Promise<void>((r) => { release = r })
+    fetchMineMock.mockRejectedValueOnce(new Error('offline'))
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+    await act(async () => { await hook.current.signOut() })
+    await act(async () => { release() })
+    await act(async () => {})
+    expect(files.get('cache.json')!.has('refreshError')).toBe(false)
+  })
+
+  it('forgets project fields that a fetch from before the sign-out kept as it landed', async () => {
+    const hook = await loaded()
+    let finish!: () => void
+    fetchMineMock.mockImplementationOnce(() => new Promise((r) => { finish = () => r(result) }))
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+    await act(async () => { await hook.current.signOut() })
+    const cleared = clearProjectCacheMock.mock.calls.length
+    await act(async () => { finish() })
+    await act(async () => {})
+    expect(clearProjectCacheMock.mock.calls.length).toBeGreaterThan(cleared)
   })
 
   it('exposes the fetched projects for the project filter', async () => {

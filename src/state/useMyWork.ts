@@ -78,12 +78,18 @@ async function deliver(list: AppNotification[], asked: { current: boolean }): Pr
   for (const n of list) sendNotification({ title: n.title, body: n.body })
 }
 
+type Cache = Awaited<ReturnType<typeof openCache>>
+
+async function clearCachedData(cache: Cache): Promise<void> {
+  await cache.delete(SNAPSHOT_KEY)
+  await cache.delete(ERROR_KEY)
+}
+
 /** Removes the token and the cached data that belongs to it. */
 async function clearSignedInData(): Promise<void> {
   await invoke('token_delete')
   const cache = await openCache()
-  await cache.delete(SNAPSHOT_KEY)
-  await cache.delete(ERROR_KEY)
+  await clearCachedData(cache)
   await cache.save()
 }
 
@@ -149,6 +155,17 @@ export function useMyWork(): {
   }, [])
   useEffect(() => () => { if (retryTimer.current) clearTimeout(retryTimer.current) }, [])
 
+  // Writes the cache for the session that `started` it. A write still under way when the user signs out is
+  // undone before it is saved, so nothing of the signed-out account is persisted.
+  const writeCache = useCallback(async (started: number, write: (cache: Cache) => Promise<void>) => {
+    if (session.current !== started) return
+    const cache = await openCache()
+    if (session.current !== started) return
+    await write(cache)
+    if (session.current !== started) await clearCachedData(cache)
+    await cache.save()
+  }, [])
+
   // The board covers every project, whatever the filter, and a board fetched for other
   // "mine" settings is no baseline.
   const notifyChanges = useCallback((snap: Snapshot, s: Settings, now: Date) => {
@@ -186,31 +203,29 @@ export function useMyWork(): {
     setLastError(null)
     notifyChanges(next, s, now)
     try {
-      const cache = await openCache()
-      await cache.set(SNAPSHOT_KEY, next)
-      await cache.set(ERROR_KEY, null)
-      await cache.save()
+      await writeCache(started, async (cache) => {
+        await cache.set(SNAPSHOT_KEY, next)
+        await cache.set(ERROR_KEY, null)
+      })
     } catch {
       // The fresh result stays in memory; a failed write is not a refresh error.
       console.warn('Could not write the cache')
     }
-  }, [notifyChanges])
+  }, [notifyChanges, writeCache])
 
-  const recordError = useCallback(async (e: unknown) => {
+  const recordError = useCallback(async (e: unknown, started: number) => {
     // Offline mode: the last good snapshot stays, only the error is recorded.
     const err = e instanceof Error ? e : new Error('Refresh failed')
     setLastError(err)
     if (err instanceof RateLimitError) backOff(err)
+    const stored: StoredError = { message: err.message, missing: err instanceof TokenScopeError ? err.missing : null,
+      status: err instanceof GithubError ? err.status : null, resetAt: err instanceof RateLimitError ? err.resetAt : null }
     try {
-      const cache = await openCache()
-      const stored: StoredError = { message: err.message, missing: err instanceof TokenScopeError ? err.missing : null,
-        status: err instanceof GithubError ? err.status : null, resetAt: err instanceof RateLimitError ? err.resetAt : null }
-      await cache.set(ERROR_KEY, stored)
-      await cache.save()
+      await writeCache(started, (cache) => cache.set(ERROR_KEY, stored))
     } catch {
       console.warn('Could not write the cache')
     }
-  }, [backOff])
+  }, [backOff, writeCache])
 
   // Initial load of settings, cache and token presence. Fetching waits for it.
   const init = useCallback(async () => {
@@ -260,8 +275,10 @@ export function useMyWork(): {
             outcome = 'ok'
           } catch (e) {
             outcome = e instanceof RateLimitError ? 'paused' : 'failed'
-            if (session.current === started) await recordError(e)
+            if (session.current === started) await recordError(e, started)
           }
+          // Signed out while it ran: the project fields it kept belong to the old account.
+          if (session.current !== started) clearProjectCache()
           lastFinished.current = Date.now()
           if (!dirty.current) break
         }
