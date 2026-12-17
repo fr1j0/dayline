@@ -76,6 +76,14 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     ['panel tint', panelBg], ['panel lane', panelLane],
   ]
 
+  // A control's state (WCAG 1.4.11): the off switch's track and knob show on the menu and on a hovered row; on, the
+  // knob shows on the accent track and the track on the menu.
+  it("draws the Columns menu's switches at 3:1 at least, off and on", () => {
+    for (const under of ['pop', 'pop-hover']) expect(ratio(c('sw-off'), c(under)), under).toBeGreaterThanOrEqual(3)
+    expect(ratio(c('sw-knob'), c('ac'))).toBeGreaterThanOrEqual(3)
+    expect(ratio(c('ac'), c('pop'))).toBeGreaterThanOrEqual(3)
+  })
+
   it.each(surfaces)('primary text is at least 7:1 on %s', (_, surface) => {
     expect(ratio(c('tx'), surface)).toBeGreaterThanOrEqual(7)
   })

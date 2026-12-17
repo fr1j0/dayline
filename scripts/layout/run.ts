@@ -465,7 +465,7 @@ const CHECKS: Check[] = [
       if (!icon || !seg || icon.x < seg.x + seg.width) return ['the Columns icon is not in the command bar after the Board | Table switch']
       if (await page.locator('.hd-bar').isVisible()) return ['an empty row shows under the command bar']
       return [
-        ...await opensInside(page, 'the Columns menu', () => columns.click(), '.menu.narrow'),
+        ...await opensInside(page, 'the Columns menu', () => columns.click(), '.cols-menu', 232),
         ...await opensInside(page, 'the settings menu', (p) => p.click('[aria-label="Settings menu"]'), '.hd-row .menu'),
         ...await opensInside(page, 'the Copy week popover', (p) => p.click('[data-anchor=week]'), '.wk-pop'),
         ...await opensInside(page, 'the command bar suggestions', (p) => p.click('.cmd input'), '.cmd-pop'),

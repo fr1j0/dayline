@@ -76,7 +76,7 @@ The person this is for wants one place that answers four things at a glance: wha
 - **There's a table view** next to the board, switched with Board / Table (`screenshots/table-light.png` and `screenshots/table-dark.png`).
   - Rows are grouped by state, with bugs pinned first in each group.
   - Parent rows expand into sub-issues.
-  - Columns are sortable, and a Columns menu shows or hides them (Updated is hidden by default). It opens from a columns icon in the command bar, just after the Board | Table switch, shown only in the table; it takes no row of its own.
+  - Columns are sortable, and a Columns menu shows or hides them (Updated is hidden by default). It opens from a sliders icon in the command bar, just after the Board | Table switch, shown only in the table; it takes no row of its own. The menu (decided 2026-12-17, option A of three) shows "Columns" with how many show ("7 of 9 shown"), then each column by its icon and name with a switch, Title locked (always shown), then Reset to default (disabled at the default). Rows never move when switched.
 - **Look:**
   - Daylight is the light theme; Night shift is the dark mode.
   - Typeface: Instrument Sans.

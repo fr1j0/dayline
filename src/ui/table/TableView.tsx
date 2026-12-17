@@ -12,18 +12,20 @@ import { Collapse, FoldRows } from '../Collapse'
 import { Icon, type OcticonName } from '../Icon'
 import { usePopoverPlacement } from '../placement'
 import { useScrollFade } from '../useScrollFade'
+import { DEFAULT_SETTINGS } from '../../state/settings'
 
 export type ColumnId = 'title' | 'project' | 'status' | 'size' | 'priority' | 'target' | 'prs' | 'checks' | 'updated'
-export const COLUMNS: { id: ColumnId; label: string }[] = [
-  { id: 'title', label: 'Title' },
-  { id: 'project', label: 'Project' },
-  { id: 'status', label: 'Status' },
-  { id: 'size', label: 'Size' },
-  { id: 'priority', label: 'Priority' },
-  { id: 'target', label: 'Target date' },
-  { id: 'prs', label: 'Pull request' },
-  { id: 'checks', label: 'Checks' },
-  { id: 'updated', label: 'Updated' },
+/** The table's columns, each with the icon the Columns menu shows it by. */
+export const COLUMNS: { id: ColumnId; label: string; icon: OcticonName }[] = [
+  { id: 'title', label: 'Title', icon: 'typography' },
+  { id: 'project', label: 'Project', icon: 'project' },
+  { id: 'status', label: 'Status', icon: 'issue-opened' },
+  { id: 'size', label: 'Size', icon: 'stack' },
+  { id: 'priority', label: 'Priority', icon: 'arrow-up' },
+  { id: 'target', label: 'Target date', icon: 'calendar' },
+  { id: 'prs', label: 'Pull request', icon: 'git-pull-request' },
+  { id: 'checks', label: 'Checks', icon: 'check-circle' },
+  { id: 'updated', label: 'Updated', icon: 'history' },
 ]
 
 const GROUPS: Lane[] = ['progress', 'next', 'done']
@@ -248,6 +250,13 @@ function Cell({ column, row, today }: { column: Exclude<ColumnId, 'title'>; row:
 
 // Columns menu ------------------------------------------------------------------------------------
 
+/** The columns a fresh install hides; Reset to default brings these back. */
+const DEFAULT_HIDDEN = DEFAULT_SETTINGS.tableHiddenColumns
+
+/**
+ * The Columns menu: a heading with how many columns show, then each column by its icon and name with a switch
+ * (Title is always shown: a lock in place of its switch), then Reset to default. Every row keeps its place.
+ */
 function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: string[]): void }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -258,6 +267,9 @@ function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: st
   const close = (refocus: boolean) => { setOpen(false); if (refocus) button.current?.focus() }
   const toggle = (id: ColumnId) =>
     onChange(hidden.includes(id) ? hidden.filter((c) => c !== id) : [...hidden, id])
+  const isShown = (id: ColumnId) => id === 'title' || !hidden.includes(id)
+  const shownCount = COLUMNS.filter((c) => isShown(c.id)).length
+  const atDefault = COLUMNS.every((c) => isShown(c.id) === (c.id === 'title' || !DEFAULT_HIDDEN.includes(c.id)))
 
   useEffect(() => {
     if (!open) return
@@ -268,7 +280,7 @@ function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: st
   }, [open])
 
   const onMenuKey = (e: ReactKeyboardEvent) => {
-    const items = [...(list.current?.querySelectorAll<HTMLElement>('[role=menuitemcheckbox]') ?? [])]
+    const items = [...(list.current?.querySelectorAll<HTMLElement>('[role^=menuitem]') ?? [])]
     const at = items.indexOf(document.activeElement as HTMLElement)
     if (e.key === 'Escape') { e.preventDefault(); close(true) }
     else if (e.key === 'Tab') close(false) // focus moves on to the next control as usual
@@ -285,20 +297,36 @@ function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: st
         <Icon name="sliders" />
       </button>
       {open && (
-        <div className="menu narrow" role="menu" aria-label="Columns" ref={list} onKeyDown={onMenuKey}>
+        <div className="menu cols-menu" role="menu" aria-label="Columns" ref={list} onKeyDown={onMenuKey}>
+          <div className="cols-h" aria-hidden="true">
+            <span className="cols-t">Columns</span>
+            <span className="cols-n">{shownCount} of {COLUMNS.length} shown</span>
+          </div>
           {COLUMNS.map((c) => {
             const fixed = c.id === 'title'
-            const shown = fixed || !hidden.includes(c.id)
+            const shown = isShown(c.id)
             return (
               <button
                 key={c.id} type="button" role="menuitemcheckbox" aria-checked={shown} aria-disabled={fixed || undefined}
-                className={fixed ? 'menu-item off' : 'menu-item'} onClick={() => { if (!fixed) toggle(c.id) }}
+                title={fixed ? 'Always shown' : undefined}
+                className={shown ? 'menu-item col-row' : 'menu-item col-row hidden-col'}
+                onClick={() => { if (!fixed) toggle(c.id) }}
               >
-                <span className="tick">{shown && <Icon name="check" />}</span>
+                <Icon name={c.icon} className="col-ic" />
                 <span className="grow">{c.label}</span>
+                {fixed
+                  ? <Icon name="lock" size={12} className="col-lock" />
+                  : <span className={shown ? 'sw on' : 'sw'} aria-hidden="true"><i /></span>}
               </button>
             )
           })}
+          <div className="cols-sep" role="separator" />
+          <button
+            type="button" role="menuitem" className="menu-item col-reset" aria-disabled={atDefault || undefined}
+            onClick={() => { if (!atDefault) onChange([...DEFAULT_HIDDEN]) }}
+          >
+            <Icon name="undo" />Reset to default
+          </button>
         </div>
       )}
     </div>

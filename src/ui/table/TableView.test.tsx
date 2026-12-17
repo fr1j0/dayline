@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import octicons from '@primer/octicons'
 import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, RowKind, WorkItem } from '../../domain/types'
-import { TableView } from './TableView'
+import { COLUMNS, TableView } from './TableView'
 
 const today = new Date(2026, 11, 16, 9, 30)
 
@@ -144,6 +144,48 @@ describe('TableView', () => {
     expect(updated).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(updated)
     expect(onHiddenChange).toHaveBeenCalledWith([])
+  })
+
+  it('lays the Columns menu out as a count, then icon, name and switch per column, Title locked', () => {
+    const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={['updated', 'size']} onHiddenChange={noop} onOpen={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const menu = screen.getByRole('menu', { name: 'Columns' })
+    expect(menu.querySelector('.cols-n')).toHaveTextContent('7 of 9 shown')
+    const rows = within(menu).getAllByRole('menuitemcheckbox')
+    expect(rows.map((r) => r.textContent)).toEqual(COLUMNS.map((c) => c.label))
+    for (const r of rows) expect(r.querySelector('.col-ic')).not.toBeNull()
+    // Title: a lock, no switch. The rest: a switch that is on exactly when the column shows.
+    expect(rows[0].querySelector('.col-lock')).not.toBeNull()
+    expect(rows[0].querySelector('.sw')).toBeNull()
+    for (const r of rows.slice(1)) {
+      expect(r.querySelector('.sw')!.classList.contains('on')).toBe(r.getAttribute('aria-checked') === 'true')
+    }
+  })
+
+  it('resets the columns to the default from the menu, and offers nothing to reset at the default', () => {
+    const onHiddenChange = vi.fn()
+    const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
+    const { rerender } = render(<TableView board={b} hidden={['size']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const reset = () => within(screen.getByRole('menu', { name: 'Columns' })).getByRole('menuitem', { name: 'Reset to default' })
+    expect(reset()).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(reset())
+    expect(onHiddenChange).toHaveBeenCalledWith(['updated'])
+    rerender(<TableView board={b} hidden={['updated']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    expect(reset()).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(reset())
+    expect(onHiddenChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('walks the Columns menu with the arrows, Reset last', () => {
+    const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    const menu = screen.getByRole('menu', { name: 'Columns' })
+    expect(document.activeElement).toHaveAccessibleName('Project')
+    for (let i = 0; i < 12; i++) fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(document.activeElement).toHaveAccessibleName('Reset to default')
   })
 
   it("shows the project's own status option, or No status", () => {

@@ -1,4 +1,9 @@
 import alert from '@primer/octicons/build/svg/alert-16.svg?raw'
+import arrowUp from '@primer/octicons/build/svg/arrow-up-16.svg?raw'
+import lock from '@primer/octicons/build/svg/lock-16.svg?raw'
+import stack from '@primer/octicons/build/svg/stack-16.svg?raw'
+import typography from '@primer/octicons/build/svg/typography-16.svg?raw'
+import undo from '@primer/octicons/build/svg/undo-16.svg?raw'
 import arrowLeft from '@primer/octicons/build/svg/arrow-left-16.svg?raw'
 import bug from '@primer/octicons/build/svg/bug-16.svg?raw'
 import calendar from '@primer/octicons/build/svg/calendar-16.svg?raw'
@@ -64,7 +69,7 @@ const SOURCES = {
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, refresh, search, 'sign-out': signOut, sliders, sun, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, star,
-  'star-fill': starFill, x,
+  'star-fill': starFill, x, 'arrow-up': arrowUp, lock, stack, typography, undo,
 }
 
 export type OcticonName = keyof typeof SOURCES
