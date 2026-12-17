@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { board } from '../../preview/fixtures'
 import type { Board, ProjectMeta, RowKind, WorkItem } from '../../domain/types'
 import { buildBoard } from '../../rules/board'
+import { CLOSE_MS } from '../Collapse'
 import { BoardView } from './BoardView'
 
 const LANES = ['next', 'progress', 'done'] as const
@@ -60,20 +61,29 @@ describe('BoardView columns and groups', () => {
     expect(groupButton('Next', 'Bugs')).toHaveClass('cgh', 'bugs')
   })
 
-  it('folds a group in every column from any of its headings, and unfolds it again', async () => {
-    const onChange = vi.fn()
-    const { rerender } = render(<BoardView board={board} onOpen={() => {}} foldedGroups={[]} onFoldedGroupsChange={onChange} />)
-    fireEvent.click(groupButton('Done this week', 'Bugs'))
-    expect(onChange).toHaveBeenLastCalledWith(['bugs'])
+  it('folds a group in every column from any of its headings, and unfolds it again', () => {
+    // The closing cards stay mounted for CLOSE_MS on a timer: the fake clock moves past it, so the test never
+    // races a real timer under load.
+    vi.useFakeTimers()
+    try {
+      const onChange = vi.fn()
+      const { rerender } = render(<BoardView board={board} onOpen={() => {}} foldedGroups={[]} onFoldedGroupsChange={onChange} />)
+      fireEvent.click(groupButton('Done this week', 'Bugs'))
+      expect(onChange).toHaveBeenLastCalledWith(['bugs'])
 
-    rerender(<BoardView board={board} onOpen={() => {}} foldedGroups={['bugs']} onFoldedGroupsChange={onChange} />)
-    // A folded group is only its heading line, in every column, once its cards have closed.
-    for (const head of groupButtons('Bugs')) expect(head).toHaveAttribute('aria-expanded', 'false')
-    expect(groupButtons('Bugs')).toHaveLength(3)
-    await waitFor(() => expect(screen.queryByRole('button', { name: /#412/ })).toBeNull())
-    for (const name of NAMES) expect(within(screen.getByRole('region', { name: `Bugs, ${name}` })).queryAllByRole('article')).toHaveLength(0)
-    fireEvent.click(groupButton('Next', 'Bugs'))
-    expect(onChange).toHaveBeenLastCalledWith([])
+      rerender(<BoardView board={board} onOpen={() => {}} foldedGroups={['bugs']} onFoldedGroupsChange={onChange} />)
+      // A folded group is only its heading line, in every column, once its cards have closed.
+      for (const head of groupButtons('Bugs')) expect(head).toHaveAttribute('aria-expanded', 'false')
+      expect(groupButtons('Bugs')).toHaveLength(3)
+      expect(screen.queryByRole('button', { name: /#412/, hidden: true })).not.toBeNull()
+      act(() => { vi.advanceTimersByTime(CLOSE_MS) })
+      expect(screen.queryByRole('button', { name: /#412/, hidden: true })).toBeNull()
+      for (const name of NAMES) expect(within(screen.getByRole('region', { name: `Bugs, ${name}` })).queryAllByRole('article')).toHaveLength(0)
+      fireEvent.click(groupButton('Next', 'Bugs'))
+      expect(onChange).toHaveBeenLastCalledWith([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('moves focus to the heading in the same column when folding the group that holds the focused card', () => {
