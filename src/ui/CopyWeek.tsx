@@ -156,8 +156,8 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
               <span>{noticeText(notice)}</span>
             </p>
           )}
-          {/* One notice at a time: the rate limit already says why the week may be short. */}
-          {week.failed && notice?.kind !== 'rate_limited' && (
+          {/* One notice at a time: being offline or rate-limited already says why the week may be short. */}
+          {week.failed && notice?.kind !== 'rate_limited' && notice?.kind !== 'offline' && (
             <p className="wk-note" role="status">
               <Icon name="alert" size={12} />
               <span>Couldn't load all of this week; the note may be short.</span>

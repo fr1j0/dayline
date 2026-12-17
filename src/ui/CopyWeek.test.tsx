@@ -151,6 +151,14 @@ describe('Copy week', () => {
     expect(screen.queryByText("Couldn't load all of this week; the note may be short.")).toBeNull()
   })
 
+  it('shows one notice at a time: offline, the short-week line stays hidden', () => {
+    render(<CopyWeek week={week({ failed: true })} notice={{ kind: 'offline', since: '2026-12-16T02:00:00Z' }} />)
+    open()
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(screen.getByText(/Offline, showing data from/)).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load all of this week; the note may be short.")).toBeNull()
+  })
+
   it('opens with ⌘⇧C', () => {
     render(<CopyWeek week={week()} notice={null} />)
     const e = new KeyboardEvent('keydown', { key: 'C', metaKey: true, shiftKey: true, bubbles: true, cancelable: true })
