@@ -221,6 +221,16 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('ac'), c('day-pl'))).toBeGreaterThanOrEqual(3)
   })
 
+  // Not text and not a control's boundary: a state marker, so WCAG 1.4.11's 3:1 is relaxed, but it must still show.
+  // A past day's bar is the accent at about half strength; a future day's bar is hollow, a --track ring on the
+  // header. The tint stands 1.4:1 off the header (the hollow bar's inside) and off the ring, so the two never merge.
+  it("the week bar's past-day tint shows on the header and apart from the hollow future bar", () => {
+    const tint = over(parse(main['day-past']), c('bg'))
+    expect(parse(main['day-past'])[3]).toBeLessThan(1)
+    expect(ratio(tint, c('bg'))).toBeGreaterThanOrEqual(1.4)
+    expect(ratio(tint, c('track'))).toBeGreaterThanOrEqual(1.4)
+  })
+
   // A week bar day after today, or out of reach, is disabled: WCAG 1.4.3 exempts inactive controls from 4.5:1.
   // Its name still keeps to --fa, never an opacity, so it stays legible: at least 3:1 on the header.
   it("the week bar's disabled day names stay legible on the header", () => {
@@ -253,7 +263,7 @@ describe('theme.css opacity', () => {
   // the same fold's first frame for a table row a fold adds (.collapse.open.enter). @keyframes pop-in is a
   // popover's first frame as it opens; it ends at full opacity.
   const ALLOWED = [
-    '.day.future i', '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style',
+    '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style',
     '.st-check input:disabled',
   ]
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]

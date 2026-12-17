@@ -40,6 +40,8 @@
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
   /* The day shown's plate in the week bar, 1.5:1 on the header's --bg, and its label's ink on it. */
   --day-pl: #B8C1EF; --day-ink: #2F40AE;
+  /* A past day's bar in the week bar: the accent at about half strength, "been" (1.4:1 at least, theme.contrast.test.ts). */
+  --day-past: rgba(66,85,203,.45);
   /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
   --key: #E2E7EF; --keyb: #B4BCC9;
   /* The same caps on a popover's surface. */
@@ -69,7 +71,7 @@
   --badbg: #43222A; --duebg: #3A2F15;
   --sk: #3A4357; --sk-hi: rgba(255,255,255,.06);
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
-  --day-pl: #1D3550; --day-ink: #8CCBFF;
+  --day-pl: #1D3550; --day-ink: #8CCBFF; --day-past: rgba(140,203,255,.5);
   --key: #2A3244; --keyb: #4A556B; --key-pop: #3A4459; --keyb-pop: #64718A;
   --rv: #CDB6FF; --rvbg: #33294F;
   /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
@@ -163,17 +165,19 @@ button { font: inherit; color: inherit; }
   position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--r-chip); background: var(--day-pl);
   pointer-events: none; transition: transform var(--t-slow) var(--ease);
 }
-/* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. Past and future
-   bars are both plain track, the future one paler; only today's is accent, so the bar never reads as
-   progress. A day after today cannot be chosen (aria-disabled): its name in --fa, its bar paler, no hover. */
+/* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. A past day's bar is the
+   accent softened (--day-past), a day been; today's is the solid accent; a future day's is hollow, a 1px ring in
+   the track colour, a day to come. Sprint days follow the same rules. A day after today cannot be chosen
+   (aria-disabled): its name in --fa, no hover. */
 .day {
   position: relative; display: flex; flex-direction: column; gap: 4px; width: 52px; padding: 4px 8px 4px;
   border: 0; border-radius: var(--r-chip); background: none; font-size: 11px; line-height: 14px; color: var(--fa);
   text-align: left; cursor: default;
 }
 .day i { height: 4px; border-radius: 2px; background: var(--track); }
+.day.past i { background: var(--day-past); }
 .day.past span { color: var(--mt); }
-.day.future i { opacity: .5; }
+.day.future i { background: none; box-shadow: inset 0 0 0 1px var(--track); }
 .day.today i { background: var(--ac); }
 .day.today span { color: var(--tx); font-weight: 600; }
 .day:not(:disabled):not([aria-disabled=true]):not([aria-pressed=true]):hover { background: var(--hover); }

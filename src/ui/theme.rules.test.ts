@@ -442,6 +442,20 @@ describe('theme.css header centre line', () => {
   })
 })
 
+describe('theme.css week bar days', () => {
+  it("fills a past day's bar with the soft accent tint, rings a future day's hollow in the track colour, keeps today solid", () => {
+    expect(bodyOf('.day.past i')).toMatch(/background:\s*var\(--day-past\)/)
+    const future = bodyOf('.day.future i')
+    expect(future).toMatch(/background:\s*none/)
+    expect(future).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--track\)/)
+    expect(future).not.toMatch(/opacity/)
+    expect(bodyOf('.day.today i')).toMatch(/background:\s*var\(--ac\)/)
+    // The labels keep their inks: a past day's in --mt, a future (disabled) day's in --fa.
+    expect(bodyOf('.day.past span')).toMatch(/color:\s*var\(--mt\)/)
+    expect(bodyOf('.day[aria-disabled=true] span')).toMatch(/color:\s*var\(--fa\)/)
+  })
+})
+
 describe('theme.css Refresh button', () => {
   it('presses to .96 over --t-fast, takes the accent ink on its icon while busy, and lands in the success ink', () => {
     const body = bodyOf('.ft-refresh')
