@@ -39,11 +39,11 @@ function hits(file: string, line: string): string[] {
   return DENYLIST.filter((d) => d.pattern.test(line)).map((d) => d.what)
 }
 
-function trackedTextFiles(): string[] {
-  const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean)
-  // A tracked file deleted in the working tree has nothing left to scan.
-  return files.filter((f) => f !== SELF && existsSync(join(ROOT, f)))
-}
+const trackedFiles = (): string[] =>
+  execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean)
+
+// A tracked file deleted in the working tree has nothing left to scan.
+const trackedTextFiles = (): string[] => trackedFiles().filter((f) => f !== SELF && existsSync(join(ROOT, f)))
 
 describe('privacy guard', () => {
   it('flags names, company words, local paths and real email addresses, as whole words', () => {
@@ -67,6 +67,11 @@ describe('privacy guard', () => {
     expect(hits('tauri.conf.json', '"icons/128x128@2x.png"')).toEqual([])
     expect(hits('package-lock.json', '      "integrity": "sha512-ab/Acme/xyz+x==="')).toEqual([])
     expect(hits('package.json', '"integrity": "acme"')).toEqual(['personal or company word'])
+  })
+
+  it('finds none of it in any tracked file path', () => {
+    expect(hits('', 'docs/alex-notes.md')).toEqual(['personal or company word'])
+    expect(trackedFiles().flatMap((f) => hits('', f).map((what) => `${f}: ${what}`))).toEqual([])
   })
 
   it('finds none of it in any tracked text file', () => {
