@@ -284,6 +284,37 @@ describe('YourDay keyboard', () => {
     expect(card$('First calm')).toHaveFocus()
   })
 
+  it('moves from "+N more" within its column: Up to its last card, Down stays, Left and Right to the next column', () => {
+    render(<YourDay {...props()} />)
+    const more = (name: string) => column(name).querySelector<HTMLElement>('.yd-more')!
+    act(() => more('Next').focus())
+    press('ArrowUp')
+    expect(card$('Invite teammates screen')).toHaveFocus()
+    act(() => more('Next').focus())
+    press('ArrowDown')
+    expect(more('Next')).toHaveFocus()
+    // Below the last card: the next column's last card, clamped as a row is.
+    press('ArrowRight')
+    expect(card$('Keyboard shortcuts for the board')).toHaveFocus()
+    act(() => more('Done').focus())
+    press('ArrowLeft')
+    expect(card$('Keyboard shortcuts for the board')).toHaveFocus()
+    // Nothing further left of Next: focus stays on its "+N more".
+    act(() => more('Next').focus())
+    press('ArrowLeft')
+    expect(more('Next')).toHaveFocus()
+  })
+
+  it('moves focus to the last card of its column when a refresh takes away a focused "+N more"', () => {
+    const { rerender } = render(<YourDay {...props()} />)
+    act(() => column('Next').querySelector<HTMLElement>('.yd-more')!.focus())
+    // Next now fits its cards: no "+N more" any longer.
+    const fits = boardOf([card('work', 'next', 1, 'First calm'), card('work', 'next', 2, 'Second calm')])
+    rerender(<YourDay {...props({ board: fits })} />)
+    expect(column('Next').querySelector('.yd-more')).toBeNull()
+    expect(card$('Second calm')).toHaveFocus()
+  })
+
   it('leaves focus the user moved elsewhere alone across a refresh', () => {
     const { rerender } = render(<YourDay {...props()} />)
     act(() => allCards()[1].focus())

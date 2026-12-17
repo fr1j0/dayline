@@ -91,9 +91,14 @@ const columnsIn = (el: HTMLElement) =>
 
 const STEP: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }
 
+/** The column `el` sits in, by its place among the columns; -1 outside any. */
+const columnOf = (list: HTMLElement, el: Element) => [...list.querySelectorAll('[data-col]')].findIndex((c) => c.contains(el))
+
 /**
  * The arrow keys move between the cards: Up and Down within a column, Left and Right to the next column with cards,
- * at the same row or that column's last. With no card focused, any arrow starts at the first card.
+ * at the same row or that column's last. "+N more" counts as the row under its column's last card: Up goes to that
+ * card, Down stays, Left and Right go to the next column's last card. With no card focused, any arrow starts at the
+ * first card.
  */
 function useCardKeys(list: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -106,19 +111,21 @@ function useCardKeys(list: RefObject<HTMLElement | null>) {
       if (!step || !el) return
       const cols = columnsIn(el)
       const active = document.activeElement
-      const col = cols.findIndex((c) => c.some((card) => card === active))
+      const more = active instanceof HTMLElement && active.classList.contains('yd-more') && el.contains(active) ? active : null
+      const col = more ? columnOf(el, more) : cols.findIndex((c) => c.some((card) => card === active))
       let target: HTMLElement | undefined
       if (col < 0) {
         target = cols.find((c) => c.length > 0)?.[0]
       } else {
-        const row = cols[col].findIndex((card) => card === active)
+        const row = more ? cols[col].length : cols[col].findIndex((card) => card === active)
+        const here = more ?? cols[col][row]
         const [dx, dy] = step
         if (dy !== 0) {
-          target = cols[col][Math.min(Math.max(row + dy, 0), cols[col].length - 1)]
+          target = more && dy > 0 ? more : cols[col][Math.min(Math.max(row + dy, 0), cols[col].length - 1)]
         } else {
           let to = col + dx
           while (cols[to] && cols[to].length === 0) to += dx
-          target = cols[to] ? cols[to][Math.min(row, cols[to].length - 1)] : cols[col][row]
+          target = cols[to] ? cols[to][Math.min(row, cols[to].length - 1)] : here
         }
       }
       if (!target) return
@@ -132,7 +139,7 @@ function useCardKeys(list: RefObject<HTMLElement | null>) {
 }
 
 /** Where a card sits: its item, its column, and its place in that column. */
-function placeOf(el: HTMLElement, card: HTMLElement) {
+function placeOf(el: HTMLElement, card: HTMLElement): { id: string | null; col: number; index: number } {
   const cols = columnsIn(el)
   const col = cols.findIndex((c) => c.includes(card))
   return { id: card.dataset.row!, col, index: col < 0 ? 0 : cols[col].indexOf(card) }
@@ -141,7 +148,9 @@ function placeOf(el: HTMLElement, card: HTMLElement) {
 /**
  * Keeps keyboard focus on its item across a refresh: a card that moves within or between columns is a new element,
  * so focus would fall to the page. It goes back to the same item, by its id; if the item is gone, to the card now
- * at the same place in its column, or that column's last. Focus the user moved elsewhere is left alone.
+ * at the same place in its column, or that column's last. A focused "+N more" stays while its column still has
+ * more; when a refresh takes it away, focus goes to that column's last card. Focus the user moved elsewhere is
+ * left alone.
  */
 function useKeepFocus(list: RefObject<HTMLElement | null>, shown: unknown) {
   const held = useRef<ReturnType<typeof placeOf> | null>(null)
@@ -149,8 +158,11 @@ function useKeepFocus(list: RefObject<HTMLElement | null>, shown: unknown) {
     const el = list.current
     if (!el) return
     const onIn = (e: FocusEvent) => {
-      const card = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-row]') : null
-      held.current = card ? placeOf(el, card) : null
+      const t = e.target instanceof HTMLElement ? e.target : null
+      const card = t?.closest<HTMLElement>('[data-row]')
+      // "+N more" holds no item: its place is under its column's last card.
+      held.current = card ? placeOf(el, card)
+        : t?.classList.contains('yd-more') ? { id: null, col: columnOf(el, t), index: Infinity } : null
     }
     // A card removed by a refresh is disconnected by the time it loses focus: that focus is kept.
     const onOut = (e: FocusEvent) => {
@@ -170,7 +182,8 @@ function useKeepFocus(list: RefObject<HTMLElement | null>, shown: unknown) {
     if (!el || !was || el.contains(document.activeElement)) return
     const cards = [...el.querySelectorAll<HTMLElement>('[data-row]')]
     const column = columnsIn(el)[was.col] ?? []
-    const target = cards.find((c) => c.dataset.row === was.id) ?? column[Math.min(was.index, column.length - 1)]
+    const target = (was.id !== null ? cards.find((c) => c.dataset.row === was.id) : undefined)
+      ?? column[Math.min(was.index, column.length - 1)]
     if (!target) {
       held.current = null
       return
