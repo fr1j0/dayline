@@ -30,14 +30,16 @@ const isUpper = (ch: string | undefined) => ch !== undefined && ch !== ch.toLowe
 
 /**
  * Words that keep their capital at the start of a title: languages, days, months, and the platforms, tools and
- * companies a title is likely to start with. Matched on the whole first word, as written.
+ * companies a title is likely to start with. Matched on the whole first word, as written. Words that double as a
+ * verb or an ordinary word (React, Swift, Rust, May, March) are left out: a title starting with one is more often
+ * the ordinary word.
  */
 export const PROPER_NOUNS: ReadonlySet<string> = new Set([
   'Arabic', 'English', 'Spanish', 'French', 'German', 'Chinese', 'Japanese', 'Thai', 'Hindi', 'Urdu', 'Russian', 'Portuguese',
   'Italian', 'Korean',
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
-  'Android', 'Apple', 'Google', 'Microsoft', 'Windows', 'Mac', 'macOS', 'Xcode', 'Swift', 'Kotlin', 'React', 'Tauri', 'Rust',
+  'January', 'February', 'April', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
+  'Android', 'Apple', 'Google', 'Microsoft', 'Windows', 'Mac', 'macOS', 'Xcode', 'Kotlin', 'Tauri',
   'TypeScript', 'JavaScript', 'Slack', 'Figma',
 ])
 

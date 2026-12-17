@@ -83,6 +83,12 @@ describe('sentenceTitle', () => {
     ['Ünicode first letter', 'ünicode first letter'],
     ['Ship it...', 'ship it'],
     ['ACME-12', 'ACME-12'],
+    // Words that double as verbs or ordinary words are not kept as proper nouns.
+    ['React to a revoked token', 'react to a revoked token'],
+    ['Swift replies to reviews', 'swift replies to reviews'],
+    ['Rust stains on the old icon', 'rust stains on the old icon'],
+    ['May crash on launch', 'may crash on launch'],
+    ['March the queue forward on retry', 'march the queue forward on retry'],
   ])('%s reads as "%s"', (title, expected) => {
     expect(sentenceTitle(title)).toBe(expected)
   })
