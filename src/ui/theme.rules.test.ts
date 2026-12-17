@@ -279,7 +279,7 @@ describe('theme.css consistency', () => {
       .flatMap(([s]) => s.split(',').map((x) => x.trim()))
     const counted = [
       '.cc', '.gc', '.nm', '.ft-note', '.day span', '.sprint-dates', '.av-more', '.cd-upd', '.mbc', '.pb-t',
-      '.dt', '.also', '.yd .yd-more', '.hdate', '.lbl-more', '.yd-count', '.yd-n', '.yd-need',
+      '.dt', '.also', '.yd .yd-more', '.hdate', '.lbl-more', '.yd-count', '.yd-n',
     ]
     for (const sel of counted) expect(tabular, sel).toContain(sel)
   })

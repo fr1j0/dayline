@@ -18,7 +18,7 @@ export type MiniLane = 'next' | 'progress' | 'done'
 /** A column: the cards it shows, how many it holds in all (its heading's count), and how many it leaves out. */
 export interface Column { lane: MiniLane; cards: MiniCard[]; total: number; more: number }
 /** The dropdown's three columns, and how many items need the user, shown or not: the header's count. */
-export interface Columns { next: Column; progress: Column; done: Column; needsTotal: number }
+export interface Columns { next: Column; progress: Column; done: Column }
 
 /** The most cards a column shows. */
 export const MAX_CARDS = 3
@@ -106,7 +106,6 @@ export function pickColumns(board: Board, items: WorkItem[], now: Date): Columns
 
   return {
     next: column('next', lane('next')), progress: column('progress', lane('progress')), done: column('done', done),
-    needsTotal: [...open.values()].filter((r) => r.signal).length,
   }
 }
 

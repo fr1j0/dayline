@@ -84,7 +84,7 @@ The person this is for wants one place that answers four things at a glance: wha
 - **Read-only first.** Dragging to change status comes later.
 - **The dropdown is a mini board** (decided 2026-12-16, replacing the earlier "Your day" panel and its brief, then the two-section list): a compact board in the menu bar, three columns side by side. It's our own design; the user asked for something creative rather than a copy of another app.
   - Clicking the menu-bar icon opens a translucent panel 540 points wide whose height fits its content exactly. A small red dot on the icon means something needs you (failing checks, a new review request, overdue).
-  - **Header:** the brand on the left ("Dayline" with its mark). On the right, a "N need you" count in the danger tint (hidden at none; "1 needs you"), then one expand icon ("Open the board (E)"). No Refresh, no settings gear: both live in the expanded view. No greeting (it stays in the expanded header) and no pin: the collapsed dropdown always closes when you click elsewhere.
+  - **Header:** the brand on the left ("Dayline" with its mark). On the right, one expand icon ("Open the board (E)"). No "need you" count: the menu-bar icon's red dot says that, and the cards that need you lead their columns. No Refresh, no settings gear: both live in the expanded view. No greeting (it stays in the expanded header) and no pin: the collapsed dropdown always closes when you click elsewhere.
   - **Columns:** Next, In progress and Done, of equal width, each on a subtle tinted well. A heading carries the lane's mark (circle, dot, check circle), its name and its total in a neutral count pill.
     - Next and In progress start with what needs you, in this order: failing checks, reviews asked of you, overdue work, then work due today. A parent shows its failing or overdue sub-issue's signal. Your own pull requests waiting on others need you only when their checks fail. The rest follow in board order.
     - Done is this week's finished work, Monday to now, as the weekly recap counts it (issues assigned to you closed as completed, your merged pull requests), newest first.
@@ -215,7 +215,7 @@ The person this is for wants one place that answers four things at a glance: wha
   - In Next, use sprint order where there is one, then priority, then target date.
   - Overdue items are marked in red but are not moved.
 - **Sub-issues you only partly own:** the parent card appears, shows your sub-issues first and greys out the rest. The progress bar covers all of them.
-- **A parent card speaks for your sub-issues:** failing checks on a sub-issue of yours show as "Checks failing on #N". After that come the parent's own failing checks or overdue date, then your most overdue open sub-issue as "#N overdue 2 days". The menu-bar dot, notifications, Needs me and the mini board's "need you" count all count it.
+- **A parent card speaks for your sub-issues:** failing checks on a sub-issue of yours show as "Checks failing on #N". After that come the parent's own failing checks or overdue date, then your most overdue open sub-issue as "#N overdue 2 days". The menu-bar dot, notifications, and Needs me all count it.
 - **Deeper nesting:** the card shows one level, and the side panel shows deeper levels.
 - **Card status line, one line, by importance:**
   1. Failing checks

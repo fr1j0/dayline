@@ -74,12 +74,12 @@ const card$ = (title: string) => screen.getByTitle(title)
 const allCards = () => [...document.querySelectorAll<HTMLElement>('[data-row]')]
 
 describe('YourDay header', () => {
-  it('shows the brand, the "need you" count and the expand icon: no Refresh, no gear, no pin', () => {
+  it('shows the brand and the expand icon: no "need you" count, no Refresh, no gear, no pin', () => {
     const onOpenBoard = vi.fn()
     render(<YourDay {...props({ onOpenBoard })} />)
     const header = document.querySelector<HTMLElement>('.yd-h')!
     expect(header.querySelector('.yd-brand')).toHaveTextContent(/^Dayline$/)
-    expect(header.querySelector('.yd-need')).toHaveTextContent('4 need you')
+    expect(header).not.toHaveTextContent(/need/)
     const buttons = within(header).getAllByRole('button')
     expect(buttons).toHaveLength(1)
     expect(buttons[0]).toHaveAccessibleName('Open the board (E)')
@@ -89,13 +89,6 @@ describe('YourDay header', () => {
     expect(onOpenBoard).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('button', { name: /Refresh|Settings|Keep open/ })).toBeNull()
     expect(document.querySelector('footer')).toBeNull()
-  })
-
-  it('hides the count when nothing needs the user, and says "needs" for one', () => {
-    const { rerender } = render(<YourDay {...props({ board: boardOf([card('work', 'next', 1, 'Calm task')]) })} />)
-    expect(document.querySelector('.yd-need')).toBeNull()
-    rerender(<YourDay {...props({ board: boardOf([card('work', 'next', 1, 'Due', { due: '2026-12-16' })]) })} />)
-    expect(document.querySelector('.yd-need')).toHaveTextContent('1 needs you')
   })
 
   it('carries the refresh line under the header, quiet by default, streaking while a fetch runs', () => {

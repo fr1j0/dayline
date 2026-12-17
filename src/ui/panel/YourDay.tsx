@@ -194,15 +194,14 @@ function useKeepFocus(list: RefObject<HTMLElement | null>, shown: unknown) {
 }
 
 /**
- * The brand on the left; on the right, how many items need the user (hidden at none), then the one control: expand
- * to the board, as E does. Refresh and Settings live in the expanded view. The refresh line runs under it.
+ * The brand on the left; on the right, the one control: expand to the board, as E does. Refresh and Settings live in
+ * the expanded view, and the menu-bar icon's dot says something needs the user. The refresh line runs under it.
  */
-function Header({ needs = 0, onOpenBoard, line }: { needs?: number; onOpenBoard(): void; line: RefreshLineState }) {
+function Header({ onOpenBoard, line }: { onOpenBoard(): void; line: RefreshLineState }) {
   return (
     <header className="yd-h">
       <Brand className="yd-brand" anchor="yd-brand" />
       <span className="yd-sp" />
-      {needs > 0 && <span className="yd-need" data-anchor="yd-need">{needs} {needs === 1 ? 'needs' : 'need'} you</span>}
       <button
         type="button" className="ib yd-expand" data-anchor="yd-expand" aria-label="Open the board (E)"
         title="Open the board (E)" onClick={onOpenBoard}
@@ -249,7 +248,7 @@ export function YourDay({
   const empty = LANES.every(({ lane }) => columns[lane].total === 0)
   return (
     <div className="yd">
-      <Header needs={columns.needsTotal} onOpenBoard={onOpenBoard} line={line} />
+      <Header onOpenBoard={onOpenBoard} line={line} />
       {notice && (
         <p className="yd-notice" role="status" title={noticeText(notice)}>
           <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />

@@ -90,12 +90,6 @@ describe('pickColumns: Next and In progress', () => {
     expect(c.progress).toMatchObject({ total: 2, more: 0 })
   })
 
-  it('counts everything that needs the user, in every lane, shown or not', () => {
-    const failing = Array.from({ length: 5 }, (_, i) => card('work', 'next', 100 + i, { pulls: [pull(300 + i, 'fail')] }))
-    const c = cols([...failing, card('work', 'progress', 7, { due: '2026-12-15' }), card('work', 'progress', 8)])
-    expect(c.needsTotal).toBe(6)
-  })
-
   it('orders overdue bugs first, then the most overdue; reviews oldest first', () => {
     const c = cols([
       card('work', 'next', 10, { due: '2026-12-10' }),
@@ -125,7 +119,6 @@ describe('pickColumns: Next and In progress', () => {
       card('work', 'progress', 7, { kind: 'pr', pulls: [waiting], signal: { kind: 'awaiting_approval', text: 'Waiting on approval', tone: 'muted' } }),
     ])
     expect([...c.next.cards, ...c.progress.cards].map((r) => r.signal)).toEqual([null, null])
-    expect(c.needsTotal).toBe(0)
   })
 
   it('shows a parent by its failing or overdue sub-issue', () => {
@@ -156,7 +149,6 @@ describe('pickColumns: Next and In progress', () => {
     const c = cols([card('work', 'progress', 60, { kind: 'pr' }), card('reviews', 'next', 60, { kind: 'pr' })])
     expect(c.next.cards.map((r) => [r.number, r.signal, r.type])).toEqual([[60, { kind: 'review' }, 'review']])
     expect(c.progress.total).toBe(0)
-    expect(c.needsTotal).toBe(1)
   })
 
   it('shows an item on the board twice once', () => {
@@ -168,13 +160,12 @@ describe('pickColumns: Next and In progress', () => {
   it('leaves the board\'s Done lane out: the Done column is the week\'s finished work', () => {
     const c = cols([card('work', 'done', 40, { pulls: [pull(41, 'fail')] }), card('reviews', 'done', 42, { kind: 'pr' })])
     expect(c.done.total).toBe(0)
-    expect(c.needsTotal).toBe(0)
   })
 
   it('is empty on an empty board', () => {
     const empty = { cards: [], total: 0, more: 0 }
     expect(cols([])).toEqual({
-      next: { lane: 'next', ...empty }, progress: { lane: 'progress', ...empty }, done: { lane: 'done', ...empty }, needsTotal: 0,
+      next: { lane: 'next', ...empty }, progress: { lane: 'progress', ...empty }, done: { lane: 'done', ...empty },
     })
   })
 })

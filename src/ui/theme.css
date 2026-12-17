@@ -952,7 +952,7 @@ html, body, * { scrollbar-width: none; }
 .yd button { border: 0; background: none; padding: 0; text-align: left; cursor: default; }
 .yd button:focus-visible { outline: none; box-shadow: var(--focus); }
 .yd-h, .yd-notice, .yd-msg, .yd-act { flex: none; }
-/* The mini board: the brand, the "need you" count and expand on top, then three columns. No footer. */
+/* The mini board: the brand and expand on top, then three columns. No footer. */
 .yd-h { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 16px; }
 /* The refresh line lies along the header's foot, over the space above the columns. */
 .yd-h > .rf-line { bottom: -2px; }
@@ -960,10 +960,6 @@ html, body, * { scrollbar-width: none; }
 /* The brand's x-band centred on the row, as in the expanded header. */
 .yd-h > .yd-brand { text-box: trim-both ex alphabetic; }
 .yd-sp { flex: 1; }
-.yd-need {
-  padding: 0 8px; border-radius: var(--r-pill); background: var(--badbg); color: var(--bad); font-size: 10.5px;
-  font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; white-space: nowrap;
-}
 .yd-notice {
   display: flex; align-items: center; gap: 4px; margin: 4px 4px 0; padding: 4px 12px; border-radius: var(--r-chip);
   font-size: 11.5px; line-height: 16px; color: var(--mt); background: var(--yd-hov); white-space: nowrap;
