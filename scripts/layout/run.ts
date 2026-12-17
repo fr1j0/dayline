@@ -65,7 +65,7 @@ const ALLOWED = {
 /** The anchors each view must show at rest, so a lost anchor fails instead of passing quietly. */
 const EXPECTED: Record<View, string[]> = {
   expanded: [
-    'brand', 'name', 'date', 'command', 'refresh', 'week', 'size', 'keys',
+    'brand', 'name', 'date', 'command', 'refresh', 'standup', 'size', 'keys',
     'heading-next', 'heading-progress', 'heading-done', 'card-next', 'card-progress', 'card-done',
   ],
   collapsed: [
@@ -131,24 +131,28 @@ const SCENARIOS: Scenario[] = [
   },
   { name: 'Refresh: idle, busy, success, idle', view: 'expanded', steps: refreshSteps },
   {
-    // An overlay: opening, the bones giving way to the note, Copy saying "Copied" and back, and closing move nothing.
-    name: 'Copy week: open over the board, the week lands, copy, Copied and back, Esc closes',
+    // An overlay: opening, the bones giving way to the script, stepping through it, switching to Cards and back,
+    // Copy saying "Copied" and back, and closing move nothing under it.
+    name: 'Standup: open over the window, the week lands, step, Cards and back, copy, Copied and back, Esc closes',
     view: 'expanded',
     params: 'week=loading',
     steps: [
-      { name: 'open', act: click('[data-anchor=week]'), until: shows('.wk-pop .wk-bones') },
-      { name: 'landed', act: harness('weekLoading(false)'), until: shows('.wk-pop pre.wk-text') },
+      { name: 'open', act: click('[data-anchor=standup]'), until: shows('.su .su-bones') },
+      { name: 'landed', act: harness('weekLoading(false)'), until: shows('.su .su-script') },
+      { name: 'stepped', act: (p) => p.keyboard.press('ArrowDown'), until: shows('.su-topic.cur[data-topic="1"]') },
+      { name: 'cards', act: (p) => p.click('.su-seg .seg:not(.seg-on)'), until: shows('.su .su-card') },
+      { name: 'teleprompter', act: (p) => p.click('.su-seg .seg:not(.seg-on)'), until: shows('.su .su-script') },
       {
         name: 'copied',
         act: async (p) => {
           // The preview's clipboard is a stand-in: the guard measures the button, not the system clipboard.
           await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true }))
-          await p.click('.wk-acts .bt.primary')
+          await p.click('.su-copy')
         },
-        until: shows('.wk-acts .bt.primary.done'),
+        until: shows('.su-copy.done'),
       },
-      { name: 'copy again', act: (p) => advance(p, DONE_MS), until: gone('.wk-acts .bt.primary.done') },
-      { name: 'closed', act: (p) => p.keyboard.press('Escape'), until: gone('.wk-pop') },
+      { name: 'copy again', act: (p) => advance(p, DONE_MS), until: gone('.su-copy.done') },
+      { name: 'closed', act: (p) => p.keyboard.press('Escape'), until: gone('.su') },
     ],
   },
   {
@@ -384,6 +388,21 @@ async function opensInside(page: Page, what: string, open: (p: Page) => Promise<
   return problems
 }
 
+/** An overlay that takes the whole expanded frame: its box is the frame's, to the pixel, then Esc takes it away. */
+async function coversFrame(page: Page, what: string, open: (p: Page) => Promise<unknown>, selector: string) {
+  await open(page)
+  await page.waitForSelector(selector)
+  await settle(page)
+  const [sheet, frame] = await Promise.all([selector, '.dd-x'].map((sel) => page.$eval(sel, (el) => {
+    const b = el.getBoundingClientRect()
+    return [b.left, b.top, b.right, b.bottom]
+  })))
+  await page.keyboard.press('Escape')
+  await page.waitForSelector(selector, { state: 'detached' })
+  const off = sheet.some((n, i) => Math.abs(n - frame[i]) >= TOLERANCE)
+  return off ? [`${what} is drawn at ${sheet.map(Math.round).join(', ')}, not over the frame at ${frame.map(Math.round).join(', ')}`] : []
+}
+
 /** The preview at the smallest window, its page the window (?frame=window), settled. */
 async function atMinimumWindow(page: Page) {
   await page.setViewportSize(MIN_WINDOW)
@@ -455,7 +474,7 @@ const CHECKS: Check[] = [
   {
     // The table's Columns icon sits in the command bar, after the Board | Table switch, near the right edge: its
     // menu must open leftward, not off the edge. With no saved views, nothing else takes a row under the bar.
-    name: 'Menus at 820×520: Columns in the command bar, Settings at the right, Copy week at the foot, the suggestions',
+    name: 'Menus at 820×520: Columns in the command bar, Settings at the right, Standup over the whole frame, the suggestions',
     view: 'expanded',
     params: 'frame=window&view=table',
     run: async (page) => {
@@ -467,7 +486,7 @@ const CHECKS: Check[] = [
       return [
         ...await opensInside(page, 'the Columns menu', () => columns.click(), '.cols-menu', 232),
         ...await opensInside(page, 'the settings menu', (p) => p.click('[aria-label="Settings menu"]'), '.hd-row .menu'),
-        ...await opensInside(page, 'the Copy week popover', (p) => p.click('[data-anchor=week]'), '.wk-pop'),
+        ...await coversFrame(page, 'Standup', (p) => p.click('[data-anchor=standup]'), '.su'),
         ...await opensInside(page, 'the command bar suggestions', (p) => p.click('.cmd input'), '.cmd-pop'),
       ]
     },

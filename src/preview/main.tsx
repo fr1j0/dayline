@@ -186,11 +186,13 @@ function Preview() {
   const params = new URLSearchParams(location.search)
   const asked = params.get('theme')
   const [theme, setTheme] = useState<ThemeSetting>(asked === 'dark' || asked === 'light' ? asked : 'system')
+  // ?standup=cards: Standup opens on one card at a time.
+  const [standupView, setStandupView] = useState<'prompter' | 'cards'>(params.get('standup') === 'cards' ? 'cards' : 'prompter')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [kind, setKind] = useState(params.get('notice'))
   const [refreshed, setRefreshed] = useState<'more' | 'top' | 'needs' | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
-  // ?week=loading: Copy week waits for the week's earlier days (bones) until the harness lands them.
+  // ?week=loading: Standup waits for the week's earlier days (bones) until the harness lands them.
   const [weekLoading, setWeekLoading] = useState(params.get('week') === 'loading')
   // ?harness=1: a fetch nobody asked for (the timer, a show), for the refresh line.
   const [fetching, setFetching] = useState(false)
@@ -297,6 +299,7 @@ function Preview() {
       <AppFooter
         refresh={refresh} notice={notice} cardSize={cardSize}
         onCardSize={(size) => setTokens({ ...tokens, size })} week={week} fetching={fetching}
+        standupView={standupView} onStandupView={setStandupView} onOpen={(url) => console.info('open', url)}
       />
     </main>
   )

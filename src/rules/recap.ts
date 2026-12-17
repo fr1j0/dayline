@@ -14,7 +14,7 @@ export interface RecapData {
   board: Board
 }
 
-/** Items a group or a line names before folding the rest into "and N other things". */
+/** Items a topic names before folding the rest into "and N other things". */
 export const RECAP_NAMED = 3
 
 /** The week the recap covers: its Monday (YYYY-MM-DD, local) up to now. On a weekend, the week just ended. */
@@ -55,21 +55,25 @@ function keepsCapital(title: string): boolean {
   return PROPER_NOUNS.has(word.replace(/[^\p{L}\p{N}]+$/u, ''))
 }
 
-/**
- * A title as it reads inside a sentence: no conventional-commit prefix, no trailing ticket id or period, and its
- * first letter lowercased unless the first word keeps its capital (see keepsCapital).
- */
-export function sentenceTitle(title: string): string {
+/** A title as a list shows it: no conventional-commit prefix, no trailing ticket id or period, its capital kept. */
+export function cleanTitle(title: string): string {
   let t = title.trim().replace(PREFIX, '')
   for (let was = ''; was !== t;) {
     was = t
     t = t.replace(TICKET, '').trim()
   }
   t = t.replace(/[.\s]+$/, '')
-  if (t === '') return title.trim()
+  return t === '' ? title.trim() : t
+}
+
+/**
+ * A title as it reads inside a sentence: cleaned (cleanTitle), and its first letter lowercased unless the first word
+ * keeps its capital (see keepsCapital).
+ */
+export function sentenceTitle(title: string): string {
+  const t = cleanTitle(title)
   const [first] = [...t]
-  if (isUpper(first) && !keepsCapital(t)) t = first.toLowerCase() + t.slice(first.length)
-  return t
+  return isUpper(first) && !keepsCapital(t) ? first.toLowerCase() + t.slice(first.length) : t
 }
 
 type Kind = 'bug' | 'feature' | 'task' | 'pr'
@@ -89,10 +93,43 @@ function pick<T>(options: T[], seed: number, salt: string): T {
   return options[Math.abs(h) % options.length]
 }
 
-/** "a", "a and b", "a, b, and c". */
-function list(parts: string[]): string {
-  if (parts.length <= 2) return parts.join(' and ')
-  return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`
+/** What an item's number stands for, which its icon shows: done, fixed, merged, reverted, still open or in review. */
+export type RefKind = 'bug' | 'done' | 'merged' | 'reverted' | 'open' | 'review'
+/** An item the script names: its number, link, title as a list shows it (cleanTitle) and kind. */
+export interface Ref { number: number; url: string; title: string; kind: RefKind }
+/** A piece of a spoken sentence: plain words, a stressed count, or an item's number. */
+export type Part = { text: string } | { strong: string } | { ref: Ref }
+/** One thing to say: a project's done work, the reviews, what is still going, what waits on review. */
+export interface Topic {
+  id: string
+  kind: 'project' | 'outside' | 'reviews' | 'going' | 'waiting' | 'quiet'
+  label: string
+  /** The project's colour (ProjectMeta.colorIndex); null for anything that is not a project. */
+  colorIndex: number | null
+  /** The sentence to say, in parts. */
+  say: Part[]
+  /** Every item the topic covers, the folded ones too, in the order said. */
+  items: Ref[]
+}
+/** The week so far as a script to read out: the counts, then the topics in order. */
+export interface Script {
+  /** The week's Monday and the day it was built, YYYY-MM-DD, local. */
+  monday: string; today: string
+  counts: { done: number; reviewed: number; going: number; waiting: number }
+  topics: Topic[]
+}
+
+type Phrase = Part[]
+const words = (text: string): Part => ({ text })
+
+/** "a", "a and b", "a, b, and c"; clauses, each with its own list inside, always take the comma: "a, and b". */
+function list(phrases: Phrase[], comma = phrases.length > 2): Phrase {
+  const out: Phrase = []
+  phrases.forEach((p, i) => {
+    if (i > 0) out.push(words(i < phrases.length - 1 ? ', ' : comma ? ', and ' : ' and '))
+    out.push(...p)
+  })
+  return out
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -106,9 +143,20 @@ function reverted(title: string): string | null {
   const rest = title.slice(m[0].length).trim().replace(/^["“'](.*)["”']$/, '$1').trim()
   return rest === '' ? null : rest
 }
-const named = (item: WorkItem) => `${sentenceTitle(reverted(item.title) ?? item.title)} (#${item.number})`
+const isRevert = (i: WorkItem) => reverted(i.title) !== null
+
+/** Done work's kind of number: a revert, a fixed bug, a merged PR, or anything else finished. */
+const doneKind = (i: WorkItem): RefKind => (isRevert(i) ? 'reverted' : isBug(i) ? 'bug' : i.kind === 'pr' ? 'merged' : 'done')
+/** Open work's: a PR in review, a bug, or anything else still open. */
+const openKind = (i: WorkItem): RefKind => (i.kind === 'pr' ? 'review' : isBug(i) ? 'bug' : 'open')
+
+const refOf = (item: WorkItem, kind: RefKind): Ref =>
+  ({ number: item.number, url: item.url, title: cleanTitle(reverted(item.title) ?? item.title), kind })
+/** An item said in a sentence: its title, then its number. */
+const named = (item: WorkItem, kind: RefKind): Phrase =>
+  [words(`${sentenceTitle(reverted(item.title) ?? item.title)} `), { ref: refOf(item, kind) }]
 /** The rest, folded: "2 other bugs" when they are all bugs, otherwise "2 other things". */
-const others = (rest: WorkItem[]) => plural(rest.length, rest.every(isBug) ? 'other bug' : 'other thing')
+const others = (rest: WorkItem[]): Phrase => [words(plural(rest.length, rest.every(isBug) ? 'other bug' : 'other thing'))]
 
 /** Closed or merged inside the week: on or after its Monday (local), and not after now. */
 function inWeek(iso: string | null, monday: string, now: Date): boolean {
@@ -133,19 +181,20 @@ export function doneThisWeek(items: WorkItem[], monday: string, now: Date): Work
 const byKind = (a: WorkItem, b: WorkItem) => RANK[kindOf(a)] - RANK[kindOf(b)]
   || (a.closedAt ?? '').localeCompare(b.closedAt ?? '') || a.repo.localeCompare(b.repo) || a.number - b.number
 
-interface Group { id: string | null; title: string | null; items: WorkItem[] }
+interface Group { id: string | null; title: string | null; colorIndex: number | null; items: WorkItem[] }
 
 /**
  * Done work by the project it shows in (the most recently updated one), keyed by the project's id and named by its
  * title, the busiest first; work in no project, or in one whose fields were not fetched, last.
  */
 function groupByProject(done: WorkItem[], projects: ProjectMeta[]): Group[] {
-  const titles = new Map(projects.map((p) => [p.id, p.title]))
+  const metas = new Map(projects.map((p) => [p.id, p]))
   const groups = new Map<string | null, Group>()
   for (const item of done) {
     const chosen = chooseValues(item, null).values?.projectId ?? null
-    const id = chosen !== null && titles.has(chosen) ? chosen : null
-    const group = groups.get(id) ?? { id, title: id === null ? null : titles.get(id) ?? null, items: [] }
+    const meta = chosen !== null ? metas.get(chosen) : undefined
+    const id = meta ? meta.id : null
+    const group = groups.get(id) ?? { id, title: meta?.title ?? null, colorIndex: meta?.colorIndex ?? null, items: [] }
     group.items.push(item)
     groups.set(id, group)
   }
@@ -156,26 +205,25 @@ function groupByProject(done: WorkItem[], projects: ProjectMeta[]): Group[] {
 }
 
 /**
- * One group's clauses: "fixed a (#1), b (#2), and 2 other bugs, and shipped c (#3)". Bugs come first, so the
- * folded bugs join the bugs named; anything else folded joins the last clause that is not about bugs. Folded
- * reverts come last: into a reverted clause that already ends the list ("reverted a, b, and 2 other reverts"),
- * otherwise as a clause of their own ("and reverted 2 other changes").
+ * One group's clauses: "fixed a #1, b #2, and 2 other bugs, and shipped c #3". Bugs come first, so the folded bugs
+ * join the bugs named; anything else folded joins the last clause that is not about bugs. Folded reverts come last:
+ * into a reverted clause that already ends the list ("reverted a, b, and 2 other reverts"), otherwise as a clause
+ * of their own ("and reverted 2 other changes").
  */
-function clauses(items: WorkItem[], seed: number, salt: string): string {
+function clauses(items: WorkItem[], seed: number, salt: string): Phrase {
   const shown = items.slice(0, RECAP_NAMED)
   const rest = items.slice(RECAP_NAMED)
-  const isRevert = (i: WorkItem) => reverted(i.title) !== null
   const restReverts = rest.filter(isRevert)
   const restBugs = rest.filter((i) => !isRevert(i) && isBug(i))
   const restOther = rest.filter((i) => !isRevert(i) && !isBug(i))
   const built = pick(['shipped', 'finished'], seed, `${salt}:built`)
   const verbs: Record<Kind, string> = { bug: 'fixed', feature: built, task: built, pr: 'merged' }
-  const out: { verb: string; parts: string[]; bugs: boolean }[] = []
+  const out: { verb: string; parts: Phrase[]; bugs: boolean }[] = []
   for (const item of shown) {
     const verb = isRevert(item) ? 'reverted' : verbs[kindOf(item)]
     const last = out[out.length - 1]
-    if (last?.verb === verb) last.parts.push(named(item))
-    else out.push({ verb, parts: [named(item)], bugs: verb === 'fixed' })
+    if (last?.verb === verb) last.parts.push(named(item, doneKind(item)))
+    else out.push({ verb, parts: [named(item, doneKind(item))], bugs: verb === 'fixed' })
   }
   if (restBugs.length > 0) out.find((c) => c.bugs)?.parts.push(others(restBugs))
   if (restOther.length > 0) {
@@ -185,11 +233,10 @@ function clauses(items: WorkItem[], seed: number, salt: string): string {
   }
   if (restReverts.length > 0) {
     const last = out[out.length - 1]
-    if (last?.verb === 'reverted') last.parts.push(plural(restReverts.length, 'other revert'))
-    else out.push({ verb: 'reverted', parts: [plural(restReverts.length, 'other change')], bugs: false })
+    if (last?.verb === 'reverted') last.parts.push([words(plural(restReverts.length, 'other revert'))])
+    else out.push({ verb: 'reverted', parts: [[words(plural(restReverts.length, 'other change'))]], bugs: false })
   }
-  const said = out.map((c) => `${c.verb} ${list(c.parts)}`)
-  return said.length <= 2 ? said.join(', and ') : `${said.slice(0, -1).join(', ')}, and ${said[said.length - 1]}`
+  return list(out.map((c) => [words(`${c.verb} `), ...list(c.parts)]), true)
 }
 
 /** The PRs reviewed this week, each counted once however many reviews it had. */
@@ -213,7 +260,7 @@ function waitingOnReview(items: WorkItem[]): WorkItem[] {
     .sort((a, b) => a.number - b.number)
 }
 
-/** In progress now, bugs first, as the board orders them, leaving out what the Waiting line names. */
+/** In progress now, bugs first, as the board orders them, leaving out what waits on review. */
 function stillGoing(board: Board, waiting: Set<string>): WorkItem[] {
   const cards: Card[] = [...board.cells.bugs.progress, ...board.cells.work.progress]
   const seen = new Set<string>()
@@ -226,53 +273,85 @@ function stillGoing(board: Board, waiting: Set<string>): WorkItem[] {
   return out
 }
 
+/** The sentence's first letter in capitals; the parts otherwise as they are. */
+function sentence(parts: Phrase): Phrase {
+  const [first, ...rest] = parts
+  if (!first || !('text' in first)) return parts
+  const [ch] = [...first.text]
+  return [words(ch.toUpperCase() + first.text.slice(ch.length)), ...rest]
+}
+
+/** Up to three named, the rest folded. */
+function namedList(items: WorkItem[], kind: (i: WorkItem) => RefKind): Phrase {
+  const phrases = items.slice(0, RECAP_NAMED).map((i) => named(i, kind(i)))
+  const rest = items.slice(RECAP_NAMED)
+  if (rest.length > 0) phrases.push(others(rest))
+  return list(phrases)
+}
+
 /**
- * The week so far, as a short note to paste into a standup: what was done, by project, the reviews, what is
- * still going and what waits on review. Plain text, one line each, empty lines left out; "#n" references only.
- * The same data gives the same text: the wording varies by week, never at random.
+ * The week so far as a script to read out at the standup: the counts, then one topic per project with done work
+ * (busiest first), the reviews, what is still going and what waits on review; a quiet week says so. Each topic is
+ * one spoken sentence or two, "#n" references only. The same data gives the same script: the wording varies by
+ * week, never at random.
  */
-export function buildRecap(data: RecapData, now: Date): string {
+export function buildScript(data: RecapData, now: Date): Script {
   const monday = recapMonday(now)
   const seed = dayNumber(monday)
   const items = dedupItems(data.items)
-  const lines: string[] = []
+  const topics: Topic[] = []
 
-  const groups = groupByProject(doneThisWeek(items, monday, now), data.projects)
-  groups.forEach((g, i) => {
+  const done = doneThisWeek(items, monday, now)
+  for (const g of groupByProject(done, data.projects)) {
     const salt = g.id ?? ''
     const said = clauses(g.items, seed, salt)
-    if (i === 0) {
-      const lead = pick(['wrapped up', 'closed out', 'got through'], seed, 'lead')
-      const where = g.title === null ? 'outside my projects' : `on ${g.title}`
-      lines.push(`This week I ${lead} ${plural(g.items.length, 'thing')} ${where}: ${said}.`)
-    } else {
-      lines.push(`${g.title === null ? 'Outside my projects' : `On ${g.title}`}, I ${said}.`)
-    }
-  })
-  if (groups.length === 0) lines.push('Quiet week so far: nothing closed yet.')
+    const lead: Phrase = g.items.length > 1
+      ? [words(`I ${pick(['wrapped up', 'closed out', 'got through'], seed, `${salt}:lead`)} `), { strong: plural(g.items.length, 'thing') }, words('. ')]
+      : []
+    topics.push({
+      id: g.id ?? 'outside', kind: g.id === null ? 'outside' : 'project', label: g.title ?? 'Outside my projects',
+      colorIndex: g.colorIndex, say: [...lead, ...sentence(said), words('.')],
+      items: g.items.map((i) => refOf(i, doneKind(i))),
+    })
+  }
+  if (topics.length === 0) {
+    topics.push({ id: 'quiet', kind: 'quiet', label: 'This week', colorIndex: null, say: [words('Quiet week so far: nothing closed yet.')], items: [] })
+  }
 
   const reviewed = reviewedThisWeek(data.reviews, monday, now)
   if (reviewed > 0) {
-    const prs = plural(reviewed, 'PR')
-    lines.push(groups.length === 0
-      ? `I reviewed ${prs} for the team.`
-      : pick([`I also reviewed ${prs} for the team.`, `I also reviewed ${prs} for others.`], seed, 'reviews'))
+    topics.push({
+      id: 'reviews', kind: 'reviews', label: 'Reviews', colorIndex: null, items: [],
+      say: [words('Reviewed '), { strong: plural(reviewed, 'PR') }, words(` for ${pick(['the team', 'others'], seed, 'reviews')}.`)],
+    })
   }
 
   const waiting = waitingOnReview(items)
   const going = stillGoing(data.board, new Set(waiting.map((w) => w.id)))
   if (going.length > 0) {
-    const parts = going.slice(0, RECAP_NAMED).map(named)
-    const rest = going.slice(RECAP_NAMED)
-    if (rest.length > 0) parts.push(others(rest))
-    lines.push(`${pick(['Still working on', 'Still busy with'], seed, 'going')} ${list(parts)}.`)
+    topics.push({
+      id: 'going', kind: 'going', label: 'Still going', colorIndex: null, items: going.map((i) => refOf(i, openKind(i))),
+      say: [words(`${pick(['Still working on', 'Still busy with'], seed, 'going')} `), ...namedList(going, openKind), words('.')],
+    })
   }
-
   if (waiting.length > 0) {
-    const refs = waiting.slice(0, RECAP_NAMED).map((w) => `#${w.number}`)
-    const more = waiting.length - refs.length
-    if (more > 0) refs.push(`${more} more`)
-    lines.push(`Waiting on review for ${list(refs)}.`)
+    topics.push({
+      id: 'waiting', kind: 'waiting', label: 'Waiting on review', colorIndex: null,
+      items: waiting.map((i) => refOf(i, 'review')),
+      say: [...sentence(namedList(waiting, () => 'review')), words(waiting.length === 1 ? ' waits on a review.' : ' wait on a review.')],
+    })
   }
-  return lines.join('\n')
+  return {
+    monday, today: localDate(now),
+    counts: { done: done.length, reviewed, going: going.length, waiting: waiting.length },
+    topics,
+  }
 }
+
+/** A part as plain text: a number as "#n". */
+const partText = (p: Part) => ('text' in p ? p.text : 'strong' in p ? p.strong : `#${p.ref.number}`)
+/** A topic's sentence as plain text. */
+export const sayText = (t: Topic) => t.say.map(partText).join('')
+
+/** The script as plain text to paste: one line per topic, "Label: what to say". */
+export const scriptText = (s: Script) => s.topics.map((t) => `${t.label}: ${sayText(t)}`).join('\n')

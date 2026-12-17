@@ -4,12 +4,12 @@ import { clockTime } from '../rules/time'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { isTyping } from './CommandBar'
-import { CopyWeek } from './CopyWeek'
 import { noticeText } from './Header'
 import { Icon } from './Icon'
 import { canAnimate, EASE, MOTION, reducedMotion } from './motion'
 import { SHORTCUTS } from './shortcuts'
 import { StableText } from './StableText'
+import { Standup, type StandupView } from './Standup'
 import type { RefreshPhase } from './useRefresh'
 
 const SIZE_LETTER: Record<CardSize, string> = { small: 'S', medium: 'M', large: 'L' }
@@ -167,18 +167,24 @@ export interface AppFooterProps {
   noticeInBanner?: boolean
   cardSize: CardSize
   onCardSize(size: CardSize): void
-  /** The week so far, for "Copy week" beside Refresh. */
+  /** The week so far, for Standup beside Refresh. */
   week?: Week
+  /** How Standup shows the week, and where its choice is kept. */
+  standupView?: StandupView
+  onStandupView?(view: StandupView): void
+  /** Opens an item's link, from a number in the standup. */
+  onOpen?(url: string): void
   /** A fetch is running, asked for or not: the streak along the footer's top line. */
   fetching?: boolean
 }
 
 /**
- * The expanded view's one quiet line: Refresh, Copy week (and the offline note) on the left; the card size control
+ * The expanded view's one quiet line: Refresh, Standup (and the offline note) on the left; the card size control
  * and the keys worth knowing on the right. ⌘− and ⌘= step the size. Its top line carries the refresh streak.
  */
 export function AppFooter({
-  refresh, notice, noticeInBanner = false, cardSize, onCardSize, week, fetching = false,
+  refresh, notice, noticeInBanner = false, cardSize, onCardSize, week, fetching = false, standupView = 'prompter',
+  onStandupView = () => {}, onOpen = () => {},
 }: AppFooterProps) {
   const latest = useRef({ cardSize, onCardSize })
   latest.current = { cardSize, onCardSize }
@@ -200,7 +206,7 @@ export function AppFooter({
     <footer className="app-ft">
       <RefreshLine state={refreshLineState(refresh.phase, fetching)} />
       <RefreshButton control={refresh} />
-      {week && <CopyWeek week={week} notice={notice} />}
+      {week && <Standup week={week} notice={notice} view={standupView} onView={onStandupView} onOpen={onOpen} />}
       {offline && <span className="ft-note">{noticeText(notice)}</span>}
       <div className="ft-size" data-anchor="size" role="group" aria-label="Card size">
         {CARD_SIZES.map((size) => (

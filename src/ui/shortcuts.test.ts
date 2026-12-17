@@ -8,7 +8,7 @@ describe('the shortcut list', () => {
     expect(SHORTCUTS.map((s) => [s.keys.join(' '), s.what])).toEqual([
       ['⌘K /', 'Filter or jump to'], ['J K', 'Next and previous card'], ['[ ]', 'Another day, or the arrow keys'],
       ['E', 'Expand or collapse'], ['⌘1 ⌘2', 'Board or table'], ['⌘− ⌘=', 'Card size'], ['⌥1–9', 'Apply a saved view'], ['⌘R', 'Refresh'],
-      ['⌘⇧C', 'Copy the week so far'],
+      ['⌘⇧S', 'Standup: your week, to read out'],
       ['Esc', 'Back to today, then close'], ['⌘Q', 'Quit Dayline'],
     ])
     expect(SHORTCUTS.filter((s) => s.short).map((s) => s.short)).toEqual(['Filter', 'Move', 'Quit'])

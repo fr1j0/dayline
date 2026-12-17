@@ -863,7 +863,7 @@ html, body, * { scrollbar-width: none; }
 .dd-sheet { background: var(--bg); border-radius: var(--r-window); }
 .dd-sheet .center { min-height: 0; }
 /* Radii nest from the scale in :root: the window 16 (the vibrancy's own corner), columns 14, cards 10. */
-.dd-x { height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: var(--r-window); overflow: hidden; }
+.dd-x { position: relative; height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: var(--r-window); overflow: hidden; }
 .dd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .dd-body .app, .dd-body .settings { min-height: 0; }
 .dd-body .center { min-height: 100%; }
@@ -930,31 +930,97 @@ html, body, * { scrollbar-width: none; }
 .rf-l { display: inline-grid; }
 .rf-l > * { grid-area: 1 / 1; }
 .ft-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* Copy week: Refresh's quiet look, and a popover above it that never pushes anything (an overlay). The note shows
-   as it will paste, selectable and wrapped, scrolling past its height; Copy is the one primary action, and says
-   "Copied" in the success fill for 2s. */
-.wk { position: relative; display: inline-flex; }
-.wk-pop {
-  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 20; width: 420px; display: flex; flex-direction: column;
-  gap: 8px; padding: 12px; border-radius: var(--r-card); background: var(--pop); box-shadow: var(--sh-pop);
-  white-space: normal; color: var(--tx); animation: pop-in var(--t-med) var(--ease); transform-origin: bottom left;
+/* Standup: the week as a script to read out, over the whole expanded window (its frame, rounded corners included).
+   Teleprompter: the counts, then every topic, the current one lit and larger, the read ones faded, the current one
+   kept in the middle. Cards: one topic at a time, its items under it. Numbers are chips that open their item. */
+.wk { display: inline-flex; }
+.su { position: absolute; inset: 0; z-index: 50; display: flex; background: var(--bg); outline: none; animation: su-in var(--t-med) var(--ease); }
+@keyframes su-in { from { opacity: 0; } }
+.su-in { flex: 1; min-width: 0; max-width: 880px; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; padding: 24px 32px; }
+.su-h { display: flex; align-items: center; gap: 8px; }
+.su-hl { flex: 1; min-width: 0; }
+.su-t { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; color: var(--tx); }
+.su-range { margin: 0; font-size: 13px; line-height: 20px; color: var(--fa); }
+.su-seg {
+  display: inline-flex; gap: 2px; padding: 2px; margin-inline-end: 8px; border-radius: var(--r-chip); background: var(--pill);
+  box-shadow: inset 0 0 0 1px var(--btnb);
 }
-.wk-text {
-  margin: 0; max-height: 220px; min-height: 0; overflow-y: auto; font-family: inherit; font-size: 12.5px; line-height: 1.55;
-  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tx); user-select: text; -webkit-user-select: text;
-  cursor: text;
+.su-copy.done { color: var(--ok); }
+.su-note { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; color: var(--mt); }
+.su-note.bad { color: var(--bad); }
+.su-bones { flex: 1; display: flex; flex-direction: column; gap: 12px; padding-top: 16px; }
+.su-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
+.su-counts div {
+  display: flex; flex-direction: column-reverse; padding: 8px 12px; border-radius: var(--r-card); background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
 }
-.wk-text:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-xs); }
-.wk-bones { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; cursor: default; }
-.wk-note { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; color: var(--mt); }
-.wk-note.bad { color: var(--bad); }
-.wk-acts { display: flex; gap: 8px; }
-.wk-acts .bt { padding: 4px 12px; font-size: 12px; }
-.wk-acts .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); }
-.wk-acts .bt.primary:hover { background: var(--ac); }
-.wk-acts .bt.primary.done { background: var(--ok); border-color: var(--ok); }
-.wk-acts .bt[aria-disabled=true] { background: var(--btn); border-color: var(--btnb); color: var(--fa); }
-.wk-acts .bt { transition: background-color var(--t-med) var(--ease), border-color var(--t-med) var(--ease); }
+.su-counts dd { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; color: var(--tx); font-variant-numeric: tabular-nums; }
+.su-counts dt { font-size: 12px; line-height: 16px; color: var(--mt); }
+/* The script scrolls under a fade at both edges; room above the first topic and below the last lets each reach the
+   middle. Its bar is hidden, as everywhere. */
+.su-script {
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+.su-script::-webkit-scrollbar { display: none; }
+.su-script::before, .su-script::after { content: ''; display: block; height: 30vh; }
+.su-topic { padding: 12px 16px; margin-block: 4px; border-radius: var(--r-card); cursor: default; }
+.su-topic:not(.cur):hover { background: var(--hover); }
+.su-lab {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 11px; font-weight: 600; line-height: 16px;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--fa);
+}
+.su-sq { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--track); }
+.su-sq.c0 { background: var(--p0); } .su-sq.c1 { background: var(--p1); } .su-sq.c2 { background: var(--p2); }
+.su-sq.c3 { background: var(--p3); } .su-sq.c4 { background: var(--p4); } .su-sq.c5 { background: var(--p5); }
+.su-say { margin: 0; font-size: 17px; line-height: 28px; color: var(--mt); overflow-wrap: anywhere; }
+.su-say b { font-weight: 600; color: var(--tx); }
+.su-topic.read .su-say, .su-topic.read .su-say b, .su-topic.read .su-lab { color: var(--fa); }
+.su-topic.cur { background: var(--acbg); }
+.su-topic.cur .su-lab { color: var(--ac); }
+.su-topic.cur .su-say { font-size: 22px; line-height: 36px; color: var(--tx); }
+.su-ref {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; margin-inline: 2px; border-radius: var(--r-xs);
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--btnb); font-size: 12px; font-weight: 500; line-height: 20px;
+  color: var(--tx); text-decoration: none; white-space: nowrap; vertical-align: 2px; font-variant-numeric: tabular-nums;
+}
+.su-topic.cur .su-ref { font-size: 14px; line-height: 24px; }
+.su-ref:hover { box-shadow: inset 0 0 0 1px var(--ac); }
+.su-ref:focus-visible, .su-items a:focus-visible, .su-dots button:focus-visible { outline: none; box-shadow: var(--focus); }
+.su .k-bad { color: var(--bad); } .su .k-ok { color: var(--ok); } .su .k-mrg { color: var(--mrg); }
+.su .k-fa { color: var(--fa); } .su .k-doing { color: var(--lane-doing-ink); }
+.su-card { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 16px; }
+.su-step { margin: 0; font-size: 12px; line-height: 16px; color: var(--fa); font-variant-numeric: tabular-nums; }
+.su.cards .su-lab { font-size: 12px; color: var(--ac); }
+.su.cards .su-say { font-size: 22px; line-height: 36px; color: var(--tx); }
+.su-items {
+  list-style: none; margin: 12px 0 0; padding: 4px; border-radius: var(--r-card); background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.su-items a {
+  display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: var(--r-ctl); font-size: 13px; line-height: 20px;
+  color: var(--tx); text-decoration: none;
+}
+.su-items a:hover { background: var(--hover); }
+.su-it { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.su-n { color: var(--fa); font-variant-numeric: tabular-nums; }
+.su-f { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--sep); }
+/* Each dot is a 24px target; the dot drawn inside it, the current one a wider accent bar. */
+.su-dots { display: flex; }
+.su-dots button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 4px; border: 0;
+  border-radius: var(--r-ctl); background: none; cursor: default;
+}
+.su-dots button::before { content: ''; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--track); }
+.su-dots button.read::before { background: var(--fa); }
+.su-dots button[aria-current]::before { width: 20px; background: var(--ac); }
+.su-sp { flex: 1; }
+.su-hint { font-size: 12px; line-height: 16px; color: var(--fa); white-space: nowrap; }
+.su-hint b { font-weight: 500; color: var(--tx); }
+.su .bt { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; font-size: 12px; }
+.su .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); }
+.su .bt.primary:hover { background: var(--ac); }
+.su .bt[aria-disabled=true] { background: var(--btn); border-color: var(--btnb); color: var(--fa); }
 .ft-size { display: inline-flex; margin-left: auto; padding: 2px; gap: 2px; border-radius: var(--r-chip); background: var(--pill); }
 .ft-size button {
   min-width: 22px; height: 20px; padding: 0 4px; border: 0; border-radius: var(--r-ctl); background: none; font-size: 11px;

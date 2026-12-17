@@ -49,14 +49,13 @@ describe('theme.css spacing', () => {
 describe('theme.css type scale', () => {
   it('uses six sizes only: 11, 12, 13, 14, 17 and 22; the collapsed dropdown adds its compact half sizes', () => {
     const sizes = new Set([...css.matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1])))
-    expect([...sizes].sort((a, b) => a - b)).toEqual([10.5, 11, 11.5, 12, 12.5, 13, 14, 17, 22])
+    expect([...sizes].sort((a, b) => a - b)).toEqual([10.5, 11, 11.5, 12, 13, 14, 17, 22])
   })
 
-  // The one exception: the weekly recap's note, set at 12.5px so a week's worth of lines fits its popover.
-  it('keeps the half sizes (10.5, 11.5, 12.5) to the collapsed dropdown, a miniature at its own density, and the recap note', () => {
+  it('keeps the half sizes (10.5, 11.5) to the collapsed dropdown, a miniature at its own density', () => {
     const half = rules.filter(([, b]) => /font-size:\s*\d+\.5px/.test(b)).map(([sel]) => sel)
     expect(half.length).toBeGreaterThan(0)
-    for (const sel of half) expect(sel).toMatch(/^(\.yd[\s-]|\.wk-text$)/)
+    for (const sel of half) expect(sel).toMatch(/^\.yd[\s-]/)
   })
 })
 

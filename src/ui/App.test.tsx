@@ -682,40 +682,40 @@ describe('browsing days', () => {
     expect(hideMock).not.toHaveBeenCalled()
   })
 
-  it('with Copy week open, Esc closes it, not the dropdown, and E leaves the size alone', () => {
+  it('with Standup open, Esc closes it, not the dropdown, and E leaves the size alone', () => {
     settings = EXPANDED
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Copy week' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Standup' }))
     key('e', {}, document.activeElement!)
     expect(setSettingsMock).not.toHaveBeenCalled()
     // Esc from anywhere, the focus on the page itself included.
     key('Escape')
-    expect(screen.queryByRole('dialog', { name: 'Your week so far' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Standup' })).toBeNull()
     expect(hideMock).not.toHaveBeenCalled()
     key('Escape')
     expect(hideMock).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves ⌘⇧C to the command bar while the user types there: the popover stays closed', () => {
+  it('leaves ⌘⇧S to the command bar while the user types there: Standup stays closed', () => {
     settings = EXPANDED
     render(<App />)
     const bar = screen.getByRole('combobox', { name: 'Filter or jump to' })
     bar.focus()
-    key('C', { metaKey: true, shiftKey: true }, bar)
-    expect(screen.queryByRole('dialog', { name: 'Your week so far' })).toBeNull()
+    key('S', { metaKey: true, shiftKey: true }, bar)
+    expect(screen.queryByRole('dialog', { name: 'Standup' })).toBeNull()
     expect(bar).toHaveFocus()
   })
 
-  it('leaves Esc and the arrows to an open Copy week popover: it closes, the day and the dropdown stay', () => {
+  it('leaves Esc and the arrows to an open Standup: it closes, the day and the dropdown stay', () => {
     browse = { ...browse, day: '2026-12-15' }
     settings = EXPANDED
     render(<App />)
-    const button = screen.getByRole('button', { name: 'Copy week' })
+    const button = screen.getByRole('button', { name: 'Standup' })
     fireEvent.click(button)
     key('ArrowLeft', {}, document.activeElement!)
     expect(stepMock).not.toHaveBeenCalled()
     key('Escape', {}, document.activeElement!)
-    expect(screen.queryByRole('dialog', { name: 'Your week so far' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Standup' })).toBeNull()
     expect(button).toHaveFocus()
     expect(selectMock).not.toHaveBeenCalled()
     expect(hideMock).not.toHaveBeenCalled()
@@ -894,10 +894,10 @@ describe('every key in the shortcut list', () => {
       key('q', { metaKey: true })
       expect(calls('app_quit')).toHaveLength(1)
     },
-    '⌘⇧C': () => {
+    '⌘⇧S': () => {
       render(<App />)
-      key('C', { metaKey: true, shiftKey: true })
-      expect(screen.getByRole('dialog', { name: 'Your week so far' })).toBeInTheDocument()
+      key('S', { metaKey: true, shiftKey: true })
+      expect(screen.getByRole('dialog', { name: 'Standup' })).toBeInTheDocument()
       expect(weekLoadMock).toHaveBeenCalled()
     },
     '⌘R': () => {

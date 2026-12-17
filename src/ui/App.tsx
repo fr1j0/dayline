@@ -209,8 +209,8 @@ export default function App() {
       } else if (e.key === 'Escape') {
         if (!(expanded && view === 'settings')) hide()
       } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)
-        // An open Copy week popover keeps the window as it is.
-        && !inCommandBar(e.target) && !signedOut && !document.querySelector('.wk-pop')) {
+        // An open Standup keeps the window as it is.
+        && !inCommandBar(e.target) && !signedOut && !document.querySelector('.su')) {
         e.preventDefault()
         toggleExpanded()
       }
@@ -229,7 +229,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (signedOut || e.metaKey || e.ctrlKey || e.altKey) return
-      // An open header menu or the footer's Copy week popover keeps its own keys.
+      // An open header menu or the footer's Standup keeps its own keys.
       if (document.querySelector('header.hd [aria-expanded="true"], .app-ft [aria-expanded="true"]')) return
       if (!showingDays || isTyping(e.target) || inCommandBar(e.target)) return
       if (e.key === 'Escape') {
@@ -315,6 +315,7 @@ export default function App() {
   }
   const onCycleTheme = useCallback(() => update({ theme: nextTheme(settings.theme) }), [settings.theme, update])
   const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
+  const onStandupView = useCallback((standupView: Settings['standupView']) => update({ standupView }), [update])
   const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
 
   const controls = (className: string) => (
@@ -430,7 +431,8 @@ export default function App() {
         </div>
         <AppFooter
           refresh={refreshControl} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
-          onCardSize={onCardSize} week={week} fetching={fetching}
+          onCardSize={onCardSize} week={week} fetching={fetching} standupView={settings.standupView}
+          onStandupView={onStandupView} onOpen={open}
         />
       </main>
     )

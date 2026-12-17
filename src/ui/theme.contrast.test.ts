@@ -180,12 +180,13 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('mt'), c('acbg'))).toBeGreaterThanOrEqual(3)
   })
 
-  // The Copy week popover sits on --pop (its note in --tx, the notice line in --mt, both in the lists above). Its
-  // primary Copy button carries --bg ink on the accent fill, and on the success fill while it says "Copied".
-  it("the recap's Copy button reads in --bg ink on its accent and success fills", () => {
+  // Standup sits on --bg: its script in --tx and --mt, read topics and labels in --fa, the current topic on --acbg
+  // with its label in --ac. Next carries --bg ink on the accent fill; disabled, faint ink on a plain button.
+  it("draws Standup's script, its lit topic and its buttons at 4.5:1 at least", () => {
+    for (const ink of ['tx', 'mt', 'fa']) expect(ratio(c(ink), c('bg')), ink).toBeGreaterThanOrEqual(4.5)
+    for (const ink of ['tx', 'ac']) expect(ratio(c(ink), c('acbg')), ink).toBeGreaterThanOrEqual(4.5)
+    for (const ink of ['bad', 'ok', 'mrg', 'fa', 'tx']) expect(ratio(c(ink), c('panel')), ink).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('bg'), c('ac'))).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(c('bg'), c('ok'))).toBeGreaterThanOrEqual(4.5)
-    // Waiting for the week, it is a plain button with faint ink.
     expect(ratio(c('fa'), c('btn'))).toBeGreaterThanOrEqual(4.5)
   })
 
@@ -277,9 +278,9 @@ describe('theme.css opacity', () => {
   // A fold is the one text exception: .collapse is at 0 only while folded (inert,
   // its content gone after the 200ms close) or mid-transition, and at rest open it is 1. @starting-style is
   // the same fold's first frame for a table row a fold adds (.collapse.open.enter). @keyframes pop-in is a
-  // popover's first frame as it opens; it ends at full opacity.
+  // popover's first frame as it opens, and @keyframes su-in Standup's; both end at full opacity.
   const ALLOWED = [
-    '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style',
+    '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style', '@keyframes su-in',
     '.st-check input:disabled',
   ]
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]

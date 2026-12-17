@@ -33,6 +33,8 @@ export interface Settings {
   expanded: boolean
   /** The expanded dropdown's size, in points, once the user has resized it; null opens at the default. */
   expandedSize: WindowSize | null
+  /** How Standup shows the week: the teleprompter (the default) or one card at a time. */
+  standupView: 'prompter' | 'cards'
 }
 
 export const SETTINGS_FILE = 'settings.json'
@@ -47,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   view: 'board',
   tableHiddenColumns: ['updated'],
+  standupView: 'prompter',
   filterProjectId: null,
   filters: [],
   savedViews: [],
@@ -101,6 +104,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     ...DEFAULT_SETTINGS,
     ...plain,
     view: stored.view === 'table' ? 'table' : 'board',
+    standupView: stored.standupView === 'cards' ? 'cards' : 'prompter',
     filterProjectId: idOrNull(stored.filterProjectId),
     filters: knownFilters(stored.filters),
     savedViews,
