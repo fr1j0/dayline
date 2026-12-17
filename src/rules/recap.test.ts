@@ -180,6 +180,14 @@ describe('buildRecap', () => {
     expect(second).toMatch(/^Outside my projects, I (shipped|finished) notes \(#1\)\.$/)
   })
 
+  it('groups by project, not by title: two projects with one name stay two lines', () => {
+    const text = buildRecap(data({
+      projects: [...PROJECTS, meta('P_app2', 'the mobile app')],
+      items: [closed(1, 'Screen', '2026-12-14T02:00:00Z'), closed(2, 'Other screen', '2026-12-14T03:00:00Z', { project: 'P_app2' })],
+    }), WED)
+    expect(text.split('\n').filter((l) => l.includes('the mobile app'))).toHaveLength(2)
+  })
+
   it('an empty week says so, then what is still going', () => {
     expect(buildRecap(data(), WED)).toBe('Quiet week so far: nothing closed yet.')
     const text = buildRecap(data({ board: board([item(398, 'Onboarding refactor')]) }), WED)

@@ -121,23 +121,26 @@ function doneThisWeek(items: WorkItem[], monday: string, now: Date): WorkItem[] 
 const byKind = (a: WorkItem, b: WorkItem) => RANK[kindOf(a)] - RANK[kindOf(b)]
   || (a.closedAt ?? '').localeCompare(b.closedAt ?? '') || a.repo.localeCompare(b.repo) || a.number - b.number
 
-interface Group { title: string | null; items: WorkItem[] }
+interface Group { id: string | null; title: string | null; items: WorkItem[] }
 
-/** Done work by the project it shows in (the most recently updated one), the busiest first, no project last. */
+/**
+ * Done work by the project it shows in (the most recently updated one), keyed by the project's id and named by its
+ * title, the busiest first; work in no project, or in one whose fields were not fetched, last.
+ */
 function groupByProject(done: WorkItem[], projects: ProjectMeta[]): Group[] {
   const titles = new Map(projects.map((p) => [p.id, p.title]))
   const groups = new Map<string | null, Group>()
   for (const item of done) {
-    const id = chooseValues(item, null).values?.projectId ?? null
-    const title = (id !== null && titles.get(id)) || null
-    const group = groups.get(title) ?? { title, items: [] }
+    const chosen = chooseValues(item, null).values?.projectId ?? null
+    const id = chosen !== null && titles.has(chosen) ? chosen : null
+    const group = groups.get(id) ?? { id, title: id === null ? null : titles.get(id) ?? null, items: [] }
     group.items.push(item)
-    groups.set(title, group)
+    groups.set(id, group)
   }
   return [...groups.values()]
     .map((g) => ({ ...g, items: [...g.items].sort(byKind) }))
-    .sort((a, b) => (a.title === null ? 1 : 0) - (b.title === null ? 1 : 0) || b.items.length - a.items.length
-      || (a.title ?? '').localeCompare(b.title ?? ''))
+    .sort((a, b) => (a.id === null ? 1 : 0) - (b.id === null ? 1 : 0) || b.items.length - a.items.length
+      || (a.title ?? '').localeCompare(b.title ?? '') || (a.id ?? '').localeCompare(b.id ?? ''))
 }
 
 /**
@@ -215,7 +218,7 @@ export function buildRecap(data: RecapData, now: Date): string {
 
   const groups = groupByProject(doneThisWeek(items, monday, now), data.projects)
   groups.forEach((g, i) => {
-    const salt = g.title ?? ''
+    const salt = g.id ?? ''
     const said = clauses(g.items, seed, salt)
     if (i === 0) {
       const lead = pick(['wrapped up', 'closed out', 'got through'], seed, 'lead')
