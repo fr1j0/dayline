@@ -1,7 +1,7 @@
 import type { Board, Card, Lane, RowKind, TimeMode } from '../domain/types'
 import { knownSize, type CardSize } from './cardSize'
 import { cardTargetDate } from './signal'
-import { addDays, dayNumber, localDate } from './time'
+import { addDays, dayNumber, localDate, weekdayOf } from './time'
 
 /** The quick filters, in the order the command bar offers them. */
 export const FILTER_KEYS = ['assigned', 'created', 'review', 'needsMe', 'bugs', 'dueThisWeek', 'openPull'] as const
@@ -44,8 +44,7 @@ const reviewWaiting = (card: Card) => card.row === 'reviews' && card.lane === 'n
  * because due dates look forward. The week bar looks back instead (browse.ts weekBarMonday).
  */
 export function dueWeekMonday(day: string): string {
-  // Day 0 (1970-01-01) was a Thursday: (n + 4) % 7 is 0 on Sunday.
-  const dow = (dayNumber(day) + 4) % 7
+  const dow = weekdayOf(dayNumber(day))
   return addDays(day, dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow)
 }
 

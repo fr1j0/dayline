@@ -1,5 +1,5 @@
 import type { Card, TimeMode } from '../domain/types'
-import { addDays, dayNumber, localDate } from './time'
+import { addDays, dayNumber, localDate, weekdayOf } from './time'
 
 /** How far back the week bar and the arrows reach. */
 export const BROWSE_BACK_DAYS = 30
@@ -11,7 +11,7 @@ export const BROWSE_BACK_DAYS = 30
 export interface BrowseBounds { today: string; min: string; max: string; weekends: boolean }
 
 /** 0 Sunday .. 6 Saturday, for a YYYY-MM-DD. */
-const weekday = (day: string) => new Date(dayNumber(day) * 86_400_000).getUTCDay()
+const weekday = (day: string) => weekdayOf(dayNumber(day))
 const isWeekend = (day: string) => weekday(day) === 0 || weekday(day) === 6
 
 /**

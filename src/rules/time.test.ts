@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { timeMode, inDoneWindow, dueSignal, localDate, searchSince, updatedAgo } from './time'
+import { timeMode, inDoneWindow, dueSignal, localDate, searchSince, updatedAgo, dayNumber, weekdayOf } from './time'
 import type { ProjectMeta } from '../domain/types'
 
 function project(id: string, withIteration: boolean): ProjectMeta {
@@ -109,5 +109,14 @@ describe('updatedAgo', () => {
     expect(updatedAgo('2026-12-16T07:00:00Z', now)).toBe('Updated 3h ago')
     expect(updatedAgo('2026-12-15T09:00:00Z', now)).toBe('Updated 1 day ago')
     expect(updatedAgo('2026-12-11T09:00:00Z', now)).toBe('Updated 5 days ago')
+  })
+})
+
+describe('weekdayOf', () => {
+  it('counts 0 Sunday to 6 Saturday', () => {
+    expect(weekdayOf(dayNumber('1970-01-01'))).toBe(4)
+    expect(weekdayOf(dayNumber('2026-12-20'))).toBe(0)
+    expect(weekdayOf(dayNumber('2026-12-16'))).toBe(3)
+    expect(weekdayOf(dayNumber('2026-12-19'))).toBe(6)
   })
 })
