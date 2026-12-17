@@ -10,19 +10,24 @@ const props = (over: Partial<AppFooterProps> = {}): AppFooterProps => ({
 const refreshButton = () => screen.getByRole('button', { name: /^Refresh|^Up to date|paused/ })
 
 describe('AppFooter', () => {
-  it('is one line: Refresh on the left, the size control and key hints on the right; no update time', () => {
+  it('is one line: Refresh on the left, the size control and the version on the right; no update time or key hints', () => {
     const { container } = render(<AppFooter {...props()} />)
     const footer = container.querySelector('footer.app-ft')!
     expect(footer).not.toHaveTextContent('Updated')
     expect(footer).not.toHaveTextContent('Not updated yet')
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
-    const hints = [...footer.querySelectorAll('.ft-keys > span')].map((h) => h.textContent)
-    expect(hints).toEqual(['⌘K / Filter', 'J K Move', '⌘Q Quit'])
-    expect(footer.querySelectorAll('.ft-keys kbd').length).toBeGreaterThanOrEqual(4)
-    // Hints, not buttons.
-    expect(footer.querySelector('.ft-keys button')).toBeNull()
+    // The keys live in the settings menu; the footer shows none.
+    expect(footer.querySelector('kbd')).toBeNull()
     const group = screen.getByRole('group', { name: 'Card size' })
-    expect(group.compareDocumentPosition(footer.querySelector('.ft-keys')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(group.compareDocumentPosition(footer.querySelector('.ft-ver')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('ends with the app\'s version, from package.json', () => {
+    const { container } = render(<AppFooter {...props()} />)
+    const footer = container.querySelector('footer.app-ft')!
+    expect(footer.lastElementChild).toHaveClass('ft-ver')
+    expect(footer.lastElementChild).toHaveTextContent(`v${__APP_VERSION__}`)
+    expect(__APP_VERSION__).toMatch(/^\d+\.\d+\.\d+/)
   })
 
   it('shows the offline note beside Refresh when no banner says it', () => {

@@ -248,7 +248,7 @@ function SettingsMenu({ onOpenSettings, onQuit }: { onOpenSettings(): void; onQu
         <Icon name="gear" />
       </button>
       {open && (
-        <div className="menu" ref={menu} onKeyDown={onKey}>
+        <div className="menu menu-settings" ref={menu} onKeyDown={onKey}>
           <button ref={first} type="button" className="menu-item" onClick={() => { setOpen(false); onOpenSettings() }}>
             <span className="grow">Settings</span>
           </button>

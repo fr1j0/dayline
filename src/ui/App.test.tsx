@@ -354,9 +354,9 @@ describe('the expanded dropdown', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.'))
   })
 
-  it('quits from the settings menu; the footer only hints at ⌘Q', () => {
+  it('quits from the settings menu; the footer offers no quit', () => {
     render(<App />)
-    expect(screen.getByRole('contentinfo')).toHaveTextContent('⌘Q Quit')
+    expect(screen.getByRole('contentinfo')).not.toHaveTextContent('Quit')
     expect(within(screen.getByRole('contentinfo')).queryByRole('button', { name: /Quit/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))

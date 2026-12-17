@@ -65,7 +65,7 @@ const ALLOWED = {
 /** The anchors each view must show at rest, so a lost anchor fails instead of passing quietly. */
 const EXPECTED: Record<View, string[]> = {
   expanded: [
-    'brand', 'name', 'date', 'command', 'refresh', 'standup', 'size', 'keys',
+    'brand', 'name', 'date', 'command', 'refresh', 'standup', 'size', 'version',
     'heading-next', 'heading-progress', 'heading-done', 'card-next', 'card-progress', 'card-done',
   ],
   collapsed: [

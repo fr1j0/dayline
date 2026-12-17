@@ -7,7 +7,6 @@ import { isTyping } from './CommandBar'
 import { noticeText } from './Header'
 import { Icon } from './Icon'
 import { canAnimate, EASE, MOTION, reducedMotion } from './motion'
-import { SHORTCUTS } from './shortcuts'
 import { StableText } from './StableText'
 import { Standup, type StandupView } from './Standup'
 import type { RefreshPhase } from './useRefresh'
@@ -16,7 +15,6 @@ const SIZE_LETTER: Record<CardSize, string> = { small: 'S', medium: 'M', large: 
 const SIZE_NAME: Record<CardSize, string> = { small: 'Small cards', medium: 'Medium cards', large: 'Large cards' }
 
 /** Hints, not buttons: the shortcuts with a short label, from the list the settings menu shows too. */
-const HINTS = SHORTCUTS.filter((s) => s.short)
 
 /** ⌘− smaller, ⌘= (or ⌘+) larger, from the main keys or the numpad; 0 for any other key. */
 export function sizeStep(e: KeyboardEvent): -1 | 1 | 0 {
@@ -218,11 +216,7 @@ export function AppFooter({
           </button>
         ))}
       </div>
-      <span className="ft-keys" data-anchor="keys">
-        {HINTS.map((h) => (
-          <span key={h.what}>{h.keys.map((k, i) => <span key={k}>{i > 0 && ' '}<kbd>{k}</kbd></span>)} {h.short}</span>
-        ))}
-      </span>
+      <span className="ft-ver" data-anchor="version">v{__APP_VERSION__}</span>
     </footer>
   )
 }
