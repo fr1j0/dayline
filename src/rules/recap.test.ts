@@ -194,12 +194,11 @@ describe('buildScript', () => {
     expect(app.items[0].colorIndex).toBe(0)
   })
 
-  it('leads with a stressed count only when a day holds more than it names', () => {
+  it('counts each day by kind for its heading, and keeps the count out of what is said', () => {
     const at = (n: number) => `2026-12-14T0${n}:00:00Z`
     const many = buildScript(data({ items: [1, 2, 3, 4].map((n) => closed(n, `T${n}`, at(n))) }), WED)
-    expect(many.topics[0].say).toContainEqual({ strong: '4 things' })
-    const three = buildScript(data({ items: [1, 2, 3].map((n) => closed(n, `T${n}`, at(n))) }), WED)
-    expect(three.topics[0].say.some((p) => 'strong' in p)).toBe(false)
+    expect(many.topics[0].tally).toBe('4 issues closed')
+    expect(many.topics[0].say.some((p) => 'strong' in p)).toBe(false)
   })
 
   it('names a feature next to the bugs with its own verb', () => {

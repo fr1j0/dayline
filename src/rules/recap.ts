@@ -111,6 +111,8 @@ export interface Topic {
   label: string
   /** The day, YYYY-MM-DD local; null when quiet. */
   date: string | null
+  /** What the day holds, counted by kind for the heading ("3 bugs fixed, 1 PR merged, 2 PRs reviewed"); null when none. */
+  tally: string | null
   /** The sentences to say, in parts. */
   say: Part[]
   /** Every item the day covers, the folded ones too, in the order said. */
@@ -142,6 +144,17 @@ function list(phrases: Phrase[], comma = phrases.length > 2): Phrase {
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
+/** A day's closed work and reviews counted by kind, in the order said: "3 bugs fixed, 4 issues closed, 2 PRs reviewed". */
+function tally(closed: WorkItem[], reviewed: number): string | null {
+  const count = (k: RefKind) => closed.filter((c) => doneKind(c) === k).length
+  const parts = [
+    [count('bug'), 'bug', 'fixed'], [count('done'), 'issue', 'closed'], [count('merged'), 'PR', 'merged'],
+    [count('reverted'), 'change', 'reverted'], [reviewed, 'PR', 'reviewed'],
+  ] as const
+  const said = parts.filter(([n]) => n > 0).map(([n, what, verb]) => `${plural(n, what)} ${verb}`)
+  return said.length > 0 ? said.join(', ') : null
+}
 // A revert, as "revert: X", "revert(scope): X" or GitHub's own 'Revert "X"' (the word, then a quote). An ordinary
 // title that starts with the word ("Revert button misplaced") is not one.
 const REVERT = /^\s*(?:[Rr][Ee][Vv][Ee][Rr][Tt](?:\([^)]*\))?!?\s*:\s*|Revert\s+(?=["“]))/
@@ -343,10 +356,6 @@ export function buildScript(data: RecapData, now: Date): Script {
     const reviewed = [...reviewing.values()].filter((days) => days.has(date)).length
     const say: Phrase = []
     if (closed.length > 0) {
-      if (closed.length > RECAP_NAMED) {
-        say.push(words(`I ${pick(['wrapped up', 'closed out', 'got through'], seed, `${date}:lead`)} `),
-          { strong: plural(closed.length, 'thing') }, words('. '))
-      }
       say.push(...sentence(clauses(closed, seed, date, colours)))
       if (reviewed > 0) say.push(words(', and reviewed '), { strong: plural(reviewed, 'PR') })
       say.push(words('.'))
@@ -368,10 +377,13 @@ export function buildScript(data: RecapData, now: Date): Script {
       }
     }
     if (say.length === 0) continue
-    topics.push({ id: date, kind: isToday ? 'today' : 'day', label: isToday ? 'Today' : weekdayName(date), date, say, items: refs })
+    topics.push({
+      id: date, kind: isToday ? 'today' : 'day', label: isToday ? 'Today' : weekdayName(date), date, tally: tally(closed, reviewed), say,
+      items: refs,
+    })
   }
   if (topics.length === 0) {
-    topics.push({ id: 'quiet', kind: 'quiet', label: 'This week', date: null, say: [words('Quiet week so far: nothing closed yet.')], items: [] })
+    topics.push({ id: 'quiet', kind: 'quiet', label: 'This week', date: null, tally: null, say: [words('Quiet week so far: nothing closed yet.')], items: [] })
   }
   return {
     monday, today,

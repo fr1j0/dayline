@@ -85,6 +85,7 @@ function DayHead({ topic }: { topic: Topic }) {
     <h3 className="su-dh">
       {topic.label}
       {topic.date && <span>{SHORT_DATE.format(dateOf(topic.date))}</span>}
+      {topic.tally && <span className="su-tally">{topic.tally}</span>}
     </h3>
   )
 }

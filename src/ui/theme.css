@@ -1007,7 +1007,9 @@ html, body, * { scrollbar-width: none; }
   font-weight: 800; line-height: 20px; color: var(--tx);
 }
 .su-dh span { font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--mt); }
-.su-dh::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.su-dh::after { content: ''; flex: 1; order: 1; height: 1px; background: var(--line); }
+/* The day's count by kind sits at the end of the heading's line, after the hairline. */
+.su-dh .su-tally { order: 2; }
 .su-topic.read .su-dh { color: var(--mt); }
 .su-mk { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; }
 .su-say { margin: 0; padding: 12px 20px; border-radius: var(--r-card); font-size: 17px; line-height: 28px; color: var(--mt); overflow-wrap: anywhere; }
@@ -1019,7 +1021,7 @@ html, body, * { scrollbar-width: none; }
     0 4px 12px color-mix(in srgb, var(--ac) 14%, transparent);
 }
 .su-topic.cur .su-say, .su.cards .su-big {
-  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 28px; line-height: 40px; font-weight: 700;
+  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 32px; font-weight: 700;
   letter-spacing: -.01em; color: var(--tx);
 }
 .su-ref {

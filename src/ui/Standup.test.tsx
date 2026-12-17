@@ -80,7 +80,7 @@ describe('weekRange', () => {
 
 describe('cardSeconds', () => {
   const topic = (words: number): Topic => ({
-    id: 't', kind: 'day', label: 'Monday', date: '2026-12-14', say: [{ text: Array(words).fill('word').join(' ') }], items: [],
+    id: 't', kind: 'day', label: 'Monday', date: '2026-12-14', tally: null, say: [{ text: Array(words).fill('word').join(' ') }], items: [],
   })
   it('gives a card its words at 150 a minute, 4s at least, divided by the speed', () => {
     expect(cardSeconds(topic(5), 1)).toBe(4)
@@ -102,7 +102,7 @@ describe('Standup', () => {
     expect(load).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Monday 14 – Wednesday 16 December')).toBeInTheDocument()
     expect(script().querySelector('.su-say')!.textContent).toMatch(SAID)
-    expect(script().querySelector('.su-dh')!.textContent).toBe('Monday14 Dec')
+    expect(script().querySelector('.su-dh')!.textContent).toBe('Monday14 Dec1 bug fixed')
   })
 
   it('shows where the week went above the teleprompter: done by project, then the totals', () => {
