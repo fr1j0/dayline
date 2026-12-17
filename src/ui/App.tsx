@@ -126,6 +126,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 export default function App() {
   const {
     state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, browse, goTo, name, yourDay, week,
+    fetching,
   } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
   const hello = useHello()
@@ -426,7 +427,7 @@ export default function App() {
         </div>
         <AppFooter
           refresh={refreshControl} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
-          onCardSize={onCardSize} week={week}
+          onCardSize={onCardSize} week={week} fetching={fetching}
         />
       </main>
     )

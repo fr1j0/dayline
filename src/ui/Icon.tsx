@@ -3,6 +3,7 @@ import arrowLeft from '@primer/octicons/build/svg/arrow-left-16.svg?raw'
 import bug from '@primer/octicons/build/svg/bug-16.svg?raw'
 import calendar from '@primer/octicons/build/svg/calendar-16.svg?raw'
 import check from '@primer/octicons/build/svg/check-16.svg?raw'
+import checkCircle from '@primer/octicons/build/svg/check-circle-16.svg?raw'
 import checkCircleFill from '@primer/octicons/build/svg/check-circle-fill-16.svg?raw'
 import chevronDown from '@primer/octicons/build/svg/chevron-down-16.svg?raw'
 import chevronRight from '@primer/octicons/build/svg/chevron-right-16.svg?raw'
@@ -34,7 +35,6 @@ import screenNormal from '@primer/octicons/build/svg/screen-normal-16.svg?raw'
 import search from '@primer/octicons/build/svg/search-16.svg?raw'
 import signOut from '@primer/octicons/build/svg/sign-out-16.svg?raw'
 import sun from '@primer/octicons/build/svg/sun-16.svg?raw'
-import sync from '@primer/octicons/build/svg/sync-16.svg?raw'
 import table from '@primer/octicons/build/svg/table-16.svg?raw'
 import triangleDown from '@primer/octicons/build/svg/triangle-down-16.svg?raw'
 import triangleRight from '@primer/octicons/build/svg/triangle-right-16.svg?raw'
@@ -49,13 +49,20 @@ import person from '@primer/octicons/build/svg/person-16.svg?raw'
 import star from '@primer/octicons/build/svg/star-16.svg?raw'
 import starFill from '@primer/octicons/build/svg/star-fill-16.svg?raw'
 import x from '@primer/octicons/build/svg/x-16.svg?raw'
+/**
+ * Refresh: one clockwise arc and its arrowhead, drawn in the Octicons' manner (16 grid, 1.5 stroke, round caps)
+ * because no Octicon says "refresh" without two chasing arrows.
+ */
+const refresh = '<svg>' + ['M13.25 8a5.25 5.25 0 1 1-1.54-3.71', 'M13.5 2.25v3.25h-3.25']
+  .map((d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`)
+  .join('') + '</svg>'
 // Only the Octicons the app uses are bundled, as their 16 px drawings.
 const SOURCES = {
-  alert, 'arrow-left': arrowLeft, bug, calendar, check, 'check-circle-fill': checkCircleFill, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
+  alert, 'arrow-left': arrowLeft, bug, calendar, check, 'check-circle': checkCircle, 'check-circle-fill': checkCircleFill, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
   circle, clock, 'cloud-offline': cloudOffline, columns, copy, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye,
   gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
-  moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, search, 'sign-out': signOut, sun, sync, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
+  moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, refresh, search, 'sign-out': signOut, sun, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, star,
   'star-fill': starFill, x,
 }

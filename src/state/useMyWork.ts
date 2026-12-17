@@ -138,6 +138,8 @@ export function useMyWork(): {
    */
   yourDay: Board | null
   week: Week
+  /** A fetch is running, whoever asked for it (a refresh, the timer, a show): the refresh line's streak. */
+  fetching: boolean
 } {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -473,6 +475,6 @@ export function useMyWork(): {
   return {
     state, refresh, refreshNow, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
     projects: snapshot?.projects ?? [], browse, goTo,
-    name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay, week,
+    name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay, week, fetching: loading,
   }
 }

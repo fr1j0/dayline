@@ -185,6 +185,17 @@ describe('useMyWork', () => {
     expect(outcome).toBe('failed')
   })
 
+  it('says a fetch is running, whoever asked for it, for the refresh line', async () => {
+    const hook = await loaded()
+    expect(hook.current.fetching).toBe(false)
+    let finish = () => {}
+    fetchMineMock.mockImplementationOnce(() => new Promise((r) => { finish = () => r(result) }))
+    act(() => hook.current.refresh())
+    await waitFor(() => expect(hook.current.fetching).toBe(true))
+    await act(async () => { finish() })
+    await waitFor(() => expect(hook.current.fetching).toBe(false))
+  })
+
   it('joins a refresh already running, then fetches once more for the manual one', async () => {
     const hook = await loaded()
     let finish = () => {}

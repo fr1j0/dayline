@@ -30,6 +30,22 @@ describe('AppFooter', () => {
     expect(container).toHaveTextContent('Offline, showing data from 10:20')
   })
 
+  it('draws a line along its top edge: a streak while any fetch runs, the success ink once one lands', () => {
+    const line = (over: Partial<AppFooterProps>) => {
+      const { container, unmount } = render(<AppFooter {...props(over)} />)
+      const el = container.querySelector('footer.app-ft > .rf-line')!
+      const cls = el.className
+      expect(el).toHaveAttribute('aria-hidden', 'true')
+      unmount()
+      return cls
+    }
+    expect(line({})).toBe('rf-line idle')
+    expect(line({ refresh: control({ phase: 'busy' }) })).toBe('rf-line busy')
+    // A fetch nobody asked for (the timer, a show) draws the streak too.
+    expect(line({ fetching: true })).toBe('rf-line busy')
+    expect(line({ refresh: control({ phase: 'done' }), fetching: false })).toBe('rf-line done')
+  })
+
   it('says offline once: not in the footer when the header banner already does', () => {
     const { container } = render(<AppFooter {...props({
       notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' }, noticeInBanner: true,
@@ -39,12 +55,13 @@ describe('AppFooter', () => {
 })
 
 describe('RefreshButton', () => {
-  it('reads Refresh with the sync icon, and refreshes on a click', () => {
+  it('reads Refresh with the one-arc refresh icon, and refreshes on a click', () => {
     const run = vi.fn()
     render(<RefreshButton control={control({ run })} />)
     const button = screen.getByRole('button', { name: 'Refresh' })
     expect(button).toHaveAttribute('title', 'Refresh (⌘R)')
-    expect(button.querySelector('.sync-i svg')).not.toBeNull()
+    const arc = button.querySelector('.rf-arc svg path')
+    expect(arc).toHaveAttribute('d', 'M13.25 8a5.25 5.25 0 1 1-1.54-3.71')
     fireEvent.click(button)
     expect(run).toHaveBeenCalledTimes(1)
   })
@@ -165,31 +182,15 @@ describe('RefreshButton motion', () => {
     .filter((c) => c.el.classList.contains(cls))
   const button = (phase: RefreshControl['phase'], failures = 0) => <RefreshButton control={control({ phase, failures })} />
 
-  it('stays still for a refresh nobody asked for: only a click or ⌘R moves the icon', () => {
-    // A timer refresh reaches the footer as a fresh control (still idle) and, here, an offline notice clearing.
-    const offline = { kind: 'offline', since: '2026-12-16T03:30:00Z' } as const
-    const { rerender } = render(<AppFooter {...props({ notice: offline })} />)
-    rerender(<AppFooter {...props({ refresh: control(), notice: null })} />)
-    rerender(<AppFooter {...props({ refresh: control() })} />)
-    expect(animate).not.toHaveBeenCalled()
-    // The spy does see a refresh the user asked for.
-    rerender(<AppFooter {...props({ refresh: control({ phase: 'busy' }) })} />)
-    expect(animate).toHaveBeenCalled()
-  })
-
-  it('spins continuously while busy, 900ms a turn and linear, then eases out to the end of that turn', () => {
+  it('never turns or scales the icon: busy, done and back, it only changes colour and crossfades', () => {
     const { rerender } = render(button('idle'))
     rerender(button('busy'))
-    const [spin] = on('sync-i')
-    expect(spin.keys).toEqual([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }])
-    expect(spin.opts).toMatchObject({ duration: 900, iterations: Infinity, easing: 'linear' })
-    const cancel = (animate.mock.results[0].value as { cancel: () => void }).cancel
     rerender(button('done'))
-    expect(cancel).toHaveBeenCalled()
-    const settle = on('sync-i')[1]
-    // Half a turn in (450 of 900ms): it finishes from 180°, over --t-med, eased.
-    expect(settle.keys).toEqual([{ transform: 'rotate(180deg)' }, { transform: 'rotate(360deg)' }])
-    expect(settle.opts).toMatchObject({ duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' })
+    rerender(button('idle'))
+    const icon = animate.mock.contexts.map((el, i) => ({ el: el as HTMLElement, keys: animate.mock.calls[i][0] as Keyframe[] }))
+      .filter((c) => c.el.closest('.rf-icon'))
+    expect(icon.length).toBeGreaterThan(0)
+    for (const { keys } of icon) for (const k of keys) expect(k).not.toHaveProperty('transform')
   })
 
   it('crossfades the label: the old one up and out 4px, the new one in from 4px below, over --t-med', () => {
@@ -205,16 +206,16 @@ describe('RefreshButton motion', () => {
     expect(container.querySelector('.rf-out')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('morphs the icon into a check on success, a crossfade and a scale from .8, over --t-med, and back', () => {
+  it('crossfades the icon into a check on success, over --t-med, and back', () => {
     const { rerender } = render(button('busy'))
     rerender(button('done'))
     const check = on('rf-check')[0]
-    expect(check.keys[0]).toMatchObject({ opacity: 0, transform: 'scale(.8)' })
-    expect(check.keys[1]).toMatchObject({ opacity: 1, transform: 'scale(1)' })
+    expect(check.keys[0]).toMatchObject({ opacity: 0 })
+    expect(check.keys[1]).toMatchObject({ opacity: 1 })
     expect(check.opts.duration).toBe(200)
     rerender(button('idle'))
-    const back = on('sync-h').slice(-1)[0]
-    expect(back.keys[0]).toMatchObject({ opacity: 0, transform: 'scale(.8)' })
+    const back = on('rf-arc').slice(-1)[0]
+    expect(back.keys[0]).toMatchObject({ opacity: 0 })
   })
 
   it('shakes once on a failure: ±3px, two cycles, over --t-slow', () => {
@@ -235,7 +236,7 @@ describe('RefreshButton motion', () => {
     expect(shake.opts.duration).toBe(280)
   })
 
-  it('under reduced motion: no spin, shake, slide or morph; the label swaps at once', () => {
+  it('under reduced motion: no shake, slide or crossfade; the label swaps at once', () => {
     reduced = true
     const { rerender, container } = render(button('idle'))
     rerender(button('busy'))

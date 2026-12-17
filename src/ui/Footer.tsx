@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useSyncTurn } from './useSyncTurn'
 import { CARD_SIZES, stepSize, type CardSize } from '../rules/cardSize'
 import { clockTime } from '../rules/time'
 import type { Week } from '../state/useMyWork'
@@ -48,23 +47,40 @@ const LABEL: Record<RefreshPhase, string> = { idle: 'Refresh', busy: 'Refreshing
 const LABELS = Object.values(LABEL)
 const SLIDE = { duration: MOTION.med, easing: EASE }
 
+/** The refresh line's state: a streak while a fetch runs, the success ink once a refresh lands, else nothing. */
+export type RefreshLineState = 'idle' | 'busy' | 'done'
+
 /**
- * Refresh, with its label. Busy, the icon spins and the label reads "Refreshing…"; landed, a check and "Up to
- * date" in the success ink for 2s; failed, one small shake (the offline notice says why). The label crossfades
- * with a 4px slide inside a box as wide as its widest label, so nothing beside it moves. Hovering turns the icon
- * 30° as a hint. Under reduced motion only the colour changes; labels swap at once.
+ * Busy while any fetch runs (one asked for, the timer, a show), done for the 2s a refresh the user asked for says
+ * "Up to date".
+ */
+export const refreshLineState = (phase: RefreshPhase, fetching: boolean): RefreshLineState =>
+  phase === 'done' ? 'done' : phase === 'busy' || fetching ? 'busy' : 'idle'
+
+/**
+ * A 2px line laid over a hairline (the expanded footer's top, the line under the dropdown's header), out of the
+ * layout so it moves nothing. Busy, a light streak glides along it, looping; under reduced motion it is a steady
+ * accent line instead. Done, it shows the success ink once. Decoration: Refresh and the status say the rest.
+ */
+export function RefreshLine({ state }: { state: RefreshLineState }) {
+  return <span className={`rf-line ${state}`} aria-hidden="true" />
+}
+
+/**
+ * Refresh, with its label. Busy, the icon takes the accent ink and the label reads "Refreshing…"; landed, a check
+ * and "Up to date" in the success ink for 2s; failed, one small shake (the offline notice says why). The icon never
+ * turns. The label crossfades with a 4px slide inside a box as wide as its widest label, so nothing beside it
+ * moves. Under reduced motion only the colour changes; labels swap at once.
  */
 export function RefreshButton({ control, className = 'ft-refresh' }: { control: RefreshControl; className?: string }) {
   const { phase, failures, refused, run, paused } = control
   const button = useRef<HTMLButtonElement>(null)
-  const spin = useRef<HTMLSpanElement>(null)
-  const sync = useRef<HTMLSpanElement>(null)
+  const arc = useRef<HTMLSpanElement>(null)
   const check = useRef<HTMLSpanElement>(null)
   const into = useRef<HTMLSpanElement>(null)
   const out = useRef<HTMLSpanElement>(null)
   const busy = phase === 'busy'
   const done = phase === 'done'
-  useSyncTurn(spin, busy)
 
   // The label: the old one leaves up 4px as the new one rises 4px into place.
   const label = LABEL[phase]
@@ -84,16 +100,14 @@ export function RefreshButton({ control, className = 'ft-refresh' }: { control: 
     return () => clearTimeout(gone)
   }, [leaving, label])
 
-  // The icon: sync becomes a check on success, and back, crossfading as the newcomer grows from .8.
+  // The icon: the arc becomes a check on success, and back, crossfading in place. Nothing turns or grows.
   const wasDone = useRef(done)
   useLayoutEffect(() => {
     if (wasDone.current === done) return
     wasDone.current = done
-    const [enter, leave] = done ? [check.current, sync.current] : [sync.current, check.current]
+    const [enter, leave] = done ? [check.current, arc.current] : [arc.current, check.current]
     if (!canAnimate(enter) || !canAnimate(leave) || reducedMotion()) return
-    enter.animate([
-      { opacity: 0, transform: 'scale(.8)', visibility: 'visible' }, { opacity: 1, transform: 'scale(1)', visibility: 'visible' },
-    ], SLIDE)
+    enter.animate([{ opacity: 0, visibility: 'visible' }, { opacity: 1, visibility: 'visible' }], SLIDE)
     leave.animate([{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], SLIDE)
   }, [done])
 
@@ -129,7 +143,7 @@ export function RefreshButton({ control, className = 'ft-refresh' }: { control: 
         title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
       >
         <span className="rf-icon" aria-hidden="true">
-          <span className="sync-i" ref={spin}><span className="sync-h" ref={sync}><Icon name="sync" size={12} /></span></span>
+          <span className="rf-arc" ref={arc}><Icon name="refresh" size={12} /></span>
           <span className="rf-check" ref={check}><Icon name="check" size={12} /></span>
         </span>
         <StableText values={LABELS}>
@@ -155,13 +169,17 @@ export interface AppFooterProps {
   onCardSize(size: CardSize): void
   /** The week so far, for "Copy week" beside Refresh. */
   week?: Week
+  /** A fetch is running, asked for or not: the streak along the footer's top line. */
+  fetching?: boolean
 }
 
 /**
  * The expanded view's one quiet line: Refresh, Copy week (and the offline note) on the left; the card size control
- * and the keys worth knowing on the right. ⌘− and ⌘= step the size.
+ * and the keys worth knowing on the right. ⌘− and ⌘= step the size. Its top line carries the refresh streak.
  */
-export function AppFooter({ refresh, notice, noticeInBanner = false, cardSize, onCardSize, week }: AppFooterProps) {
+export function AppFooter({
+  refresh, notice, noticeInBanner = false, cardSize, onCardSize, week, fetching = false,
+}: AppFooterProps) {
   const latest = useRef({ cardSize, onCardSize })
   latest.current = { cardSize, onCardSize }
   useEffect(() => {
@@ -180,6 +198,7 @@ export function AppFooter({ refresh, notice, noticeInBanner = false, cardSize, o
   const offline = notice?.kind === 'offline' && !noticeInBanner
   return (
     <footer className="app-ft">
+      <RefreshLine state={refreshLineState(refresh.phase, fetching)} />
       <RefreshButton control={refresh} />
       {week && <CopyWeek week={week} notice={notice} />}
       {offline && <span className="ft-note">{noticeText(notice)}</span>}

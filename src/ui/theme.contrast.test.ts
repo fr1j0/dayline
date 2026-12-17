@@ -264,8 +264,8 @@ describe('theme.css opacity', () => {
   // at most --t-slow, ends at full opacity (or removes its ghost), and is skipped under reduced motion:
   // - useDaySlide: a day change slides the content in from .4.
   // - useFlip: an arriving card or token fades in; a leaving one's ghost fades out (the bar's tokens too).
-  // - Footer (RefreshButton): the label's crossfade (old word out, new word in, --t-med) and the sync/check icon
-  //   morph; each ends at full opacity, or the leaving word is removed.
+  // - Footer (RefreshButton): the label's crossfade (old word out, new word in, --t-med) and the refresh/check icon
+  //   crossfade; each ends at full opacity, or the leaving word is removed.
   // - useWindowMotion: the dropdown's open fade, and useCrossfade's ghost out and new view in (collapse and
   //   expand, Board and Table).
   const JS_ALLOWED = ['CommandBar.tsx', 'Footer.tsx', 'useDaySlide.ts', 'useFlip.ts', 'useWindowMotion.ts']

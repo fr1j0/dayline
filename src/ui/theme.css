@@ -31,7 +31,7 @@
   --r-window: 16px; --r-col: 14px; --r-card: 10px; --r-chip: 8px; --r-ctl: 6px; --r-xs: 4px; --r-key: 5px; --r-pill: 999px;
   /* Motion: the only durations and curves in the file; motion.ts holds the same numbers (a test checks they
      match). Fast for hover and press, med for folds, popovers and tokens, slow for layout. */
-  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-open: 180ms; --t-glow: 900ms; --t-turn: 900ms; --t-shimmer: 1600ms;
+  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-open: 180ms; --t-glow: 900ms; --t-shimmer: 1600ms;
   --ease: cubic-bezier(.2,.8,.2,1);
   /* The window's own curve: gentler, still no overshoot. */
   --ease-window: cubic-bezier(.22,1,.36,1);
@@ -87,6 +87,8 @@
    Motion driven from JS (motion.ts) checks the same preference itself. A pressed card stays put too. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* The refresh line's streak cannot glide: a steady accent line says the same. */
+  .rf-line.busy { background: var(--ac); }
 }
 /* Movement that is decoration, not feedback, exists only when motion is welcome: overriding it under reduce would
    lose to the plain rules' order or specificity, so it is never declared there at all. */
@@ -94,8 +96,14 @@
   .cd:hover { transform: translateY(-1px); }
   .cd:active { transform: translateY(0); }
   .ft-refresh:not([aria-disabled=true]):active { transform: scale(.96); }
-  .ft-refresh:not([aria-busy=true]):not(.done):hover .sync-h { transform: rotate(30deg); }
+  /* The refresh line's streak: a light accent glint gliding left to right along the line, looping. */
+  .rf-line.busy::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 28%;
+    background: linear-gradient(90deg, transparent, var(--ac), transparent);
+    animation: rf-streak var(--t-shimmer) linear infinite;
   }
+}
+@keyframes rf-streak { from { transform: translateX(-100%); } to { transform: translateX(360%); } }
 html, body { margin: 0; background: var(--bg); }
 body {
   font-family: 'Instrument Sans', system-ui, sans-serif; color: var(--tx); text-align: left; line-height: 1.5;
@@ -837,32 +845,34 @@ html, body, * { scrollbar-width: none; }
 .tw > .tw-wrap.more-right { --f-r: transparent; }
 /* The footer: one quiet line across the window's foot. */
 .app-ft {
-  display: flex; align-items: center; gap: 8px; height: 32px; margin: 12px -24px 0; padding: 0 16px 0 16px;
+  position: relative; display: flex; align-items: center; gap: 8px; height: 32px; margin: 12px -24px 0; padding: 0 16px 0 16px;
   border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap;
 }
 /* Its hairline spans the window; its content moves in with the board, by the board's own inset past the frame. */
 .dd-x .app-ft { padding-inline: max(16px, calc(16px + (100% - var(--frame-max)) / 2)); }
-/* Refresh: the sync icon and its label, as wide as its widest label (StableText), so nothing beside it moves.
-   Pressing settles it to .96; hovering turns the icon 30° as a hint, except while it spins. Landed, a check and
-   the success ink. */
+/* Refresh: the refresh icon and its label, as wide as its widest label (StableText), so nothing beside it moves.
+   Pressing settles it to .96. The icon never turns: busy, it takes the accent ink; landed, a check and the success
+   ink. */
 .ft-refresh {
   display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 0; border-radius: var(--r-ctl);
   background: none; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--mt); cursor: default;
   transition: background-color var(--t-fast) var(--ease), color var(--t-med) var(--ease), transform var(--t-fast) var(--ease);
 }
 .ft-refresh:hover { background: var(--hover); color: var(--tx); }
-.yd .ft-refresh:hover { background: var(--yd-hov); }
 .ft-refresh.done, .ft-refresh.done:hover { color: var(--ok); }
 .ft-refresh:focus-visible { outline: none; box-shadow: var(--focus); }
-/* The icon's slot holds sync and the check in one cell; the sync icon has its own box, so it turns about its
-   centre (useSyncTurn), and an inner one for the hover turn. */
-.rf-icon { display: inline-grid; }
+/* The icon's slot holds the arc and the check in one cell; they crossfade in place. */
+.rf-icon { display: inline-grid; transition: color var(--t-med) var(--ease); }
 .rf-icon > * { grid-area: 1 / 1; display: inline-flex; }
+.ft-refresh[aria-busy=true] .rf-icon { color: var(--ac); }
 .rf-check { visibility: hidden; }
 .ft-refresh.done .rf-check { visibility: visible; }
-.ft-refresh.done .sync-i { visibility: hidden; }
-.sync-i, .sync-h { display: inline-flex; }
-.sync-h { transition: transform var(--t-fast) var(--ease); }
+.ft-refresh.done .rf-arc { visibility: hidden; }
+/* The refresh line: 2px laid over a hairline, out of the layout. Its streak (busy) is drawn only when motion is
+   welcome, and a steady accent line otherwise (both at the top of the file); done, the success ink, once. */
+.rf-line { position: absolute; left: 0; right: 0; height: 2px; overflow: hidden; pointer-events: none; }
+.app-ft > .rf-line { top: -1px; }
+.rf-line.done { background: var(--ok); }
 /* The label's leaving and arriving words share one cell while they crossfade. */
 .rf-l { display: inline-grid; }
 .rf-l > * { grid-area: 1 / 1; }

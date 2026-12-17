@@ -423,19 +423,48 @@ describe('theme.css header baseline', () => {
 })
 
 describe('theme.css Refresh button', () => {
-  it('presses to .96 over --t-fast, turns its icon 30° on hover but not while busy, and lands in the success ink', () => {
+  it('presses to .96 over --t-fast, takes the accent ink on its icon while busy, and lands in the success ink', () => {
     const body = bodyOf('.ft-refresh')
     expect(body).toMatch(/transition:[^;]*transform var\(--t-fast\) var\(--ease\)/)
     expect(body).toMatch(/transition:[^;]*color var\(--t-med\) var\(--ease\)/)
     expect(bodyOf('.ft-refresh:not([aria-disabled=true]):active')).toMatch(/transform:\s*scale\(\.96\)/)
-    expect(bodyOf('.ft-refresh:not([aria-busy=true]):not(.done):hover .sync-h')).toMatch(/transform:\s*rotate\(30deg\)/)
-    expect(bodyOf('.sync-h')).toMatch(/transition:\s*transform var\(--t-fast\) var\(--ease\)/)
+    expect(bodyOf('.ft-refresh[aria-busy=true] .rf-icon')).toMatch(/color:\s*var\(--ac\)/)
     expect(bodyOf('.ft-refresh.done')).toMatch(/color:\s*var\(--ok\)/)
     expect(bodyOf('.ft-refresh:focus-visible')).toMatch(/box-shadow:\s*var\(--focus\)/)
   })
 
-  it('keeps still under reduced motion: the press scale and hover turn exist only when motion is welcome', () => {
+  it('never turns the icon: no rotate in the Refresh rules, nor any spin token', () => {
+    const refreshRules = rules.filter(([s]) => /\.(ft-refresh|rf-[\w-]+)\b/.test(s))
+    expect(refreshRules.length).toBeGreaterThan(5)
+    for (const [sel, body] of refreshRules) expect(body, sel).not.toMatch(/rotate/)
+    expect(css).not.toMatch(/--t-turn|\.sync-[ih]\b/)
+  })
+
+  it('keeps still under reduced motion: the press scale exists only when motion is welcome', () => {
     expect(transformOnlyWhenMotionWelcome('.ft-refresh:not([aria-disabled=true]):active')).toBe(true)
-    expect(transformOnlyWhenMotionWelcome('.ft-refresh:not([aria-busy=true]):not(.done):hover .sync-h')).toBe(true)
+  })
+})
+
+describe('theme.css refresh line', () => {
+  it('lies over its hairline out of the layout, 2px, so it moves nothing', () => {
+    const body = bodyOf('.rf-line')
+    expect(body).toMatch(/position:\s*absolute/)
+    expect(body).toMatch(/height:\s*2px/)
+    expect(body).toMatch(/pointer-events:\s*none/)
+    expect(bodyOf('.app-ft')).toMatch(/position:\s*relative/)
+  })
+
+  it('glides a light accent streak, about 28% wide, along it while busy, looping, only when motion is welcome', () => {
+    const welcome = mediaBody('(prefers-reduced-motion: no-preference)')
+    const streak = /\.rf-line\.busy::after\s*\{([^}]*)\}/.exec(welcome)?.[1] ?? ''
+    expect(streak).toMatch(/width:\s*28%/)
+    expect(streak).toMatch(/linear-gradient\(90deg, transparent, var\(--ac\), transparent\)/)
+    expect(streak).toMatch(/animation:\s*rf-streak var\(--t-shimmer\) linear infinite/)
+    expect(css.replace(welcome, '')).not.toMatch(/\.rf-line\.busy::after/)
+  })
+
+  it('is a steady accent line under reduced motion, and shows the success ink once a refresh lands', () => {
+    expect(mediaBody('(prefers-reduced-motion: reduce)')).toMatch(/\.rf-line\.busy\s*\{\s*background:\s*var\(--ac\)/)
+    expect(bodyOf('.rf-line.done')).toMatch(/background:\s*var\(--ok\)/)
   })
 })

@@ -19,4 +19,16 @@ describe('Icon', () => {
     expect(svg.getAttribute('width')).toBe('12')
     expect(svg.getAttribute('viewBox')).toBe('0 0 16 16')
   })
+
+  it('draws Refresh as one clockwise arc with an arrowhead, stroked like an Octicon: 1.5 wide, round caps', () => {
+    const { container } = render(<Icon name="refresh" />)
+    const paths = [...container.querySelectorAll('svg path')]
+    expect(paths.map((p) => p.getAttribute('d'))).toEqual(['M13.25 8a5.25 5.25 0 1 1-1.54-3.71', 'M13.5 2.25v3.25h-3.25'])
+    for (const p of paths) {
+      expect(p).toHaveAttribute('fill', 'none')
+      expect(p).toHaveAttribute('stroke', 'currentColor')
+      expect(p).toHaveAttribute('stroke-width', '1.5')
+      expect(p).toHaveAttribute('stroke-linecap', 'round')
+    }
+  })
 })
