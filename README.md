@@ -1,38 +1,109 @@
-# Dayline
+<div align="center">
 
-Your own GitHub Projects work in the macOS menu bar. Dayline is a read-only Tauri 2 app (React and TypeScript). It shows the issues and pull requests assigned to you, plus the reviews asked of you, in three lanes: Next, In progress and Done. A brief at the top says where to start. Expanded, it shows the whole board of your projects once you remove the Mine filter, and Standup reads your week back as a script for the daily standup. It refreshes every 5 minutes, when the dropdown opens, and on request. Press ⌘⇧M to open it from anywhere.
+<img src="docs/images/icon.png" alt="" width="112">
+
+<h1>Dayline</h1>
+
+**Your GitHub Projects work, one click away in the Mac menu bar.**
+
+Every issue, pull request and review that's yours, from every project, on one calm board.
+
+<a href="https://github.com/fr1j0/dayline/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/fr1j0/dayline?include_prereleases&style=flat-square&color=4255CB&label=release"></a>
+<img alt="macOS 13 or later" src="https://img.shields.io/badge/macOS-13%2B-1B2230?style=flat-square">
+<img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Apple_silicon_%2B_Intel-1B2230?style=flat-square">
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.webp">
+  <img src="docs/images/board-light.webp" alt="Dayline expanded from the menu bar: a board with Next, In progress and Done this week">
+</picture>
 
 ## Install
 
-Download the latest `Dayline_<version>.dmg` from [Releases](../../releases) and drag Dayline to Applications. It runs on Apple silicon and Intel Macs. Builds are not signed with an Apple Developer ID yet, so macOS stops the first launch: right-click Dayline in Applications and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Dayline.app`. `SHA256SUMS` beside each release checks the download, and each file carries a GitHub build attestation (`gh attestation verify <file> --repo <owner>/dayline`).
-
-It talks only to the GitHub GraphQL API (`api.github.com/graphql`) and never changes anything on GitHub.
-
-## Run and build
-
-You need Node, Rust (through rustup) and the Xcode command-line tools.
-
 ```sh
-npm install
-npm run tauri dev     # the app, with hot reload
-npm run tauri build   # a release build under src-tauri/target/release/bundle
+brew tap fr1j0/dayline
+brew trust fr1j0/dayline
+brew install --cask dayline
+xattr -dr com.apple.quarantine /Applications/Dayline.app
 ```
 
-Checks:
+The last line is there because Dayline isn't signed with an Apple Developer ID yet, and macOS blocks unsigned apps. Prefer a download? Get the `.dmg` from [Releases](https://github.com/fr1j0/dayline/releases), drag Dayline to Applications, then run that same line.
+
+Open Dayline and sign in with your [GitHub token](#your-token). After that, <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>M</kbd> opens it from anywhere.
+
+## A glance is enough
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-dark.webp">
+  <img src="docs/images/menu-bar-light.webp" alt="The menu bar dropdown: three short columns, with a failing check, a review request and late work first">
+</picture>
+
+Click the icon and see what's next, what's moving and what you finished this week. Failing checks, reviews asked of you and late work come first. A red dot on the icon tells you when something needs you, so you can leave it closed the rest of the time.
+
+## The whole board when you want it
+
+Press <kbd>E</kbd> and the dropdown grows into the board at the top of this page.
+
+- **Every project together.** No more opening five boards to find your own work.
+- **Big issues stay small.** An issue with 14 sub-issues is one card with a progress bar, and its column comes from the real state of its sub-issues.
+- **Bugs on top,** in every column.
+- **Yours, or everyone's.** Remove the Mine filter to see the full board of your projects.
+- **Any day.** Step back through the week to see what you finished when.
+
+Prefer rows? <kbd>⌘</kbd> <kbd>2</kbd> turns it into a table you can sort, and the filters you use most can be saved as views.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.webp">
+  <img src="docs/images/table-light.webp" alt="The table view: the same work in rows, with status, size, priority, target date and checks">
+</picture>
+
+## Standup, already written
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/standup-dark.webp">
+  <img src="docs/images/standup-light.webp" alt="Standup: the week day by day, in sentences, shown as a teleprompter">
+</picture>
+
+<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>S</kbd> turns your week into a script you can read out, with a teleprompter, a timer and a copy button. It's put together from what you closed, merged and reviewed. No AI, nothing made up.
+
+## Made for the keyboard
+
+| Keys | |
+| --- | --- |
+| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>M</kbd> | Open Dayline from any app |
+| <kbd>⌘</kbd> <kbd>K</kbd> | Filter, or jump to anything |
+| <kbd>E</kbd> | Expand or collapse |
+| <kbd>J</kbd> <kbd>K</kbd> | Next and previous card |
+| <kbd>[</kbd> <kbd>]</kbd> | Another day |
+| <kbd>⌘</kbd> <kbd>1</kbd> / <kbd>⌘</kbd> <kbd>2</kbd> | Board or table |
+| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>S</kbd> | Standup |
+
+The **A** key cap in the app lists the rest.
+
+## Look, don't touch
+
+Dayline is read-only: it never changes anything on GitHub. It talks to GitHub and nobody else, with no server, no account and no tracking. Your token stays in the macOS Keychain, and signing out deletes it along with the cached data.
+
+## Your token
+
+If you use the [GitHub CLI](https://cli.github.com), let it read projects and Dayline can use its token:
 
 ```sh
-npm test              # Vitest
-npm run typecheck     # the app, plus the Vite and Vitest configs and the layout guard
-npm run test:layout   # nothing moves unless the user moved it: anchor rects in headless Chromium, no screenshots
-cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
+gh auth refresh -s read:project
 ```
 
-`test:layout` runs on macOS only. It builds the dev preview (invented data, no network) and drives it on a fake clock in Chromium's headless shell, at 1x and 2x, in both themes. It expects the headless shell revision that the pinned `playwright-core` was released with (1248 for 1.64.0): install it once with `npx playwright-core install chromium-headless-shell`, or point `LAYOUT_BROWSER` at a Chromium binary.
+Otherwise, paste a [classic token](https://github.com/settings/tokens) with the `repo` and `read:project` scopes. If your organization uses single sign-on, authorize the token for it under **Configure SSO**.
 
-## The token
+## Update
 
-On first launch Dayline asks for a GitHub token. Paste a classic token with the `repo` and `read:project` scopes, or take the one the GitHub CLI (`gh`) already holds. The token is kept only in the macOS Keychain, under service `dayline` and account `github`. It never goes into the settings, the cache or the logs. Signing out deletes it from the Keychain, along with the cached data.
+```sh
+brew upgrade --cask dayline
+xattr -dr com.apple.quarantine /Applications/Dayline.app
+```
 
-## Releases
+Then quit Dayline (<kbd>⌘</kbd> <kbd>Q</kbd>) and open it again. It doesn't update itself.
 
-Each pull request that changes the app adds a changeset (`npx changeset`; `npx changeset --empty` when it ships nothing), and CI checks for one. On `main`, a Version Packages pull request gathers them; merging it raises the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` and writes `CHANGELOG.md`. The release workflow then builds a universal app on GitHub's macOS runner and publishes it as release `v<version>`. See `.changeset/README.md`.
+## Build it yourself
+
+Dayline is built with Tauri 2, React and TypeScript. [Working on Dayline](docs/development.md) covers running it, the checks and releases.

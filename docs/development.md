@@ -1,0 +1,34 @@
+# Working on Dayline
+
+Dayline is a Tauri 2 app: React and TypeScript in front, a small Rust shell behind.
+
+## Run and build
+
+You need Node, Rust (through rustup) and the Xcode command-line tools.
+
+```sh
+npm install
+npm run tauri dev     # the app, with hot reload
+npm run tauri build   # a release build under src-tauri/target/release/bundle
+```
+
+Checks:
+
+```sh
+npm test              # Vitest
+npm run typecheck     # the app, plus the Vite and Vitest configs and the layout guard
+npm run test:layout   # nothing moves unless the user moved it: anchor rects in headless Chromium, no screenshots
+cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
+```
+
+`test:layout` runs on macOS only. It builds the dev preview (invented data, no network) and drives it on a fake clock in Chromium's headless shell, at 1x and 2x, in both themes. It expects the headless shell revision that the pinned `playwright-core` was released with (1248 for 1.64.0): install it once with `npx playwright-core install chromium-headless-shell`, or point `LAYOUT_BROWSER` at a Chromium binary.
+
+## Releases
+
+Each pull request that changes the app adds a changeset (`npx changeset`; `npx changeset --empty` when it ships nothing), and CI checks for one. On `main`, a Version Packages pull request gathers them; merging it raises the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` and writes `CHANGELOG.md`. The release workflow then builds a universal app on GitHub's macOS runner and publishes it as release `v<version>`. See `.changeset/README.md`.
+
+The last step updates the Homebrew cask in [`fr1j0/homebrew-dayline`](https://github.com/fr1j0/homebrew-dayline) from `packaging/dayline.rb`. It needs the `TAP_PUSH_TOKEN` secret, a fine-grained token with write access to that repository's contents, and is skipped without it. To update the cask by hand, take the zip's checksum from the release's `SHA256SUMS`:
+
+```sh
+node scripts/render-cask.mjs <version> <sha256> > ../homebrew-dayline/Casks/dayline.rb
+```

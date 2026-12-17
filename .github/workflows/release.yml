@@ -78,8 +78,10 @@ jobs:
             echo
             echo "### Install"
             echo
-            echo "Download \`Dayline_${VERSION}.dmg\` and drag Dayline to Applications. This build is not signed with an Apple"
-            echo "Developer ID yet, so macOS stops the first launch: right-click Dayline in Applications and choose Open, or run"
+            echo "With Homebrew: \`brew tap fr1j0/dayline && brew trust fr1j0/dayline && brew install --cask dayline\`."
+            echo "Or download \`Dayline_${VERSION}.dmg\` and drag Dayline to Applications."
+            echo
+            echo "This build is not signed with an Apple Developer ID yet, so macOS blocks it until you run"
             echo '`xattr -dr com.apple.quarantine /Applications/Dayline.app`.'
           } > out/notes.md
           cat out/notes.md
@@ -96,3 +98,23 @@ jobs:
         run: |
           gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Dayline $VERSION" --prerelease \
             --notes-file out/notes.md "out/Dayline_${VERSION}.dmg" "out/Dayline_${VERSION}.zip" out/SHA256SUMS
+
+      # `brew upgrade` serves this version once the cask in the tap names it. Without the secret the release still
+      # stands; docs/development.md says how to update the cask by hand.
+      - name: Homebrew cask
+        env:
+          TAP_PUSH_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
+        run: |
+          if [ -z "$TAP_PUSH_TOKEN" ]; then
+            echo "::warning::TAP_PUSH_TOKEN is not set: the Homebrew cask was not updated"
+            exit 0
+          fi
+          sha=$(awk -v f="Dayline_${VERSION}.zip" '$2 == f { print $1 }' out/SHA256SUMS)
+          tap="$RUNNER_TEMP/tap"
+          git clone --depth 1 "https://x-access-token:${TAP_PUSH_TOKEN}@github.com/fr1j0/homebrew-dayline.git" "$tap"
+          node scripts/render-cask.mjs "$VERSION" "$sha" > "$tap/Casks/dayline.rb"
+          cd "$tap"
+          if git diff --quiet; then echo "The cask already names $VERSION"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -am "chore: dayline $VERSION"
+          git push origin main

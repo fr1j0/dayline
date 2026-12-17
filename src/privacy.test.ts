@@ -11,6 +11,7 @@ const LAST = w('cas', 'tillo')
 const SHORT = [w('n', 'bf'), w('co', 'dy'), w('e', 'min')]
 const AT = '@'
 const HOME = w('/Us', 'ers/')
+const LOGIN = w('fr', '1j0')
 
 /** Where a domain ends: no further label follows. */
 const DOMAIN_END = '(?![.\\w-]*\\w)'
@@ -24,7 +25,7 @@ const DENYLIST: readonly { what: string; pattern: RegExp }[] = [
   // Distinctive names match anywhere, inside identifiers too (first_last, FirstLast).
   {
     what: 'personal or company word',
-    pattern: new RegExp([FIRST, LAST, w('fr', '1j0'), w('alp', 'heya'), w('quan', 'tum[- ]wealth')].join('|'), 'i'),
+    pattern: new RegExp([FIRST, LAST, LOGIN, w('alp', 'heya'), w('quan', 'tum[- ]wealth')].join('|'), 'i'),
   },
   // Short words that sit inside ordinary ones (reminder, codyssey) match whole, with _ as a separator.
   { what: 'personal or company word', pattern: new RegExp(`(?<![a-z0-9])(?:${SHORT.join('|')})(?![a-z0-9])`, 'i') },
@@ -40,12 +41,16 @@ const DENYLIST: readonly { what: string; pattern: RegExp }[] = [
   },
 ]
 
+/** The public addresses of this repo and its Homebrew tap, which installing needs: the one place the login may stand. */
+const OWN_REPOS = new RegExp(`(?<![\\w.-])${LOGIN}/(?:homebrew-)?dayline(?![\\w-])`, 'g')
+
 const ROOT = join(__dirname, '..')
 
 /** The denylist entries a line hits; package-lock integrity hashes are random base64 and never count. */
 function hits(file: string, line: string): string[] {
   if (file.endsWith('package-lock.json') && /^\s*"integrity":/.test(line)) return []
-  return DENYLIST.filter((d) => d.pattern.test(line)).map((d) => d.what)
+  const rest = line.replace(OWN_REPOS, '')
+  return DENYLIST.filter((d) => d.pattern.test(rest)).map((d) => d.what)
 }
 
 /** The tracked files, or null outside a git checkout (an unpacked archive), where there is nothing to scan. */
@@ -91,6 +96,15 @@ describe('privacy guard', () => {
     expect(hits('tauri.conf.json', `"icons/128x128${AT}2x.png"`)).toEqual([])
     expect(hits('package-lock.json', `      "integrity": "sha512-ab/${Cap(bot)}/${bank}+x=="`)).toEqual([])
     expect(hits('package.json', `"integrity": "${bank}"`)).toEqual([WORD])
+  })
+
+  it("lets the login through only in this repo's and its tap's addresses", () => {
+    expect(hits('README.md', `brew tap ${LOGIN}/dayline`)).toEqual([])
+    expect(hits('README.md', `https://github.com/${LOGIN}/homebrew-dayline.git`)).toEqual([])
+    expect(hits('README.md', `by ${LOGIN}`)).toEqual([WORD])
+    expect(hits('README.md', `${LOGIN}/other`)).toEqual([WORD])
+    expect(hits('README.md', `${LOGIN}/dayline-notes`)).toEqual([WORD])
+    expect(hits('README.md', `${LOGIN}/dayline by ${Cap(FIRST)}`)).toEqual([WORD])
   })
 
   it.skipIf(TRACKED === null)(`finds none of it in any tracked file path${whyNot}`, () => {
