@@ -369,42 +369,68 @@ async function atMinimumWindow(page: Page) {
   await settle(page)
 }
 
-const CHECKS: Check[] = [
-  {
-    // The x-band of a text: a probe one x-height tall standing on the text's baseline, in the text's own font.
-    name: "Header: the mark, the brand's and the date's x-bands, the divider, the week bar and the controls centre on the greeting's x-band",
-    view: 'expanded',
-    run: async (page) => [
-      ...await page.evaluate((tolerance) => {
-        const at = (sel: string) => {
-          const el = document.querySelector<HTMLElement>(sel)
-          if (!el) throw new Error(`${sel} is missing`)
-          return el
-        }
-        const mid = (sel: string) => { const r = at(sel).getBoundingClientRect(); return r.top + r.height / 2 }
-        const xBand = (sel: string) => {
-          const probe = document.createElement('span')
-          probe.style.cssText = 'display: inline-block; width: 0; height: 1ex; vertical-align: baseline'
-          at(sel).append(probe)
-          const r = probe.getBoundingClientRect()
-          probe.remove()
-          return r.top + r.height / 2
-        }
-        const line = xBand('.hd-row .gname')
-        const parts: [string, number][] = [
-          ['the brand mark', mid('.hd-row > .brand .ic')],
-          ["the brand word's x-band", xBand('.hd-row > .brand')],
-          ['the divider', mid('.hd-row > .brand-rule')],
-          ["the date's x-band", xBand('.hd-row .hdate-t')],
-          ['the week bar', mid('.hd-row > .week')],
-          ['the window controls', mid('.hd-row > .wc')],
-        ]
-        return parts.filter(([, y]) => Math.abs(y - line) > tolerance)
-          .map(([what, y]) => `${what} centres at ${y.toFixed(2)}px, the greeting's x-band at ${line.toFixed(2)}px`)
-      }, CENTRE_TOLERANCE),
-      ...await brandFont(page, '.hd-row > .brand'),
-    ],
+/**
+ * The header's one centre line, with the hello in `params`' language and, if `narrow`, at the smallest window. In any
+ * language the hello stays inside the header row, top to bottom, and the name follows it on the right.
+ */
+const headerLine = (label: string, params?: string, narrow = false): Check => ({
+  // The x-band of a text: a probe one x-height tall standing on the text's baseline, in the text's own font.
+  name: `Header${label}: the mark, the brand's and the date's x-bands, the divider, the week bar and the controls `
+    + "centre on the greeting's x-band; the hello stays in the row, the name after it",
+  view: 'expanded',
+  params,
+  run: async (page) => {
+    if (narrow) await atMinimumWindow(page)
+    const line = await page.evaluate((tolerance) => {
+      const at = (sel: string) => {
+        const el = document.querySelector<HTMLElement>(sel)
+        if (!el) throw new Error(`${sel} is missing`)
+        return el
+      }
+      const mid = (sel: string) => { const r = at(sel).getBoundingClientRect(); return r.top + r.height / 2 }
+      const xBand = (sel: string) => {
+        const probe = document.createElement('span')
+        probe.style.cssText = 'display: inline-block; width: 0; height: 1ex; vertical-align: baseline'
+        at(sel).append(probe)
+        const r = probe.getBoundingClientRect()
+        probe.remove()
+        return r.top + r.height / 2
+      }
+      const centre = xBand('.hd-row .gname')
+      const parts: [string, number][] = [
+        ['the brand mark', mid('.hd-row > .brand .ic')],
+        ["the brand word's x-band", xBand('.hd-row > .brand')],
+        ['the divider', mid('.hd-row > .brand-rule')],
+        ["the date's x-band", xBand('.hd-row .hdate-t')],
+        ['the week bar', mid('.hd-row > .week')],
+        ['the window controls', mid('.hd-row > .wc')],
+      ]
+      const problems = parts.filter(([, y]) => Math.abs(y - centre) > tolerance)
+        .map(([what, y]) => `${what} centres at ${y.toFixed(2)}px, the greeting's x-band at ${centre.toFixed(2)}px`)
+      const row = at('.hd-row').getBoundingClientRect()
+      const hello = at('.hd-row .hello').getBoundingClientRect()
+      const name = at('.hd-row .gname').getBoundingClientRect()
+      if (hello.top < row.top - tolerance || hello.bottom > row.bottom + tolerance) {
+        problems.push(`the hello runs ${hello.top.toFixed(2)} to ${hello.bottom.toFixed(2)}px, outside the header row's `
+          + `${row.top.toFixed(2)} to ${row.bottom.toFixed(2)}px`)
+      }
+      if (name.left < hello.right - tolerance) {
+        problems.push(`the name starts at ${name.left.toFixed(2)}px, before the hello ends at ${hello.right.toFixed(2)}px`)
+      }
+      return problems
+    }, CENTRE_TOLERANCE)
+    return [...line, ...await brandFont(page, '.hd-row > .brand')]
   },
+})
+
+const CHECKS: Check[] = [
+  headerLine(''),
+  // A tall script: Khmer's marks stand above and below the line, so its x-band is not its box's middle.
+  headerLine(' with a Khmer hello', 'hello=km'),
+  // A right-to-left hello, isolated so the name stays in place.
+  headerLine(' with an Arabic hello', 'hello=ar'),
+  // The smallest window: the header shrinks sideways, its centre line holds.
+  headerLine(' at 820×520', 'frame=window', true),
   {
     // The table's Columns button sits at the left of the header: its menu must open rightward, not off the edge.
     name: 'Menus at 820×520: Columns at the left edge, Settings at the right, Copy week at the foot, the suggestions',
