@@ -8,9 +8,9 @@ export type RefreshPhase = 'idle' | 'busy' | 'done'
 
 /**
  * The Refresh button's state, shared by the expanded footer and ⌘R (in either size): busy while the fetch runs
- * (asks meanwhile are ignored), then "Up to date" for 2s; a failure goes straight back, counted so the button can shake once (the
- * offline notice says the rest). Nothing is asked while GitHub rate-limits; each such ask is counted, so the button
- * can answer it.
+ * (asks meanwhile are ignored), then "Up to date" for 2s; a failure goes straight back, counted so the button can
+ * shake once (the offline notice says the rest). Nothing is asked while GitHub rate-limits; each such ask is
+ * counted, so the button can answer it.
  */
 export function useRefresh(refreshNow: () => Promise<RefreshOutcome>, paused: boolean): {
   phase: RefreshPhase; failures: number
