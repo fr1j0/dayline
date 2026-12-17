@@ -67,8 +67,17 @@ export function DayBanner({ day, today, loading, failed = false, onRetry, onBack
  * The brand, the mark and the word: one drawing in the dropdown (`yd-brand`) and the expanded header (`brand`), so
  * the two read identical (theme.css styles both classes as one).
  */
-export function Brand({ className = 'brand', anchor }: { className?: 'brand' | 'yd-brand'; anchor?: string }) {
-  return <span className={className} data-anchor={anchor}><Icon name="issue-tracks" size={16} />Dayline</span>
+export function Brand({ className = 'brand', anchor, version }: {
+  className?: 'brand' | 'yd-brand'; anchor?: string
+  /** The app's version after the name, in the expanded header only: the dropdown keeps to the name. */
+  version?: string
+}) {
+  return (
+    <span className={className} data-anchor={anchor}>
+      <Icon name="issue-tracks" size={16} />Dayline
+      {version && <span className="brand-ver" aria-label={`version ${version}`}>v{version}</span>}
+    </span>
+  )
 }
 
 export function noticeText(notice: ReadyNotice): string {
@@ -320,7 +329,7 @@ export function Header(props: HeaderProps) {
     <>
       <header className="hd">
         <div className="hd-row">
-          <Brand anchor="brand" />
+          <Brand anchor="brand" version={__APP_VERSION__} />
           <span className="brand-rule" aria-hidden="true" />
           <h1 className="h1">{props.greeting ?? <Greeting name={null} />}</h1>
           <span className="hdate" data-anchor="date"><span className="hdate-t">{longDate(today)}</span></span>

@@ -142,7 +142,7 @@ button { font: inherit; color: inherit; }
 /* Header: one line (brand, greeting and date, week bar, window controls), then the command bar, then
    the saved view chips with the table's tools. */
 .hd { margin-bottom: 16px; }
-.hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
+.hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; container: hdrow / inline-size; }
 /* One optical centre line, from the fonts' own metrics. Each text item's box is trimmed to its x-height band (the
    top at the font's x-height, the bottom on its alphabetic baseline), so the row's align-items: center lands the
    centre of every x-band, the brand's (13px), the greeting's (22px) and the date's (14px), on the same line as the
@@ -162,6 +162,13 @@ button { font: inherit; color: inherit; }
   width: 13px; height: 13px; margin-inline-end: 6px; color: var(--ac); vertical-align: calc(.3725em - 6.5px);
   overflow: visible; stroke: currentColor; stroke-width: .5px; stroke-linejoin: round;
 }
+/* The version after the name: quiet, in the body face at 11px, on the name's baseline. */
+.brand-ver {
+  margin-inline-start: 4px; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 11px; font-weight: 500;
+  letter-spacing: 0; color: var(--mt); font-variant-numeric: tabular-nums;
+}
+/* It gives way first: on a narrow window (a row under 852px, a window under 900) the date keeps its room. */
+@container hdrow (max-width: 851px) { .brand-ver { display: none; } }
 /* The divider, centred by the row on the same line, with 4px more room on each side than the row's gap. */
 .brand-rule { width: 1px; height: 22px; margin-inline: 4px; background: var(--btnb); flex-shrink: 0; }
 .h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }

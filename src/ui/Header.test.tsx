@@ -56,6 +56,13 @@ describe('Header', () => {
     expect(brand.nextElementSibling).toHaveClass('brand-rule')
   })
 
+  it('shows the app\'s version, from package.json, after the name', () => {
+    render(<Header {...props()} />)
+    const version = document.querySelector('[data-anchor="brand"] .brand-ver')!
+    expect(version).toHaveTextContent(`v${__APP_VERSION__}`)
+    expect(__APP_VERSION__).toMatch(/^\d+\.\d+\.\d+/)
+  })
+
   it.each([
     ['system', 'device-desktop', 'Theme: System'],
     ['light', 'sun', 'Theme: Daylight'],
