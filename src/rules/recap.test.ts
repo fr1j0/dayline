@@ -180,6 +180,16 @@ describe('buildRecap', () => {
     expect(second).toMatch(/^Outside my projects, I (shipped|finished) notes \(#1\)\.$/)
   })
 
+  it('tells a revert as reverted, with what it took back', () => {
+    const text = buildRecap(data({
+      items: [
+        pr(60, 'revert: Add dark mode', { closedAt: '2026-12-14T02:00:00Z' }),
+        pr(61, 'Revert "Cache project fields"', { closedAt: '2026-12-14T03:00:00Z' }),
+      ],
+    }), WED)
+    expect(text).toMatch(/: reverted add dark mode \(#60\) and cache project fields \(#61\)\.$/)
+  })
+
   it('groups by project, not by title: two projects with one name stay two lines', () => {
     const text = buildRecap(data({
       projects: [...PROJECTS, meta('P_app2', 'the mobile app')],

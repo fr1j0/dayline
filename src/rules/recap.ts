@@ -94,7 +94,16 @@ function list(parts: string[]): string {
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-const named = (item: WorkItem) => `${sentenceTitle(item.title)} (#${item.number})`
+// A revert, as "revert: X", "revert(scope): X" or GitHub's own 'Revert "X"'.
+const REVERT = /^\s*(?:revert(?:\([^)]*\))?!?\s*:\s*|Revert\b\s*)/i
+/** What a revert took back, unquoted; null when the title is not a revert. */
+function reverted(title: string): string | null {
+  const m = REVERT.exec(title)
+  if (!m) return null
+  const rest = title.slice(m[0].length).trim().replace(/^["“'](.*)["”']$/, '$1').trim()
+  return rest === '' ? null : rest
+}
+const named = (item: WorkItem) => `${sentenceTitle(reverted(item.title) ?? item.title)} (#${item.number})`
 /** The rest, folded: "2 other bugs" when they are all bugs, otherwise "2 other things". */
 const others = (rest: WorkItem[]) => plural(rest.length, rest.every(isBug) ? 'other bug' : 'other thing')
 
@@ -156,10 +165,10 @@ function clauses(items: WorkItem[], seed: number, salt: string): string {
   const verbs: Record<Kind, string> = { bug: 'fixed', feature: built, task: built, pr: 'merged' }
   const out: { verb: string; parts: string[]; bugs: boolean }[] = []
   for (const item of shown) {
-    const verb = verbs[kindOf(item)]
+    const verb = reverted(item.title) !== null ? 'reverted' : verbs[kindOf(item)]
     const last = out[out.length - 1]
     if (last?.verb === verb) last.parts.push(named(item))
-    else out.push({ verb, parts: [named(item)], bugs: kindOf(item) === 'bug' })
+    else out.push({ verb, parts: [named(item)], bugs: verb === 'fixed' })
   }
   if (restBugs.length > 0) out.find((c) => c.bugs)?.parts.push(others(restBugs))
   if (restOther.length > 0) {
