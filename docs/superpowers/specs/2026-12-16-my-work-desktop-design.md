@@ -8,7 +8,7 @@ The company is moving from Jira to GitHub Projects. Finding your own work there 
 
 - Each project is its own board, so your work is spread across several.
 - GitHub's global "assigned to me" list (github.com/issues) shows no project fields: no status, size or target date.
-- Parent issues keep their own status, which goes stale. #464 says "Backlog" while 2 of its 14 sub-issues are done and 3 are in progress.
+- Parent issues keep their own status, which goes stale. For example, an issue with 14 sub-issues can still say "Backlog" while 2 of them are done and 3 are in progress.
 
 The person this is for wants one place that answers four things at a glance: what's done, what's next, what's in progress, and what's a bug. The tool must also be beautiful. Engineering tools shouldn't be a visual pain.
 
@@ -38,11 +38,11 @@ The person this is for wants one place that answers four things at a glance: wha
 ## Constraints
 
 - **Data comes only from the GitHub GraphQL API**, using the user's own token. The token needs `repo` and `read:project`.
-- **Org projects have very different setups.** Real example, a real org board:
+- **Org projects have very different setups.** An example org board:
   - It has no sprint (iteration) field.
   - Status options are Backlog, Ready, In progress, In review and Done.
   - Size is XS to XL, plus a separate Estimate number.
-  - Target date, Priority and Criticality fields exist.
+  - Target date and Priority fields exist, alongside other custom fields.
   - Bugs have their own "Bug Status" field.
   - Other projects may use iterations and points.
 - **The user is on macOS.**
