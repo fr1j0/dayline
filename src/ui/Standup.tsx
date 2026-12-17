@@ -447,7 +447,7 @@ export function Standup({ week, notice, view, onView, onOpen }: {
               </>
             )
             : (
-              <div className="su-card" aria-label="Script">
+              <div className="su-card" key={current.id} aria-label="Script">
                 <div className="su-card-top">
                   <DayHead topic={current} />
                   <span className="su-count">{place + 1} of {topics.length}</span>

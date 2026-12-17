@@ -1013,15 +1013,23 @@ html, body, * { scrollbar-width: none; }
 .su-dh .su-tally { order: 2; }
 .su-topic.read .su-dh { color: var(--mt); }
 .su-mk { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; }
-.su-say { margin: 4px 0 0; padding: 12px 20px; border-radius: var(--r-card); font-size: 17px; line-height: 28px; color: var(--mt); overflow-wrap: anywhere; }
-.su-topic:not(.cur) .su-say:hover { background: var(--hover); }
-.su-say b { font-weight: 600; color: var(--tx); }
-.su-topic.read .su-say, .su-topic.read .su-say b { color: var(--fa); }
-.su-topic.cur .su-say {
-  background: color-mix(in srgb, var(--ac) 9%, var(--panel)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac) 35%, transparent),
-    0 4px 12px color-mix(in srgb, var(--ac) 14%, transparent);
+/* Every day is set alike, so the day being read changes no line break when it lights: only its ink, tint and ring
+   change, fading in. The ring is always there, transparent until lit, so it fades rather than appears. */
+.su-say {
+  margin: 4px 0 0; padding: 12px 20px; border-radius: var(--r-card); overflow-wrap: anywhere;
+  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 32px; font-weight: 700;
+  letter-spacing: -.01em; color: var(--mt);
+  box-shadow: 0 0 0 1px transparent, 0 4px 12px transparent;
+  transition: color var(--t-slow) var(--ease), background-color var(--t-slow) var(--ease), box-shadow var(--t-slow) var(--ease);
 }
-.su-topic.cur .su-say, .su.cards .su-big {
+.su-topic:not(.cur) .su-say:hover { background: var(--hover); }
+.su-say b { font-weight: 800; color: inherit; }
+.su-topic.read .su-say { color: var(--fa); }
+.su-topic.cur .su-say {
+  background: color-mix(in srgb, var(--ac) 9%, var(--panel)); color: var(--tx);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac) 35%, transparent), 0 4px 12px color-mix(in srgb, var(--ac) 14%, transparent);
+}
+.su.cards .su-big {
   font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 32px; font-weight: 700;
   letter-spacing: -.01em; color: var(--tx);
 }
@@ -1038,9 +1046,13 @@ html, body, * { scrollbar-width: none; }
 .su .k-fa { color: var(--fa); } .su .k-doing { color: var(--lane-doing-ink); }
 /* A card: the topic in its colour's tint, its items under it, room around for its ring. */
 .su-card {
-  flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 24px 32px; margin-bottom: 16px;
+  flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 24px 32px; margin-bottom: 16px;
   border-radius: var(--r-col); background: var(--panel); box-shadow: var(--sh-card);
 }
+/* Centred while it fits; a day longer than the card starts at its heading and scrolls, never cut at the top as
+   justify-content: center would. */
+.su-card > :first-child { margin-top: auto; }
+.su-card > :last-child { margin-bottom: auto; }
 .su-card-top { display: flex; align-items: center; gap: 8px; }
 .su-card-top .su-dh { position: static; flex: 1; margin: 0; padding: 0; background: none; }
 .su-count { margin-inline-start: auto; font-size: 12px; line-height: 16px; color: var(--mt); font-variant-numeric: tabular-nums; }
