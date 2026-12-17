@@ -94,8 +94,9 @@ function list(parts: string[]): string {
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-// A revert, as "revert: X", "revert(scope): X" or GitHub's own 'Revert "X"'.
-const REVERT = /^\s*(?:revert(?:\([^)]*\))?!?\s*:\s*|Revert\b\s*)/i
+// A revert, as "revert: X", "revert(scope): X" or GitHub's own 'Revert "X"' (the word, then a quote). An ordinary
+// title that starts with the word ("Revert button misplaced") is not one.
+const REVERT = /^\s*(?:[Rr][Ee][Vv][Ee][Rr][Tt](?:\([^)]*\))?!?\s*:\s*|Revert\s+(?=["“]))/
 /** What a revert took back, unquoted; null when the title is not a revert. */
 function reverted(title: string): string | null {
   const m = REVERT.exec(title)

@@ -190,6 +190,16 @@ describe('buildRecap', () => {
     expect(text).toMatch(/: reverted add dark mode \(#60\) and cache project fields \(#61\)\.$/)
   })
 
+  it('takes an ordinary title starting with the word Revert as it is', () => {
+    const text = buildRecap(data({ items: [closed(62, 'Revert button misplaced', '2026-12-14T02:00:00Z')] }), WED)
+    expect(text).toMatch(/: (shipped|finished) revert button misplaced \(#62\)\.$/)
+  })
+
+  it('tells revert(scope): as reverted', () => {
+    const text = buildRecap(data({ items: [pr(63, 'revert(sync): Batch the writes', { closedAt: '2026-12-14T02:00:00Z' })] }), WED)
+    expect(text).toMatch(/: reverted batch the writes \(#63\)\.$/)
+  })
+
   it('groups by project, not by title: two projects with one name stay two lines', () => {
     const text = buildRecap(data({
       projects: [...PROJECTS, meta('P_app2', 'the mobile app')],
