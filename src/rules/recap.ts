@@ -23,7 +23,7 @@ export const recapMonday = (now: Date): string => weekBarMonday(localDate(now))
 const COMMIT_TYPES = 'feat|fix|chore|docs|refactor|test|tests|perf|build|ci|style|revert|deps|hotfix'
 const PREFIX = new RegExp(`^\\s*(?:${COMMIT_TYPES})(?:\\([^)]*\\))?!?\\s*:\\s*`, 'i')
 const ID = '[A-Z][A-Z0-9]*-\\d+'
-// A ticket id at the end: in brackets ("(ALPM-123)", "[OPS-9]", "(#12)"), or bare after a dash, bar or colon
+// A ticket id at the end: in brackets ("(ACME-123)", "[OPS-9]", "(#12)"), or bare after a dash, bar or colon
 // ("- APP-4"). A bare one needs that separator, so "UTF-8" or "ISO-8601" ending a title stays.
 const TICKET = new RegExp(`\\s*(?:(?:[-–—|:]\\s*)?(?:\\(\\s*${ID}\\s*\\)|\\[\\s*${ID}\\s*\\]|\\(#\\d+\\))|[-–—|:]\\s*${ID})\\s*$`)
 const isUpper = (ch: string | undefined) => ch !== undefined && ch !== ch.toLowerCase() && ch === ch.toUpperCase()

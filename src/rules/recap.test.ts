@@ -65,7 +65,7 @@ describe('sentenceTitle', () => {
     ['fix: Date picker clips on small screens', 'date picker clips on small screens'],
     ['feat(funding)!: New funding screen', 'new funding screen'],
     ['Chore(deps): Bump the date library.', 'bump the date library'],
-    ['Arabic number formatting (ALPM-1234)', 'Arabic number formatting'],
+    ['Arabic number formatting (ACME-1234)', 'Arabic number formatting'],
     ['I can\'t log in', 'I can\'t log in'],
     ['I\'m stuck on the sign-in screen', 'I\'m stuck on the sign-in screen'],
     ['Xcode build fails', 'Xcode build fails'],
@@ -82,7 +82,7 @@ describe('sentenceTitle', () => {
     ['Support UTF-8', 'support UTF-8'],
     ['Ünicode first letter', 'ünicode first letter'],
     ['Ship it...', 'ship it'],
-    ['ALPM-12', 'ALPM-12'],
+    ['ACME-12', 'ACME-12'],
   ])('%s reads as "%s"', (title, expected) => {
     expect(sentenceTitle(title)).toBe(expected)
   })
