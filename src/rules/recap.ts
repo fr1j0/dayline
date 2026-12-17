@@ -157,18 +157,21 @@ function groupByProject(done: WorkItem[], projects: ProjectMeta[]): Group[] {
 
 /**
  * One group's clauses: "fixed a (#1), b (#2), and 2 other bugs, and shipped c (#3)". Bugs come first, so the
- * folded bugs join the bugs named; anything else folded joins the last clause that is not about bugs.
+ * folded bugs join the bugs named; anything else folded joins the last clause that is not about bugs. Folded
+ * reverts are counted on their own, last: "and reverted 2".
  */
 function clauses(items: WorkItem[], seed: number, salt: string): string {
   const shown = items.slice(0, RECAP_NAMED)
   const rest = items.slice(RECAP_NAMED)
-  const restBugs = rest.filter(isBug)
-  const restOther = rest.filter((i) => !isBug(i))
+  const isRevert = (i: WorkItem) => reverted(i.title) !== null
+  const restReverts = rest.filter(isRevert)
+  const restBugs = rest.filter((i) => !isRevert(i) && isBug(i))
+  const restOther = rest.filter((i) => !isRevert(i) && !isBug(i))
   const built = pick(['shipped', 'finished'], seed, `${salt}:built`)
   const verbs: Record<Kind, string> = { bug: 'fixed', feature: built, task: built, pr: 'merged' }
   const out: { verb: string; parts: string[]; bugs: boolean }[] = []
   for (const item of shown) {
-    const verb = reverted(item.title) !== null ? 'reverted' : verbs[kindOf(item)]
+    const verb = isRevert(item) ? 'reverted' : verbs[kindOf(item)]
     const last = out[out.length - 1]
     if (last?.verb === verb) last.parts.push(named(item))
     else out.push({ verb, parts: [named(item)], bugs: verb === 'fixed' })
@@ -179,6 +182,7 @@ function clauses(items: WorkItem[], seed: number, salt: string): string {
     if (target) target.parts.push(others(restOther))
     else out.push({ verb: pick(['wrapped up', 'closed out'], seed, `${salt}:rest`), parts: [others(restOther)], bugs: false })
   }
+  if (restReverts.length > 0) out.push({ verb: 'reverted', parts: [String(restReverts.length)], bugs: false })
   const said = out.map((c) => `${c.verb} ${list(c.parts)}`)
   return said.length <= 2 ? said.join(', and ') : `${said.slice(0, -1).join(', ')}, and ${said[said.length - 1]}`
 }

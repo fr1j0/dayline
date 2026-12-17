@@ -206,6 +206,17 @@ describe('buildRecap', () => {
     expect(text).toMatch(/: reverted batch the writes \(#63\)\.$/)
   })
 
+  it('counts a revert past the three named on its own, as reverted N', () => {
+    const bugs = [1, 2, 3].map((n) => bug(n, `Bug ${n}`, `2026-12-14T0${n}:00:00Z`))
+    const reverts = [pr(60, 'revert: Add dark mode', { closedAt: '2026-12-15T02:00:00Z' }),
+      pr(61, 'Revert "Cache project fields"', { closedAt: '2026-12-15T03:00:00Z' })]
+    expect(buildRecap(data({ items: [...bugs, ...reverts] }), WED))
+      .toMatch(/: fixed bug 1 \(#1\), bug 2 \(#2\), and bug 3 \(#3\), and reverted 2\.$/)
+    const docs = closed(9, 'Docs', '2026-12-15T01:00:00Z')
+    expect(buildRecap(data({ items: [...bugs, docs, reverts[0]] }), WED))
+      .toMatch(/: fixed bug 1 \(#1\), bug 2 \(#2\), and bug 3 \(#3\), (wrapped up|closed out) 1 other thing, and reverted 1\.$/)
+  })
+
   it('groups by project, not by title: two projects with one name stay two lines', () => {
     const text = buildRecap(data({
       projects: [...PROJECTS, meta('P_app2', 'the mobile app')],
