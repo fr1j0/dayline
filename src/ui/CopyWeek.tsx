@@ -10,6 +10,9 @@ import { DONE_MS } from './useRefresh'
 import { useScrollFade } from './useScrollFade'
 
 const COPY_LABELS = ['Copy', 'Copied']
+const COPY_FAILED = "Couldn't copy. Select the text and press ⌘C."
+/** The same words twice would not be read again; a trailing no-break space makes each one new. */
+const again = (words: string) => (was: string) => (was === words ? `${words}\u00a0` : words)
 
 /** ⌘⇧C, the shortcut that opens the recap. */
 export const isCopyWeekKey = (e: KeyboardEvent) =>
@@ -119,12 +122,11 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
     const ok = await writeClipboard(text, textRef.current)
     setFailed(!ok)
     if (!ok) {
-      setSaid("Couldn't copy. Select the text and press ⌘C.")
+      setSaid(again(COPY_FAILED))
       return
     }
     setCopied(true)
-    // The same words twice would not be read again; a trailing no-break space makes each one new.
-    setSaid((was) => (was === 'Copied' ? 'Copied ' : 'Copied'))
+    setSaid(again('Copied'))
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => setCopied(false), DONE_MS)
   }
@@ -167,7 +169,7 @@ export function CopyWeek({ week, notice }: { week: Week; notice: ReadyNotice | n
               </div>
             )
             : <pre className="wk-text" ref={textEl} tabIndex={0} aria-label="Recap">{text}</pre>}
-          {failed && <p className="wk-note bad">Couldn't copy. Select the text and press ⌘C.</p>}
+          {failed && <p className="wk-note bad">{COPY_FAILED}</p>}
           <div className="wk-acts">
             <button
               ref={copyButton} type="button" className={copied ? 'bt primary done' : 'bt primary'}

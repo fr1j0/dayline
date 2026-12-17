@@ -76,6 +76,12 @@ describe('Copy week', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy' })) })
     expect(screen.getByText("Couldn't copy. Select the text and press ⌘C.", { selector: 'p' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull()
+    // A second failure is announced again: the same words would not be read twice.
+    const live = () => document.querySelector('.wk [aria-live=polite]')!.textContent
+    const first = live()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy' })) })
+    expect(live()).not.toBe(first)
+    expect(live()?.trim()).toBe(first?.trim())
   })
 
   it('closes on Esc and on Close, giving the focus back to the button', () => {
