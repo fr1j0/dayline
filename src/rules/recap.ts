@@ -1,0 +1,229 @@
+import type { Board, Card, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
+import { dedupItems } from './board'
+import { weekBarMonday } from './browse'
+import { isBug } from './bugs'
+import { chooseValues } from './projectChoice'
+import { dayNumber, localDate } from './time'
+
+/**
+ * What the weekly recap reads: the fetched items and reviews, which reach back to the week's Monday, and today's
+ * board over every project, whose In progress lanes are what is still going.
+ */
+export interface RecapData {
+  items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]
+  board: Board
+}
+
+/** Items a group or a line names before folding the rest into "and N other things". */
+export const RECAP_NAMED = 3
+
+/** The week the recap covers: its Monday (YYYY-MM-DD, local) up to now. On a weekend, the week just ended. */
+export const recapMonday = (now: Date): string => weekBarMonday(localDate(now))
+
+const COMMIT_TYPES = 'feat|fix|chore|docs|refactor|test|tests|perf|build|ci|style|revert|deps|hotfix'
+const PREFIX = new RegExp(`^\\s*(?:${COMMIT_TYPES})(?:\\([^)]*\\))?!?\\s*:\\s*`, 'i')
+const ID = '[A-Z][A-Z0-9]*-\\d+'
+// A ticket id at the end: in brackets ("(ALPM-123)", "[OPS-9]", "(#12)"), or bare after a dash, bar or colon
+// ("- APP-4"). A bare one needs that separator, so "UTF-8" or "ISO-8601" ending a title stays.
+const TICKET = new RegExp(`\\s*(?:(?:[-–—|:]\\s*)?(?:\\(\\s*${ID}\\s*\\)|\\[\\s*${ID}\\s*\\]|\\(#\\d+\\))|[-–—|:]\\s*${ID})\\s*$`)
+const isUpper = (ch: string | undefined) => ch !== undefined && ch !== ch.toLowerCase() && ch === ch.toUpperCase()
+
+/**
+ * A title as it reads inside a sentence: no conventional-commit prefix, no trailing ticket id or period, and its
+ * first letter lowercased unless the word looks like an acronym or a name (its second letter is uppercase).
+ */
+export function sentenceTitle(title: string): string {
+  let t = title.trim().replace(PREFIX, '')
+  for (let was = ''; was !== t;) {
+    was = t
+    t = t.replace(TICKET, '').trim()
+  }
+  t = t.replace(/[.\s]+$/, '')
+  if (t === '') return title.trim()
+  const [first, second] = [...t]
+  if (isUpper(first) && !isUpper(second)) t = first.toLowerCase() + t.slice(first.length)
+  return t
+}
+
+type Kind = 'bug' | 'feature' | 'task' | 'pr'
+const RANK: Record<Kind, number> = { bug: 0, feature: 1, task: 2, pr: 3 }
+
+function kindOf(item: WorkItem): Kind {
+  if (item.kind === 'pr') return 'pr'
+  if (isBug(item)) return 'bug'
+  if (item.issueType !== null) return item.issueType === 'Feature' ? 'feature' : 'task'
+  return item.labels.some((l) => ['feature', 'enhancement'].includes(l.toLowerCase())) ? 'feature' : 'task'
+}
+
+/** A deterministic pick, the same for the same week and the same place in the text: never Math.random. */
+function pick<T>(options: T[], seed: number, salt: string): T {
+  let h = seed | 0
+  for (const ch of salt) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0
+  return options[Math.abs(h) % options.length]
+}
+
+/** "a", "a and b", "a, b, and c". */
+function list(parts: string[]): string {
+  if (parts.length <= 2) return parts.join(' and ')
+  return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+const named = (item: WorkItem) => `${sentenceTitle(item.title)} (#${item.number})`
+/** The rest, folded: "2 other bugs" when they are all bugs, otherwise "2 other things". */
+const others = (rest: WorkItem[]) => plural(rest.length, rest.every(isBug) ? 'other bug' : 'other thing')
+
+/** Closed or merged inside the week: on or after its Monday (local), and not after now. */
+function inWeek(iso: string | null, monday: string, now: Date): boolean {
+  if (!iso) return false
+  const at = new Date(iso)
+  return localDate(at) >= monday && at.getTime() <= now.getTime()
+}
+
+/**
+ * Done this week: issues assigned to the user that closed as completed, and the user's own pull requests that
+ * merged. A merged pull request that closed one of those issues is told through the issue.
+ */
+function doneThisWeek(items: WorkItem[], monday: string, now: Date): WorkItem[] {
+  const issues = items.filter((i) => i.kind === 'issue' && i.state === 'closed' && i.closedReason === 'completed'
+    && i.reasons.includes('assigned') && inWeek(i.closedAt, monday, now))
+  const told = new Set(issues.flatMap((i) => i.pulls.map((p) => p.url)))
+  const pulls = items.filter((i) => i.kind === 'pr' && i.state === 'merged' && i.reasons.includes('created')
+    && inWeek(i.closedAt, monday, now) && !told.has(i.url))
+  return [...issues, ...pulls]
+}
+
+const byKind = (a: WorkItem, b: WorkItem) => RANK[kindOf(a)] - RANK[kindOf(b)]
+  || (a.closedAt ?? '').localeCompare(b.closedAt ?? '') || a.repo.localeCompare(b.repo) || a.number - b.number
+
+interface Group { title: string | null; items: WorkItem[] }
+
+/** Done work by the project it shows in (the most recently updated one), the busiest first, no project last. */
+function groupByProject(done: WorkItem[], projects: ProjectMeta[]): Group[] {
+  const titles = new Map(projects.map((p) => [p.id, p.title]))
+  const groups = new Map<string | null, Group>()
+  for (const item of done) {
+    const id = chooseValues(item, null).values?.projectId ?? null
+    const title = (id !== null && titles.get(id)) || null
+    const group = groups.get(title) ?? { title, items: [] }
+    group.items.push(item)
+    groups.set(title, group)
+  }
+  return [...groups.values()]
+    .map((g) => ({ ...g, items: [...g.items].sort(byKind) }))
+    .sort((a, b) => (a.title === null ? 1 : 0) - (b.title === null ? 1 : 0) || b.items.length - a.items.length
+      || (a.title ?? '').localeCompare(b.title ?? ''))
+}
+
+/**
+ * One group's clauses: "fixed a (#1), b (#2), and 2 other bugs, and shipped c (#3)". Bugs come first, so the
+ * folded bugs join the bugs named; anything else folded joins the last clause that is not about bugs.
+ */
+function clauses(items: WorkItem[], seed: number, salt: string): string {
+  const shown = items.slice(0, RECAP_NAMED)
+  const rest = items.slice(RECAP_NAMED)
+  const restBugs = rest.filter(isBug)
+  const restOther = rest.filter((i) => !isBug(i))
+  const built = pick(['shipped', 'finished'], seed, `${salt}:built`)
+  const verbs: Record<Kind, string> = { bug: 'fixed', feature: built, task: built, pr: 'merged' }
+  const out: { verb: string; parts: string[]; bugs: boolean }[] = []
+  for (const item of shown) {
+    const verb = verbs[kindOf(item)]
+    const last = out[out.length - 1]
+    if (last?.verb === verb) last.parts.push(named(item))
+    else out.push({ verb, parts: [named(item)], bugs: kindOf(item) === 'bug' })
+  }
+  if (restBugs.length > 0) out.find((c) => c.bugs)?.parts.push(others(restBugs))
+  if (restOther.length > 0) {
+    const target = [...out].reverse().find((c) => !c.bugs)
+    if (target) target.parts.push(others(restOther))
+    else out.push({ verb: pick(['wrapped up', 'closed out'], seed, `${salt}:rest`), parts: [others(restOther)], bugs: false })
+  }
+  const said = out.map((c) => `${c.verb} ${list(c.parts)}`)
+  return said.length <= 2 ? said.join(', and ') : `${said.slice(0, -1).join(', ')}, and ${said[said.length - 1]}`
+}
+
+/** The PRs reviewed this week, each counted once however many reviews it had. */
+function reviewedThisWeek(reviews: ReviewItem[], monday: string, now: Date): number {
+  const prs = new Set<string>()
+  for (const r of reviews) {
+    const dates = r.submittedDates ?? (r.submittedAt ? [r.submittedAt] : [])
+    if (dates.some((d) => inWeek(d, monday, now))) prs.add(r.pr.id)
+  }
+  return prs.size
+}
+
+/** The user's own open pull requests, out of draft, that wait on a review. */
+function waitingOnReview(items: WorkItem[]): WorkItem[] {
+  return items
+    .filter((i) => i.kind === 'pr' && i.state === 'open' && i.reasons.includes('created'))
+    .filter((i) => {
+      const own = i.pulls[0]
+      return own && !own.isDraft && own.reviewDecision !== 'approved' && own.reviewDecision !== 'changes_requested'
+    })
+    .sort((a, b) => a.number - b.number)
+}
+
+/** In progress now, bugs first, as the board orders them, leaving out what the Waiting line names. */
+function stillGoing(board: Board, waiting: Set<string>): WorkItem[] {
+  const cards: Card[] = [...board.cells.bugs.progress, ...board.cells.work.progress]
+  const seen = new Set<string>()
+  const out: WorkItem[] = []
+  for (const { item } of cards) {
+    if (seen.has(item.id) || waiting.has(item.id)) continue
+    seen.add(item.id)
+    out.push(item)
+  }
+  return out
+}
+
+/**
+ * The week so far, as a short note to paste into a standup: what was done, by project, the reviews, what is
+ * still going and what waits on review. Plain text, one line each, empty lines left out; "#n" references only.
+ * The same data gives the same text: the wording varies by week, never at random.
+ */
+export function buildRecap(data: RecapData, now: Date): string {
+  const monday = recapMonday(now)
+  const seed = dayNumber(monday)
+  const items = dedupItems(data.items)
+  const lines: string[] = []
+
+  const groups = groupByProject(doneThisWeek(items, monday, now), data.projects)
+  groups.forEach((g, i) => {
+    const salt = g.title ?? ''
+    const said = clauses(g.items, seed, salt)
+    if (i === 0) {
+      const lead = pick(['wrapped up', 'closed out', 'got through'], seed, 'lead')
+      const where = g.title === null ? 'outside my projects' : `on ${g.title}`
+      lines.push(`This week I ${lead} ${plural(g.items.length, 'thing')} ${where}: ${said}.`)
+    } else {
+      lines.push(`${g.title === null ? 'Outside my projects' : `On ${g.title}`}, I ${said}.`)
+    }
+  })
+  if (groups.length === 0) lines.push('Quiet week so far: nothing closed yet.')
+
+  const reviewed = reviewedThisWeek(data.reviews, monday, now)
+  if (reviewed > 0) {
+    const prs = plural(reviewed, 'PR')
+    lines.push(groups.length === 0
+      ? `I reviewed ${prs} for the team.`
+      : pick([`I also reviewed ${prs} for the team.`, `I also reviewed ${prs} for others.`], seed, 'reviews'))
+  }
+
+  const waiting = waitingOnReview(items)
+  const going = stillGoing(data.board, new Set(waiting.map((w) => w.id)))
+  if (going.length > 0) {
+    const parts = going.slice(0, RECAP_NAMED).map(named)
+    const rest = going.slice(RECAP_NAMED)
+    if (rest.length > 0) parts.push(others(rest))
+    lines.push(`${pick(['Still working on', 'Still busy with'], seed, 'going')} ${list(parts)}.`)
+  }
+
+  if (waiting.length > 0) {
+    const refs = waiting.slice(0, RECAP_NAMED).map((w) => `#${w.number}`)
+    const more = waiting.length - refs.length
+    if (more > 0) refs.push(`${more} more`)
+    lines.push(`Waiting on review for ${list(refs)}.`)
+  }
+  return lines.join('\n')
+}
