@@ -114,27 +114,33 @@ function Say({ parts, onOpen }: { parts: Part[]; onOpen(url: string): void }) {
   )
 }
 
-/** Where the week went: the done work as one bar split by project, a legend with each count, then the totals. */
+/** The summary band: the done work as one bar split by project with a legend of counts, then the totals in cells. */
 function WeekMix({ script }: { script: Script }) {
   const { counts, projects } = script
   return (
-    <div className="su-week">
-      {projects.length > 0 && (
-        <>
-          <div className="su-bar" aria-hidden="true">
-            {projects.map((p) => <i key={p.id ?? 'outside'} style={{ flex: p.done, background: colourOf(p.colorIndex) }} />)}
-          </div>
-          <ul className="su-leg" aria-label="Done by project">
-            {projects.map((p) => (
-              <li key={p.id ?? 'outside'}><Mark c={p.colorIndex} />{p.label}<b>{p.done}</b></li>
-            ))}
-          </ul>
-        </>
-      )}
+    <div className="su-band su-sum">
+      <div className="su-w su-sumi">
+      <div className="su-mix">
+        {projects.length > 0
+          ? (
+            <>
+              <div className="su-bar" aria-hidden="true">
+                {projects.map((p) => <i key={p.id ?? 'outside'} style={{ flex: p.done, background: colourOf(p.colorIndex) }} />)}
+              </div>
+              <ul className="su-leg" aria-label="Done by project">
+                {projects.map((p) => (
+                  <li key={p.id ?? 'outside'}><Mark c={p.colorIndex} />{p.label}<b>{p.done}</b></li>
+                ))}
+              </ul>
+            </>
+          )
+          : <p className="su-leg">Nothing done yet this week</p>}
+      </div>
       <dl className="su-tot">
         {([[counts.done, 'done'], [counts.reviewed, 'reviewed'], [counts.going, 'in progress'], [counts.waiting, 'waiting on review']] as const)
           .map(([n, what]) => <div key={what}><dt>{what}</dt><dd>{n}</dd></div>)}
       </dl>
+      </div>
     </div>
   )
 }
@@ -368,13 +374,13 @@ export function Standup({ week, notice, view, onView, onOpen }: {
       className={`su ${view}`} ref={sheet} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
       onKeyDown={onKey}
     >
-      <div className="su-prog" ref={progress} aria-hidden="true">
-        {topics.map((t, i) => (
-          <i key={t.id} className={i < place ? 'done' : i === place ? 'now' : undefined} />
-        ))}
-      </div>
-      <div className="su-in">
-        <header className="su-h">
+      <header className="su-band su-top">
+        <div className="su-prog" ref={progress} aria-hidden="true">
+          {topics.map((t, i) => (
+            <i key={t.id} className={i < place ? 'done' : i === place ? 'now' : undefined} />
+          ))}
+        </div>
+        <div className="su-w su-h">
           <div className="su-hl">
             <h2 className="su-t" id={titleId}>Standup</h2>
             {script && <p className="su-range">{weekRange(script.monday, script.today)}</p>}
@@ -398,7 +404,11 @@ export function Standup({ week, notice, view, onView, onOpen }: {
           <button type="button" className="ib" aria-label="Close" title="Close (Esc)" onClick={close}>
             <Icon name="x" />
           </button>
-        </header>
+        </div>
+      </header>
+      {script && <WeekMix script={script} />}
+      <div className="su-body">
+        <div className="su-w su-main">
         {notice && (
           <p className="su-note" role="status">
             <Icon name={notice.kind === 'offline' ? 'cloud-offline' : notice.kind === 'rate_limited' ? 'clock' : 'alert'} size={12} />
@@ -422,7 +432,6 @@ export function Standup({ week, notice, view, onView, onOpen }: {
           : view === 'prompter'
             ? (
               <>
-                <WeekMix script={script} />
                 <div className="su-script" ref={scroller} aria-label="Script" onScroll={onScroll}>
                   {topics.map((t, i) => (
                     <section
@@ -462,7 +471,10 @@ export function Standup({ week, notice, view, onView, onOpen }: {
                 )}
               </div>
             )}
-        <footer className="su-f">
+        </div>
+      </div>
+      <footer className="su-band su-f">
+        <div className="su-w su-fi">
           {view === 'cards' && (
             <button type="button" className="bt" aria-disabled={place === 0 || undefined} onClick={() => go(place - 1)}>
               <Icon name="chevron-left" size={12} />Back
@@ -487,7 +499,7 @@ export function Standup({ week, notice, view, onView, onOpen }: {
               <Icon name="plus" size={12} />
             </button>
           </div>
-          <span className="su-hint"><kbd>Space</kbd> {playing ? 'pause' : 'play'} <kbd>↑</kbd><kbd>↓</kbd> topic</span>
+          <span className="su-hint"><kbd>Space</kbd> {playing ? 'pause' : 'play'} <kbd>↑</kbd><kbd>↓</kbd> day</span>
           <span className="su-sp" />
           {view === 'cards'
             ? (
@@ -499,10 +511,10 @@ export function Standup({ week, notice, view, onView, onOpen }: {
               </>
             )
             : <span className="su-count">{topics.length > 0 ? `${place + 1} of ${topics.length}` : ''}</span>}
-        </footer>
-        {/* The text Copy writes, for the clipboard's fallback to select. */}
-        {script && <pre className="vh" ref={textRef} aria-hidden="true">{scriptText(script)}</pre>}
-      </div>
+        </div>
+      </footer>
+      {/* The text Copy writes, for the clipboard's fallback to select. */}
+      {script && <pre className="vh" ref={textRef} aria-hidden="true">{scriptText(script)}</pre>}
     </div>
   )
 

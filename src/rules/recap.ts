@@ -327,10 +327,12 @@ export function buildScript(data: RecapData, now: Date): Script {
 
   const done = doneThisWeek(items, monday, now)
   const groups = groupByProject(done, data.projects)
-  const colours: Colours = new Map(groups.flatMap((g) => g.items.map((i) => [i.id, g.colorIndex] as const)))
   const reviewing = reviewDays(data.reviews, monday, now)
   const waiting = waitingOnReview(items)
   const going = stillGoing(data.board, new Set(waiting.map((w) => w.id)))
+  // Every item named takes the colour of the project it shows in, the open ones too.
+  const colours: Colours = new Map([...groupByProject([...going, ...waiting], data.projects), ...groups]
+    .flatMap((g) => g.items.map((i) => [i.id, g.colorIndex] as const)))
 
   const topics: Topic[] = []
   const last = Math.max(dayNumber(today) - dayNumber(monday), 0)

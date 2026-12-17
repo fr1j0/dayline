@@ -150,6 +150,8 @@ describe('buildScript', () => {
     // #420 waits on review, so Still going leaves it out.
     expect(today).toMatch(/^Fixed swipe gets stuck #408, and (shipped|finished) release checklist #410, and reviewed 1 PR\. Still (working on|busy with) onboarding refactor #398\. Cache project fields #420 waits on a review\.$/)
     expect(script.topics[2].items.map((r) => r.number)).toEqual([408, 410, 398, 420])
+    // Open work takes its project's colour too: #420 shows in Design system.
+    expect(script.topics[2].items.map((r) => r.colorIndex)).toEqual([0, 0, 0, 1])
     // Each number carries its project's colour.
     expect(script.topics[1].items.map((r) => r.colorIndex)).toEqual([0, 0, 1])
   })
