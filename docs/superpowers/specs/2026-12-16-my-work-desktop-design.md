@@ -169,6 +169,22 @@ The person this is for wants one place that answers four things at a glance: wha
   - Not adopted: "Add issue" (Dayline is read-only for now), and the coloured left edge on cards.
 - **Cards are never highlighted with a coloured left-edge stripe or border** (decided 2026-12-16). Bugs show a red bug icon by the number and sit in the tinted Bugs row; projects use a small square colour mark.
 
+- **Weekly recap** (decided 2026-12-17). The user reports on their week in a weekly standup and can't remember everything they did; on any day they ask for a recap of the week so far and paste it as-is.
+  - **Range:** from the Monday of the current week (00:00 local) up to now. On Saturday and Sunday it is the week just ended, Monday to now, as the week bar shows it. No settings.
+  - **What it reads**, from GitHub only (no AI service; nothing leaves the Mac), over every project, unfiltered, as "Your day" sees it:
+    - Done: issues assigned to the user that closed as completed in the range, and the user's own pull requests merged in it. A merged pull request that closed one of those issues is told through the issue.
+    - Reviews: pull requests the user reviewed in the range, each counted once.
+    - Still going: today's In progress, as it is now.
+    - Waiting: the user's own open pull requests, out of draft, not yet approved or sent back, by number.
+    - It reuses the past-day fetch: when the last fetch doesn't reach Monday (a Done window shorter than the week so far), opening the recap reaches back to it once, as browsing an older day does.
+  - **Writing,** from templates, plain text with no markdown, one line each, empty lines left out:
+    - One line per project (the busiest first, work in no project last, as "outside my projects"). It names up to 3 items, bugs and features first, and folds the rest into "and N other bugs" or "and N other things".
+    - Titles read inside the sentence: no conventional-commit prefix, no trailing ticket id or period, the first letter lowercased unless the second is uppercase. Items are referred to as "#n", never by URL.
+    - Verbs: bugs "fixed", features and tasks "shipped" or "finished", pull requests "merged", then "reviewed N PRs". The wording varies by week through a choice seeded by the week's Monday, never at random, so the same data gives the same text.
+    - An empty week reads "Quiet week so far: nothing closed yet.", followed by whatever else there is.
+  - **UI:** "Copy week" (the Octicon copy) sits beside Refresh in the expanded footer, in its quiet style. It opens a popover over the board that never moves anything: the note, selectable and wrapped at 12.5px and scrolling past its height, then a primary Copy and Close. Copy says "Copied" for 2s and announces it. Esc closes it and gives the focus back to the button. ⌘⇧C opens it, and the keys list has it. While the week loads, the note shows as bones. Offline or rate-limited, the notice line shows and the note is built from what was fetched.
+  - The clipboard is written through the webview's own clipboard API, so no new Tauri permission is needed.
+
 ## Proposed (builder's calls, made during brainstorming; the user may override)
 
 - **Bugs:**
