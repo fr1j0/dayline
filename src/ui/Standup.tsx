@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import {
+  useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
-import { buildScript, scriptText, type Part, type Ref, type RefKind, type Script, type Topic } from '../rules/recap'
+import { buildScript, sayText, scriptText, type Day, type Part, type Ref, type RefKind, type Script, type Topic } from '../rules/recap'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { inCommandBar, isTyping } from './CommandBar'
@@ -10,9 +12,20 @@ import { reducedMotion } from './motion'
 import { StableText } from './StableText'
 import { DONE_MS } from './useRefresh'
 
-/** The two ways to read the script: all of it with the current topic lit (the default), or one topic at a time. */
+/** The two ways to read the script: all of it scrolling past a reading line (the default), or one topic at a time. */
 export type StandupView = 'prompter' | 'cards'
 const VIEWS: [StandupView, string][] = [['prompter', 'Teleprompter'], ['cards', 'Cards']]
+
+/** Playback speeds, slowest first; 1× is a relaxed speaking pace. */
+export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2]
+const NORMAL = SPEEDS.indexOf(1)
+/** At 1×, the teleprompter rises this many pixels a second: about 150 spoken words a minute at its type size. */
+export const RISE_PX_PER_S = 12
+/** At 1×, a card stays up for its words at this pace, and never less than MIN_CARD_S. */
+export const WORDS_PER_MIN = 150
+const MIN_CARD_S = 4
+/** The reading line, as a share of the teleprompter's height from its top: the lit topic is the one crossing it. */
+export const READING_LINE = 0.35
 
 const COPY_FAILED = "Couldn't copy the text. Try again."
 /** The same words twice would not be read again; a trailing no-break space makes each one new. */
@@ -45,13 +58,21 @@ const REF_ICON: Record<RefKind, [OcticonName, string]> = {
   bug: ['bug', 'k-bad'], done: ['issue-closed', 'k-ok'], merged: ['git-merge', 'k-mrg'], reverted: ['undo', 'k-fa'],
   open: ['issue-opened', 'k-doing'], review: ['git-pull-request', 'k-mrg'],
 }
-/** The mark beside a topic's label: the project's colour, or what the topic is about. */
+/** The mark beside a topic that is not a project: what the topic is about. */
 const TOPIC_ICON: Record<Exclude<Topic['kind'], 'project'>, OcticonName> = {
-  outside: 'circle', reviews: 'eye', going: 'issue-opened', waiting: 'clock', quiet: 'calendar',
+  outside: 'circle', reviews: 'eye', going: 'issue-opened', waiting: 'git-pull-request', quiet: 'calendar',
 }
+/** A topic's colour: its project's, or the ink of what it is about. */
+const topicColour = (t: Topic): string => {
+  if (t.kind === 'project') return `var(--p${t.colorIndex ?? 0})`
+  return { outside: 'var(--fa)', quiet: 'var(--fa)', reviews: 'var(--ac)', going: 'var(--lane-doing-ink)', waiting: 'var(--mrg)' }[t.kind]
+}
+const tinted = (t: Topic) => ({ '--c': topicColour(t) }) as CSSProperties
 
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric' })
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long' })
+const SHORT = new Intl.DateTimeFormat('en-GB', { weekday: 'short' })
+const LONG = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
 const dateOf = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d) }
 /** "Monday 14 – Wednesday 16 December"; a month on each side when the week crosses one; one day alone on Monday. */
 export function weekRange(monday: string, today: string): string {
@@ -61,10 +82,22 @@ export function weekRange(monday: string, today: string): string {
   const sameMonth = from.getMonth() === to.getMonth()
   return `${DAY.format(from)}${sameMonth ? '' : ` ${MONTH.format(from)}`} – ${DAY.format(to)} ${MONTH.format(to)}`
 }
+/** "0:42", "12:05". */
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+/** How long a card stays up in auto mode, in seconds, at a speed. */
+export const cardSeconds = (t: Topic, speed: number) =>
+  Math.max(MIN_CARD_S, (sayText(t).split(/\s+/).length / WORDS_PER_MIN) * 60) / speed
 
-function TopicMark({ topic }: { topic: Topic }) {
-  if (topic.kind === 'project') return <i className={`su-sq c${topic.colorIndex ?? 0}`} aria-hidden="true" />
-  return <Icon name={TOPIC_ICON[topic.kind]} size={14} className="su-lm" />
+function Pill({ topic }: { topic: Topic }) {
+  return (
+    <span className="su-pill" style={tinted(topic)}>
+      {topic.kind === 'project'
+        ? <i className="su-sq" aria-hidden="true" />
+        : <Icon name={TOPIC_ICON[topic.kind]} size={12} />}
+      {topic.label}
+    </span>
+  )
 }
 
 function RefChip({ r, onOpen }: { r: Ref; onOpen(url: string): void }) {
@@ -89,41 +122,70 @@ function Say({ parts, onOpen }: { parts: Part[]; onOpen(url: string): void }) {
   )
 }
 
-/** The counts at the top of the teleprompter, for a glance before reading. */
-function Counts({ counts }: { counts: Script['counts'] }) {
-  const tiles: [number, string][] = [
-    [counts.done, 'done'], [counts.reviewed, 'reviewed'], [counts.going, 'in progress'], [counts.waiting, 'waiting on review'],
-  ]
+/** The week at a glance: a dot per thing done each day in its project's colour, a ring per PR reviewed; the totals. */
+function WeekStrip({ script }: { script: Script }) {
+  const { counts } = script
+  const said = (d: Day) => {
+    const parts = [d.done.length > 0 && `${d.done.length} done`, d.reviewed > 0 && plural(d.reviewed, 'review')].filter(Boolean)
+    return `${LONG.format(dateOf(d.date))}: ${parts.length > 0 ? parts.join(', ') : 'nothing yet'}`
+  }
   return (
-    <dl className="su-counts">
-      {tiles.map(([n, what]) => <div key={what}><dt>{what}</dt><dd>{n}</dd></div>)}
-    </dl>
+    <div className="su-week">
+      <ol className="su-days" aria-label="Your week by day">
+        {script.days.map((d) => (
+          <li
+            key={d.date} aria-label={said(d)}
+            className={d.date === script.today ? 'su-day today' : d.date > script.today ? 'su-day later' : 'su-day'}
+          >
+            <span className="su-dots" aria-hidden="true">
+              {d.done.map((c, i) => <i key={i} style={{ background: c === null ? 'var(--fa)' : `var(--p${c})` }} />)}
+              {Array.from({ length: d.reviewed }, (_, i) => <i key={`r${i}`} className="rv" />)}
+            </span>
+            <span className="su-dn" aria-hidden="true">{SHORT.format(dateOf(d.date))}</span>
+          </li>
+        ))}
+      </ol>
+      <dl className="su-tot">
+        {([[counts.done, 'done'], [counts.reviewed, 'reviewed'], [counts.going, 'in progress'], [counts.waiting, 'waiting on review']] as const)
+          .map(([n, what]) => <div key={what}><dt>{what}</dt><dd>{n}</dd></div>)}
+      </dl>
+    </div>
   )
 }
 
 /**
- * Standup: the week so far as a script to read out, over the whole expanded window. Teleprompter (the default) shows
- * every topic, the current one lit and the read ones faded; Cards shows one topic at a time with its items. Both keep
- * the same place: ↓, → or Space moves on, ↑ or ← goes back, a click jumps. A number opens its item. Copy puts the
- * script on the clipboard as text. ⌘⇧S opens it; Esc or Close closes it and gives the focus back to the button.
+ * Standup: the week so far as a script to read out, over the whole expanded window. Teleprompter (the default) scrolls
+ * every topic past a reading line, the one on it lit in its project's colour; Cards shows one topic at a time with
+ * its items. Play rises the teleprompter slowly, or turns the cards, at a speed the user sets (− and +); Space plays
+ * and pauses, to stop for a question. ↓ or → moves on a topic, ↑ or ← goes back, a click jumps. The bar on top shows
+ * how far through it is; a clock shows how long it has been open. A number opens its item. Copy puts the script on the
+ * clipboard as text. ⌘⇧S opens it; Esc or Close closes it and gives the focus back to the button.
  */
 export function Standup({ week, notice, view, onView, onOpen }: {
   week: Week; notice: ReadyNotice | null; view: StandupView; onView(view: StandupView): void; onOpen(url: string): void
 }) {
   const [open, setOpen] = useState(false)
-  // The moment it opened: the script covers the week up to then.
+  // The moment it opened: the script covers the week up to then, and the clock counts from it.
   const [openedAt, setOpenedAt] = useState(() => new Date())
+  const [now, setNow] = useState(() => Date.now())
   const [place, setPlace] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [speedAt, setSpeedAt] = useState(NORMAL)
   const [copied, setCopied] = useState(false)
   const [said, setSaid] = useState('')
   const [failed, setFailed] = useState(false)
   const [host, setHost] = useState<HTMLElement | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const progress = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLPreElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // A card's time up so far, in seconds; reset when the card changes.
+  const shown = useRef(0)
   const titleId = useId()
   const { load } = week
+  const speed = SPEEDS[speedAt]
 
   // The script is built once the week has landed and then kept while it stays open, so a refresh never rewrites what
   // the user is reading; each opening builds it afresh.
@@ -134,25 +196,35 @@ export function Standup({ week, notice, view, onView, onOpen }: {
   )
   useEffect(() => { if (built !== null) setKept(built) }, [built])
   const script = kept ?? built
-  const topics = script?.topics ?? []
+  const topics = useMemo(() => script?.topics ?? [], [script])
   const last = Math.max(topics.length - 1, 0)
 
   const show = useCallback(() => {
     // Over the expanded window's frame, its rounded corners included; the page itself when there is no frame.
     setHost(button.current?.closest<HTMLElement>('.dd-x') ?? document.body)
     setOpenedAt(new Date())
+    setNow(Date.now())
     setKept(null)
     setPlace(0)
+    setPlaying(false)
     setOpen(true)
     setFailed(false)
     load()
   }, [load])
   const close = useCallback(() => {
     setOpen(false)
+    setPlaying(false)
     button.current?.focus()
   }, [])
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+
+  // The clock: how long the standup has been open.
+  useEffect(() => {
+    if (!open) return
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [open])
 
   // ⌘⇧S opens it from anywhere in the expanded view, except while the user types (a field, the command bar).
   useEffect(() => {
@@ -165,8 +237,8 @@ export function Standup({ week, notice, view, onView, onOpen }: {
     return () => document.removeEventListener('keydown', onKey)
   }, [show])
 
-  // Open, the sheet takes the focus, so the arrows and Space work at once. Esc closes it wherever the focus is,
-  // before anything else hears it (the window's capture phase).
+  // Open, the sheet takes the focus, so the keys work at once. Esc closes it wherever the focus is, before anything
+  // else hears it (the window's capture phase).
   useEffect(() => {
     if (!open) return
     sheet.current?.focus()
@@ -180,14 +252,86 @@ export function Standup({ week, notice, view, onView, onOpen }: {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [open, close])
 
-  // The current topic stays in the middle of the teleprompter, gliding there when motion is welcome.
-  useEffect(() => {
-    if (!open || view !== 'prompter') return
-    const el = sheet.current?.querySelector<HTMLElement>(`[data-topic="${place}"]`)
-    el?.scrollIntoView?.({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
-  }, [open, view, place, script])
+  /** How far through the current topic the reader is, 0 to 1: the progress bar's current segment fills to it. */
+  const fill = (share: number) => progress.current?.style.setProperty('--fill', String(Math.min(Math.max(share, 0), 1)))
 
-  const go = (to: number) => setPlace(Math.min(Math.max(to, 0), last))
+  // The teleprompter's lit topic is the one on the reading line, wherever the scroll put it (playing, a key, the
+  // wheel); its segment fills as it passes the line.
+  const onScroll = useCallback(() => {
+    const box = scroller.current
+    if (!box) return
+    const line = box.getBoundingClientRect().top + box.clientHeight * READING_LINE
+    const sections = [...box.querySelectorAll<HTMLElement>('[data-topic]')]
+    let at = 0
+    sections.forEach((s, i) => { if (s.getBoundingClientRect().top <= line) at = i })
+    const r = sections[at]?.getBoundingClientRect()
+    if (r) fill((line - r.top) / Math.max(r.height, 1))
+    setPlace(at)
+  }, [])
+
+  /** Brings a topic to the reading line: the teleprompter scrolls to it; a card shows it, its time starting over. */
+  const go = useCallback((to: number) => {
+    const target = Math.min(Math.max(to, 0), last)
+    if (view === 'cards') {
+      shown.current = 0
+      fill(0)
+      setPlace(target)
+      return
+    }
+    const box = scroller.current
+    const section = box?.querySelector<HTMLElement>(`[data-topic="${target}"]`)
+    if (!box || !section) { setPlace(target); return }
+    const top = section.offsetTop - box.clientHeight * READING_LINE + 1
+    if (typeof box.scrollTo === 'function') box.scrollTo({ top, behavior: reducedMotion() ? 'auto' : 'smooth' })
+    setPlace(target)
+  }, [last, view])
+
+  // Switching views keeps the place: the teleprompter comes back with the same topic on the line.
+  useEffect(() => {
+    if (!open || !script || view !== 'prompter') return
+    const box = scroller.current
+    const section = box?.querySelector<HTMLElement>(`[data-topic="${place}"]`)
+    if (box && section) box.scrollTop = section.offsetTop - box.clientHeight * READING_LINE + 1
+    // Only on a change of view or script: later moves come from go and the scroll itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, view, script])
+
+  // Playing: the teleprompter rises steadily, the cards turn when their time is up; either stops at the end.
+  useEffect(() => {
+    if (!open || !playing || !script) return
+    let frame = 0
+    let then = performance.now()
+    let rise = scroller.current?.scrollTop ?? 0
+    const step = (t: number) => {
+      const dt = Math.min((t - then) / 1000, 0.1)
+      then = t
+      if (view === 'prompter') {
+        const box = scroller.current
+        if (!box) return
+        // The user may have scrolled meanwhile: rise from wherever it is now.
+        if (Math.abs(box.scrollTop - rise) > 2) rise = box.scrollTop
+        rise += RISE_PX_PER_S * speed * dt
+        box.scrollTop = rise
+        if (box.scrollTop >= box.scrollHeight - box.clientHeight - 1) { setPlaying(false); return }
+      } else {
+        shown.current += dt
+        const due = cardSeconds(topics[place], speed)
+        fill(shown.current / due)
+        if (shown.current >= due) {
+          if (place >= last) { setPlaying(false); return }
+          shown.current = 0
+          setPlace(place + 1)
+          return
+        }
+      }
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [open, playing, script, view, speed, place, topics, last])
+
+  const slower = () => setSpeedAt((s) => Math.max(s - 1, 0))
+  const faster = () => setSpeedAt((s) => Math.min(s + 1, SPEEDS.length - 1))
 
   const onKey = (e: ReactKeyboardEvent) => {
     const onControl = e.target instanceof HTMLElement && e.target.closest('button, a') !== null
@@ -203,14 +347,16 @@ export function Standup({ week, notice, view, onView, onOpen }: {
       }
       return
     }
-    let to: number
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || (e.key === ' ' && !e.shiftKey && !onControl)) to = place + 1
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || (e.key === ' ' && e.shiftKey && !onControl)) to = place - 1
-    else if (e.key === 'Home') to = 0
-    else if (e.key === 'End') to = last
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.key === ' ' && !onControl) setPlaying((p) => !p)
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') go(place + 1)
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') go(place - 1)
+    else if (e.key === 'Home') go(0)
+    else if (e.key === 'End') go(last)
+    else if (e.key === '-' || e.key === '_') slower()
+    else if (e.key === '=' || e.key === '+') faster()
     else return
     e.preventDefault()
-    go(to)
   }
 
   const copy = async () => {
@@ -229,18 +375,27 @@ export function Standup({ week, notice, view, onView, onOpen }: {
 
   const current = topics[place]
   const next = topics[place + 1]
+  const elapsed = Math.max(0, Math.floor((now - openedAt.getTime()) / 1000))
 
   const sheetEl = (
     <div
       className={`su ${view}`} ref={sheet} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
       onKeyDown={onKey}
     >
+      <div className="su-prog" ref={progress} aria-hidden="true">
+        {topics.map((t, i) => (
+          <i key={t.id} style={tinted(t)} className={i < place ? 'done' : i === place ? 'now' : undefined} />
+        ))}
+      </div>
       <div className="su-in">
         <header className="su-h">
           <div className="su-hl">
             <h2 className="su-t" id={titleId}>Standup</h2>
             {script && <p className="su-range">{weekRange(script.monday, script.today)}</p>}
           </div>
+          <span className="su-live" role="timer" aria-label={`Open for ${clock(elapsed)}`} title="Time since you opened Standup">
+            <i aria-hidden="true" />{clock(elapsed)}
+          </span>
           <div className="su-seg" role="group" aria-label="View">
             {VIEWS.map(([v, label]) => (
               <button key={v} type="button" className={v === view ? 'seg seg-on' : 'seg'} aria-pressed={v === view} onClick={() => onView(v)}>
@@ -281,14 +436,14 @@ export function Standup({ week, notice, view, onView, onOpen }: {
           : view === 'prompter'
             ? (
               <>
-                <Counts counts={script.counts} />
-                <div className="su-script" aria-label="Script">
+                <WeekStrip script={script} />
+                <div className="su-script" ref={scroller} aria-label="Script" onScroll={onScroll}>
                   {topics.map((t, i) => (
                     <section
-                      key={t.id} data-topic={i} aria-current={i === place ? 'step' : undefined}
+                      key={t.id} data-topic={i} aria-current={i === place ? 'step' : undefined} style={tinted(t)}
                       className={i < place ? 'su-topic read' : i === place ? 'su-topic cur' : 'su-topic'} onClick={() => go(i)}
                     >
-                      <h3 className="su-lab"><TopicMark topic={t} />{t.label}</h3>
+                      <Pill topic={t} />
                       <p className="su-say"><Say parts={t.say} onOpen={onOpen} /></p>
                     </section>
                   ))}
@@ -296,10 +451,12 @@ export function Standup({ week, notice, view, onView, onOpen }: {
               </>
             )
             : (
-              <div className="su-card" aria-label="Script">
-                <p className="su-step">{place + 1} of {topics.length}</p>
-                <h3 className="su-lab"><TopicMark topic={current} />{current.label}</h3>
-                <p className="su-say"><Say parts={current.say} onOpen={onOpen} /></p>
+              <div className="su-card" aria-label="Script" style={tinted(current)}>
+                <div className="su-card-top">
+                  <Pill topic={current} />
+                  <span className="su-count">{place + 1} of {topics.length}</span>
+                </div>
+                <p className="su-big"><Say parts={current.say} onOpen={onOpen} /></p>
                 {current.items.length > 0 && (
                   <ul className="su-items">
                     {current.items.map((r) => {
@@ -324,25 +481,37 @@ export function Standup({ week, notice, view, onView, onOpen }: {
               <Icon name="chevron-left" size={12} />Back
             </button>
           )}
-          <div className="su-dots" role="group" aria-label="Topics">
-            {topics.map((t, i) => (
-              <button
-                key={t.id} type="button" aria-label={t.label} aria-current={i === place ? 'step' : undefined}
-                className={i < place ? 'read' : undefined} onClick={() => go(i)}
-              />
-            ))}
+          <button
+            type="button" className={playing ? 'su-play on' : 'su-play'} aria-label={playing ? 'Pause' : 'Play'}
+            title={playing ? 'Pause (Space)' : 'Play (Space)'} aria-disabled={script === null || undefined}
+            onClick={() => { if (script) setPlaying((p) => !p) }}
+          >
+            <Icon name={playing ? 'pause' : 'play'} />
+          </button>
+          <div className="su-speed" role="group" aria-label="Speed">
+            <button type="button" className="ib" aria-label="Slower" title="Slower (−)" aria-disabled={speedAt === 0 || undefined} onClick={slower}>
+              <Icon name="dash" size={12} />
+            </button>
+            <span className="su-x" aria-live="polite">{speed}×</span>
+            <button
+              type="button" className="ib" aria-label="Faster" title="Faster (+)"
+              aria-disabled={speedAt === SPEEDS.length - 1 || undefined} onClick={faster}
+            >
+              <Icon name="plus" size={12} />
+            </button>
           </div>
+          <span className="su-hint"><kbd>Space</kbd> {playing ? 'pause' : 'play'} <kbd>↑</kbd><kbd>↓</kbd> topic</span>
           <span className="su-sp" />
-          {view === 'prompter'
-            ? <span className="su-hint"><kbd>↑</kbd><kbd>↓</kbd> or <kbd>Space</kbd> to move · a number opens it</span>
-            : (
+          {view === 'cards'
+            ? (
               <>
-                {next && <span className="su-hint">Next: <b>{next.label}</b></span>}
+                {next && <span className="su-next">Up next <Pill topic={next} /></span>}
                 <button type="button" className="bt primary" aria-disabled={!next || undefined} onClick={() => go(place + 1)}>
                   Next<Icon name="chevron-right" size={12} />
                 </button>
               </>
-            )}
+            )
+            : <span className="su-count">{topics.length > 0 ? `${place + 1} of ${topics.length}` : ''}</span>}
         </footer>
         {/* The text Copy writes, for the clipboard's fallback to select. */}
         {script && <pre className="vh" ref={textRef} aria-hidden="true">{scriptText(script)}</pre>}

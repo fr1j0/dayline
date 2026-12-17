@@ -3,11 +3,11 @@ import type { Board, Card, Lane, ProjectMeta, ReviewItem, RowKind, WorkItem } fr
 import { buildScript, cleanTitle, recapMonday, sayText, scriptText, sentenceTitle, type RecapData } from './recap'
 
 // Invented repos, titles and logins. TZ is Asia/Bangkok (+07:00) for every test.
-const meta = (id: string, title: string): ProjectMeta => ({
-  id, number: 1, title, owner: 'acme', url: `https://github.com/orgs/acme/projects/${id}`, colorIndex: 0, statusFields: [],
+const meta = (id: string, title: string, colorIndex = 0): ProjectMeta => ({
+  id, number: 1, title, owner: 'acme', url: `https://github.com/orgs/acme/projects/${id}`, colorIndex, statusFields: [],
   iteration: null, size: null, estimateFieldName: null, targetDateFieldName: null, priority: null,
 })
-const PROJECTS = [meta('P_app', 'the mobile app'), meta('P_ds', 'Design system')]
+const PROJECTS = [meta('P_app', 'the mobile app'), meta('P_ds', 'Design system', 1)]
 
 function item(number: number, title: string, over: Partial<WorkItem> & { project?: string | null } = {}): WorkItem {
   const { project = 'P_app', ...rest } = over
@@ -155,6 +155,19 @@ describe('buildScript', () => {
     // #420 waits on review, so Still going leaves it out.
     expect(going).toMatch(/^Still (working on|busy with) onboarding refactor #398\.$/)
     expect(waiting).toBe('Cache project fields #420 waits on a review.')
+  })
+
+  it('lays the week out by day: what closed each day by its project colour, the PRs reviewed, weekends only when used', () => {
+    const script = buildScript(data({
+      items: [closed(1, 'A', '2026-12-14T02:00:00Z'), closed(2, 'B', '2026-12-15T02:00:00Z', { project: 'P_ds' }),
+        closed(3, 'C', '2026-12-15T01:00:00Z'), closed(4, 'D', '2026-12-16T01:00:00Z', { project: null })],
+      reviews: [review(500, ['2026-12-14T03:00:00Z', '2026-12-15T03:00:00Z']), review(501, ['2026-12-15T05:00:00Z'])],
+    }), WED)
+    expect(script.days.map((d) => [d.date, d.done, d.reviewed])).toEqual([
+      ['2026-12-14', [0], 1], ['2026-12-15', [0, 1], 2], ['2026-12-16', [null], 0], ['2026-12-17', [], 0], ['2026-12-18', [], 0],
+    ])
+    const sun = buildScript(data({ items: [closed(9, 'Sunday fix', '2026-12-20T02:00:00Z')] }), new Date('2026-12-20T18:00:00+07:00'))
+    expect(sun.days.map((d) => d.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-20'])
   })
 
   it('keeps every item of a topic, the folded ones too, with its link, list title and kind', () => {

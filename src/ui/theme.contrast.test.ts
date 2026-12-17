@@ -180,14 +180,35 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('mt'), c('acbg'))).toBeGreaterThanOrEqual(3)
   })
 
-  // Standup sits on --bg: its script in --tx and --mt, read topics and labels in --fa, the current topic on --acbg
-  // with its label in --ac. Next carries --bg ink on the accent fill; disabled, faint ink on a plain button.
+  // Standup sits on --bg: its script in --tx and --mt, read topics in --fa. The lit topic and the card sit on their
+  // colour's 9% tint over the panel, each pill on its 14% tint, all in --tx; the colour is a project's (--p0 to --p5)
+  // or the ink of what the topic is about. The week strip and the items read in --mt and --fa on the panel; the clock
+  // and the speed in --tx on --pill, the keys in --tx on --key. Play and Next carry --bg ink on the accent.
+  const mix = (top: RGBA, under: RGBA, share: number): RGBA =>
+    [0, 1, 2].map((i) => top[i] * share + under[i] * (1 - share)).concat(1) as RGBA
+  const TOPIC_COLOURS = ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'fa', 'ac', 'lane-doing-ink', 'mrg']
   it("draws Standup's script, its lit topic and its buttons at 4.5:1 at least", () => {
     for (const ink of ['tx', 'mt', 'fa']) expect(ratio(c(ink), c('bg')), ink).toBeGreaterThanOrEqual(4.5)
-    for (const ink of ['tx', 'ac']) expect(ratio(c(ink), c('acbg')), ink).toBeGreaterThanOrEqual(4.5)
-    for (const ink of ['bad', 'ok', 'mrg', 'fa', 'tx']) expect(ratio(c(ink), c('panel')), ink).toBeGreaterThanOrEqual(4.5)
+    for (const ink of ['bad', 'ok', 'mrg', 'fa', 'mt', 'tx', 'lane-doing-ink']) {
+      expect(ratio(c(ink), c('panel')), ink).toBeGreaterThanOrEqual(4.5)
+    }
+    for (const colour of TOPIC_COLOURS) {
+      for (const share of [0.09, 0.14]) {
+        expect(ratio(c('tx'), mix(c(colour), c('panel'), share)), `${colour} at ${share}`).toBeGreaterThanOrEqual(7)
+      }
+    }
+    expect(ratio(c('tx'), c('pill'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('tx'), c('key'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('mt'), c('bg'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('bg'), c('ac'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('fa'), c('btn'))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  // Non-text (WCAG 1.4.11): Play shows on the window, and its disabled icon on its fill. The progress bar's colours
+  // need not: "n of N" in the footer says the same in text.
+  it("shows Standup's Play button at 3:1", () => {
+    expect(ratio(c('ac'), c('bg'))).toBeGreaterThanOrEqual(3)
+    expect(ratio(c('fa'), c('track')), 'disabled play icon').toBeGreaterThanOrEqual(3)
   })
 
   it("the greeting's hello reads in accent ink on the header and on Your day's tint", () => {
@@ -280,7 +301,7 @@ describe('theme.css opacity', () => {
   // the same fold's first frame for a table row a fold adds (.collapse.open.enter). @keyframes pop-in is a
   // popover's first frame as it opens, and @keyframes su-in Standup's; both end at full opacity.
   const ALLOWED = [
-    '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style', '@keyframes su-in',
+    '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style', '@keyframes su-in', '@keyframes su-beat',
     '.st-check input:disabled',
   ]
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]

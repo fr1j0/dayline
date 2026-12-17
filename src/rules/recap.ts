@@ -3,7 +3,7 @@ import { dedupItems } from './board'
 import { weekBarMonday } from './browse'
 import { isBug } from './bugs'
 import { chooseValues } from './projectChoice'
-import { dayNumber, localDate } from './time'
+import { addDays, dayNumber, localDate } from './time'
 
 /**
  * What the weekly recap reads: the fetched items and reviews, which reach back to the week's Monday, and today's
@@ -111,11 +111,21 @@ export interface Topic {
   /** Every item the topic covers, the folded ones too, in the order said. */
   items: Ref[]
 }
-/** The week so far as a script to read out: the counts, then the topics in order. */
+/** One day of the week strip: what closed that day, each by its project's colour, and the PRs reviewed. */
+export interface Day {
+  /** YYYY-MM-DD, local. */
+  date: string
+  /** One per item done that day, in the order done: its project's colour, null for no project. */
+  done: (number | null)[]
+  reviewed: number
+}
+/** The week so far as a script to read out: the counts, the days, then the topics in order. */
 export interface Script {
   /** The week's Monday and the day it was built, YYYY-MM-DD, local. */
   monday: string; today: string
   counts: { done: number; reviewed: number; going: number; waiting: number }
+  /** Monday to Friday, then Saturday and Sunday only when something happened on them. */
+  days: Day[]
   topics: Topic[]
 }
 
@@ -239,14 +249,28 @@ function clauses(items: WorkItem[], seed: number, salt: string): Phrase {
   return list(out.map((c) => [words(`${c.verb} `), ...list(c.parts)]), true)
 }
 
-/** The PRs reviewed this week, each counted once however many reviews it had. */
-function reviewedThisWeek(reviews: ReviewItem[], monday: string, now: Date): number {
-  const prs = new Set<string>()
+/** The review dates of the week, per PR. */
+function reviewDays(reviews: ReviewItem[], monday: string, now: Date): Map<string, Set<string>> {
+  const prs = new Map<string, Set<string>>()
   for (const r of reviews) {
-    const dates = r.submittedDates ?? (r.submittedAt ? [r.submittedAt] : [])
-    if (dates.some((d) => inWeek(d, monday, now))) prs.add(r.pr.id)
+    for (const d of r.submittedDates ?? (r.submittedAt ? [r.submittedAt] : [])) {
+      if (!inWeek(d, monday, now)) continue
+      const days = prs.get(r.pr.id) ?? new Set<string>()
+      days.add(localDate(new Date(d)))
+      prs.set(r.pr.id, days)
+    }
   }
-  return prs.size
+  return prs
+}
+
+/** The days of the week strip: Monday to Friday always, Saturday and Sunday when they hold something. */
+function weekDays(monday: string, done: WorkItem[], colorOf: (i: WorkItem) => number | null, reviewed: Map<string, Set<string>>): Day[] {
+  const days: Day[] = Array.from({ length: 7 }, (_, i) => ({ date: addDays(monday, i), done: [], reviewed: 0 }))
+  const at = new Map(days.map((d) => [d.date, d]))
+  const byTime = [...done].sort((a, b) => (a.closedAt ?? '').localeCompare(b.closedAt ?? ''))
+  for (const item of byTime) at.get(localDate(new Date(item.closedAt!)))?.done.push(colorOf(item))
+  for (const dates of reviewed.values()) for (const d of dates) { const day = at.get(d); if (day) day.reviewed += 1 }
+  return days.filter((d, i) => i < 5 || d.done.length > 0 || d.reviewed > 0)
 }
 
 /** The user's own open pull requests, out of draft, that wait on a review. */
@@ -302,7 +326,9 @@ export function buildScript(data: RecapData, now: Date): Script {
   const topics: Topic[] = []
 
   const done = doneThisWeek(items, monday, now)
-  for (const g of groupByProject(done, data.projects)) {
+  const groups = groupByProject(done, data.projects)
+  const colours = new Map(groups.flatMap((g) => g.items.map((i) => [i.id, g.colorIndex] as const)))
+  for (const g of groups) {
     const salt = g.id ?? ''
     const said = clauses(g.items, seed, salt)
     const lead: Phrase = g.items.length > 1
@@ -318,7 +344,8 @@ export function buildScript(data: RecapData, now: Date): Script {
     topics.push({ id: 'quiet', kind: 'quiet', label: 'This week', colorIndex: null, say: [words('Quiet week so far: nothing closed yet.')], items: [] })
   }
 
-  const reviewed = reviewedThisWeek(data.reviews, monday, now)
+  const reviewing = reviewDays(data.reviews, monday, now)
+  const reviewed = reviewing.size
   if (reviewed > 0) {
     topics.push({
       id: 'reviews', kind: 'reviews', label: 'Reviews', colorIndex: null, items: [],
@@ -344,6 +371,7 @@ export function buildScript(data: RecapData, now: Date): Script {
   return {
     monday, today: localDate(now),
     counts: { done: done.length, reviewed, going: going.length, waiting: waiting.length },
+    days: weekDays(monday, done, (i) => colours.get(i.id) ?? null, reviewing),
     topics,
   }
 }

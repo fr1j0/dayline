@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Board, WorkItem } from '../domain/types'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
-import { Standup, weekRange, type StandupView } from './Standup'
+import type { Topic } from '../rules/recap'
+import { cardSeconds, clock, Standup, weekRange, type StandupView } from './Standup'
 
 // Invented: one bug of mine closed on Monday 14 December 2026, in an invented project.
 const fixed: WorkItem = {
@@ -35,7 +36,7 @@ const onOpen = vi.fn()
 const onView = vi.fn()
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
   vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
   load.mockClear()
   onOpen.mockClear()
@@ -77,6 +78,18 @@ describe('weekRange', () => {
   })
 })
 
+describe('cardSeconds', () => {
+  const topic = (words: number): Topic => ({
+    id: 't', kind: 'reviews', label: 'Reviews', colorIndex: 0, say: [{ text: Array(words).fill('word').join(' ') }], items: [],
+  })
+  it('gives a card its words at 150 a minute, 4s at least, divided by the speed', () => {
+    expect(cardSeconds(topic(5), 1)).toBe(4)
+    expect(cardSeconds(topic(30), 1)).toBe(12)
+    expect(cardSeconds(topic(30), 2)).toBe(6)
+    expect(cardSeconds(topic(5), 0.5)).toBe(8)
+  })
+})
+
 describe('Standup', () => {
   it('opens the week as a script over the window, asks for the week, and takes the focus', () => {
     render(<Harness />)
@@ -89,48 +102,125 @@ describe('Standup', () => {
     expect(load).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Monday 14 – Wednesday 16 December')).toBeInTheDocument()
     expect(script().querySelector('.su-say')!.textContent).toMatch(SAID)
-    expect(script().querySelector('.su-lab')).toHaveTextContent('Acme App')
+    expect(script().querySelector('.su-pill')).toHaveTextContent('Acme App')
   })
 
-  it('shows the counts above the teleprompter', () => {
+  it('shows the week by day above the teleprompter, then the totals', () => {
     render(<Harness w={busy()} />)
     open()
-    const counts = [...document.querySelectorAll('.su-counts div')].map((d) => d.textContent)
-    expect(counts).toEqual(['done2', 'reviewed1', 'in progress1', 'waiting on review0'])
+    const days = within(screen.getByRole('list', { name: 'Your week by day' })).getAllByRole('listitem')
+    expect(days.map((d) => d.getAttribute('aria-label'))).toEqual([
+      'Monday: 2 done', 'Tuesday: 1 review', 'Wednesday: nothing yet', 'Thursday: nothing yet', 'Friday: nothing yet',
+    ])
+    expect(days[2]).toHaveClass('today')
+    expect(days[3]).toHaveClass('later')
+    // A dot per thing done, in its project's colour, and a ring per PR reviewed.
+    expect(days[0].querySelectorAll('.su-dots i:not(.rv)')).toHaveLength(2)
+    expect(days[1].querySelectorAll('.su-dots i.rv')).toHaveLength(1)
+    const totals = [...document.querySelectorAll('.su-tot div')].map((d) => d.textContent)
+    expect(totals).toEqual(['done2', 'reviewed1', 'in progress1', 'waiting on review0'])
   })
 
-  it('steps through the topics with the arrows and Space, back with ↑ and ⇧Space, never past either end', () => {
+  it('steps through the topics with the arrows, Home and End, never past either end', () => {
     render(<Harness w={busy()} />)
     open()
-    const labels = () => current()!.querySelector('.su-lab')!.textContent
-    expect(labels()).toBe('Acme App')
+    const label = () => current()!.querySelector('.su-pill')!.textContent
+    expect(label()).toBe('Acme App')
     press('ArrowDown')
-    expect(labels()).toBe('Design system')
-    press(' ')
-    expect(labels()).toBe('Reviews')
-    press(' ', { shiftKey: true })
-    expect(labels()).toBe('Design system')
+    expect(label()).toBe('Design system')
+    press('ArrowRight')
+    expect(label()).toBe('Reviews')
+    press('ArrowLeft')
+    expect(label()).toBe('Design system')
     press('End')
-    expect(labels()).toBe('Still going')
+    expect(label()).toBe('Still going')
     press('ArrowDown')
-    expect(labels()).toBe('Still going')
+    expect(label()).toBe('Still going')
     press('Home')
     press('ArrowUp')
-    expect(labels()).toBe('Acme App')
-    // What was read fades; the dots say where the reader is.
+    expect(label()).toBe('Acme App')
+    // What was read fades; the bar on top and the count say where the reader is.
     press('ArrowRight')
     expect(document.querySelector('[data-topic="0"]')).toHaveClass('read')
-    expect(within(screen.getByRole('group', { name: 'Topics' })).getByRole('button', { name: 'Design system' }))
-      .toHaveAttribute('aria-current', 'step')
+    expect([...document.querySelectorAll('.su-prog i')].map((i) => i.className)).toEqual(['done', 'now', '', ''])
+    expect(screen.getByText('2 of 4')).toBeInTheDocument()
   })
 
-  it('jumps to a topic on a click, or from its dot', () => {
+  it('jumps to a topic on a click', () => {
     render(<Harness w={busy()} />)
     open()
     fireEvent.click(document.querySelector('[data-topic="2"]')!)
     expect(current()).toHaveAttribute('data-topic', '2')
-    fireEvent.click(within(screen.getByRole('group', { name: 'Topics' })).getByRole('button', { name: 'Still going' }))
-    expect(current()).toHaveAttribute('data-topic', '3')
+  })
+
+  it('plays and pauses from its button and from Space, the button saying which it would do', () => {
+    render(<Harness w={busy()} />)
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+    press(' ')
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+    press(' ')
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+    // Space on a control presses that control instead.
+    screen.getByRole('button', { name: 'Close' }).focus()
+    press(' ')
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+  })
+
+  it('sets the speed from 0.5× to 2× with − and + (or their keys), each end disabled', () => {
+    render(<Harness w={busy()} />)
+    open()
+    const speed = () => screen.getByRole('group', { name: 'Speed' }).textContent
+    expect(speed()).toBe('1×')
+    fireEvent.click(screen.getByRole('button', { name: 'Slower' }))
+    press('-')
+    expect(speed()).toBe('0.5×')
+    expect(screen.getByRole('button', { name: 'Slower' })).toHaveAttribute('aria-disabled', 'true')
+    press('=')
+    press('=')
+    press('=')
+    fireEvent.click(screen.getByRole('button', { name: 'Faster' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Faster' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Faster' }))
+    expect(speed()).toBe('2×')
+    expect(screen.getByRole('button', { name: 'Faster' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('turns the cards on its own while playing, each up for its words at the speed, stopping on the last', () => {
+    render(<Harness w={busy()} view="cards" />)
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    act(() => { vi.advanceTimersByTime(3900) })
+    expect(screen.getByText('1 of 4')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(screen.getByText('2 of 4')).toBeInTheDocument()
+    // Paused, it stays; at 2×, half the time.
+    press(' ')
+    act(() => { vi.advanceTimersByTime(10_000) })
+    expect(screen.getByText('2 of 4')).toBeInTheDocument()
+    press('=')
+    press('=')
+    press('=')
+    press('=')
+    press(' ')
+    act(() => { vi.advanceTimersByTime(2100) })
+    expect(screen.getByText('3 of 4')).toBeInTheDocument()
+    // Each turn re-renders, which act() holds until it ends: one card per step here.
+    act(() => { vi.advanceTimersByTime(2100) })
+    expect(screen.getByText('4 of 4')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(10_000) })
+    expect(screen.getByText('4 of 4')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+  })
+
+  it('shows how long it has been open', () => {
+    render(<Harness />)
+    open()
+    expect(screen.getByRole('timer')).toHaveTextContent('0:00')
+    act(() => { vi.advanceTimersByTime(42_000) })
+    expect(screen.getByRole('timer')).toHaveTextContent('0:42')
+    expect(clock(725)).toBe('12:05')
   })
 
   it('opens an item from its number, without moving the place', () => {
@@ -157,9 +247,9 @@ describe('Standup', () => {
     rerender(<Harness w={busy()} view="cards" />)
     expect(screen.getByText('2 of 4')).toBeInTheDocument()
     const card = script()
-    expect(card.querySelector('.su-lab')).toHaveTextContent('Design system')
+    expect(card.querySelector('.su-pill')).toHaveTextContent('Design system')
     expect(within(card).getByRole('link', { name: /Write the spec\s*#7/ })).toBeInTheDocument()
-    expect(screen.getByText('Next:').parentElement).toHaveTextContent('Next: Reviews')
+    expect(screen.getByText('Up next')).toHaveTextContent('Up next Reviews')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByText('3 of 4')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))

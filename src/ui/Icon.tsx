@@ -1,6 +1,8 @@
 import alert from '@primer/octicons/build/svg/alert-16.svg?raw'
 import chevronLeft from '@primer/octicons/build/svg/chevron-left-16.svg?raw'
 import commentDiscussion from '@primer/octicons/build/svg/comment-discussion-16.svg?raw'
+import dash from '@primer/octicons/build/svg/dash-16.svg?raw'
+import plus from '@primer/octicons/build/svg/plus-16.svg?raw'
 import arrowUp from '@primer/octicons/build/svg/arrow-up-16.svg?raw'
 import lock from '@primer/octicons/build/svg/lock-16.svg?raw'
 import stack from '@primer/octicons/build/svg/stack-16.svg?raw'
@@ -63,6 +65,13 @@ import x from '@primer/octicons/build/svg/x-16.svg?raw'
 const refresh = '<svg>' + ['M13.25 8a5.25 5.25 0 1 1-1.54-3.71', 'M13.5 2.25v3.25h-3.25']
   .map((d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`)
   .join('') + '</svg>'
+/**
+ * Play and pause, filled, for Standup's round transport button: the Octicons draw each inside a ring of its own, which
+ * a round button would ring twice. Same 16 grid, corners rounded as theirs.
+ */
+const play = '<svg><path d="M5 3.4v9.2a.9.9 0 0 0 1.37.77l7.36-4.6a.9.9 0 0 0 0-1.54L6.37 2.63A.9.9 0 0 0 5 3.4Z" fill="currentColor"/></svg>'
+const pause = '<svg><rect x="4" y="3" width="2.75" height="10" rx=".9" fill="currentColor"/>'
+  + '<rect x="9.25" y="3" width="2.75" height="10" rx=".9" fill="currentColor"/></svg>'
 // Only the Octicons the app uses are bundled, as their 16 px drawings.
 const SOURCES = {
   alert, 'arrow-left': arrowLeft, bug, calendar, check, 'check-circle': checkCircle, 'check-circle-fill': checkCircleFill, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
@@ -71,7 +80,7 @@ const SOURCES = {
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, refresh, search, 'sign-out': signOut, sliders, sun, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, star,
-  'star-fill': starFill, x, 'arrow-up': arrowUp, 'chevron-left': chevronLeft, 'comment-discussion': commentDiscussion, lock, stack, typography, undo,
+  'star-fill': starFill, x, 'arrow-up': arrowUp, dash, pause, play, plus, 'chevron-left': chevronLeft, 'comment-discussion': commentDiscussion, lock, stack, typography, undo,
 }
 
 export type OcticonName = keyof typeof SOURCES
