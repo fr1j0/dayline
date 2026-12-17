@@ -4,6 +4,14 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+// The denied words are built from fragments so that this file holds none of them whole, and is scanned like the rest.
+const w = (...fragments: string[]) => fragments.join('')
+const FIRST = w('fer', 'nando')
+const LAST = w('cas', 'tillo')
+const SHORT = [w('n', 'bf'), w('co', 'dy'), w('e', 'min')]
+const AT = '@'
+const HOME = w('/Us', 'ers/')
+
 /** Where a domain ends: no further label follows. */
 const DOMAIN_END = '(?![.\\w-]*\\w)'
 
@@ -13,16 +21,19 @@ const DOMAIN_END = '(?![.\\w-]*\\w)'
  * "alex-dev"); the signed-in user's own details come from GitHub at run time.
  */
 const DENYLIST: readonly { what: string; pattern: RegExp }[] = [
-  // Distinctive names match anywhere, inside identifiers too (alex_rivera, AlexRivera).
-  { what: 'personal or company word', pattern: /alex|rivera|fr1j0|employer|quantum[- ]wealth/i },
-  // Short words that sit inside ordinary ones (reminder, codyssey) match whole, with _ as a separator (nbf_api).
-  { what: 'personal or company word', pattern: /(?<![a-z0-9])(?:acme)(?![a-z0-9])/i },
-  { what: 'local path', pattern: /\/Users\// },
+  // Distinctive names match anywhere, inside identifiers too (first_last, FirstLast).
+  {
+    what: 'personal or company word',
+    pattern: new RegExp([FIRST, LAST, w('fr', '1j0'), w('alp', 'heya'), w('quan', 'tum[- ]wealth')].join('|'), 'i'),
+  },
+  // Short words that sit inside ordinary ones (reminder, codyssey) match whole, with _ as a separator.
+  { what: 'personal or company word', pattern: new RegExp(`(?<![a-z0-9])(?:${SHORT.join('|')})(?![a-z0-9])`, 'i') },
+  { what: 'local path', pattern: new RegExp(HOME) },
   {
     what: 'email address',
     // Any address but a GitHub no-reply one or one at example.com (each the whole domain, so example.com.evil.io
     // counts), and not an image's scale suffix such as icons/128x128@2x.png.
-    pattern: new RegExp('[\\w.+-]+@'
+    pattern: new RegExp(`[\\w.+-]+${AT}`
       + `(?!(?:users\\.noreply\\.github|(?:[\\w-]+\\.)*example)\\.com${DOMAIN_END})`
       + '(?!\\d+x\\.(?:png|jpe?g|svg|webp)\\b)'
       + '(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}\\b'),
@@ -30,8 +41,6 @@ const DENYLIST: readonly { what: string; pattern: RegExp }[] = [
 ]
 
 const ROOT = join(__dirname, '..')
-// This file names the words it looks for.
-const SELF = 'src/privacy.test.ts'
 
 /** The denylist entries a line hits; package-lock integrity hashes are random base64 and never count. */
 function hits(file: string, line: string): string[] {
@@ -43,38 +52,44 @@ const trackedFiles = (): string[] =>
   execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean)
 
 // A tracked file deleted in the working tree has nothing left to scan.
-const trackedTextFiles = (): string[] => trackedFiles().filter((f) => f !== SELF && existsSync(join(ROOT, f)))
+const trackedTextFiles = (): string[] => trackedFiles().filter((f) => existsSync(join(ROOT, f)))
+
+const WORD = 'personal or company word'
+const Cap = (word: string) => word[0].toUpperCase() + word.slice(1)
 
 describe('privacy guard', () => {
-  it('flags names, company words, local paths and real email addresses, as whole words', () => {
-    expect(hits('a.ts', 'name="Alex"')).toEqual(['personal or company word'])
-    expect(hits('a.md', 'the Example board')).toEqual(['personal or company word'])
-    expect(hits('a.md', 'in `/Users/someone/x`')).toEqual(['local path'])
-    expect(hits('a.ts', "author: 'jo@acme.io'")).toEqual(['email address'])
-    expect(hits('a.ts', 'mail 2fa@corp.com')).toEqual(['email address'])
-    expect(hits('a.ts', 'mail 1234@corp.com')).toEqual(['email address'])
-    expect(hits('a.ts', 'mail bob@example.com.evil.io')).toEqual(['email address'])
-    expect(hits('a.ts', 'set a reminder for the codyssey')).toEqual([])
-    expect(hits('a.ts', 'const alex_rivera = 1')).toEqual(['personal or company word'])
-    expect(hits('a.ts', 'class AlexRivera {}')).toEqual(['personal or company word'])
-    expect(hits('a.ts', 'const nbf_api = 1')).toEqual(['personal or company word'])
-    expect(hits('a.md', 'org example-corp, Example Corp')).toEqual(['personal or company word'])
+  it('flags names, company words, local paths and real email addresses', () => {
+    const [bank, bot] = SHORT
+    expect(hits('a.ts', `name="${Cap(FIRST)}"`)).toEqual([WORD])
+    expect(hits('a.md', `the ${bank.toUpperCase()} board`)).toEqual([WORD])
+    expect(hits('a.md', `in \`${HOME}someone/x\``)).toEqual(['local path'])
+    expect(hits('a.ts', `author: 'jo${AT}acme.io'`)).toEqual(['email address'])
+    expect(hits('a.ts', `mail 2fa${AT}corp.com`)).toEqual(['email address'])
+    expect(hits('a.ts', `mail 1234${AT}corp.com`)).toEqual(['email address'])
+    expect(hits('a.ts', `mail bob${AT}example.com.evil.io`)).toEqual(['email address'])
+    expect(hits('a.ts', `set a reminder for the ${bot}ssey`)).toEqual([])
+    expect(hits('a.ts', `const ${FIRST}_${LAST} = 1`)).toEqual([WORD])
+    expect(hits('a.ts', `class ${Cap(FIRST)}${Cap(LAST)} {}`)).toEqual([WORD])
+    expect(hits('a.ts', `const ${bank}_api = 1`)).toEqual([WORD])
+    expect(hits('a.md', `org ${w('quan', 'tum')}-wealth, ${w('Quan', 'tum')} Wealth`)).toEqual([WORD])
   })
 
   it('lets GitHub no-reply and example.com addresses, file names with @2x and lockfile hashes through', () => {
-    expect(hits('a.ts', '1+alex-dev@users.noreply.github.com')).toEqual([])
-    expect(hits('a.ts', 'alex@example.com, alex@mail.example.com.')).toEqual([])
-    expect(hits('tauri.conf.json', '"icons/128x128@2x.png"')).toEqual([])
-    expect(hits('package-lock.json', '      "integrity": "sha512-ab/Acme/xyz+x==="')).toEqual([])
-    expect(hits('package.json', '"integrity": "acme"')).toEqual(['personal or company word'])
+    const [bank, bot] = SHORT
+    expect(hits('a.ts', `1+alex-dev${AT}users.noreply.github.com`)).toEqual([])
+    expect(hits('a.ts', `alex${AT}example.com, alex${AT}mail.example.com.`)).toEqual([])
+    expect(hits('tauri.conf.json', `"icons/128x128${AT}2x.png"`)).toEqual([])
+    expect(hits('package-lock.json', `      "integrity": "sha512-ab/${Cap(bot)}/${bank}+x=="`)).toEqual([])
+    expect(hits('package.json', `"integrity": "${bank}"`)).toEqual([WORD])
   })
 
   it('finds none of it in any tracked file path', () => {
-    expect(hits('', 'docs/alex-notes.md')).toEqual(['personal or company word'])
+    expect(hits('', `docs/${FIRST}-notes.md`)).toEqual([WORD])
     expect(trackedFiles().flatMap((f) => hits('', f).map((what) => `${f}: ${what}`))).toEqual([])
   })
 
-  it('finds none of it in any tracked text file', () => {
+  it('finds none of it in any tracked text file, this one included', () => {
+    expect(trackedTextFiles()).toContain('src/privacy.test.ts')
     const found: string[] = []
     for (const file of trackedTextFiles()) {
       const bytes = readFileSync(join(ROOT, file))
