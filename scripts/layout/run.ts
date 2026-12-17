@@ -340,8 +340,11 @@ async function brandFont(page: Page, selector: string): Promise<string[]> {
 const MIN_WINDOW = { width: 820, height: 520 }
 const POP_MARGIN = 8
 
-/** Opens a popover, lets it unfold, and says whether it left the window or came within 8px of a side; then Esc. */
-async function opensInside(page: Page, what: string, open: (p: Page) => Promise<unknown>, selector: string) {
+/**
+ * Opens a popover, lets it unfold, and says whether it left the window or came within 8px of a side (and, given a
+ * `width`, whether it is drawn that wide); then Esc.
+ */
+async function opensInside(page: Page, what: string, open: (p: Page) => Promise<unknown>, selector: string, width?: number) {
   await open(page)
   await page.waitForSelector(selector)
   await settle(page)
@@ -354,7 +357,10 @@ async function opensInside(page: Page, what: string, open: (p: Page) => Promise<
   await page.keyboard.press('Escape')
   await page.waitForSelector(selector, { state: 'detached' })
   const at = [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n)).join(', ')
-  return out ? [`${what} leaves the ${r.width}×${r.height} window, or comes within 8px of its side: ${at}`] : []
+  const problems = out ? [`${what} leaves the ${r.width}×${r.height} window, or comes within 8px of its side: ${at}`] : []
+  const drawn = r.right - r.left
+  if (width !== undefined && Math.abs(drawn - width) >= TOLERANCE) problems.push(`${what} is ${drawn}px wide, not ${width}px`)
+  return problems
 }
 
 /** The preview at the smallest window, its page the window (?frame=window), settled. */
@@ -428,7 +434,7 @@ const CHECKS: Check[] = [
       const last = chips.indexOf(Math.max(...chips))
       if (chips[last] < MIN_WINDOW.width * 0.75) return [`no chip ends near the right edge (furthest at ${Math.round(chips[last])}px)`]
       const chip = page.locator('.vchip').nth(last)
-      return opensInside(page, 'the ⋯ menu', async () => { await chip.hover(); await chip.locator('.vc-more').click() }, '.vc-menu')
+      return opensInside(page, 'the ⋯ menu', async () => { await chip.hover(); await chip.locator('.vc-more').click() }, '.vc-menu', 200)
     },
   },
   {

@@ -456,6 +456,14 @@ describe('theme.css week bar days', () => {
   })
 })
 
+describe('theme.css saved view menu', () => {
+  // .menu (260px) comes later in the file: at equal specificity it would win, so the chip menu's 200px needs both classes.
+  it('sizes the chip menu at 200px, more specific than the shared .menu width', () => {
+    expect(bodyOf('.menu.vc-menu')).toMatch(/width:\s*200px/)
+    expect(bodyOf('.vc-menu')).not.toMatch(/width/)
+  })
+})
+
 describe('theme.css Refresh button', () => {
   it('presses to .96 over --t-fast, takes the accent ink on its icon while busy, and lands in the success ink', () => {
     const body = bodyOf('.ft-refresh')

@@ -340,7 +340,7 @@ kbd {
 }
 .vc-b:focus-visible, .vc-act:focus-visible, .vc-more:focus-visible { outline: none; box-shadow: var(--focus); }
 .vchip:has(.vc-name) { box-shadow: inset 0 0 0 1px var(--ac); }
-.vc-menu { width: 200px; }
+.menu.vc-menu { width: 200px; }
 .menu-item:disabled { color: var(--fa); }
 .menu-item:disabled:hover { background: none; }
 .menu-item.danger { color: var(--bad); }
