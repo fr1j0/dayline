@@ -185,7 +185,7 @@ function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps;
       </div>
     )
   }
-  // The browsed day's week; on a weekend, today's is behind on Saturday and the coming one on Sunday.
+  // The browsed day's week; on a Saturday or a Sunday, the week just ended.
   return (
     <div className="week" role="group" aria-label="Days" title={about} ref={week}>
       {plate}

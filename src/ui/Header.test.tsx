@@ -340,8 +340,10 @@ describe('Header: browsing days', () => {
   })
 
   it('styles a day after today in a colour token, with no hover and no faded text', () => {
-    const disabled = css.slice(css.indexOf('.day[aria-disabled=true] span {'))
-    expect(disabled.slice(0, disabled.indexOf('}'))).toMatch(/color: var\(--fa\)/)
+    // The rule whose selector list names it, wherever it sits in that list.
+    const disabled = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)]
+      .find((m) => m[1].split(',').some((s) => s.trim() === '.day[aria-disabled=true] span'))
+    expect(disabled?.[2]).toMatch(/color: var\(--fa\)/)
     expect(css).toMatch(/\.day:not\(:disabled\):not\(\[aria-disabled=true\]\):not\(\[aria-pressed=true\]\):hover/)
   })
 
