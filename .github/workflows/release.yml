@@ -1,0 +1,98 @@
+name: Release
+
+# On main, when package.json's version has no release yet (the first push, or a merged Version Packages pull
+# request), builds Dayline for Apple silicon and Intel and publishes it as a GitHub release, tagged v<version>.
+# Builds are unsigned until a Developer ID is set up: they are marked pre-release and say how to open them.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: release
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: check
+    if: needs.check.outputs.new == 'true'
+    runs-on: macos-14
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+
+      - name: Package
+        run: |
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          mkdir -p out
+          cp "$bundle/dmg/Dayline_${VERSION}_universal.dmg" "out/Dayline_${VERSION}.dmg"
+          ditto -c -k --keepParent "$bundle/macos/Dayline.app" "out/Dayline_${VERSION}.zip"
+          # Hashed from inside out/ so each line holds the bare file name, which `shasum -c` finds on a download.
+          (cd out && shasum -a 256 "Dayline_${VERSION}.dmg" "Dayline_${VERSION}.zip" > SHA256SUMS)
+          cat out/SHA256SUMS
+
+      - name: Release notes
+        run: |
+          # This version's section of CHANGELOG.md, written by Changesets; the first release has none.
+          notes=$(awk -v v="## $VERSION" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md 2>/dev/null || true)
+          {
+            if [ -n "$notes" ]; then echo "$notes"; else echo "First release of Dayline."; fi
+            echo
+            echo "### Install"
+            echo
+            echo "Download \`Dayline_${VERSION}.dmg\` and drag Dayline to Applications. This build is not signed with an Apple"
+            echo "Developer ID yet, so macOS stops the first launch: right-click Dayline in Applications and choose Open, or run"
+            echo '`xattr -dr com.apple.quarantine /Applications/Dayline.app`.'
+          } > out/notes.md
+          cat out/notes.md
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            out/Dayline_${{ env.VERSION }}.dmg
+            out/Dayline_${{ env.VERSION }}.zip
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Dayline $VERSION" --prerelease \
+            --notes-file out/notes.md "out/Dayline_${VERSION}.dmg" "out/Dayline_${VERSION}.zip" out/SHA256SUMS
