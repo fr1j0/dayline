@@ -211,6 +211,29 @@ describe('pickColumns: Done', () => {
     const c = cols([], [finished(1, '2026-12-16T02:00:00Z'), finished(2, '2026-12-16T03:00:00Z')])
     expect(numbers(c.done.cards)).toEqual([1])
   })
+
+  // At the weekend the week bar shows the working week just ended, and Done follows it: Monday 14 December to now,
+  // the weekend's own work included, never last week's.
+  const weekend = [
+    finished(1, '2026-12-13T12:00:00Z'), // Sunday 13, 19:00 local: last week
+    finished(2, '2026-12-14T01:00:00Z'), // Monday 14
+    finished(3, '2026-12-18T09:00:00Z'), // Friday 18
+    finished(4, '2026-12-19T03:00:00Z'), // Saturday 19, 10:00 local
+    finished(5, '2026-12-20T02:00:00Z'), // Sunday 20, 09:00 local
+  ]
+
+  it('on a Saturday, holds the week just ended, Monday to now, Saturday\'s work included', () => {
+    const { done } = pickColumns(board([]), weekend, new Date(2026, 11, 19, 15, 0))
+    expect(numbers(done.cards)).toEqual([4, 3, 2])
+    expect(done).toMatchObject({ total: 3, more: 0 })
+  })
+
+  it('on a Sunday, still holds that week, Monday to now, the whole weekend included', () => {
+    const { done } = pickColumns(board([]), weekend, new Date(2026, 11, 20, 18, 0))
+    expect(numbers(done.cards)).toEqual([5, 4, 3])
+    // Monday's is the fourth: counted, behind "+1 more"; Sunday 13's is last week's and not counted.
+    expect(done).toMatchObject({ total: 4, more: 1 })
+  })
 })
 
 describe('pillText', () => {
