@@ -8,7 +8,7 @@ import checkCircleFill from '@primer/octicons/build/svg/check-circle-fill-16.svg
 import chevronDown from '@primer/octicons/build/svg/chevron-down-16.svg?raw'
 import chevronRight from '@primer/octicons/build/svg/chevron-right-16.svg?raw'
 import circle from '@primer/octicons/build/svg/circle-16.svg?raw'
-import columns from '@primer/octicons/build/svg/columns-16.svg?raw'
+import sliders from '@primer/octicons/build/svg/sliders-16.svg?raw'
 import copy from '@primer/octicons/build/svg/copy-16.svg?raw'
 import clock from '@primer/octicons/build/svg/clock-16.svg?raw'
 import cloudOffline from '@primer/octicons/build/svg/cloud-offline-16.svg?raw'
@@ -59,10 +59,10 @@ const refresh = '<svg>' + ['M13.25 8a5.25 5.25 0 1 1-1.54-3.71', 'M13.5 2.25v3.2
 // Only the Octicons the app uses are bundled, as their 16 px drawings.
 const SOURCES = {
   alert, 'arrow-left': arrowLeft, bug, calendar, check, 'check-circle': checkCircle, 'check-circle-fill': checkCircleFill, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
-  circle, clock, 'cloud-offline': cloudOffline, columns, copy, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye,
+  circle, clock, 'cloud-offline': cloudOffline, copy, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye,
   gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
-  moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, refresh, search, 'sign-out': signOut, sun, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
+  moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, refresh, search, 'sign-out': signOut, sliders, sun, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, star,
   'star-fill': starFill, x,
 }

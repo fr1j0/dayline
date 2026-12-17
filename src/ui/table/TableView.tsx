@@ -282,7 +282,7 @@ function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: st
         ref={button} type="button" className="ib" aria-label="Columns" title="Columns" aria-haspopup="menu"
         aria-expanded={open} onClick={() => (open ? close(false) : setOpen(true))}
       >
-        <Icon name="columns" />
+        <Icon name="sliders" />
       </button>
       {open && (
         <div className="menu narrow" role="menu" aria-label="Columns" ref={list} onKeyDown={onMenuKey}>
