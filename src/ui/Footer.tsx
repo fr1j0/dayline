@@ -72,7 +72,7 @@ export function RefreshLine({ state }: { state: RefreshLineState }) {
  * turns. The label crossfades with a 4px slide inside a box as wide as its widest label, so nothing beside it
  * moves. Under reduced motion only the colour changes; labels swap at once.
  */
-export function RefreshButton({ control, className = 'ft-refresh' }: { control: RefreshControl; className?: string }) {
+export function RefreshButton({ control }: { control: RefreshControl }) {
   const { phase, failures, refused, run, paused } = control
   const button = useRef<HTMLButtonElement>(null)
   const arc = useRef<HTMLSpanElement>(null)
@@ -138,7 +138,7 @@ export function RefreshButton({ control, className = 'ft-refresh' }: { control: 
   return (
     <>
       <button
-        ref={button} type="button" data-anchor="refresh" className={done ? `${className} done` : className}
+        ref={button} type="button" data-anchor="refresh" className={done ? 'ft-refresh done' : 'ft-refresh'}
         aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? undefined}
         title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
       >
