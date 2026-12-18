@@ -1,5 +1,13 @@
 # dayline
 
+## 0.2.2
+
+### Patch Changes
+
+- 0f8578a: The mini view's columns now use the same colours as the board: blue for Next, amber for In progress and green for Done, with each column's name and count in its colour. Before, the mini view used lavender, blue and teal, so blue meant "Next" on the board but "In progress" in the mini view.
+- 4045da4: In the mini view, the "needs you" highlight buttons now work per column: you can highlight Next and In progress at the same time. Before, turning one on turned the other off.
+- d365af5: The mini view no longer shows hover tooltips. Clicking a card opens its preview with everything about it, and the buttons speak for themselves.
+
 ## 0.2.1
 
 ### Patch Changes
