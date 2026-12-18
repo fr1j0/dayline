@@ -4,7 +4,7 @@ import searchReviews from './__fixtures__/search-reviews.json'
 import projectMeta from './__fixtures__/project-meta.json'
 import scopeError from './__fixtures__/scope-error.json'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
-import { GithubError, RateLimitError, TokenScopeError, gql } from './graphql'
+import { GithubError, RateLimitError, ResourceLimitError, TokenScopeError, gql } from './graphql'
 import { PROJECT_CACHE_MS, buildSearchQueries, clearProjectCache, fetchBoard, fetchMine, projectIdsOf } from './fetchMine'
 import { REVIEWED_SEARCH_QUERY, SEARCH_QUERY } from './queries'
 
@@ -232,6 +232,30 @@ describe('gql', () => {
     expect(err).not.toBeInstanceOf(RateLimitError)
     expect(err).toBeInstanceOf(GithubError)
   })
+  it('rejects with ResourceLimitError when GitHub finds a query too heavy, by type or by its message', async () => {
+    const heavy = { data: null, errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Resource limits for this query exceeded.' }] }
+    const byType = await rejection(gql('tok', 'query {}', {}, respond(heavy)))
+    expect(byType).toBeInstanceOf(ResourceLimitError)
+    expect(byType).toBeInstanceOf(GithubError)
+    const byMessage = await rejection(gql('tok', 'query {}', {}, respond({ data: null, errors: [{ message: 'Resource limits for this query exceeded.' }] })))
+    expect(byMessage).toBeInstanceOf(ResourceLimitError)
+  })
+  it('rejects with RateLimitError on a secondary rate limit, waiting retry-after, else a minute', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-18T08:00:00Z'))
+    try {
+      const withWait = vi.fn(async () => new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '4000', 'retry-after': '120' } }))
+      const a = await rejection(gql('tok', 'query {}', {}, withWait))
+      expect(a).toBeInstanceOf(RateLimitError)
+      expect((a as RateLimitError).resetAt).toBe('2026-12-18T08:02:00.000Z')
+      const secondary = JSON.stringify({ message: 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.' })
+      const b = await rejection(gql('tok', 'query {}', {}, vi.fn(async () => new Response(secondary, { status: 403 }))))
+      expect(b).toBeInstanceOf(RateLimitError)
+      expect((b as RateLimitError).resetAt).toBe('2026-12-18T08:01:00.000Z')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it('rejects with GithubError on other GraphQL errors', async () => {
     const err = await rejection(gql('tok', 'query {}', {}, respond({ errors: [{ message: 'Field x does not exist' }] })))
     expect(err).toBeInstanceOf(GithubError)
@@ -331,6 +355,64 @@ describe('fetchMine', () => {
     // Two streams (open, closed) ask in parallel: a third failure means one of them failed its second try too.
     const twice = await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', serve(3)).catch((e: Error) => e)
     expect(twice).toBeInstanceOf(Error)
+  })
+
+  it('asks a page GitHub finds too heavy again, smaller each time down to 10 items, and keeps that size', async () => {
+    const pages: number[] = []
+    const f = vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string)
+      if (query.includes('nodes(ids')) return new Response(JSON.stringify({ data: { nodes: variables.ids.map(() => null) } }))
+      if (!query.includes('items(first')) return new Response(JSON.stringify({ data: { node: { ...projectMeta.node, id: variables.id } } }))
+      if (variables.q !== 'is:open') return new Response(JSON.stringify({ data: { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } } }))
+      pages.push(variables.first)
+      if (variables.first > 12) return new Response(JSON.stringify({ data: null, errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Resource limits for this query exceeded.' }] }))
+      const next = variables.cursor ? null : 'p2'
+      return new Response(JSON.stringify({ data: { node: { items: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes: [{ content: theirs }] } } } }))
+    }) as unknown as typeof fetch
+    await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', f)
+    expect(pages).toEqual([50, 25, 12, 12])
+    const tooSmall = vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string)
+      if (!query.includes('items(first')) return new Response(JSON.stringify({ data: { node: { ...projectMeta.node, id: variables.id } } }))
+      return new Response(JSON.stringify({ data: null, errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Resource limits for this query exceeded.' }] }))
+    }) as unknown as typeof fetch
+    expect(await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', tooSmall).catch((e: Error) => e)).toBeInstanceOf(ResourceLimitError)
+  })
+
+  it('asks GitHub for at most two pages of the whole board at once', async () => {
+    let running = 0
+    let most = 0
+    const f = vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string)
+      if (!query.includes('items(first')) return new Response(JSON.stringify({ data: { node: { ...projectMeta.node, id: variables.id } } }))
+      running++
+      most = Math.max(most, running)
+      await new Promise((r) => setTimeout(r, 5))
+      running--
+      return new Response(JSON.stringify({ data: { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } } }))
+    }) as unknown as typeof fetch
+    await fetchBoard('tok', ['P_1', 'P_2', 'P_3', 'P_4'], '2026-12-09', 'me', f)
+    expect(f).toHaveBeenCalledTimes(8)
+    expect(most).toBe(2)
+  })
+
+  it('splits a batch of parents GitHub finds too heavy until each part passes', async () => {
+    const parent = (id: string) => ({ ...theirs, id, subIssuesSummary: { total: 1 }, parent: null })
+    const asked: string[][] = []
+    const f = vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string)
+      if (query.includes('nodes(ids')) {
+        asked.push(variables.ids)
+        if (variables.ids.length > 1) return new Response(JSON.stringify({ data: null, errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Resource limits for this query exceeded.' }] }))
+        return new Response(JSON.stringify({ data: { nodes: [null] } }))
+      }
+      if (!query.includes('items(first')) return new Response(JSON.stringify({ data: { node: { ...projectMeta.node, id: variables.id } } }))
+      const nodes = variables.q === 'is:open' ? ['I_a', 'I_b', 'I_c'].map((id) => ({ content: parent(id) })) : []
+      return new Response(JSON.stringify({ data: { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } }))
+    }) as unknown as typeof fetch
+    await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', f)
+    expect(asked[0]).toHaveLength(3)
+    expect(asked.filter((ids) => ids.length === 1).flat().sort()).toEqual(['I_a', 'I_b', 'I_c'])
   })
 
   it('fetches each project\'s open and recently closed items for the whole board, apart from my work', async () => {
