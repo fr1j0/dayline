@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
-import type { Board, WorkItem } from '../../domain/types'
-import { pickColumns, pillText, type Column, type MiniCard, type MiniLane, type MiniType, type TodaySignal } from '../../rules/today'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import type { Board, ProjectMeta, WorkItem } from '../../domain/types'
+import {
+  needsYou, pickColumns, pillText, type Column, type Columns, type MiniCard, type MiniLane, type MiniType, type TodaySignal,
+} from '../../rules/today'
 import type { ReadyNotice } from '../../state/viewState'
 import { RefreshLine, type RefreshLineState } from '../Footer'
 import { Brand, noticeText } from '../Header'
@@ -55,6 +57,9 @@ function CardView({ card, first, lane, onOpen }: { card: MiniCard; first: boolea
           )}
         </span>
         <span className="yd-t">{card.title}</span>
+        {card.project && (
+          <span className="yd-pj"><span className={`pm c${card.project.colorIndex % 6}`} aria-hidden="true" />{card.project.title}</span>
+        )}
       </button>
     </li>
   )
@@ -88,6 +93,40 @@ function ColumnView({ column, name, icon, onOpen, onOpenBoard }: {
         </button>
       )}
     </section>
+  )
+}
+
+/** A count's words: "2 failing", "1 review", "2 reviews", "3 late", "1 due today". */
+function needText(kind: TodaySignal['kind'], count: number): string {
+  switch (kind) {
+    case 'failing': return `${count} failing`
+    case 'review': return `${count} ${count === 1 ? 'review' : 'reviews'}`
+    case 'late': return `${count} late`
+    case 'due_today': return `${count} due today`
+  }
+}
+
+/**
+ * Under the header, what needs the user across Next and In progress, counted by kind, each in its pill's tint. A
+ * count shows only those cards; pressed again, every card. None at all: no line.
+ */
+function NeedsYou({ columns, only, onOnly }: {
+  columns: Columns; only: TodaySignal['kind'] | null; onOnly(kind: TodaySignal['kind'] | null): void
+}) {
+  const counts = needsYou(columns)
+  if (counts.length === 0) return null
+  return (
+    <div className="yd-needs" role="group" aria-label="Needs you">
+      <span className="yd-needs-l" aria-hidden="true">Needs you</span>
+      {counts.map(({ kind, count }) => (
+        <button
+          key={kind} type="button" className={`yd-need ${TONE[kind].tone}`} aria-pressed={only === kind}
+          title={only === kind ? 'Show every card' : 'Show only these'} onClick={() => onOnly(only === kind ? null : kind)}
+        >
+          {needText(kind, count)}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -220,8 +259,10 @@ function Header({ onOpenBoard, line }: { onOpenBoard(): void; line: RefreshLineS
 
 export interface YourDayProps {
   board: Board
-  /** The fetched work, the weekly recap's: Done is what of it finished this week. */
+  /** The fetched work, the weekly recap's: Done is what of it finished today, its week counted. */
   items: WorkItem[]
+  /** The fetch's projects: finished work's project, by name and colour. */
+  projects?: readonly ProjectMeta[]
   onOpen(url: string): void
   onOpenBoard(): void
   now?: Date
@@ -241,29 +282,33 @@ export interface YourDayProps {
  * work (else yesterday's), with the week's count under it. Data refreshes by itself (each show, every five minutes, ⌘R); the line under the header says so.
  */
 export function YourDay({
-  board, items, onOpen, onOpenBoard, now: fixedNow, line = 'idle', notice = null, onSignIn, signInError = null,
+  board, items, projects = NO_PROJECTS, onOpen, onOpenBoard, now: fixedNow, line = 'idle', notice = null, onSignIn,
+  signInError = null,
 }: YourDayProps) {
   const now = useNow(fixedNow)
-  const columns = useMemo(() => pickColumns(board, items, now), [board, items, now])
+  const all = useMemo(() => pickColumns(board, items, now, projects), [board, items, now, projects])
+  // One kind of need picked on the line: Next and In progress show only those. A kind a refresh leaves with none
+  // shows every card again.
+  const [picked, setPicked] = useState<TodaySignal['kind'] | null>(null)
+  const only = picked && needsYou(all).some((n) => n.kind === picked) ? picked : null
+  const columns = useMemo(() => {
+    if (!only) return all
+    const narrow = (c: Column): Column => {
+      const cards = c.cards.filter((x) => x.signal?.kind === only)
+      return { ...c, cards, total: cards.length }
+    }
+    return { ...all, next: narrow(all.next), progress: narrow(all.progress) }
+  }, [all, only])
   const fade = useScrollFade<HTMLDivElement>()
   const list = useRef<HTMLDivElement | null>(null)
   useCardKeys(list)
   useKeepFocus(list, columns)
   const setList = useCallback((el: HTMLDivElement | null) => { list.current = el; fade(el) }, [fade])
-  const empty = LANES.every(({ lane }) => columns[lane].total === 0)
+  const empty = LANES.every(({ lane }) => all[lane].total === 0)
   return (
     <div className="yd">
       <Header onOpenBoard={onOpenBoard} line={line} />
-      {notice && (
-        <p className="yd-notice" role="status" title={noticeText(notice)}>
-          <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />
-          <span className="msg">{noticeText(notice)}</span>
-          {(notice.kind === 'auth' || notice.kind === 'scope') && onSignIn && (
-            <button type="button" className="yd-notice-act" onClick={onSignIn}>Sign in</button>
-          )}
-        </p>
-      )}
-      {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
+      <NeedsYou columns={all} only={only} onOnly={setPicked} />
       {/* The header stays put; when the screen is too short for it all, only this part scrolls. */}
       <div className="yd-scroll" ref={setList} data-fit-scroll="">
         {empty
@@ -276,9 +321,22 @@ export function YourDay({
             </div>
           )}
       </div>
+      {/* At the bottom, so the columns never move when a notice comes or goes; the header and the line keep the top. */}
+      {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
+      {notice && (
+        <p className="yd-notice" role="status" title={noticeText(notice)}>
+          <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />
+          <span className="msg">{noticeText(notice)}</span>
+          {(notice.kind === 'auth' || notice.kind === 'scope') && onSignIn && (
+            <button type="button" className="yd-notice-act" onClick={onSignIn}>Sign in</button>
+          )}
+        </p>
+      )}
     </div>
   )
 }
+
+const NO_PROJECTS: readonly ProjectMeta[] = []
 
 /** Loading stand-ins: three columns of cards, shaped like them. They say nothing themselves: the status speaks. */
 export function SkeletonColumns() {

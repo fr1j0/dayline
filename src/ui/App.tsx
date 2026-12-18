@@ -329,7 +329,8 @@ export default function App() {
     if (dayBoard) {
       return (
         <YourDay
-          board={dayBoard} items={week.data?.items ?? NO_ITEMS} onOpen={open} notice={state.kind === 'ready' ? state.notice : null}
+          board={dayBoard} items={week.data?.items ?? NO_ITEMS} projects={projects} onOpen={open}
+          notice={state.kind === 'ready' ? state.notice : null}
           onSignIn={signInAgain} signInError={signOutFailed ? SIGN_OUT_FAILED : null} {...shared}
         />
       )

@@ -333,15 +333,70 @@ describe('YourDay keyboard', () => {
   })
 })
 
+describe('YourDay needs you', () => {
+  const needs = () => screen.queryByRole('group', { name: 'Needs you' })
+  const chips = () => [...needs()!.querySelectorAll('button')].map((b) => b.textContent)
+
+  it('counts what needs the user on one line under the header, in signal order', () => {
+    render(<YourDay {...props()} />)
+    expect(chips()).toEqual(['1 failing', '1 review', '1 late', '1 due today'])
+    expect(document.querySelector('.yd-h')!.nextElementSibling).toBe(needs())
+  })
+
+  it('shows only those cards on a click, and every card again on a second', () => {
+    render(<YourDay {...props()} />)
+    const late = screen.getByRole('button', { name: '1 late' })
+    expect(late).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(late)
+    expect(late).toHaveAttribute('aria-pressed', 'true')
+    expect(titles('Next')).toEqual(['Date picker opens on the wrong month'])
+    expect(within(column('In progress')).getByText('Nothing here')).toBeInTheDocument()
+    // Done is finished work: no signal narrows it.
+    expect(titles('Done')).toEqual(['Toast hides behind the keyboard'])
+    fireEvent.click(late)
+    expect(titles('Next')).toHaveLength(6)
+  })
+
+  it('names two or more reviews in the plural', () => {
+    const two = boardOf([card('reviews', 'next', 436, 'One', { kind: 'pr' }), card('reviews', 'next', 437, 'Two', { kind: 'pr' })])
+    render(<YourDay {...props({ board: two })} />)
+    expect(chips()).toEqual(['2 reviews'])
+  })
+
+  it('has no line when nothing needs the user', () => {
+    render(<YourDay {...props({ board: boardOf([card('work', 'next', 405, 'Onboarding checklist copy')]) })} />)
+    expect(needs()).toBeNull()
+  })
+})
+
+describe('YourDay projects', () => {
+  const meta = { id: 'P_app', number: 1, title: 'Acme App', owner: 'acme', url: '', colorIndex: 2, statusFields: [],
+    iteration: null, size: null, estimateFieldName: null, targetDateFieldName: null, priority: null }
+
+  it('shows each card\'s project, its colour mark and name, under the title', () => {
+    render(<YourDay {...props({ projects: [meta] })} />)
+    const pj = card$('Invite teammates screen').querySelector('.yd-pj')!
+    expect(pj).toHaveTextContent('Acme App')
+    expect(pj.querySelector('.pm')).toHaveClass('c0')
+    // Finished work takes its project from the fetch's projects.
+    expect(card$('Toast hides behind the keyboard').querySelector('.yd-pj .pm')).toHaveClass('c2')
+  })
+
+  it('shows no project line on work with no project', () => {
+    render(<YourDay {...props()} />)
+    expect(card$('Toast hides behind the keyboard').querySelector('.yd-pj')).toBeNull()
+  })
+})
+
 describe('YourDay notices', () => {
-  it('puts an offline or rate-limit notice on one line under the header, above the columns', () => {
+  it('puts an offline or rate-limit notice on one line at the bottom, under the columns', () => {
     const { rerender } = render(<YourDay {...props({ notice: { kind: 'offline', since: '2026-12-16T04:00:00Z' } })} />)
     expect(screen.getByRole('status')).toHaveTextContent('Offline, showing data from 11:00')
     rerender(<YourDay {...props({ notice: { kind: 'rate_limited', until: '2026-12-16T05:00:00Z' } })} />)
     expect(screen.getByRole('status')).toHaveTextContent(/rate limit/i)
     const notice = document.querySelector('.yd-notice')!
-    expect(document.querySelector('.yd-h')!.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(notice.compareDocumentPosition(document.querySelector('.yd-scroll')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.querySelector('.yd-scroll')!.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(notice.nextElementSibling).toBeNull()
   })
 
   it.each([

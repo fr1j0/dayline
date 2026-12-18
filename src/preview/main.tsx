@@ -171,7 +171,7 @@ function CollapsedPreview({ board: shown, notice, refresh, fetching }: {
   return (
     <Scene>
       <YourDay
-        board={shown} items={weekData.items} now={today} onOpen={(url) => console.info('open', url)}
+        board={shown} items={weekData.items} projects={projects} now={today} onOpen={(url) => console.info('open', url)}
         onOpenBoard={() => console.info('open board')} notice={notice} line={refreshLineState(refresh.phase, fetching)}
       />
     </Scene>
