@@ -140,6 +140,10 @@ describe('theme.css fixed frame', () => {
     // One height for all three, and each column's "more" link pinned to its foot, so the wells and links line up.
     expect(bodyOf('.yd-cols')).toMatch(/align-items:\s*stretch/)
     expect(bodyOf('.yd .yd-more')).toMatch(/margin-top:\s*auto/)
+    // A column with a foot line gives its list the line's height, so no blank band under the others.
+    const list = Number(/max-height:\s*(\d+)px/.exec(bodyOf('.yd .yd-list'))![1])
+    const footed = Number(/max-height:\s*(\d+)px/.exec(bodyOf('.yd .yd-list:has(~ .yd-more)'))![1])
+    expect(list - footed).toBe(20)
     expect(bodyOf('.yd-col')).toMatch(/background:\s*var\(--yd-well\)/)
     // Each column washed in its own colour over the morning tint.
     for (const lane of ['next', 'progress', 'done']) {

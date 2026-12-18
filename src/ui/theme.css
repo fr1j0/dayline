@@ -1225,6 +1225,9 @@ html, body, * { scrollbar-width: none; }
   display: flex; flex-direction: column; gap: 4px; max-height: 268px; overflow-y: auto; overscroll-behavior: contain;
   margin: -2px -2px 0; padding: 2px;
 }
+/* A column with a foot line ("121 this week", "3 more") gives its list that line's height (4px + 16px), so every
+   column ends on one line: no blank band under the columns without one. */
+.yd .yd-list:has(~ .yd-more) { max-height: 248px; }
 /* A card: type, number and signal on top, the title below on two lines at most. */
 .yd .yd-card {
   display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border-radius: var(--r-chip);
