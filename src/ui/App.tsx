@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import { fetchDescription } from '../data/description'
 import type { RowKind, WorkItem } from '../domain/types'
 import { moveView, moveViewTo, suggestName, withKnownProject, type SavedView, type ViewTokens } from '../rules/filters'
 import { knownSize, type CardSize } from '../rules/cardSize'
@@ -190,6 +191,11 @@ export default function App() {
     if (expanded) setView('board')
     update({ expanded: !expanded })
   }, [expanded, update])
+  // A card's description for its preview in the dropdown: one small request when it opens, with the stored token.
+  const loadDescription = useCallback(async (id: string) => {
+    const token = await invoke<string | null>('token_get')
+    return token ? fetchDescription(token, id) : null
+  }, [])
   const togglePinned = useCallback(() => update({ pinned: !settings.pinned }), [settings.pinned, update])
   // Settings live in the expanded view only.
   const openSettings = useCallback(() => setView('settings'), [])
@@ -329,7 +335,7 @@ export default function App() {
     if (dayBoard) {
       return (
         <YourDay
-          board={dayBoard} items={week.data?.items ?? NO_ITEMS} projects={projects} onOpen={open}
+          board={dayBoard} items={week.data?.items ?? NO_ITEMS} projects={projects} onOpen={open} loadDescription={loadDescription}
           notice={state.kind === 'ready' ? state.notice : null}
           onSignIn={signInAgain} signInError={signOutFailed ? SIGN_OUT_FAILED : null} {...shared}
         />

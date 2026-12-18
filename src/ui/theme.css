@@ -525,8 +525,26 @@ kbd {
 /* Changed since the last refresh: one soft accent pulse round the card, then its own edge again. */
 .cd.glow { animation: card-glow var(--t-glow) var(--ease) 1; }
 @keyframes card-glow { 35% { box-shadow: var(--sh-card), 0 0 0 4px var(--glow); } }
-.cd-go { position: absolute; top: 14px; right: 12px; color: var(--fa); visibility: hidden; }
-.cd:hover .cd-go { visibility: visible; }
+/* A card's quiet actions, open on GitHub and copy link: in its top-right corner, shown only under the pointer. Nothing
+   grows or moves; they appear in place. */
+.ca { display: flex; gap: 2px; padding: 1px; border-radius: var(--r-ctl); background: var(--card); z-index: 1; }
+.ca-b {
+  position: relative; display: grid; place-items: center; width: 22px; height: 22px; border: 0; padding: 0;
+  border-radius: var(--r-ctl); background: none; color: var(--fa); cursor: default;
+}
+.ca-b:hover { background: var(--hover); color: var(--tx); }
+/* The second icon's tooltip clears the first. */
+.ca-b + .ca-b[data-tip]:hover::after { right: calc(100% + 26px); }
+/* The tooltip: to the left of the icons, on the card's top row, so it covers no title. */
+.ca-b[data-tip]:hover::after {
+  content: attr(data-tip); position: absolute; top: 50%; translate: 0 -50%; right: calc(100% + 4px); z-index: 3; padding: 2px 8px;
+  border-radius: var(--r-ctl); background: var(--tx); color: var(--card); font-size: 11px; font-weight: 500;
+  line-height: 16px; white-space: nowrap; pointer-events: none;
+}
+.cd-ca { position: absolute; top: 8px; right: 8px; visibility: hidden; background: var(--card-hover); }
+.cd:hover .cd-ca, .cd:focus-within .cd-ca { visibility: visible; }
+.cd-ca .ca-b:focus-visible { outline: none; box-shadow: var(--focus); }
+/* A card picked in the dropdown: ringed in the accent for a moment once the board shows it. */
 /* Done titles step down to the done pair, in colour, never by opacity. */
 .cd.done .tt, .tbl tr.done .tl { color: var(--done-tx); }
 .cd.done .tt .nm, .tbl tr.done .tl .nm { color: var(--done-mt); }
@@ -619,7 +637,8 @@ kbd {
 @container meta (max-width: 150px) { .ft-l:is(:has(.spill), :has(.also)) .pj-n { display: none; } }
 @container meta (max-width: 210px) { .ft-l:has(.spill):has(.also) .pj-n { display: none; } }
 .cd.md .av { width: 18px; height: 18px; }
-.cd.md .cd-go { top: 9px; right: 9px; }
+.cd.md .cd-ca { top: 4px; right: 4px; }
+.cd.sm .cd-ca { top: 50%; right: 4px; translate: 0 -50%; }
 /* Large: the title on up to four lines, the pull requests, then labels and when it last changed. */
 .prl { list-style: none; margin: 8px 0 0; padding: 4px 0 0; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 2px; }
 .prl-b {
@@ -1211,6 +1230,56 @@ html, body, * { scrollbar-width: none; }
   display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border-radius: var(--r-chip);
   background: var(--card); box-shadow: var(--sh-card); font-size: 11.5px; line-height: 15px; color: var(--tx);
 }
+/* A card's preview, opened by a click: it floats by the card over the columns, so nothing moves; over it when the
+   card sits low. */
+.yd { position: relative; }
+.yd .ydp {
+  position: absolute; z-index: 5; width: min(300px, calc(100% - 16px)); overflow: hidden; border-radius: var(--r-card);
+  background: var(--pop); box-shadow: var(--sh-pop); color: var(--tx); font-size: 11.5px; line-height: 16px;
+}
+.yd .ydp p { margin: 0; }
+.yd .ydp-in { padding: 12px 12px 8px; }
+.yd .ydp-top { display: flex; align-items: center; gap: 4px; }
+.yd .ydp-id { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.yd .ydp-n { color: var(--fa); font-size: 11px; font-variant-numeric: tabular-nums; }
+.yd .ydp-repo { margin-left: 0; color: var(--fa); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yd .ydp-t { margin-top: 4px !important; font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
+/* The secondary icons: quiet, in the bottom-right corner. */
+.yd .ydp-ic { flex: none; display: flex; gap: 0; }
+.yd .ydp .ca-b { width: 24px; height: 24px; }
+.yd .ydp .ca-b:active { background: var(--yd-pill); }
+.yd .ydp .ca-b[data-tip]:hover::after, .yd .ydp .ca-b + .ca-b[data-tip]:hover::after { top: 50%; translate: 0 -50%; right: calc(100% + 4px); }
+.yd .ydp .ca-b + .ca-b[data-tip]:hover::after { right: calc(100% + 28px); }
+.yd .ydp-sp { flex: 1; }
+.yd .ydp-link { color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.yd .ydp-pj { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--mt); white-space: nowrap; }
+.yd .ydp-pj .pm { width: 8px; height: 8px; }
+.yd .ydp-bar { display: block; flex: 1; height: 4px; border-radius: 2px; background: var(--yd-pill); overflow: hidden; }
+.yd .ydp-bar i { display: block; height: 100%; background: var(--ok); }
+.yd .ydp-sig { display: flex; align-items: center; gap: 4px; margin-top: 8px !important; font-weight: 600; color: var(--mt); }
+.yd .ydp-sig.bad { color: var(--bad); } .ydp-sig.due { color: var(--due); } .ydp-sig.rv { color: var(--rv); }
+.yd .ydp-sig.ok { color: var(--ok); } .ydp-sig.mrg { color: var(--mrg); }
+.yd .ydp-foot { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-top: 1px solid var(--yd-line); }
+.yd .ydp-foot .av { width: 18px; height: 18px; }
+.yd .ydp-ago { font-size: 11px; color: var(--fa); white-space: nowrap; }
+
+/* A: the mini card, enlarged. The same pill and project mark as the cards, a progress line, and a hairline footer. */
+.yd .ydp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.yd .ydp-pill {
+  display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px 0 4px; border-radius: var(--r-pill);
+  background: var(--yd-pill); color: var(--mt); font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.yd .ydp-pill.bad { background: var(--badbg); color: var(--bad); }
+.yd .ydp-pill.rv { background: var(--rvbg); color: var(--rv); }
+.yd .ydp-pill.due { background: var(--duebg); color: var(--due); }
+.yd .ydp-prog { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--mt); white-space: nowrap; }
+
+/* A card's actions in the dropdown sit over its top-right corner, where the pill is, while the pointer is on it. */
+.yd-li { position: relative; }
+.yd .yd-ca { position: absolute; top: 4px; right: 4px; visibility: hidden; background: none; }
+.yd-li:hover .yd-ca { visibility: visible; }
+.yd-li:hover .yd-pill { visibility: hidden; }
+.yd .yd-ca .ca-b { width: 20px; height: 20px; }
 /* Under the pointer, the panel's wash over whatever surface the card has, its tint included. */
 .yd .yd-card:hover { background-image: linear-gradient(var(--yd-hov), var(--yd-hov)); }
 .yd .yd-card.t-bad { background-color: var(--badbg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
@@ -1365,3 +1434,87 @@ html, body, * { scrollbar-width: none; }
 .stable-v { visibility: hidden; }
 .stable-shown { justify-self: start; }
 .stable.end > .stable-shown { justify-self: end; }
+/* The preview's sections: a header strip, the body with boxed sections, and a footer, set apart by hairlines. */
+.yd .ydp-head { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--yd-line); background: var(--yd-hov); }
+.yd .ydp-box { margin-top: 8px; padding: 8px; border-radius: var(--r-chip); background: var(--yd-well); }
+.yd .ydp-bh { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 10.5px; font-weight: 600; line-height: 14px; color: var(--fa); }
+.yd .ydp-ba { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+.yd .ydp-list { display: flex; flex-direction: column; gap: 4px; }
+.yd .ydp-list li { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--tx); }
+.yd .ydp-list li > .ic:first-child { flex: none; color: var(--fa); }
+.yd .ydp-st { color: var(--mt); } .ydp-st.bad { color: var(--bad); font-weight: 600; } .ydp-st.ok { color: var(--ok); }
+.yd .ydp-st.rv { color: var(--rv); } .ydp-st.mrg { color: var(--mrg); }
+.yd .ydp-ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yd .ydp-more { color: var(--fa) !important; font-size: 11px; padding-left: 20px; }
+.yd .ydp-box .ydp-bar { margin: 4px 0 8px; }
+.yd .ydp-label { padding: 0 8px; border-radius: var(--r-pill); background: var(--yd-pill); font-size: 11px; line-height: 20px; color: var(--mt); }
+.yd .ydp-extra { margin-top: 8px !important; font-size: 11px; color: var(--fa); }
+.yd .ydp-link { font-weight: 600; color: var(--tx); }
+.yd .ydp { max-height: calc(100% - 16px); display: flex; flex-direction: column; }
+.yd .ydp-in { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.yd .ydp-kind { font-size: 11px; font-weight: 600; color: var(--mt); white-space: nowrap; }
+.yd .ydp-list li.bad > .ic:first-child { color: var(--bad); }
+.yd .ydp-list li .ydp-st { flex: none; margin-left: auto; }
+/* The preview's icons carry meaning in colour: a sub-issue in its column's ink, a pull request by its state, people in
+   the accent; anything failing in red. */
+.yd .ydp-list li.lane-progress > .ic:first-child { color: var(--lane-doing-ink); }
+.yd .ydp-list li.lane-next > .ic:first-child { color: var(--lane-next-ink); }
+.yd .ydp-list li.pr-open > .ic:first-child { color: var(--ok); }
+.yd .ydp-list li.pr-merged > .ic:first-child { color: var(--mrg); }
+.yd .ydp-list li.pr-closed > .ic:first-child { color: var(--bad); }
+.yd .ydp-list li.who > .ic:first-child { color: var(--ac); }
+.yd .ydp-list li.bad > .ic:first-child { color: var(--bad); }
+.yd .ydp-head .yd-ti.ok { color: var(--ok); }
+.yd .ydp-head .yd-ti.mrg { color: var(--mrg); }
+/* The project sits at the header's right end; it gives way (ellipsis) before the kind and number do. */
+.yd .ydp-head .ydp-pj { margin-left: auto; padding-left: 8px; font-size: 11px; overflow: hidden; }
+.yd .ydp-head .ydp-pj > :last-child, .yd .ydp-head .ydp-pj { text-overflow: ellipsis; }
+.yd .ydp-head .ydp-repo { flex: 0 1 auto; }
+/* The plan as icon chips: a soft tile each, its icon in the fact's colour. */
+.yd .ydp-facts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.yd .ydp-fact {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 4px; border-radius: var(--r-chip);
+  background: var(--yd-well); box-shadow: inset 0 0 0 1px var(--yd-line); font-size: 11px; font-weight: 500; color: var(--tx);
+  white-space: nowrap;
+}
+.yd .ydp-fact .ic { color: var(--fa); }
+.yd .ydp-fact.lane-next .ic { color: var(--lane-next-ink); } .ydp-fact.lane-progress .ic { color: var(--lane-doing-ink); }
+.yd .ydp-fact.lane-done .ic { color: var(--lane-done-ink); }
+.yd .ydp-fact.bad { background: var(--badbg); box-shadow: none; color: var(--bad); } .ydp-fact.bad .ic { color: var(--bad); }
+.yd .ydp-fact.due { background: var(--duebg); box-shadow: none; color: var(--due); } .ydp-fact.due .ic { color: var(--due); }
+.yd .ydp-fact.muted { color: var(--mt); }
+/* Eye candy, still quiet: status tinted in its column's colour; priority as signal bars; size as a badge. */
+.yd .ydp-fact.lane-next { background: var(--lane-next-pill); box-shadow: none; color: var(--lane-next-ink); }
+.yd .ydp-fact.lane-progress { background: var(--lane-doing-pill); box-shadow: none; color: var(--lane-doing-ink); }
+.yd .ydp-fact.lane-done { background: var(--lane-done-pill); box-shadow: none; color: var(--lane-done-ink); }
+.yd .ydp-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; margin-right: 2px; }
+.yd .ydp-bars i { display: block; width: 3px; border-radius: 2px; background: currentColor; opacity: 1; }
+.yd .ydp-bars i:nth-child(1) { height: 5px; } .ydp-bars i:nth-child(2) { height: 8px; } .ydp-bars i:nth-child(3) { height: 11px; }
+.yd .ydp-bars i:not(.on) { background: var(--yd-pill); }
+.yd .ydp-badge {
+  display: inline-grid; place-items: center; min-width: 18px; height: 16px; margin-left: 2px; padding: 0 4px;
+  border-radius: var(--r-pill); background: var(--yd-pill); color: var(--tx); font-size: 10.5px; font-weight: 700;
+}
+/* Fewer pills: the plan reads as plain coloured icons and words, one quiet line, no tiles. */
+.yd .ydp-facts { gap: 4px 12px; }
+.yd .ydp-fact, .yd .ydp-fact.bad, .yd .ydp-fact.due, .yd .ydp-fact.lane-next, .yd .ydp-fact.lane-progress, .yd .ydp-fact.lane-done {
+  height: auto; padding: 0; background: none; box-shadow: none;
+}
+.yd .ydp-fact.lane-next, .yd .ydp-fact.lane-progress, .yd .ydp-fact.lane-done { color: var(--tx); }
+.yd .ydp-fact.lane-next .ic { color: var(--lane-next-ink); } .yd .ydp-fact.lane-progress .ic { color: var(--lane-doing-ink); }
+.yd .ydp-fact.lane-done .ic { color: var(--lane-done-ink); }
+/* The description: up to four lines of plain text, then the rest is on GitHub. A shimmer of three lines while it comes. */
+.yd .ydp-desc {
+  margin-top: 8px !important; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 12px; line-height: 18px; color: var(--mt); white-space: pre-line;
+}
+.yd .ydp-desc.loading { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.yd .ydp-desc.loading i { display: block; height: 8px; border-radius: var(--r-pill); background: var(--yd-pill); }
+.yd .ydp-desc.loading i:nth-child(2) { width: 90%; } .yd .ydp-desc.loading i:nth-child(3) { width: 60%; }
+/* Smaller type throughout the preview: the title at 12, body and lists at 11, the description and quiet text at 10.5. */
+.yd .ydp { font-size: 11px; line-height: 16px; }
+.yd .ydp-t { font-size: 12px; line-height: 16px; }
+.yd .ydp-pill, .yd .ydp-list li, .yd .ydp-fact { font-size: 11px; line-height: 16px; }
+.yd .ydp-pill { height: 20px; }
+.yd .ydp-desc { font-size: 10.5px; line-height: 16px; }
+.yd .ydp-kind, .yd .ydp-repo, .yd .ydp-head .ydp-pj, .yd .ydp-ago, .yd .ydp-more, .yd .ydp-extra { font-size: 10.5px; }
