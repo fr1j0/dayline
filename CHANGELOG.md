@@ -1,5 +1,20 @@
 # dayline
 
+## 0.2.0
+
+### Minor Changes
+
+- 0e0a2cf: The menu-bar dropdown shows what needs you in each column. A small button by Next and In progress counts its cards that need you (failing checks, reviews, late work, work due today), tinted as the most urgent, with a bell when they need different things. Press it to highlight those cards: the rest of the column fades in place, so you still see everything that's going on. Each card shows its project, and notices such as Offline sit at the foot, so the columns never move when one appears.
+- 7468848: The menu-bar dropdown's columns scroll: every card in Next and In progress is there, with no "+N more". Done holds what you finished today (yesterday's, until you finish something today), and counts the week under it.
+- efb328e: Clicks stay in the app. A card in the dropdown opens a preview beside it: what it is and where it lives, the whole title, its description, the plan, and its pull requests or sub-issues, the one that needs you first. Only the GitHub icon leaves the app, on the board as in the dropdown, with Copy link next to it.
+
+### Patch Changes
+
+- fce6db8: The whole board loads on large projects. Dayline asks GitHub two pages at a time instead of all at once, asks a page GitHub finds too heavy again in smaller parts, and treats "too many requests at once" as the rate limit it is, pausing instead of failing.
+- c25feb1: The menu-bar dropdown no longer turns grey over a dark desktop or in macOS dark mode. It now has a soft morning tint, lavender to mint, and each column has a light wash of its own colour. The three columns share one height, so their "more" links line up.
+- ce470af: The menu-bar dropdown no longer shows a dark band at its bottom edge.
+- cf63af4: No more false "Offline" notice. The menu-bar dropdown no longer fetches the whole board it never shows, and when the expanded board cannot load everyone's work, it says so instead of calling Dayline offline.
+
 ## 0.1.2
 
 ### Patch Changes
