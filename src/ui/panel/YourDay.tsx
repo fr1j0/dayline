@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import type { Board, WorkItem } from '../../domain/types'
 import { pickColumns, pillText, type Column, type MiniCard, type MiniLane, type MiniType, type TodaySignal } from '../../rules/today'
 import type { ReadyNotice } from '../../state/viewState'
@@ -6,7 +6,6 @@ import { RefreshLine, type RefreshLineState } from '../Footer'
 import { Brand, noticeText } from '../Header'
 import { Icon, type OcticonName } from '../Icon'
 import { useNow } from '../useNow'
-import { useScrollFade } from '../useScrollFade'
 
 /** A signal's tint and ink, on its pill, and its Octicon. */
 const TONE: Record<TodaySignal['kind'], { tone: 'bad' | 'rv' | 'due'; icon: OcticonName }> = {
@@ -240,11 +239,9 @@ export function YourDay({
 }: YourDayProps) {
   const now = useNow(fixedNow)
   const columns = useMemo(() => pickColumns(board, items, now), [board, items, now])
-  const fade = useScrollFade<HTMLDivElement>()
   const list = useRef<HTMLDivElement | null>(null)
   useCardKeys(list)
   useKeepFocus(list, columns)
-  const setList = useCallback((el: HTMLDivElement | null) => { list.current = el; fade(el) }, [fade])
   const empty = LANES.every(({ lane }) => columns[lane].total === 0)
   return (
     <div className="yd">
@@ -259,8 +256,9 @@ export function YourDay({
         </p>
       )}
       {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
-      {/* The header stays put; when the screen is too short for it all, only this part scrolls. */}
-      <div className="yd-scroll" ref={setList} data-fit-scroll="">
+      {/* The header stays put; when the screen is too short for it all, only this part scrolls. No edge fade: the
+          window is see-through, so a fade shows the desktop through it as a dark band. */}
+      <div className="yd-scroll" ref={list} data-fit-scroll="">
         {empty
           ? <p className="yd-empty">Nothing open. Enjoy the quiet.</p>
           : (

@@ -153,6 +153,24 @@ describe('YourDay columns', () => {
   })
 })
 
+describe('YourDay scroller', () => {
+  it('never fades its bottom edge: the window is see-through, so a fade shows the desktop as a dark band', () => {
+    // Content taller than the window, as when the screen is short or a notice lands before the window grows.
+    const sizes = [
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600),
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400),
+    ]
+    try {
+      const { container } = render(<YourDay {...props()} />)
+      const scroller = container.querySelector('.yd-scroll')!
+      expect(scroller.classList.contains('more-below')).toBe(false)
+      expect(scroller.classList.contains('more-above')).toBe(false)
+    } finally {
+      sizes.forEach((s) => s.mockRestore())
+    }
+  })
+})
+
 describe('YourDay cards', () => {
   it('shows the type, "#n" and the signal pill on top, the title below', () => {
     render(<YourDay {...props()} />)
