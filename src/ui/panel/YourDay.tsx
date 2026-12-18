@@ -51,7 +51,7 @@ function CardView({ card, first, lane, faded, onOpen, onShow }: {
   return (
     <li className="yd-li">
       <button
-        type="button" className={cls} data-row={card.id} data-anchor={first ? `yd-card-${lane}` : undefined} title={card.title}
+        type="button" className={cls} data-row={card.id} data-anchor={first ? `yd-card-${lane}` : undefined}
         onClick={() => onShow(card.id)}
       >
         <span className="yd-ct">
@@ -93,7 +93,7 @@ function NeedButton({ column, picked, onPick }: { column: Column; picked: boolea
   return (
     <button
       type="button" className={`yd-need ${TONE[top].tone}`} aria-pressed={picked}
-      aria-label={`${n} ${n === 1 ? 'needs' : 'need'} you`} title={picked ? 'Show every card evenly' : 'Highlight what needs you'}
+      aria-label={`${n} ${n === 1 ? 'needs' : 'need'} you`}
       onClick={onPick}
     >
       <Icon name={mixed ? 'bell' : TONE[top].icon} size={12} />{n}
@@ -128,7 +128,7 @@ function ColumnView({ column, name, icon, picked, onPick, onOpen, onOpenBoard, o
         )
         : <p className="yd-none">{day ? 'Nothing yet today' : 'Nothing here'}</p>}
       {week > total && (
-        <button type="button" className="yd-more" data-anchor={`yd-more-${lane}`} title="Open the board" onClick={onOpenBoard}>
+        <button type="button" className="yd-more" data-anchor={`yd-more-${lane}`} onClick={onOpenBoard}>
           {week} this week
         </button>
       )}
@@ -254,7 +254,7 @@ function Header({ onOpenBoard, line }: { onOpenBoard(): void; line: RefreshLineS
       <span className="yd-sp" />
       <button
         type="button" className="ib yd-expand" data-anchor="yd-expand" aria-label="Open the board (E)"
-        title="Open the board (E)" onClick={onOpenBoard}
+        onClick={onOpenBoard}
       >
         <Icon name="screen-full" />
       </button>
@@ -296,10 +296,22 @@ export function YourDay({
 }: YourDayProps) {
   const now = useNow(fixedNow)
   const columns = useMemo(() => pickColumns(board, items, now, projects), [board, items, now, projects])
-  // A column's need button pressed: its cards that need the user stand out, the rest fade in place. A column a
-  // refresh leaves with none shows every card evenly again.
-  const [picked, setPicked] = useState<MiniLane | null>(null)
-  const only = picked && columns[picked].cards.some((c) => c.signal) ? picked : null
+  // A column's need button pressed: its cards that need the user stand out, the rest fade in place. Each column has
+  // its own, so several can be on at once. A column a refresh leaves with none shows every card evenly again.
+  const [picked, setPicked] = useState<ReadonlySet<MiniLane>>(() => new Set())
+  const on = (lane: MiniLane) => picked.has(lane) && columns[lane].cards.some((c) => c.signal)
+  const [justPicked, setJustPicked] = useState<{ lane: MiniLane } | null>(null)
+  const pick = (lane: MiniLane) => {
+    const turnOn = !on(lane)
+    if (turnOn) setJustPicked({ lane })
+    // From the latest set, so two quick presses in different columns both hold.
+    setPicked((was) => {
+      const next = new Set(was)
+      if (turnOn) next.add(lane)
+      else next.delete(lane)
+      return next
+    })
+  }
   const list = useRef<HTMLDivElement | null>(null)
   useCardKeys(list)
   useKeepFocus(list, columns)
@@ -307,9 +319,9 @@ export function YourDay({
   // itself, so a refresh never moves a column the user scrolled.
   useEffect(() => {
     const el = list.current
-    if (!only || !el) return
-    el.querySelector<HTMLElement>(`[data-col=${only}] .yd-card:not(.faded)`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [only])
+    if (!justPicked || !el) return
+    el.querySelector<HTMLElement>(`[data-col=${justPicked.lane}] .yd-card:not(.faded)`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [justPicked])
   // A card clicked: its preview floats by it, over the columns, so nothing moves. Clicked again, Esc, a click
   // elsewhere or a scroll closes it, and focus goes back to the card.
   const root = useRef<HTMLDivElement>(null)
@@ -374,7 +386,7 @@ export function YourDay({
             <div className="yd-cols">
               {LANES.map(({ lane, name, icon }) => (
                 <ColumnView
-                  key={lane} column={columns[lane]} name={name} icon={icon} picked={only === lane} onPick={() => setPicked(only === lane ? null : lane)} onOpen={onOpen} onOpenBoard={onOpenBoard}
+                  key={lane} column={columns[lane]} name={name} icon={icon} picked={on(lane)} onPick={() => pick(lane)} onOpen={onOpen} onOpenBoard={onOpenBoard}
                   onShow={show}
                 />
               ))}
@@ -390,7 +402,7 @@ export function YourDay({
       {/* At the bottom, so the columns never move when a notice comes or goes; the header and the line keep the top. */}
       {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
       {notice && (
-        <p className="yd-notice" role="status" title={noticeText(notice)}>
+        <p className="yd-notice" role="status">
           <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />
           <span className="msg">{noticeText(notice)}</span>
           {(notice.kind === 'auth' || notice.kind === 'scope') && onSignIn && (

@@ -306,7 +306,7 @@ const SCENARIOS: Scenario[] = [
     view: 'collapsed',
     steps: [{
       name: 'landed', act: harness("refreshData('needs')"),
-      until: shows('[data-anchor=yd-card-progress][title="Sync stops after the laptop sleeps"]'),
+      until: shows('[data-anchor=yd-card-progress]:has(.yd-t:text-is("Sync stops after the laptop sleeps"))'),
       allow: [ALLOWED.collapsedFoot],
     }],
   },
