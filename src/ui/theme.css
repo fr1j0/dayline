@@ -1180,7 +1180,8 @@ html, body, * { scrollbar-width: none; }
 .yd-colh { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .yd-colh h2 { flex: 1; min-width: 0; }
 .yd .yd-need {
-  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; margin-top: 4px; padding: 0 8px 0 4px;
+  /* Centred on the heading's 30px row: 5px clear over the first card and its hover icons. */
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px 0 4px;
   border-radius: var(--r-pill); font-size: 10.5px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums;
 }
 .yd .yd-need.bad { background: var(--badbg); color: var(--bad); }
@@ -1211,7 +1212,7 @@ html, body, * { scrollbar-width: none; }
 .yd-col[data-col=progress] { background: var(--yd-progress); }
 .yd-col[data-col=done] { background: var(--yd-done); }
 .yd-col h2 {
-  display: flex; align-items: center; gap: 4px; margin: 0; padding: 8px 4px 4px; font-size: 10.5px; font-weight: 600;
+  display: flex; align-items: center; gap: 4px; margin: 0; padding: 8px 4px; font-size: 10.5px; font-weight: 600;
   line-height: 14px; color: var(--fa);
 }
 .yd-count {
