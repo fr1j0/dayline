@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Board, ProjectMeta, WorkItem } from '../../domain/types'
 import {
-  needsYou, pickColumns, pillText, type Column, type Columns, type MiniCard, type MiniLane, type MiniType, type TodaySignal,
+  pickColumns, pillText, type Column, type MiniCard, type MiniLane, type MiniType, type TodaySignal,
 } from '../../rules/today'
 import type { ReadyNotice } from '../../state/viewState'
 import { RefreshLine, type RefreshLineState } from '../Footer'
@@ -76,24 +76,52 @@ function CardView({ card, first, lane, faded, onOpen, onShow }: {
  * Done is today's (else yesterday's) and says which; under it, the week's count when it holds more, which opens the
  * board.
  */
-function ColumnView({ column, name, icon, only, onOpen, onOpenBoard, onShow }: {
-  column: Column; name: string; icon: OcticonName; only: TodaySignal['kind'] | null; onOpen(url: string): void
+/** The order of urgency: the first kind a column holds sets its need button's colour. */
+const URGENCY: TodaySignal['kind'][] = ['failing', 'review', 'late', 'due_today']
+
+/**
+ * A column's need button, at the right of its heading: how many of its cards need the user, in the colour of the most
+ * urgent. Its icon is that kind's when every one shares it, a bell when they are mixed (each card's own pill says
+ * which). Pressed: the column's other cards fade in place; pressed again, every card evenly. None: no button.
+ */
+function NeedButton({ column, picked, onPick }: { column: Column; picked: boolean; onPick(): void }) {
+  const kinds = column.cards.flatMap((c) => (c.signal ? [c.signal.kind] : []))
+  if (column.lane === 'done' || kinds.length === 0) return null
+  const top = URGENCY.find((k) => kinds.includes(k))!
+  const mixed = kinds.some((k) => k !== kinds[0])
+  const n = kinds.length
+  return (
+    <button
+      type="button" className={`yd-need ${TONE[top].tone}`} aria-pressed={picked}
+      aria-label={`${n} ${n === 1 ? 'needs' : 'need'} you`} title={picked ? 'Show every card evenly' : 'Highlight what needs you'}
+      onClick={onPick}
+    >
+      <Icon name={mixed ? 'bell' : TONE[top].icon} size={12} />{n}
+    </button>
+  )
+}
+
+function ColumnView({ column, name, icon, picked, onPick, onOpen, onOpenBoard, onShow }: {
+  column: Column; name: string; icon: OcticonName; picked: boolean; onPick(): void; onOpen(url: string): void
   onOpenBoard(): void; onShow(id: string): void
 }) {
   const { lane, cards, total, day, week = 0 } = column
   const title = day ? `${name} ${day}` : name
   return (
     <section className="yd-col" data-col={lane} aria-labelledby={`yd-h-${lane}`}>
-      <h2 id={`yd-h-${lane}`} data-anchor={`yd-h-${lane}`}>
-        <Icon name={icon} size={12} />{title}<span className="yd-count">{total}</span>
-      </h2>
+      <div className="yd-colh">
+        <h2 id={`yd-h-${lane}`} data-anchor={`yd-h-${lane}`}>
+          <Icon name={icon} size={12} />{title}<span className="yd-count">{total}</span>
+        </h2>
+        <NeedButton column={column} picked={picked} onPick={onPick} />
+      </div>
       {cards.length > 0
         ? (
           <ul className="yd-list">
             {cards.map((c, i) => (
               <CardView
                 key={c.id} card={c} first={i === 0} lane={lane} onOpen={onOpen} onShow={onShow}
-                faded={only !== null && lane !== 'done' && c.signal?.kind !== only}
+                faded={picked && !c.signal}
               />
             ))}
           </ul>
@@ -105,41 +133,6 @@ function ColumnView({ column, name, icon, only, onOpen, onOpenBoard, onShow }: {
         </button>
       )}
     </section>
-  )
-}
-
-/** A count's words: "2 failing", "1 review", "2 reviews", "3 late", "1 due today". */
-function needText(kind: TodaySignal['kind'], count: number): string {
-  switch (kind) {
-    case 'failing': return `${count} failing`
-    case 'review': return `${count} ${count === 1 ? 'review' : 'reviews'}`
-    case 'late': return `${count} late`
-    case 'due_today': return `${count} due today`
-  }
-}
-
-/**
- * Under the header, what needs the user across Next and In progress, counted by kind, each in its pill's tint. A
- * count highlights those cards, fading the rest in place, so the columns still say how much is on; pressed again,
- * every card evenly. None at all: no line.
- */
-function NeedsYou({ columns, only, onOnly }: {
-  columns: Columns; only: TodaySignal['kind'] | null; onOnly(kind: TodaySignal['kind'] | null): void
-}) {
-  const counts = needsYou(columns)
-  if (counts.length === 0) return null
-  return (
-    <div className="yd-needs" role="group" aria-label="Needs you">
-      <span className="yd-needs-l" aria-hidden="true">Needs you</span>
-      {counts.map(({ kind, count }) => (
-        <button
-          key={kind} type="button" className={`yd-need ${TONE[kind].tone}`} aria-pressed={only === kind}
-          title={only === kind ? 'Show every card evenly' : 'Highlight these'} onClick={() => onOnly(only === kind ? null : kind)}
-        >
-          {needText(kind, count)}
-        </button>
-      ))}
-    </div>
   )
 }
 
@@ -303,21 +296,19 @@ export function YourDay({
 }: YourDayProps) {
   const now = useNow(fixedNow)
   const columns = useMemo(() => pickColumns(board, items, now, projects), [board, items, now, projects])
-  // One kind of need picked on the line: its cards in Next and In progress stand out, the rest fade in place. A kind
-  // a refresh leaves with none shows every card evenly again.
-  const [picked, setPicked] = useState<TodaySignal['kind'] | null>(null)
-  const only = picked && needsYou(columns).some((n) => n.kind === picked) ? picked : null
+  // A column's need button pressed: its cards that need the user stand out, the rest fade in place. A column a
+  // refresh leaves with none shows every card evenly again.
+  const [picked, setPicked] = useState<MiniLane | null>(null)
+  const only = picked && columns[picked].cards.some((c) => c.signal) ? picked : null
   const list = useRef<HTMLDivElement | null>(null)
   useCardKeys(list)
   useKeepFocus(list, columns)
-  // A count picked: each column scrolls to its first highlighted card, which may sit below the fold. Only on the
-  // pick itself, so a refresh never moves a column the user scrolled.
+  // A column picked: it scrolls to its first highlighted card, which may sit below the fold. Only on the pick
+  // itself, so a refresh never moves a column the user scrolled.
   useEffect(() => {
     const el = list.current
     if (!only || !el) return
-    for (const lane of ['next', 'progress']) {
-      el.querySelector<HTMLElement>(`[data-col=${lane}] .yd-card:not(.faded)`)?.scrollIntoView?.({ block: 'nearest' })
-    }
+    el.querySelector<HTMLElement>(`[data-col=${only}] .yd-card:not(.faded)`)?.scrollIntoView?.({ block: 'nearest' })
   }, [only])
   // A card clicked: its preview floats by it, over the columns, so nothing moves. Clicked again, Esc, a click
   // elsewhere or a scroll closes it, and focus goes back to the card.
@@ -374,7 +365,6 @@ export function YourDay({
   return (
     <div className="yd" ref={root}>
       <Header onOpenBoard={onOpenBoard} line={line} />
-      <NeedsYou columns={columns} only={only} onOnly={setPicked} />
       {/* The header stays put; when the screen is too short for it all, only this part scrolls. No edge fade: the
           window is see-through, so a fade shows the desktop through it as a dark band. */}
       <div className="yd-scroll" ref={list} data-fit-scroll="">
@@ -384,7 +374,7 @@ export function YourDay({
             <div className="yd-cols">
               {LANES.map(({ lane, name, icon }) => (
                 <ColumnView
-                  key={lane} column={columns[lane]} name={name} icon={icon} only={only} onOpen={onOpen} onOpenBoard={onOpenBoard}
+                  key={lane} column={columns[lane]} name={name} icon={icon} picked={only === lane} onPick={() => setPicked(only === lane ? null : lane)} onOpen={onOpen} onOpenBoard={onOpenBoard}
                   onShow={show}
                 />
               ))}

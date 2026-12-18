@@ -1166,7 +1166,7 @@ html, body, * { scrollbar-width: none; }
 .yd ul { list-style: none; margin: 0; padding: 0; }
 .yd button { border: 0; background: none; padding: 0; text-align: left; cursor: default; }
 .yd button:focus-visible { outline: none; box-shadow: var(--focus); }
-.yd-h, .yd-needs, .yd-notice, .yd-msg, .yd-act { flex: none; }
+.yd-h, .yd-notice, .yd-msg, .yd-act { flex: none; }
 /* The mini board: the brand and expand on top, the "Needs you" line, three columns, and any notice at the foot. */
 .yd-h { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 16px; }
 /* The refresh line lies along the header's foot, over the space above the columns. */
@@ -1176,20 +1176,18 @@ html, body, * { scrollbar-width: none; }
 .yd-h > .yd-brand { text-box: trim-both ex alphabetic; }
 .yd-sp { flex: 1; }
 /* What needs the user, counted by kind, in the pills' tints: each count a toggle that narrows the columns. */
-.yd-needs {
-  display: flex; align-items: center; gap: 4px; margin: 4px 8px 0; padding: 4px 8px; border-radius: var(--r-chip);
-  background: var(--yd-well); font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden;
-}
-.yd-needs-l { margin-right: 4px; font-weight: 600; color: var(--fa); }
+/* A column's heading and, at its right, its need button: the count in the most urgent need's tint. */
+.yd-colh { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.yd-colh h2 { flex: 1; min-width: 0; }
 .yd .yd-need {
-  padding: 0 8px; border-radius: var(--r-pill); font-size: 10.5px; font-weight: 600; line-height: 16px;
-  font-variant-numeric: tabular-nums;
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; margin-top: 4px; padding: 0 8px 0 4px;
+  border-radius: var(--r-pill); font-size: 10.5px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums;
 }
 .yd .yd-need.bad { background: var(--badbg); color: var(--bad); }
 .yd .yd-need.rv { background: var(--rvbg); color: var(--rv); }
 .yd .yd-need.due { background: var(--duebg); color: var(--due); }
-/* Picked: a ring in its own ink, so the highlighted cards say why. */
-.yd .yd-need[aria-pressed='true'] { box-shadow: 0 0 0 1px currentColor; }
+/* Pressed: a ring in its own ink, so the highlighted cards say why. */
+.yd .yd-need[aria-pressed='true'] { box-shadow: inset 0 0 0 1px currentColor; }
 /* At the foot, under the columns: a notice coming or going moves nothing above it. */
 .yd-notice {
   display: flex; align-items: center; gap: 4px; margin: 4px 8px 0; padding: 4px 12px; border-radius: var(--r-chip);

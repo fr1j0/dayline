@@ -129,12 +129,6 @@ export function pickColumns(board: Board, items: WorkItem[], now: Date, projects
   }
 }
 
-/** What needs the user across Next and In progress, counted by kind in signal order; kinds with none left out. */
-export function needsYou(columns: Columns): { kind: TodaySignal['kind']; count: number }[] {
-  const cards = [...columns.next.cards, ...columns.progress.cards]
-  return ORDER.map((kind) => ({ kind, count: cards.filter((c) => c.signal?.kind === kind).length })).filter((n) => n.count > 0)
-}
-
 /** Where a card sits in board order: bugs, work, reviews; Next, then In progress. */
 function boardIndex(board: Board, card: Card): number {
   let i = 0

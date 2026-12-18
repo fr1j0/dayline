@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { Icon } from '../Icon'
 import type { Board, Card, Lane, PullSignal, RowKind, WorkItem } from '../../domain/types'
 import { SkeletonColumns, YourDay, YourDayMessage } from './YourDay'
 
@@ -378,9 +379,9 @@ describe('YourDay keyboard', () => {
     const tabbable = [...document.querySelectorAll<HTMLElement>('.yd-cols button')].filter((b) => b.tabIndex !== -1)
     const order = tabbable.map((b) => b.title || b.textContent)
     expect(order).toEqual([
-      'Add retry to the sync worker', 'Date picker opens on the wrong month', 'Invite teammates screen',
+      'Highlight what needs you', 'Add retry to the sync worker', 'Date picker opens on the wrong month', 'Invite teammates screen',
       'Onboarding checklist copy', 'Empty state art', 'Retry banner wording',
-      'Move the status icon next to the title', 'Keyboard shortcuts for the board',
+      'Highlight what needs you', 'Move the status icon next to the title', 'Keyboard shortcuts for the board',
       'Toast hides behind the keyboard', 'Open the board',
     ])
     for (const b of tabbable) expect(b).not.toHaveAttribute('tabindex')
@@ -440,36 +441,50 @@ describe('YourDay keyboard', () => {
 })
 
 describe('YourDay needs you', () => {
-  const needs = () => screen.queryByRole('group', { name: 'Needs you' })
-  const chips = () => [...needs()!.querySelectorAll('button')].map((b) => b.textContent)
+  const need = (col: string) => document.querySelector<HTMLButtonElement>(`[data-col=${col}] .yd-need`)
+  const faded = () => allCards().filter((c) => c.classList.contains('faded')).map((c) => c.title)
 
-  it('counts what needs the user on one line under the header, in signal order', () => {
+  it('puts a need button by Next and In progress, counting their cards that need the user, none by Done', () => {
     render(<YourDay {...props()} />)
-    expect(chips()).toEqual(['1 failing', '1 review', '1 late', '1 due today'])
-    expect(document.querySelector('.yd-h')!.nextElementSibling).toBe(needs())
+    expect(need('next')).toHaveAccessibleName('3 need you')
+    expect(need('progress')).toHaveAccessibleName('1 needs you')
+    expect(need('done')).toBeNull()
+    // No strip under the header: the header holds the app's name alone.
+    expect(document.querySelector('.yd-needs')).toBeNull()
   })
 
-  it('highlights those cards on a click, fading the rest in place, and every card evenly again on a second', () => {
+  it('tints it as the most urgent need; a bell when its cards need different things, else that need\'s icon', () => {
+    const drawn = (name: 'bell' | 'x-circle') => render(<Icon name={name} size={12} />).container.querySelector('svg')!.innerHTML
+    const bell = drawn('bell')
+    const xCircle = drawn('x-circle')
+    cleanup()
     render(<YourDay {...props()} />)
-    const faded = () => allCards().filter((c) => c.classList.contains('faded')).map((c) => c.title)
-    const late = screen.getByRole('button', { name: '1 late' })
-    expect(late).toHaveAttribute('aria-pressed', 'false')
-    fireEvent.click(late)
-    expect(late).toHaveAttribute('aria-pressed', 'true')
-    // Every card stays, counted as before: the columns still say how much is on.
+    // Next holds a review, a late card and one due today: mixed, review the most urgent.
+    expect(need('next')).toHaveClass('rv')
+    expect(need('next')!.querySelector('.ic')!.innerHTML).toBe(bell)
+    // In progress holds one failing card.
+    expect(need('progress')).toHaveClass('bad')
+    expect(need('progress')!.querySelector('.ic')!.innerHTML).toBe(xCircle)
+  })
+
+  it('highlights that column\'s cards on a click, fading its others in place, and every card evenly on a second', () => {
+    render(<YourDay {...props()} />)
+    const next = need('next')!
+    expect(next).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(next)
+    expect(next).toHaveAttribute('aria-pressed', 'true')
+    // Every card stays, counted as before; only Next fades.
     expect(titles('Next')).toHaveLength(6)
-    expect([...document.querySelectorAll('.yd-col h2 .yd-count')].map((c) => c.textContent)).toEqual(['6', '2', '1'])
-    expect(card$('Date picker opens on the wrong month')).not.toHaveClass('faded')
-    // Done is finished work: no signal fades it.
-    expect(faded()).toEqual([
-      'Add retry to the sync worker', 'Invite teammates screen', 'Onboarding checklist copy', 'Empty state art',
-      'Retry banner wording', 'Move the status icon next to the title', 'Keyboard shortcuts for the board',
-    ])
-    fireEvent.click(late)
+    expect(faded()).toEqual(['Onboarding checklist copy', 'Empty state art', 'Retry banner wording'])
+    // Another column's button moves the highlight there.
+    fireEvent.click(need('progress')!)
+    expect(next).toHaveAttribute('aria-pressed', 'false')
+    expect(faded()).toEqual(['Keyboard shortcuts for the board'])
+    fireEvent.click(need('progress')!)
     expect(faded()).toEqual([])
   })
 
-  it('scrolls each column to its first highlighted card, which may sit below the fold', () => {
+  it('scrolls the column to its first highlighted card, which may sit below the fold', () => {
     const seen: string[] = []
     // jsdom lays nothing out and has no scrollIntoView: a stand-in records which card asked.
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
@@ -477,29 +492,20 @@ describe('YourDay needs you', () => {
     })
     try {
       render(<YourDay {...props()} />)
-      fireEvent.click(screen.getByRole('button', { name: '1 failing' }))
+      fireEvent.click(need('progress')!)
       expect(seen).toEqual(['Move the status icon next to the title'])
-      seen.length = 0
-      fireEvent.click(screen.getByRole('button', { name: '1 due today' }))
-      expect(seen).toEqual(['Invite teammates screen'])
       // Unpicking moves nothing.
       seen.length = 0
-      fireEvent.click(screen.getByRole('button', { name: '1 due today' }))
+      fireEvent.click(need('progress')!)
       expect(seen).toEqual([])
     } finally {
       delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
     }
   })
 
-  it('names two or more reviews in the plural', () => {
-    const two = boardOf([card('reviews', 'next', 436, 'One', { kind: 'pr' }), card('reviews', 'next', 437, 'Two', { kind: 'pr' })])
-    render(<YourDay {...props({ board: two })} />)
-    expect(chips()).toEqual(['2 reviews'])
-  })
-
-  it('has no line when nothing needs the user', () => {
+  it('has no button when nothing in the column needs the user', () => {
     render(<YourDay {...props({ board: boardOf([card('work', 'next', 405, 'Onboarding checklist copy')]) })} />)
-    expect(needs()).toBeNull()
+    expect(document.querySelector('.yd-need')).toBeNull()
   })
 })
 
