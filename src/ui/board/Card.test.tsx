@@ -66,14 +66,24 @@ describe('Card', () => {
     expect(container.querySelector('[data-card] svg')).toBeNull()
   })
 
-  it('opens the item url from the card or its title button', () => {
+  it('stays in the app on a click: only its GitHub button opens the item', () => {
     const onOpen = vi.fn()
     const { container } = render(<Card card={card()} onOpen={onOpen} />)
     fireEvent.click(container.firstElementChild!)
-    expect(onOpen).toHaveBeenCalledTimes(1)
-    expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/101')
     fireEvent.click(screen.getByRole('button', { name: '#101 Retry button on the export dialog' }))
-    expect(onOpen).toHaveBeenCalledTimes(2)
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Open on GitHub' }))
+    expect(onOpen).toHaveBeenCalledOnce()
+    expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/101')
+  })
+
+  it('copies the link and says so for a moment', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<Card card={card()} onOpen={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    expect(writeText).toHaveBeenCalledWith('https://github.com/acme/app/issues/101')
+    expect(await screen.findByRole('button', { name: 'Link copied' })).toBeInTheDocument()
   })
 
   it('names the title button from its content, with no label on the card', () => {
@@ -139,11 +149,11 @@ describe('Card', () => {
     expect(container.querySelector('.cf')).toBeNull()
   })
 
-  it('shows an open-on-GitHub mark for hover, hidden from screen readers', () => {
-    const { container } = render(<Card card={card()} onOpen={() => {}} />)
-    const go = container.querySelector('.cd-go')!
-    expect(go.tagName.toLowerCase()).toBe('svg')
-    expect(go).toHaveAttribute('aria-hidden', 'true')
+  it('puts its two actions in the Tab order after the card, as named buttons', () => {
+    render(<Card card={card()} onOpen={() => {}} />)
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
+    expect(names.slice(-2)).toEqual(['Open on GitHub', 'Copy link'])
+    for (const b of screen.getAllByRole('button')) expect(b).not.toHaveAttribute('tabindex', '-1')
   })
 
   it('shows up to three avatars, each named by its login, then how many more', () => {
@@ -210,7 +220,7 @@ describe('theme.css', () => {
   it('steps down for a browsed day with a dim class, never opacity, and says why to screen readers', () => {
     const { container, rerender } = render(<Card card={card({ dim: 'now' })} onOpen={() => {}} />)
     expect(container.querySelector('article')).toHaveClass('dim')
-    expect(screen.getByRole('button')).toHaveAccessibleName('#101 Retry button on the export dialog, as it is now')
+    expect(screen.getAllByRole('button')[0]).toHaveAccessibleName('#101 Retry button on the export dialog, as it is now')
     rerender(<Card card={card()} onOpen={() => {}} />)
     expect(container.querySelector('article')).not.toHaveClass('dim')
     const rule = css.slice(css.indexOf('.dim {'), css.indexOf('}', css.indexOf('.dim {')))

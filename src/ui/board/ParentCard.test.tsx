@@ -101,13 +101,15 @@ describe('ParentCard', () => {
     expect(checks.querySelector('svg path')!.getAttribute('d')).toBe(d)
   })
 
-  it('opens the parent, or a child without opening the parent', () => {
+  it('opens a child without opening the parent; the parent only from its GitHub button', () => {
     const onOpen = vi.fn()
     const { container } = render(<ParentCard card={card(summary())} onOpen={onOpen} size="large" />)
     fireEvent.click(container.querySelector('.kid')!)
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/202')
     fireEvent.click(screen.getByRole('button', { name: '#1 Component library' }))
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Open on GitHub' }))
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/1')
   })
 
@@ -207,8 +209,8 @@ describe('ParentCard sub-issue toggle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }))
     fireEvent.click(container.querySelector('.kids')!)
     expect(onOpen).not.toHaveBeenCalled()
-    // The title still opens it.
-    fireEvent.click(screen.getByRole('button', { name: /#1 Component library/ }))
+    // Its GitHub button still opens it.
+    fireEvent.click(screen.getByRole('button', { name: 'Open on GitHub' }))
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/1')
   })
 

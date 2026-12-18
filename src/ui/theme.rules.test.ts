@@ -135,9 +135,16 @@ describe('theme.css fixed frame', () => {
     expect(bodyOf('.yd-list')).toBe('')
   })
 
-  it('sets the dropdown as three equal columns on wells, each card title clamped to two lines', () => {
+  it('sets the dropdown as three equal columns on washed wells, each card title clamped to two lines', () => {
     expect(bodyOf('.yd-cols')).toMatch(/grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/)
+    // One height for all three, and each column's "more" link pinned to its foot, so the wells and links line up.
+    expect(bodyOf('.yd-cols')).toMatch(/align-items:\s*stretch/)
+    expect(bodyOf('.yd .yd-more')).toMatch(/margin-top:\s*auto/)
     expect(bodyOf('.yd-col')).toMatch(/background:\s*var\(--yd-well\)/)
+    // Each column washed in its own colour over the morning tint.
+    for (const lane of ['next', 'progress', 'done']) {
+      expect(bodyOf(`.yd-col[data-col=${lane}]`)).toMatch(new RegExp(`background:\\s*var\\(--yd-${lane}\\)`))
+    }
     expect(bodyOf('.yd-t')).toMatch(/-webkit-line-clamp:\s*2/)
     expect(bodyOf('.yd .yd-card')).toMatch(/font-size:\s*11\.5px/)
     expect(bodyOf('.yd .yd-card.dim .yd-t')).toMatch(/color:\s*var\(--mt\);\s*font-weight:\s*400/)
@@ -206,7 +213,7 @@ describe('theme.css surfaces', () => {
     expect(bodyOf('.cd:active')).toMatch(/box-shadow:\s*var\(--sh-card\)/)
     expect(bodyOf('.cd')).toMatch(/transition:[^;]*transform var\(--t-fast\)/)
     expect(bodyOf('.cd:has(.tl:focus-visible)')).toMatch(/box-shadow:\s*var\(--focus\)/)
-    expect(bodyOf('.cd:hover .cd-go')).toMatch(/visibility:\s*visible/)
+    expect(bodyOf('.cd:hover .cd-ca')).toMatch(/visibility:\s*visible/)
   })
 
   it('keeps cards still under reduced motion: the lift and press exist only when motion is welcome', () => {

@@ -50,15 +50,15 @@ const ALLOWED = {
     anchors: /^(heading|card)-/, axes: ['y'],
     reason: 'A notice banner appeared or went, announced (role=status): it may move the board down or back up; never sideways.',
   },
-  collapsedNotice: {
-    anchors: /^yd-(h|card|more)-/, axes: ['y'],
-    reason: 'A notice line appeared or went under the header, announced (role=status): the columns move down or back up '
-      + 'as the window fits the line; never sideways, and the header holds.',
-  },
   // Only for data-refresh steps.
   arrived: {
     anchors: /^card-next$/, axes: ['y'],
     reason: 'A refresh landed a new card first in Next: the cards already there move down. The other columns and the frame hold exactly.',
+  },
+  collapsedFoot: {
+    anchors: /^yd-more-/, axes: ['y'],
+    reason: 'A refresh made the tallest column taller: the three columns share its height, so each one\'s "more" link, '
+      + 'pinned to the foot, moves down with it, all on one line; never sideways, and no card moves.',
   },
 } satisfies Record<string, Allowance>
 
@@ -294,11 +294,11 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    name: 'Collapsed notice: offline shows one line under the header, the columns move down on y only',
+    name: 'Collapsed notice: offline shows one line at the foot, under the columns; nothing above it moves',
     view: 'collapsed',
     steps: [
-      { name: 'offline', act: harness("notice('offline')"), until: shows('.yd-notice'), allow: [ALLOWED.collapsedNotice] },
-      { name: 'cleared', act: harness('notice(null)'), until: gone('.yd-notice'), allow: [ALLOWED.collapsedNotice] },
+      { name: 'offline', act: harness("notice('offline')"), until: shows('.yd-notice') },
+      { name: 'cleared', act: harness('notice(null)'), until: gone('.yd-notice') },
     ],
   },
   {
@@ -307,6 +307,7 @@ const SCENARIOS: Scenario[] = [
     steps: [{
       name: 'landed', act: harness("refreshData('needs')"),
       until: shows('[data-anchor=yd-card-progress][title="Sync stops after the laptop sleeps"]'),
+      allow: [ALLOWED.collapsedFoot],
     }],
   },
 ]
