@@ -1,3 +1,4 @@
+import { clearDescriptions } from '../data/description'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
@@ -371,6 +372,7 @@ export function useMyWork(): {
   }, [initialised, refresh])
 
   const signOut = useCallback(async () => {
+    clearDescriptions()
     session.current += 1
     await clearSignedInData()
     clearProjectCache()

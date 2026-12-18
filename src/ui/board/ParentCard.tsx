@@ -3,7 +3,8 @@ import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
 import { Collapse } from '../Collapse'
 import { Icon } from '../Icon'
-import { Card, CardMeta, CardTitle, LargeFooter, OpenMark, PullLines, SIZE_CLASS, SignalText, cardClass } from './Card'
+import { Card, CardMeta, CardTitle, LargeFooter, PullLines, SIZE_CLASS, SignalText, cardClass } from './Card'
+import { CardActions } from './CardActions'
 
 /** Sub-issues listed before "Show all N". */
 const FOLDED = 8
@@ -96,8 +97,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
   const progress = `${s.done} of ${s.total} done`
 
   return (
-    <article className={classes} data-flip={card.key} data-anchor={anchor} onClick={() => onOpen(item.url)}>
-      <OpenMark />
+    <article className={classes} data-flip={card.key} data-anchor={anchor}>
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
         <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} />
@@ -143,6 +143,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
       )}
       {large && <PullLines pulls={item.pulls} onOpen={onOpen} />}
       {large && <LargeFooter card={card} today={today ?? new Date()} />}
+      <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />
     </article>
   )
 }

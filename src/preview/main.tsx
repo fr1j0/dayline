@@ -154,12 +154,21 @@ function usePreviewRefresh(paused: string | null = null): RefreshControl {
   return { phase, failures, refused, run, paused }
 }
 
+/** The preview's stand-in for a description fetch: invented text after a short wait, none for some cards. */
+const sampleDescription = (id: string) => new Promise<string>((done) => setTimeout(() => done(
+  id.length % 3 === 0 ? ''
+    : 'The form controls in the component library still use the old focus ring and miss the error state. Rebuild TextField, '
+      + 'Select and Checkbox on the new tokens, add the error and disabled states, and document each in Storybook with its '
+      + 'keyboard behaviour. Out of scope: date and time pickers, which get their own issue.',
+), 400))
+
 /**
  * The collapsed dropdown with the preview's board (a harness refresh lands in it too), the week's finished work for
  * Done, its notice, and the refresh line: busy while the harness says a fetch runs, or after ⌘R as Refresh would be.
  */
-function CollapsedPreview({ board: shown, notice, refresh, fetching }: {
+function CollapsedPreview({ board: shown, notice, refresh, fetching, onExpand }: {
   board: Board; notice: ReadyNotice | null; refresh: RefreshControl; fetching: boolean
+  onExpand(): void
 }) {
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -172,7 +181,7 @@ function CollapsedPreview({ board: shown, notice, refresh, fetching }: {
     <Scene>
       <YourDay
         board={shown} items={weekData.items} projects={projects} now={today} onOpen={(url) => console.info('open', url)}
-        onOpenBoard={() => console.info('open board')} notice={notice} line={refreshLineState(refresh.phase, fetching)}
+        onOpenBoard={onExpand} notice={notice} loadDescription={sampleDescription} line={refreshLineState(refresh.phase, fetching)}
       />
     </Scene>
   )
@@ -226,7 +235,8 @@ function Preview() {
     if (v) setTokens({ view: v.view, project: v.project, filters: [...v.filters], size: knownSize(v.size) })
     setApplied(v ? v.id : null)
   }
-  const dropdown = params.get('dropdown')
+  // The dropdown's view, switchable in place: the collapsed one's "Open the board" opens the expanded one.
+  const [dropdown, setDropdown] = useState(params.get('dropdown'))
   const [pinned, setPinned] = useState(false)
   const [hidden, setHidden] = useState<string[]>(['updated'])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
@@ -242,7 +252,12 @@ function Preview() {
   const greeting = <Greeting hello={hello} name="Alex" userLanguage={ui} />
   if (params.get('sheet') === 'greetings') return <GreetingSheet ui={ui} />
   if (dropdown === 'collapsed') {
-    return <CollapsedPreview board={refreshed ? refreshedBoard(refreshed) : board} notice={notice} refresh={refresh} fetching={fetching} />
+    return (
+      <CollapsedPreview
+        board={refreshed ? refreshedBoard(refreshed) : board} notice={notice} refresh={refresh} fetching={fetching}
+        onExpand={() => setDropdown('expanded')}
+      />
+    )
   }
   if (params.get('view') === 'settings') return <SettingsPreview />
 
@@ -276,7 +291,7 @@ function Preview() {
         )}
         controls={dropdown === 'expanded' && (
           <WindowControls
-            expanded pinned={pinned} onPin={() => setPinned(!pinned)} onExpand={() => console.info('collapse')} className="ib"
+            expanded pinned={pinned} onPin={() => setPinned(!pinned)} onExpand={() => setDropdown('collapsed')} className="ib"
           />
         )}
       />

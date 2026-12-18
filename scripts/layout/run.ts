@@ -55,6 +55,11 @@ const ALLOWED = {
     anchors: /^card-next$/, axes: ['y'],
     reason: 'A refresh landed a new card first in Next: the cards already there move down. The other columns and the frame hold exactly.',
   },
+  collapsedFoot: {
+    anchors: /^yd-more-/, axes: ['y'],
+    reason: 'A refresh made the tallest column taller: the three columns share its height, so each one\'s "more" link, '
+      + 'pinned to the foot, moves down with it, all on one line; never sideways, and no card moves.',
+  },
 } satisfies Record<string, Allowance>
 
 /** The anchors each view must show at rest, so a lost anchor fails instead of passing quietly. */
@@ -302,6 +307,7 @@ const SCENARIOS: Scenario[] = [
     steps: [{
       name: 'landed', act: harness("refreshData('needs')"),
       until: shows('[data-anchor=yd-card-progress][title="Sync stops after the laptop sleeps"]'),
+      allow: [ALLOWED.collapsedFoot],
     }],
   },
 ]
