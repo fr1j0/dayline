@@ -1,5 +1,11 @@
 # dayline
 
+## 0.2.3
+
+### Patch Changes
+
+- fd4d644: The menu bar icon is bolder, matching the line weight of the macOS icons beside it.
+
 ## 0.2.2
 
 ### Patch Changes
