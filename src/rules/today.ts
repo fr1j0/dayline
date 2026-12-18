@@ -4,7 +4,7 @@ import { urgentSignal } from './cardSize'
 import { overdueChild } from './parents'
 import { doneThisWeek, recapMonday } from './recap'
 import { cardTargetDate, failingOpenPull } from './signal'
-import { dueSignal } from './time'
+import { dueSignal, localDate } from './time'
 
 /** Why a card needs the user, in the dropdown's pill. */
 export type TodaySignal = { kind: 'failing' } | { kind: 'review' } | { kind: 'late'; days: number } | { kind: 'due_today' }
@@ -15,13 +15,17 @@ export interface MiniCard {
   id: string; number: number; title: string; url: string; type: MiniType; signal: TodaySignal | null
 }
 export type MiniLane = 'next' | 'progress' | 'done'
-/** A column: the cards it shows, how many it holds in all (its heading's count), and how many it leaves out. */
-export interface Column { lane: MiniLane; cards: MiniCard[]; total: number; more: number }
+/** A column: every card it holds, which it scrolls through, and their count (its heading's). */
+export interface Column {
+  lane: MiniLane; cards: MiniCard[]; total: number
+  /** Done only: whose finished work it holds, today's or (nothing yet today) yesterday's. */
+  day?: 'today' | 'yesterday'
+  /** Done only: the week's finished work, counted apart, as the recap counts it. */
+  week?: number
+}
 /** The dropdown's three columns, and how many items need the user, shown or not: the header's count. */
 export interface Columns { next: Column; progress: Column; done: Column }
 
-/** The most cards a column shows. */
-export const MAX_CARDS = 3
 const ROWS: RowKind[] = ['bugs', 'work', 'reviews']
 const ORDER: TodaySignal['kind'][] = ['failing', 'review', 'late', 'due_today']
 
@@ -63,15 +67,14 @@ function typeOf(card: Card): MiniType {
 const mini = ({ card, signal }: Row): MiniCard => ({
   id: card.item.id, number: card.item.number, title: card.item.title, url: card.item.url, type: typeOf(card), signal,
 })
-const column = (lane: MiniLane, cards: MiniCard[]): Column => ({
-  lane, cards: cards.slice(0, MAX_CARDS), total: cards.length, more: Math.max(cards.length - MAX_CARDS, 0),
-})
+const column = (lane: MiniLane, cards: MiniCard[]): Column => ({ lane, cards, total: cards.length })
 
 /**
  * The dropdown's mini board. Next and In progress each start with what needs the user, in the order above (within
  * it, overdue bugs before other overdue work and the most overdue first, reviews oldest first), then the rest in
- * board order (bugs, work, reviews). Done is the week's finished work, Monday to now, as the weekly recap counts
- * it, newest first. Each column shows MAX_CARDS cards at most and counts the rest.
+ * board order (bugs, work, reviews). Done is today's finished work, as the weekly recap counts it, newest first;
+ * with nothing yet today, yesterday's. The week's, Monday to now, is counted apart, not shown: the board and Standup
+ * have it. Every column holds all its cards and scrolls through them.
  */
 export function pickColumns(board: Board, items: WorkItem[], now: Date): Columns {
   // Each item once. An item on the board twice keeps the card with the stronger signal (a need over none, then the
@@ -97,15 +100,22 @@ export function pickColumns(board: Board, items: WorkItem[], now: Date): Columns
     || boardIndex(board, a.card) - boardIndex(board, b.card)
   const lane = (l: 'next' | 'progress') => [...open.values()].filter((r) => r.card.lane === l).sort(byNeed).map(mini)
 
-  const monday = recapMonday(now)
-  const done = doneThisWeek(dedupItems(items), monday, now)
+  const all = dedupItems(items)
+  const finished = (from: string, until: Date) => doneThisWeek(all, from, until)
     .sort((a, b) => Date.parse(b.closedAt ?? '') - Date.parse(a.closedAt ?? ''))
     .map((i): MiniCard => ({
       id: i.id, number: i.number, title: i.title, url: i.url, type: i.kind === 'pr' ? 'merged' : 'closed', signal: null,
     }))
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const today = finished(localDate(now), now)
+  const yesterday = today.length > 0 ? []
+    : finished(localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)), new Date(midnight.getTime() - 1))
+  const day = today.length === 0 && yesterday.length > 0 ? 'yesterday' : 'today'
+  const week = doneThisWeek(all, recapMonday(now), now).length
 
   return {
-    next: column('next', lane('next')), progress: column('progress', lane('progress')), done: column('done', done),
+    next: column('next', lane('next')), progress: column('progress', lane('progress')),
+    done: { ...column('done', day === 'today' ? today : yesterday), day, week },
   }
 }
 

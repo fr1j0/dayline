@@ -7,7 +7,7 @@ import type { Browse } from '../state/useMyWork'
 import { browseBounds } from '../rules/browse'
 import { SHORTCUTS } from './shortcuts'
 import { pickColumns } from '../rules/today'
-import { weekData } from '../preview/fixtures'
+import { today, weekData } from '../preview/fixtures'
 
 const invokeMock = vi.fn(async (..._a: unknown[]) => undefined)
 const hideMock = vi.fn(async () => undefined)
@@ -172,12 +172,20 @@ describe('the collapsed dropdown', () => {
     expect(document.querySelector('.yd-h > .rf-line')).toHaveClass('busy')
   })
 
-  it("fills Done with the week's finished work, and asks the fetch to reach back to Monday when it shows", () => {
-    weekItems = weekData.items
-    render(<App />)
-    expect(weekLoadMock).toHaveBeenCalled()
-    const done = document.querySelector('.yd-col[data-col=done]')!
-    expect(done.querySelectorAll('[data-row]').length).toBeGreaterThan(0)
+  it("fills Done with today's finished work, and asks the fetch to reach back to Monday for the week's count", () => {
+    // The sample week's own day: Wednesday 16 December, with work finished that morning.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(today)
+    try {
+      weekItems = weekData.items
+      render(<App />)
+      expect(weekLoadMock).toHaveBeenCalled()
+      const done = document.querySelector('.yd-col[data-col=done]')!
+      expect(done.querySelectorAll('[data-row]').length).toBeGreaterThan(0)
+      expect(done.querySelector('.yd-more')).toHaveTextContent(/^\d+ this week$/)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows three columns of skeleton cards until the first board is ready', () => {
@@ -189,10 +197,17 @@ describe('the collapsed dropdown', () => {
     expect(screen.getByRole('button', { name: 'Open the board (E)' })).toBeInTheDocument()
   })
 
-  it('opens the board from a column\'s "+N more" too', () => {
-    render(<App />)
-    fireEvent.click(screen.getAllByRole('button', { name: /^\+\d+ more$/ })[0])
-    expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
+  it('opens the board from the week\'s count under Done too', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(today)
+    try {
+      weekItems = weekData.items
+      render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: /^\d+ this week$/ }))
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, expanded: true })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('signs in again from the collapsed notice line when GitHub refused the token, and says if that fails', async () => {
