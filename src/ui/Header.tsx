@@ -76,6 +76,7 @@ export function noticeText(notice: ReadyNotice): string {
     case 'scope': return "Your token can't read projects. Add the read:project scope."
     case 'auth': return 'GitHub refused the token. Sign in again.'
     case 'rate_limited': return rateLimitText(notice.until)
+    case 'board_failed': return "Couldn't load everyone's work: GitHub turned down a large request. Yours is up to date."
     default: {
       const _exhaustive: never = notice
       return _exhaustive
@@ -300,7 +301,7 @@ export function Header(props: HeaderProps) {
         onRetry={browse.onRetry} onBack={() => browse.onSelect(null)}
       />
       {notice && (
-        <div className={notice.kind === 'offline' || notice.kind === 'rate_limited' ? 'notice' : 'notice bad'} role="status">
+        <div className={notice.kind === 'offline' || notice.kind === 'rate_limited' || notice.kind === 'board_failed' ? 'notice' : 'notice bad'} role="status">
           <Icon name={notice.kind === 'offline' ? 'cloud-offline' : notice.kind === 'rate_limited' ? 'clock' : 'alert'} />
           <span className="msg">{noticeText(notice)}</span>
           {notice.kind === 'auth' && <button type="button" className="bt" onClick={props.onSignIn}>Sign in</button>}

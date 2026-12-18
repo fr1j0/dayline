@@ -8,6 +8,8 @@ export type ReadyNotice =
   | { kind: 'auth' }
   /** GitHub's rate limit is spent; nothing is fetched before `until` (ISO). */
   | { kind: 'rate_limited'; until: string }
+  /** My work is fresh, but the whole board (Mine off, expanded) could not be fetched. */
+  | { kind: 'board_failed' }
 
 export type ViewState =
   | { kind: 'signed_out' }
