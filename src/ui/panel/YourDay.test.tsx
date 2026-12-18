@@ -343,18 +343,46 @@ describe('YourDay needs you', () => {
     expect(document.querySelector('.yd-h')!.nextElementSibling).toBe(needs())
   })
 
-  it('shows only those cards on a click, and every card again on a second', () => {
+  it('highlights those cards on a click, fading the rest in place, and every card evenly again on a second', () => {
     render(<YourDay {...props()} />)
+    const faded = () => allCards().filter((c) => c.classList.contains('faded')).map((c) => c.title)
     const late = screen.getByRole('button', { name: '1 late' })
     expect(late).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(late)
     expect(late).toHaveAttribute('aria-pressed', 'true')
-    expect(titles('Next')).toEqual(['Date picker opens on the wrong month'])
-    expect(within(column('In progress')).getByText('Nothing here')).toBeInTheDocument()
-    // Done is finished work: no signal narrows it.
-    expect(titles('Done')).toEqual(['Toast hides behind the keyboard'])
-    fireEvent.click(late)
+    // Every card stays, counted as before: the columns still say how much is on.
     expect(titles('Next')).toHaveLength(6)
+    expect([...document.querySelectorAll('.yd-col h2 .yd-count')].map((c) => c.textContent)).toEqual(['6', '2', '1'])
+    expect(card$('Date picker opens on the wrong month')).not.toHaveClass('faded')
+    // Done is finished work: no signal fades it.
+    expect(faded()).toEqual([
+      'Add retry to the sync worker', 'Invite teammates screen', 'Onboarding checklist copy', 'Empty state art',
+      'Retry banner wording', 'Move the status icon next to the title', 'Keyboard shortcuts for the board',
+    ])
+    fireEvent.click(late)
+    expect(faded()).toEqual([])
+  })
+
+  it('scrolls each column to its first highlighted card, which may sit below the fold', () => {
+    const seen: string[] = []
+    // jsdom lays nothing out and has no scrollIntoView: a stand-in records which card asked.
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true, value(this: HTMLElement) { seen.push(this.title) },
+    })
+    try {
+      render(<YourDay {...props()} />)
+      fireEvent.click(screen.getByRole('button', { name: '1 failing' }))
+      expect(seen).toEqual(['Move the status icon next to the title'])
+      seen.length = 0
+      fireEvent.click(screen.getByRole('button', { name: '1 due today' }))
+      expect(seen).toEqual(['Invite teammates screen'])
+      // Unpicking moves nothing.
+      seen.length = 0
+      fireEvent.click(screen.getByRole('button', { name: '1 due today' }))
+      expect(seen).toEqual([])
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
   })
 
   it('names two or more reviews in the plural', () => {

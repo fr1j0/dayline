@@ -39,10 +39,13 @@ const LANES: { lane: MiniLane; name: string; icon: OcticonName }[] = [
  * One card: type, "#n" and the signal's pill on top, the title below on two lines at most. A failing card is tinted;
  * Done's titles are quieter. Click or Enter opens it on GitHub.
  */
-function CardView({ card, first, lane, onOpen }: { card: MiniCard; first: boolean; lane: MiniLane; onOpen(url: string): void }) {
+function CardView({ card, first, lane, faded, onOpen }: {
+  card: MiniCard; first: boolean; lane: MiniLane; faded: boolean; onOpen(url: string): void
+}) {
   const type = TYPE[card.type]
   const tone = card.signal ? TONE[card.signal.kind] : null
-  const cls = ['yd-card', card.signal?.kind === 'failing' && 't-bad', lane === 'done' && 'dim'].filter(Boolean).join(' ')
+  const cls = ['yd-card', card.signal?.kind === 'failing' && 't-bad', lane === 'done' && 'dim', faded && 'faded']
+    .filter(Boolean).join(' ')
   return (
     <li>
       <button
@@ -70,8 +73,9 @@ function CardView({ card, first, lane, onOpen }: { card: MiniCard; first: boolea
  * Done is today's (else yesterday's) and says which; under it, the week's count when it holds more, which opens the
  * board.
  */
-function ColumnView({ column, name, icon, onOpen, onOpenBoard }: {
-  column: Column; name: string; icon: OcticonName; onOpen(url: string): void; onOpenBoard(): void
+function ColumnView({ column, name, icon, only, onOpen, onOpenBoard }: {
+  column: Column; name: string; icon: OcticonName; only: TodaySignal['kind'] | null; onOpen(url: string): void
+  onOpenBoard(): void
 }) {
   const { lane, cards, total, day, week = 0 } = column
   const title = day ? `${name} ${day}` : name
@@ -83,7 +87,12 @@ function ColumnView({ column, name, icon, onOpen, onOpenBoard }: {
       {cards.length > 0
         ? (
           <ul className="yd-list">
-            {cards.map((c, i) => <CardView key={c.id} card={c} first={i === 0} lane={lane} onOpen={onOpen} />)}
+            {cards.map((c, i) => (
+              <CardView
+                key={c.id} card={c} first={i === 0} lane={lane} onOpen={onOpen}
+                faded={only !== null && lane !== 'done' && c.signal?.kind !== only}
+              />
+            ))}
           </ul>
         )
         : <p className="yd-none">{day ? 'Nothing yet today' : 'Nothing here'}</p>}
@@ -108,7 +117,8 @@ function needText(kind: TodaySignal['kind'], count: number): string {
 
 /**
  * Under the header, what needs the user across Next and In progress, counted by kind, each in its pill's tint. A
- * count shows only those cards; pressed again, every card. None at all: no line.
+ * count highlights those cards, fading the rest in place, so the columns still say how much is on; pressed again,
+ * every card evenly. None at all: no line.
  */
 function NeedsYou({ columns, only, onOnly }: {
   columns: Columns; only: TodaySignal['kind'] | null; onOnly(kind: TodaySignal['kind'] | null): void
@@ -121,7 +131,7 @@ function NeedsYou({ columns, only, onOnly }: {
       {counts.map(({ kind, count }) => (
         <button
           key={kind} type="button" className={`yd-need ${TONE[kind].tone}`} aria-pressed={only === kind}
-          title={only === kind ? 'Show every card' : 'Show only these'} onClick={() => onOnly(only === kind ? null : kind)}
+          title={only === kind ? 'Show every card evenly' : 'Highlight these'} onClick={() => onOnly(only === kind ? null : kind)}
         >
           {needText(kind, count)}
         </button>
@@ -286,29 +296,30 @@ export function YourDay({
   signInError = null,
 }: YourDayProps) {
   const now = useNow(fixedNow)
-  const all = useMemo(() => pickColumns(board, items, now, projects), [board, items, now, projects])
-  // One kind of need picked on the line: Next and In progress show only those. A kind a refresh leaves with none
-  // shows every card again.
+  const columns = useMemo(() => pickColumns(board, items, now, projects), [board, items, now, projects])
+  // One kind of need picked on the line: its cards in Next and In progress stand out, the rest fade in place. A kind
+  // a refresh leaves with none shows every card evenly again.
   const [picked, setPicked] = useState<TodaySignal['kind'] | null>(null)
-  const only = picked && needsYou(all).some((n) => n.kind === picked) ? picked : null
-  const columns = useMemo(() => {
-    if (!only) return all
-    const narrow = (c: Column): Column => {
-      const cards = c.cards.filter((x) => x.signal?.kind === only)
-      return { ...c, cards, total: cards.length }
-    }
-    return { ...all, next: narrow(all.next), progress: narrow(all.progress) }
-  }, [all, only])
+  const only = picked && needsYou(columns).some((n) => n.kind === picked) ? picked : null
   const fade = useScrollFade<HTMLDivElement>()
   const list = useRef<HTMLDivElement | null>(null)
   useCardKeys(list)
   useKeepFocus(list, columns)
+  // A count picked: each column scrolls to its first highlighted card, which may sit below the fold. Only on the
+  // pick itself, so a refresh never moves a column the user scrolled.
+  useEffect(() => {
+    const el = list.current
+    if (!only || !el) return
+    for (const lane of ['next', 'progress']) {
+      el.querySelector<HTMLElement>(`[data-col=${lane}] .yd-card:not(.faded)`)?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [only])
   const setList = useCallback((el: HTMLDivElement | null) => { list.current = el; fade(el) }, [fade])
-  const empty = LANES.every(({ lane }) => all[lane].total === 0)
+  const empty = LANES.every(({ lane }) => columns[lane].total === 0)
   return (
     <div className="yd">
       <Header onOpenBoard={onOpenBoard} line={line} />
-      <NeedsYou columns={all} only={only} onOnly={setPicked} />
+      <NeedsYou columns={columns} only={only} onOnly={setPicked} />
       {/* The header stays put; when the screen is too short for it all, only this part scrolls. */}
       <div className="yd-scroll" ref={setList} data-fit-scroll="">
         {empty
@@ -316,7 +327,9 @@ export function YourDay({
           : (
             <div className="yd-cols">
               {LANES.map(({ lane, name, icon }) => (
-                <ColumnView key={lane} column={columns[lane]} name={name} icon={icon} onOpen={onOpen} onOpenBoard={onOpenBoard} />
+                <ColumnView
+                  key={lane} column={columns[lane]} name={name} icon={icon} only={only} onOpen={onOpen} onOpenBoard={onOpenBoard}
+                />
               ))}
             </div>
           )}

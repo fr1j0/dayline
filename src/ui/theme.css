@@ -1162,7 +1162,7 @@ html, body, * { scrollbar-width: none; }
 .yd .yd-need.bad { background: var(--badbg); color: var(--bad); }
 .yd .yd-need.rv { background: var(--rvbg); color: var(--rv); }
 .yd .yd-need.due { background: var(--duebg); color: var(--due); }
-/* Picked: a ring in its own ink, so the narrowed columns say why. */
+/* Picked: a ring in its own ink, so the highlighted cards say why. */
 .yd .yd-need[aria-pressed='true'] { box-shadow: 0 0 0 1px currentColor; }
 /* At the foot, under the columns: a notice coming or going moves nothing above it. */
 .yd-notice {
@@ -1216,6 +1216,18 @@ html, body, * { scrollbar-width: none; }
   font-weight: 500;
 }
 .yd .yd-card.dim .yd-t { color: var(--mt); font-weight: 400; }
+/* A count picked on the "Needs you" line: the other open cards step down in place, still there and still counted.
+   Their inks take the dim pair, as .dim does, never an opacity, so the contrast test sees the real colours; the
+   tints behind a pill, a failing card and a project mark go neutral. */
+.yd .yd-card.faded {
+  --tx: var(--dim-tx); --mt: var(--dim-mt); --fa: var(--dim-mt); --bad: var(--dim-mt); --due: var(--dim-mt);
+  --ok: var(--dim-mt); --rv: var(--dim-mt);
+  --badbg: var(--yd-pill); --rvbg: var(--yd-pill); --duebg: var(--yd-pill);
+  color: var(--tx);
+}
+/* No card face of its own: it sinks into the column, so the highlighted cards stand out. */
+.yd .yd-card.faded { background: none; box-shadow: inset 0 0 0 1px var(--yd-line); }
+.yd .yd-card.faded .pm { background: var(--dim-mt); }
 /* The card's project under its title: the board's colour mark, smaller, and the name, quiet, on one line. */
 .yd-pj {
   display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 10.5px; line-height: 14px; color: var(--fa);
