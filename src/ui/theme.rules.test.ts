@@ -145,9 +145,12 @@ describe('theme.css fixed frame', () => {
     const footed = Number(/max-height:\s*(\d+)px/.exec(bodyOf('.yd .yd-list:has(~ .yd-more)'))![1])
     expect(list - footed).toBe(20)
     expect(bodyOf('.yd-col')).toMatch(/background:\s*var\(--yd-well\)/)
-    // Each column washed in its own colour over the morning tint.
-    for (const lane of ['next', 'progress', 'done']) {
+    // Each column washed in its own colour over the morning tint: the board's lane colour, so both views agree.
+    for (const [lane, board] of [['next', 'next'], ['progress', 'doing'], ['done', 'done']]) {
       expect(bodyOf(`.yd-col[data-col=${lane}]`)).toMatch(new RegExp(`background:\\s*var\\(--yd-${lane}\\)`))
+      expect(bodyOf('.yd')).toMatch(new RegExp(`--yd-${lane}:\\s*color-mix\\(in srgb, var\\(--lane-${board}\\)`))
+      expect(bodyOf(`.yd-col[data-col=${lane}] h2`)).toMatch(new RegExp(`color:\\s*var\\(--lane-${board}-ink\\)`))
+      expect(bodyOf(`.yd-col[data-col=${lane}] .yd-count`)).toMatch(new RegExp(`background:\\s*var\\(--lane-${board}-pill\\)`))
     }
     expect(bodyOf('.yd-t')).toMatch(/-webkit-line-clamp:\s*2/)
     expect(bodyOf('.yd .yd-card')).toMatch(/font-size:\s*11\.5px/)

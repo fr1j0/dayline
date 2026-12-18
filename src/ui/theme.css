@@ -1153,8 +1153,11 @@ html, body, * { scrollbar-width: none; }
   --yd-pn: #F2F5FD; --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
   /* A column's well, and the neutral count pill on it. */
   --yd-well: rgba(27,34,48,.05); --yd-pill: rgba(27,34,48,.07);
-  /* Each column's own wash: lavender for Next, blue for In progress, teal for Done. */
-  --yd-next: rgba(143,127,205,.11); --yd-progress: rgba(110,140,205,.11); --yd-done: rgba(80,160,160,.11);
+  /* Each column's wash is the board's lane colour (blue Next, amber In progress, green Done), so a colour means
+     the same column in both views; a quarter see-through, so the morning tint still shows round the edges. */
+  --yd-next: color-mix(in srgb, var(--lane-next) 75%, transparent);
+  --yd-progress: color-mix(in srgb, var(--lane-doing) 75%, transparent);
+  --yd-done: color-mix(in srgb, var(--lane-done) 75%, transparent);
   /* The morning tint: lavender at the top left, through blue, to mint at the bottom right. */
   background: linear-gradient(160deg, #F6F1FF 0%, var(--yd-pn) 50%, #ECF8F5 100%); border-radius: var(--r-window); padding: 4px 0; box-shadow: inset 0 0 0 1px var(--yd-line);
   display: flex; flex-direction: column; max-height: 100vh;
@@ -1163,7 +1166,9 @@ html, body, * { scrollbar-width: none; }
 [data-theme=dark] .yd {
   --yd-pn: #111622; --yd-hov: rgba(255,255,255,.05); --yd-line: #343C4E;
   --yd-well: rgba(255,255,255,.05); --yd-pill: rgba(255,255,255,.08);
-  --yd-next: rgba(160,145,230,.1); --yd-progress: rgba(130,160,230,.1); --yd-done: rgba(100,185,185,.1);
+  --yd-next: color-mix(in srgb, var(--lane-next) 85%, transparent);
+  --yd-progress: color-mix(in srgb, var(--lane-doing) 85%, transparent);
+  --yd-done: color-mix(in srgb, var(--lane-done) 85%, transparent);
   background: linear-gradient(160deg, #161427 0%, var(--yd-pn) 50%, #0F1B1D 100%);
 }
 .yd ul { list-style: none; margin: 0; padding: 0; }
@@ -1218,6 +1223,13 @@ html, body, * { scrollbar-width: none; }
   display: flex; align-items: center; gap: 4px; margin: 0; padding: 8px 4px; font-size: 10.5px; font-weight: 600;
   line-height: 14px; color: var(--fa);
 }
+/* The column's name and count in the lane's ink, as on the board. */
+.yd-col[data-col=next] h2 { color: var(--lane-next-ink); }
+.yd-col[data-col=progress] h2 { color: var(--lane-doing-ink); }
+.yd-col[data-col=done] h2 { color: var(--lane-done-ink); }
+.yd-col[data-col=next] .yd-count { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.yd-col[data-col=progress] .yd-count { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.yd-col[data-col=done] .yd-count { background: var(--lane-done-pill); color: var(--lane-done-ink); }
 .yd-count {
   padding: 0 4px; border-radius: var(--r-pill); background: var(--yd-pill); color: var(--fa); font-size: 10.5px; line-height: 14px;
   font-variant-numeric: tabular-nums;
