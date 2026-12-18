@@ -149,6 +149,8 @@ export function useMyWork(): {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [lastError, setLastError] = useState<Error | null>(null)
+  // The whole board's own failure: my work, fetched before it, is still fresh, so this is no refresh error.
+  const [boardError, setBoardError] = useState<Error | null>(null)
   const [hasToken, setHasToken] = useState<boolean | null>(null)
   const [loading, setLoading] = useState(false)
   const settingsRef = useRef(settings)
@@ -249,10 +251,20 @@ export function useMyWork(): {
       // The fresh result stays in memory; a failed write is not a refresh error.
       console.warn('Could not write the cache')
     }
-    // Then, while a view shows the whole board, every item of my projects: many pages for a large project.
-    if (!wantsWholeBoard(settingsRef.current.filters)) return
-    const whole = await fetchBoard(token, projectIdsOf(result.items, result.reviews), since, result.viewer)
+    // Then, while the expanded board shows the whole board, every item of my projects: many pages for a large
+    // project. The collapsed dropdown is my work alone, so it never asks GitHub for this.
+    if (!wantsWholeBoard(settingsRef.current.filters) || !settingsRef.current.expanded) return
+    let whole: Awaited<ReturnType<typeof fetchBoard>>
+    try {
+      whole = await fetchBoard(token, projectIdsOf(result.items, result.reviews), since, result.viewer)
+    } catch (e) {
+      // A rate limit pauses every refresh, as for my work; anything else fails the whole board alone.
+      if (e instanceof RateLimitError) throw e
+      if (session.current === started) setBoardError(e instanceof Error ? e : new Error('Could not load the whole board'))
+      return
+    }
     if (session.current !== started || snapshotRef.current !== next) return
+    setBoardError(null)
     const known = new Set(next.projects.map((p) => p.id))
     const withBoard: Snapshot = {
       ...next, board: whole.items, projects: [...next.projects, ...whole.projects.filter((p) => !known.has(p.id))],
@@ -383,6 +395,7 @@ export function useMyWork(): {
     snapshotRef.current = null
     setSnapshot(null)
     setLastError(null)
+    setBoardError(null)
     setHasToken(false)
   }, [])
 
@@ -392,8 +405,9 @@ export function useMyWork(): {
     settingsRef.current = s
     setSettingsState(s)
     void saveSettings(s).catch(() => console.warn('Could not save settings'))
-    // Taking Mine away shows the whole board: fetched now, when the last fetch did not bring it.
-    const needsWhole = wantsWholeBoard(s.filters) && !snapshotRef.current?.board
+    // Taking Mine away, or expanding with it away, shows the whole board: fetched now, when the last fetch did not
+    // bring it.
+    const needsWhole = wantsWholeBoard(s.filters) && s.expanded && !snapshotRef.current?.board
     if (queryChanged || needsWhole) refresh()
   }, [refresh])
 
@@ -490,12 +504,16 @@ export function useMyWork(): {
     day, loading: reaching && loading, failed: reaching && !loading && lastError !== null, retry: refresh, bounds, select, step,
   }
 
-  const state = deriveViewState({
+  const derived = deriveViewState({
     hasToken: hasToken !== false,
     cache: board && snapshot ? { board, fetchedAt: snapshot.fetchedAt } : null,
     lastError,
     loading: loading || hasToken === null,
   })
+  // A failed whole board is said only where it shows, and only when nothing worse is.
+  const boardFailed = boardError !== null && settings.expanded && wantsWholeBoard(settings.filters)
+  const state: ViewState = derived.kind === 'ready' && !derived.notice && boardFailed
+    ? { ...derived, notice: { kind: 'board_failed' } } : derived
 
   const goTo = useMemo(() => goToItems(snapshot), [snapshot])
 

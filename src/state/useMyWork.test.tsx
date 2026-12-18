@@ -60,7 +60,7 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
 
 import { useMyWork } from './useMyWork'
 import { DEFAULT_SETTINGS } from './settings'
-import { RateLimitError } from '../data/graphql'
+import { GithubError, RateLimitError } from '../data/graphql'
 
 const result = { viewer: 'me', items: [], reviews: [], projects: [] }
 
@@ -585,7 +585,7 @@ describe('useMyWork: quick filters and project scope', () => {
     expect(fetchBoardMock).not.toHaveBeenCalled()
     const dot = hook.current.state.kind === 'ready' ? hook.current.state.board.needsYou : -1
     fetchBoardMock.mockResolvedValue({ items: [theirs], projects: [] })
-    act(() => hook.current.setSettings({ ...hook.current.settings, filters: [] }))
+    act(() => hook.current.setSettings({ ...hook.current.settings, expanded: true, filters: [] }))
     await waitFor(() => expect(fetchBoardMock).toHaveBeenCalledTimes(1))
     expect(fetchBoardMock.mock.calls[0][1]).toEqual(['P_b'])
     await waitFor(() => expect(cardsOf(hook)).toContain(900))
@@ -597,6 +597,40 @@ describe('useMyWork: quick filters and project scope', () => {
     act(() => hook.current.setSettings({ ...hook.current.settings, filters: ['mine'] }))
     expect(cardsOf(hook)).not.toContain(900)
     expect(fetchBoardMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not fetch the whole board while collapsed, which never shows it, and fetches it on expanding', async () => {
+    const hook = await loaded([failing, plainOne])
+    act(() => hook.current.setSettings({ ...hook.current.settings, expanded: false, filters: [] }))
+    await refreshWith(hook, [failing, plainOne])
+    expect(fetchBoardMock).not.toHaveBeenCalled()
+    act(() => hook.current.setSettings({ ...hook.current.settings, expanded: true }))
+    await waitFor(() => expect(fetchBoardMock).toHaveBeenCalledTimes(1))
+  })
+
+  it('keeps my work fresh when the whole board fails: no offline notice, and only the expanded board says so', async () => {
+    const hook = await loaded([failing, plainOne])
+    fetchBoardMock.mockRejectedValue(new GithubError('Resource limits for this query exceeded.', 200))
+    act(() => hook.current.setSettings({ ...hook.current.settings, expanded: true, filters: [] }))
+    await waitFor(() => expect(fetchBoardMock).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(hook.current.state.kind === 'ready' && hook.current.state.notice).toEqual({ kind: 'board_failed' }))
+    expect(await hook.current.refreshNow()).toBe('ok')
+    // Collapsed: the mini board is my work alone, which is fresh.
+    act(() => hook.current.setSettings({ ...hook.current.settings, expanded: false }))
+    expect(hook.current.state.kind === 'ready' && hook.current.state.notice).toBeNull()
+    // Back expanded, the missing board is fetched again; once it loads, the notice goes.
+    fetchBoardMock.mockResolvedValue({ items: [], projects: [] })
+    act(() => hook.current.setSettings({ ...hook.current.settings, expanded: true }))
+    await waitFor(() => expect(fetchBoardMock).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(hook.current.state.kind === 'ready' && hook.current.state.notice).toBeNull())
+  })
+
+  it('still pauses on a rate limit hit while fetching the whole board', async () => {
+    const hook = await loaded([failing, plainOne])
+    const until = new Date(Date.now() + 15 * 60_000).toISOString()
+    fetchBoardMock.mockRejectedValue(new RateLimitError(until))
+    act(() => hook.current.setSettings({ ...hook.current.settings, expanded: true, filters: [] }))
+    await waitFor(() => expect(hook.current.state.kind === 'ready' && hook.current.state.notice).toEqual({ kind: 'rate_limited', until }))
   })
 
   it('drops a scoped project the fetch no longer has, keeping the filters, so nothing shows broken', async () => {
