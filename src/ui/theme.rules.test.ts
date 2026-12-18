@@ -213,7 +213,7 @@ describe('theme.css surfaces', () => {
     expect(bodyOf('.cd:active')).toMatch(/box-shadow:\s*var\(--sh-card\)/)
     expect(bodyOf('.cd')).toMatch(/transition:[^;]*transform var\(--t-fast\)/)
     expect(bodyOf('.cd:has(.tl:focus-visible)')).toMatch(/box-shadow:\s*var\(--focus\)/)
-    expect(bodyOf('.cd:hover .cd-go')).toMatch(/visibility:\s*visible/)
+    expect(bodyOf('.cd:hover .cd-ca')).toMatch(/visibility:\s*visible/)
   })
 
   it('keeps cards still under reduced motion: the lift and press exist only when motion is welcome', () => {

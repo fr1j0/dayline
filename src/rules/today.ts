@@ -1,4 +1,4 @@
-import type { Board, Card, RowKind, WorkItem } from '../domain/types'
+import type { Board, Card, ProjectMeta, RowKind, WorkItem } from '../domain/types'
 import { dedupItems } from './board'
 import { urgentSignal } from './cardSize'
 import { overdueChild } from './parents'
@@ -10,9 +10,11 @@ import { dueSignal, localDate } from './time'
 export type TodaySignal = { kind: 'failing' } | { kind: 'review' } | { kind: 'late'; days: number } | { kind: 'due_today' }
 /** What a card is, for its icon: open work by its type, finished work closed or merged. */
 export type MiniType = 'review' | 'bug' | 'pr' | 'issue' | 'closed' | 'merged'
+/** A card's project, by its name and colour mark; null for work on no project. */
+export type MiniProject = { title: string; colorIndex: number } | null
 /** One card of the dropdown's mini board, and its signal (null when nothing needs the user, and in Done). */
 export interface MiniCard {
-  id: string; number: number; title: string; url: string; type: MiniType; signal: TodaySignal | null
+  id: string; number: number; title: string; url: string; type: MiniType; signal: TodaySignal | null; project: MiniProject
 }
 export type MiniLane = 'next' | 'progress' | 'done'
 /** A column: every card it holds, which it scrolls through, and their count (its heading's). */
@@ -66,6 +68,7 @@ function typeOf(card: Card): MiniType {
 }
 const mini = ({ card, signal }: Row): MiniCard => ({
   id: card.item.id, number: card.item.number, title: card.item.title, url: card.item.url, type: typeOf(card), signal,
+  project: card.project ? { title: card.project.title, colorIndex: card.project.colorIndex } : null,
 })
 const column = (lane: MiniLane, cards: MiniCard[]): Column => ({ lane, cards, total: cards.length })
 
@@ -76,7 +79,7 @@ const column = (lane: MiniLane, cards: MiniCard[]): Column => ({ lane, cards, to
  * with nothing yet today, yesterday's. The week's, Monday to now, is counted apart, not shown: the board and Standup
  * have it. Every column holds all its cards and scrolls through them.
  */
-export function pickColumns(board: Board, items: WorkItem[], now: Date): Columns {
+export function pickColumns(board: Board, items: WorkItem[], now: Date, projects: readonly ProjectMeta[] = []): Columns {
   // Each item once. An item on the board twice keeps the card with the stronger signal (a need over none, then the
   // earlier need in ORDER), in that card's lane; on a tie, the In progress one.
   const open = new Map<string, Row>()
@@ -101,10 +104,17 @@ export function pickColumns(board: Board, items: WorkItem[], now: Date): Columns
   const lane = (l: 'next' | 'progress') => [...open.values()].filter((r) => r.card.lane === l).sort(byNeed).map(mini)
 
   const all = dedupItems(items)
+  // Finished work is no card: its project is the first of its projects the fetch knows.
+  const metas = new Map(projects.map((p) => [p.id, p]))
+  const projectOf = (i: WorkItem): MiniProject => {
+    const meta = i.projectValues.map((v) => metas.get(v.projectId)).find((m) => m !== undefined)
+    return meta ? { title: meta.title, colorIndex: meta.colorIndex } : null
+  }
   const finished = (from: string, until: Date) => doneThisWeek(all, from, until)
     .sort((a, b) => Date.parse(b.closedAt ?? '') - Date.parse(a.closedAt ?? ''))
     .map((i): MiniCard => ({
       id: i.id, number: i.number, title: i.title, url: i.url, type: i.kind === 'pr' ? 'merged' : 'closed', signal: null,
+      project: projectOf(i),
     }))
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const today = finished(localDate(now), now)
@@ -117,6 +127,12 @@ export function pickColumns(board: Board, items: WorkItem[], now: Date): Columns
     next: column('next', lane('next')), progress: column('progress', lane('progress')),
     done: { ...column('done', day === 'today' ? today : yesterday), day, week },
   }
+}
+
+/** What needs the user across Next and In progress, counted by kind in signal order; kinds with none left out. */
+export function needsYou(columns: Columns): { kind: TodaySignal['kind']; count: number }[] {
+  const cards = [...columns.next.cards, ...columns.progress.cards]
+  return ORDER.map((kind) => ({ kind, count: cards.filter((c) => c.signal?.kind === kind).length })).filter((n) => n.count > 0)
 }
 
 /** Where a card sits in board order: bugs, work, reviews; Next, then In progress. */

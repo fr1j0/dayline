@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ParentSummary, PullSignal, RowKind, WorkItem } from '../domain/types'
-import { pickColumns, pillText, type MiniCard } from './today'
+import { needsYou, pickColumns, pillText, type MiniCard } from './today'
 
 // Invented data. Wednesday 16 December 2026, 09:41 local (the tests run at +07:00).
 const now = new Date(2026, 11, 16, 9, 41)
@@ -230,6 +230,36 @@ describe('pickColumns: Done', () => {
     const { done } = pickColumns(board([]), weekend, new Date(2026, 11, 20, 18, 0))
     expect(numbers(done.cards)).toEqual([5])
     expect(done).toMatchObject({ day: 'today', week: 4 })
+  })
+})
+
+describe('pickColumns: projects', () => {
+  it('gives each open card its project, and none for work on no project', () => {
+    const none = { ...card('work', 'next', 2), project: null }
+    const c = cols([card('work', 'next', 1), none])
+    expect(c.next.cards.map((x) => x.project)).toEqual([{ title: 'Acme App', colorIndex: 0 }, null])
+  })
+
+  it('gives finished work the first of its projects the fetch knows', () => {
+    const meta = { id: 'P_a', number: 1, title: 'Acme App', owner: 'acme', url: '', colorIndex: 3, statusFields: [], iteration: null,
+      size: null, estimateFieldName: null, targetDateFieldName: null, priority: null }
+    const lost = finished(2, '2026-12-16T01:00:00Z', { projectValues: [] })
+    const { done } = pickColumns(board([]), [finished(1, '2026-12-16T02:00:00Z'), lost], now, [meta])
+    expect(done.cards.map((x) => x.project)).toEqual([{ title: 'Acme App', colorIndex: 3 }, null])
+  })
+})
+
+describe('needsYou', () => {
+  it('counts what needs the user across Next and In progress, in signal order, leaving out kinds with none', () => {
+    const c = cols([
+      card('work', 'next', 1, { pulls: [pull(10, 'fail')] }),
+      card('work', 'progress', 2, { pulls: [pull(20, 'fail')] }),
+      card('reviews', 'next', 3, { kind: 'pr' }),
+      card('work', 'next', 4, { due: '2026-12-16' }),
+      card('work', 'next', 5),
+    ])
+    expect(needsYou(c)).toEqual([{ kind: 'failing', count: 2 }, { kind: 'review', count: 1 }, { kind: 'due_today', count: 1 }])
+    expect(needsYou(cols([card('work', 'next', 5)]))).toEqual([])
   })
 })
 

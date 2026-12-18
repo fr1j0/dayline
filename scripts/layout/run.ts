@@ -50,11 +50,6 @@ const ALLOWED = {
     anchors: /^(heading|card)-/, axes: ['y'],
     reason: 'A notice banner appeared or went, announced (role=status): it may move the board down or back up; never sideways.',
   },
-  collapsedNotice: {
-    anchors: /^yd-(h|card|more)-/, axes: ['y'],
-    reason: 'A notice line appeared or went under the header, announced (role=status): the columns move down or back up '
-      + 'as the window fits the line; never sideways, and the header holds.',
-  },
   // Only for data-refresh steps.
   arrived: {
     anchors: /^card-next$/, axes: ['y'],
@@ -299,11 +294,11 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    name: 'Collapsed notice: offline shows one line under the header, the columns move down on y only',
+    name: 'Collapsed notice: offline shows one line at the foot, under the columns; nothing above it moves',
     view: 'collapsed',
     steps: [
-      { name: 'offline', act: harness("notice('offline')"), until: shows('.yd-notice'), allow: [ALLOWED.collapsedNotice] },
-      { name: 'cleared', act: harness('notice(null)'), until: gone('.yd-notice'), allow: [ALLOWED.collapsedNotice] },
+      { name: 'offline', act: harness("notice('offline')"), until: shows('.yd-notice') },
+      { name: 'cleared', act: harness('notice(null)'), until: gone('.yd-notice') },
     ],
   },
   {

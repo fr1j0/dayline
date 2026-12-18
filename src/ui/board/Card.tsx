@@ -4,6 +4,7 @@ import { urgentSignal, type CardSize, type UrgentSignal } from '../../rules/card
 import { cardValues } from '../../rules/signal'
 import { extraStatus } from '../../rules/statusPill'
 import { updatedAgo } from '../../rules/time'
+import { CardActions } from './CardActions'
 import { Icon, type OcticonName } from '../Icon'
 
 const SIGNAL_ICON: Partial<Record<Signal['kind'], OcticonName>> = {
@@ -110,7 +111,6 @@ export function CardMeta({ card, signals }: { card: CardModel; signals?: ReactNo
 }
 
 /** Shown on hover: a click opens the item on GitHub. */
-export const OpenMark = () => <Icon name="link-external" size={12} className="cd-go" />
 
 /** What a screen reader hears after a dimmed card's name, saying why it is dimmed. */
 export const DIM_NOTE: Record<NonNullable<CardModel['dim']>, string> = { now: 'as it is now' }
@@ -239,25 +239,25 @@ export function Card({ card, onOpen, size = 'medium', today, glow = false, ancho
 }) {
   const { item } = card
   const done = card.lane === 'done' ? ' done' : ''
-  const open = () => onOpen(item.url)
   const now = today ?? new Date()
   if (size === 'small') {
     const signal = urgentSignal(card, now)
     return (
-      <article className={cardClass(`cd sm${done}`, card, glow)} data-flip={card.key} data-anchor={anchor} onClick={open}>
+      <article className={cardClass(`cd sm${done}`, card, glow)} data-flip={card.key} data-anchor={anchor}>
         <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} project={card.project} lines={1} />
         {signal && <UrgentText signal={signal} />}
+        <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />
       </article>
     )
   }
   const large = size === 'large'
   return (
-    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}`, card, glow)} data-flip={card.key} data-anchor={anchor} onClick={open}>
-      <OpenMark />
+    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}`, card, glow)} data-flip={card.key} data-anchor={anchor}>
       <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} />
       <CardMeta card={card} />
       {large && <PullLines pulls={item.pulls} onOpen={onOpen} />}
       {large && <LargeFooter card={card} today={now} />}
+      <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />
     </article>
   )
 }
