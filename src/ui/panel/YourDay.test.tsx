@@ -71,8 +71,10 @@ const props = (over: Partial<Parameters<typeof YourDay>[0]> = {}) => ({
 
 const column = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) })
 const titles = (name: string) => [...column(name).querySelectorAll('[data-row]')].map((b) => b.querySelector('.yd-t')?.textContent)
-const card$ = (title: string) => screen.getByTitle(title)
+const card$ = (title: string) => allCards().find((b) => titleOf(b) === title)!
 const allCards = () => [...document.querySelectorAll<HTMLElement>('[data-row]')]
+/** A mini card's title, as its text shows it: the card carries no tooltip, as its preview shows the whole title. */
+const titleOf = (b: Element) => b.querySelector('.yd-t')?.textContent ?? ''
 
 describe('YourDay header', () => {
   it('shows the brand and the expand icon: no "need you" count, no Refresh, no gear, no pin', () => {
@@ -377,7 +379,9 @@ describe('YourDay keyboard', () => {
     render(<YourDay {...props()} />)
     // The hover icons stay out of the Tab order: the preview holds the same two buttons.
     const tabbable = [...document.querySelectorAll<HTMLElement>('.yd-cols button')].filter((b) => b.tabIndex !== -1)
-    const order = tabbable.map((b) => b.title || b.textContent)
+    const order = tabbable.map((b) => b.title || titleOf(b) || b.textContent)
+    // No card has a hover title: a click opens its preview, which shows the whole title, on every card alike.
+    expect(allCards().filter((c) => c.hasAttribute('title'))).toEqual([])
     expect(order).toEqual([
       'Highlight what needs you', 'Add retry to the sync worker', 'Date picker opens on the wrong month', 'Invite teammates screen',
       'Onboarding checklist copy', 'Empty state art', 'Retry banner wording',
@@ -442,7 +446,7 @@ describe('YourDay keyboard', () => {
 
 describe('YourDay needs you', () => {
   const need = (col: string) => document.querySelector<HTMLButtonElement>(`[data-col=${col}] .yd-need`)
-  const faded = () => allCards().filter((c) => c.classList.contains('faded')).map((c) => c.title)
+  const faded = () => allCards().filter((c) => c.classList.contains('faded')).map(titleOf)
 
   it('puts a need button by Next and In progress, counting their cards that need the user, none by Done', () => {
     render(<YourDay {...props()} />)
@@ -467,7 +471,7 @@ describe('YourDay needs you', () => {
     expect(need('progress')!.querySelector('.ic')!.innerHTML).toBe(xCircle)
   })
 
-  it('highlights that column\'s cards on a click, fading its others in place, and every card evenly on a second', () => {
+  it('highlights that column\'s cards on a click, fading its others in place, alongside other columns\' highlights, and every card evenly on a second', () => {
     render(<YourDay {...props()} />)
     const next = need('next')!
     expect(next).toHaveAttribute('aria-pressed', 'false')
@@ -476,8 +480,12 @@ describe('YourDay needs you', () => {
     // Every card stays, counted as before; only Next fades.
     expect(titles('Next')).toHaveLength(6)
     expect(faded()).toEqual(['Onboarding checklist copy', 'Empty state art', 'Retry banner wording'])
-    // Another column's button moves the highlight there.
+    // Another column's button adds its own highlight: each column's is on or off by itself.
     fireEvent.click(need('progress')!)
+    expect(next).toHaveAttribute('aria-pressed', 'true')
+    expect(need('progress')).toHaveAttribute('aria-pressed', 'true')
+    expect(faded()).toEqual(['Onboarding checklist copy', 'Empty state art', 'Retry banner wording', 'Keyboard shortcuts for the board'])
+    fireEvent.click(next)
     expect(next).toHaveAttribute('aria-pressed', 'false')
     expect(faded()).toEqual(['Keyboard shortcuts for the board'])
     fireEvent.click(need('progress')!)
@@ -488,7 +496,7 @@ describe('YourDay needs you', () => {
     const seen: string[] = []
     // jsdom lays nothing out and has no scrollIntoView: a stand-in records which card asked.
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
-      configurable: true, value(this: HTMLElement) { seen.push(this.title) },
+      configurable: true, value(this: HTMLElement) { seen.push(titleOf(this)) },
     })
     try {
       render(<YourDay {...props()} />)

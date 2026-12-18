@@ -541,6 +541,13 @@ kbd {
   border-radius: var(--r-ctl); background: var(--tx); color: var(--card); font-size: 11px; font-weight: 500;
   line-height: 16px; white-space: nowrap; pointer-events: none;
 }
+/* Dayline's hover hint, in place of the system's grey tooltip: the same inverted pill as the card icons' labels,
+   on a soft shadow, wrapping a long title. Placed by script, under its element and inside the window. */
+.tip {
+  position: fixed; z-index: 100; max-width: 240px; padding: 4px 8px; border-radius: var(--r-ctl);
+  background: var(--tx); color: var(--card); box-shadow: var(--sh-pop); font-size: 11px; font-weight: 500;
+  line-height: 16px; overflow-wrap: anywhere; pointer-events: none; user-select: none; -webkit-user-select: none;
+}
 .cd-ca { position: absolute; top: 8px; right: 8px; visibility: hidden; background: var(--card-hover); }
 .cd:hover .cd-ca, .cd:focus-within .cd-ca { visibility: visible; }
 .cd-ca .ca-b:focus-visible { outline: none; box-shadow: var(--focus); }

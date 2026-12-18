@@ -301,6 +301,15 @@ describe('theme.css consistency', () => {
     }
   })
 
+  it('draws hover hints as the card icons\' inverted pill, fixed over everything and never in the pointer\'s way', () => {
+    const tip = bodyOf('.tip')
+    expect(tip).toMatch(/position:\s*fixed/)
+    expect(tip).toMatch(/background:\s*var\(--tx\)/)
+    expect(tip).toMatch(/color:\s*var\(--card\)/)
+    expect(tip).toMatch(/pointer-events:\s*none/)
+    expect(tip).toMatch(/max-width:\s*240px/)
+  })
+
   it('sets every count, time and number in tabular figures', () => {
     const tabular = rules.filter(([, b]) => /font-variant-numeric:\s*tabular-nums/.test(b))
       .flatMap(([s]) => s.split(',').map((x) => x.trim()))
