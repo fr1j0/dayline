@@ -174,6 +174,11 @@ describe('theme.css fixed frame', () => {
 })
 
 describe('theme.css surfaces', () => {
+  it('never fades the window frame over the dropdown: the panel would turn see-through at its foot', () => {
+    expect(bodyOf('.dd:has(.yd).more-below')).toMatch(/(^|;|\s)mask-image:\s*none/)
+    expect(bodyOf('.dd:has(.yd).more-above')).toMatch(/(^|;|\s)mask-image:\s*none/)
+  })
+
   it('has no Bugs plate any more', () => {
     expect(css).not.toMatch(/--lane-bug/)
   })

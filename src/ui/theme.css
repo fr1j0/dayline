@@ -877,6 +877,9 @@ html, body, * { scrollbar-width: none; }
 .dd { max-height: 100vh; overflow: auto; }
 /* The measured content box; the view a size change leaves fades out over it (useWindowMotion). */
 .dd-root { position: relative; }
+/* The window's frame fades only for the sign-in sheet. Over the dropdown it would fade the panel itself to
+   transparent, and the desktop would show through its foot as a dark band: the dropdown scrolls inside itself. */
+.dd:has(.yd).more-below, .dd:has(.yd).more-above { -webkit-mask-image: none; mask-image: none; }
 .more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .more-above { -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
 .more-above.more-below {
