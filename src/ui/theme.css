@@ -1126,16 +1126,23 @@ html, body, * { scrollbar-width: none; }
 .dd-body .st-scroll { flex: 1; min-height: 0; padding: 8px 28px 56px; }
 .st-scroll { overflow-y: auto; }
 .yd {
-  --yd-pn: rgba(248,249,252,.9); --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
+  /* Solid, never a tint over the window's vibrancy: over a dark desktop, or with macOS in dark mode, a tint let the
+     dark material through and greyed the whole panel. --yd-pn is the morning tint's middle, for the contrast test. */
+  --yd-pn: #F2F5FD; --yd-hov: rgba(27,34,48,.04); --yd-line: rgba(27,34,48,.08);
   /* A column's well, and the neutral count pill on it. */
   --yd-well: rgba(27,34,48,.05); --yd-pill: rgba(27,34,48,.07);
-  background: var(--yd-pn); border-radius: var(--r-window); padding: 4px 0; box-shadow: inset 0 0 0 1px var(--yd-line);
+  /* Each column's own wash: lavender for Next, blue for In progress, teal for Done. */
+  --yd-next: rgba(143,127,205,.11); --yd-progress: rgba(110,140,205,.11); --yd-done: rgba(80,160,160,.11);
+  /* The morning tint: lavender at the top left, through blue, to mint at the bottom right. */
+  background: linear-gradient(160deg, #F6F1FF 0%, var(--yd-pn) 50%, #ECF8F5 100%); border-radius: var(--r-window); padding: 4px 0; box-shadow: inset 0 0 0 1px var(--yd-line);
   display: flex; flex-direction: column; max-height: 100vh;
   line-height: 1.5; cursor: default; user-select: none; -webkit-user-select: none;
 }
 [data-theme=dark] .yd {
-  --yd-pn: rgba(16,20,30,.92); --yd-hov: rgba(255,255,255,.05); --yd-line: #343C4E;
+  --yd-pn: #111622; --yd-hov: rgba(255,255,255,.05); --yd-line: #343C4E;
   --yd-well: rgba(255,255,255,.05); --yd-pill: rgba(255,255,255,.08);
+  --yd-next: rgba(160,145,230,.1); --yd-progress: rgba(130,160,230,.1); --yd-done: rgba(100,185,185,.1);
+  background: linear-gradient(160deg, #161427 0%, var(--yd-pn) 50%, #0F1B1D 100%);
 }
 .yd ul { list-style: none; margin: 0; padding: 0; }
 .yd button { border: 0; background: none; padding: 0; text-align: left; cursor: default; }
@@ -1178,9 +1185,13 @@ html, body, * { scrollbar-width: none; }
 /* On a screen too short for it all, the columns scroll under the fixed header. The panel's inline padding lives
    here, inside the scroller, so the cards' edges and their 2px focus ring are not clipped by its overflow. */
 .yd-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 4px 4px 0; }
-.yd-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-items: start; }
+/* The three columns share one height, the tallest's, so their wells end on one line. */
+.yd-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-items: stretch; }
 /* A column: a subtle well, the lane's mark, name and total on top. */
 .yd-col { display: flex; flex-direction: column; min-width: 0; padding: 0 4px 4px; border-radius: var(--r-card); background: var(--yd-well); }
+.yd-col[data-col=next] { background: var(--yd-next); }
+.yd-col[data-col=progress] { background: var(--yd-progress); }
+.yd-col[data-col=done] { background: var(--yd-done); }
 .yd-col h2 {
   display: flex; align-items: center; gap: 4px; margin: 0; padding: 8px 4px 4px; font-size: 10.5px; font-weight: 600;
   line-height: 14px; color: var(--fa);
@@ -1244,7 +1255,8 @@ html, body, * { scrollbar-width: none; }
 .yd-pill.due { background: var(--duebg); color: var(--due); }
 /* The week's count under Done: quiet text that opens the board. */
 .yd .yd-more {
-  align-self: flex-start; margin-top: 4px; padding: 0 4px; border-radius: var(--r-ctl); font-size: 10.5px; line-height: 16px;
+  /* Pinned to the well's foot: every column's link sits on one line. */
+  align-self: flex-start; margin-top: auto; padding: 4px 4px 0; border-radius: var(--r-ctl); font-size: 10.5px; line-height: 16px;
   color: var(--fa); font-variant-numeric: tabular-nums;
 }
 .yd .yd-more:hover { color: var(--tx); }
