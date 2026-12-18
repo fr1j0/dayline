@@ -11,6 +11,7 @@ Every issue, pull request and review that's yours, from every project, on one ca
 <a href="https://github.com/fr1j0/dayline/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/fr1j0/dayline?include_prereleases&style=flat-square&color=4255CB&label=release"></a>
 <img alt="macOS 13 or later" src="https://img.shields.io/badge/macOS-13%2B-1B2230?style=flat-square">
 <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Apple_silicon_%2B_Intel-1B2230?style=flat-square">
+<a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-1B2230?style=flat-square"></a>
 
 </div>
 
@@ -107,3 +108,9 @@ Then quit Dayline (<kbd>⌘</kbd> <kbd>Q</kbd>) and open it again. It doesn't up
 ## Build it yourself
 
 Dayline is built with Tauri 2, React and TypeScript. [Working on Dayline](docs/development.md) covers running it, the checks and releases.
+
+## License
+
+Dayline is licensed under [Apache-2.0](LICENSE). The name "Dayline" and its icon are not: see [TRADEMARK.md](TRADEMARK.md).
+
+GitHub is a trademark of GitHub, Inc. Dayline is an independent project, not affiliated with or endorsed by GitHub.

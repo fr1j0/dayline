@@ -44,10 +44,15 @@ const DENYLIST: readonly { what: string; pattern: RegExp }[] = [
 /** The public addresses of this repo and its Homebrew tap, which installing needs: the one place the login may stand. */
 const OWN_REPOS = new RegExp(`(?<![\\w.-])${LOGIN}/(?:homebrew-)?dayline(?![\\w-])`, 'g')
 
+/** The copyright line of LICENSE and NOTICE, the other place the login stands, as the license's holder. */
+const COPYRIGHT_FILES = ['LICENSE', 'NOTICE']
+const COPYRIGHT = new RegExp(`^\\s*Copyright \\d{4} ${LOGIN}\\s*$`)
+
 const ROOT = join(__dirname, '..')
 
 /** The denylist entries a line hits; package-lock integrity hashes are random base64 and never count. */
 function hits(file: string, line: string): string[] {
+  if (COPYRIGHT_FILES.includes(file) && COPYRIGHT.test(line)) return []
   if (file.endsWith('package-lock.json') && /^\s*"integrity":/.test(line)) return []
   const rest = line.replace(OWN_REPOS, '')
   return DENYLIST.filter((d) => d.pattern.test(rest)).map((d) => d.what)
@@ -105,6 +110,15 @@ describe('privacy guard', () => {
     expect(hits('README.md', `${LOGIN}/other`)).toEqual([WORD])
     expect(hits('README.md', `${LOGIN}/dayline-notes`)).toEqual([WORD])
     expect(hits('README.md', `${LOGIN}/dayline by ${Cap(FIRST)}`)).toEqual([WORD])
+  })
+
+  it('lets the login through as the holder on the copyright line of LICENSE and NOTICE, nowhere else', () => {
+    expect(hits('LICENSE', `   Copyright 2026 ${LOGIN}`)).toEqual([])
+    expect(hits('NOTICE', `Copyright 2026 ${LOGIN}`)).toEqual([])
+    expect(hits('README.md', `Copyright 2026 ${LOGIN}`)).toEqual([WORD])
+    expect(hits('LICENSE', `Copyright 2026 ${LOGIN} and ${Cap(FIRST)} ${Cap(LAST)}`)).toEqual([WORD])
+    expect(hits('LICENSE', `Copyright 2026 ${Cap(FIRST)} ${Cap(LAST)}`)).toEqual([WORD])
+    expect(hits('NOTICE', `Maintained by ${LOGIN}`)).toEqual([WORD])
   })
 
   it.skipIf(TRACKED === null)(`finds none of it in any tracked file path${whyNot}`, () => {
