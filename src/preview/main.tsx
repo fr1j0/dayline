@@ -29,7 +29,6 @@ import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
 import { board, boardFor, projects, refreshedBoard, today, weekData } from './fixtures'
 import '../ui/theme.css'
-import { Tooltips } from '../ui/Tooltips'
 
 // The dropdown on a stand-in for the desktop: the wall, the menu bar with the icon near its right end, and a
 // CSS blur in place of vibrancy. Both sizes sit where the window puts them: 6 points under the menu bar,
@@ -336,6 +335,5 @@ preloadScriptFont()
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <Preview />
-    <Tooltips />
   </React.StrictMode>,
 )

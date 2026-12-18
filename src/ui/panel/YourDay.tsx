@@ -93,7 +93,7 @@ function NeedButton({ column, picked, onPick }: { column: Column; picked: boolea
   return (
     <button
       type="button" className={`yd-need ${TONE[top].tone}`} aria-pressed={picked}
-      aria-label={`${n} ${n === 1 ? 'needs' : 'need'} you`} title={picked ? 'Show every card evenly' : 'Highlight what needs you'}
+      aria-label={`${n} ${n === 1 ? 'needs' : 'need'} you`}
       onClick={onPick}
     >
       <Icon name={mixed ? 'bell' : TONE[top].icon} size={12} />{n}
@@ -128,7 +128,7 @@ function ColumnView({ column, name, icon, picked, onPick, onOpen, onOpenBoard, o
         )
         : <p className="yd-none">{day ? 'Nothing yet today' : 'Nothing here'}</p>}
       {week > total && (
-        <button type="button" className="yd-more" data-anchor={`yd-more-${lane}`} title="Open the board" onClick={onOpenBoard}>
+        <button type="button" className="yd-more" data-anchor={`yd-more-${lane}`} onClick={onOpenBoard}>
           {week} this week
         </button>
       )}
@@ -254,7 +254,7 @@ function Header({ onOpenBoard, line }: { onOpenBoard(): void; line: RefreshLineS
       <span className="yd-sp" />
       <button
         type="button" className="ib yd-expand" data-anchor="yd-expand" aria-label="Open the board (E)"
-        title="Open the board (E)" onClick={onOpenBoard}
+        onClick={onOpenBoard}
       >
         <Icon name="screen-full" />
       </button>
@@ -402,7 +402,7 @@ export function YourDay({
       {/* At the bottom, so the columns never move when a notice comes or goes; the header and the line keep the top. */}
       {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
       {notice && (
-        <p className="yd-notice" role="status" title={noticeText(notice)}>
+        <p className="yd-notice" role="status">
           <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />
           <span className="msg">{noticeText(notice)}</span>
           {(notice.kind === 'auth' || notice.kind === 'scope') && onSignIn && (

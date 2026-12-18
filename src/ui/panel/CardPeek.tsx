@@ -118,7 +118,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
               return (
                 <li key={p.number} className={`pr-${p.state}${st.tone === 'bad' ? ' bad' : ''}`}>
                   <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={12} />
-                  <button type="button" className="ydp-link" title="Open on GitHub" onClick={() => onOpen(p.url)}>#{p.number}</button>
+                  <button type="button" className="ydp-link" aria-label={`Open #${p.number} on GitHub`} onClick={() => onOpen(p.url)}>#{p.number}</button>
                   <span className={`ydp-st ${st.tone}`}>{st.text}</span>
                 </li>
               )
