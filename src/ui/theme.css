@@ -1192,7 +1192,7 @@ html, body, * { scrollbar-width: none; }
 .yd .yd-need[aria-pressed='true'] { box-shadow: 0 0 0 1px currentColor; }
 /* At the foot, under the columns: a notice coming or going moves nothing above it. */
 .yd-notice {
-  display: flex; align-items: center; gap: 4px; margin: 4px 4px 0; padding: 4px 12px; border-radius: var(--r-chip);
+  display: flex; align-items: center; gap: 4px; margin: 4px 8px 0; padding: 4px 12px; border-radius: var(--r-chip);
   font-size: 11.5px; line-height: 16px; color: var(--mt); background: var(--yd-hov); white-space: nowrap;
 }
 .yd-notice .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1203,7 +1203,8 @@ html, body, * { scrollbar-width: none; }
 .yd .yd-notice-act:hover { background: var(--yd-hov); }
 /* On a screen too short for it all, the columns scroll under the fixed header. The panel's inline padding lives
    here, inside the scroller, so the cards' edges and their 2px focus ring are not clipped by its overflow. */
-.yd-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 4px 4px 0; }
+/* 8px from the panel's edge, as the "Needs you" line and the notice: one margin down both sides. */
+.yd-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 4px 8px 0; }
 /* The three columns share one height, the tallest's, so their wells end on one line. */
 .yd-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-items: stretch; }
 /* A column: a subtle well, the lane's mark, name and total on top. */
