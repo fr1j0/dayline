@@ -60,15 +60,20 @@ function CardView({ card, first, lane, onOpen }: { card: MiniCard; first: boolea
   )
 }
 
-/** A column on its tinted well: the lane's mark, name and total, its first cards, and "+N more", which opens the board. */
+/**
+ * A column on its tinted well: the lane's mark, name and total, and every card, in a list that scrolls by itself.
+ * Done is today's (else yesterday's) and says which; under it, the week's count when it holds more, which opens the
+ * board.
+ */
 function ColumnView({ column, name, icon, onOpen, onOpenBoard }: {
   column: Column; name: string; icon: OcticonName; onOpen(url: string): void; onOpenBoard(): void
 }) {
-  const { lane, cards, total, more } = column
+  const { lane, cards, total, day, week = 0 } = column
+  const title = day ? `${name} ${day}` : name
   return (
     <section className="yd-col" data-col={lane} aria-labelledby={`yd-h-${lane}`}>
       <h2 id={`yd-h-${lane}`} data-anchor={`yd-h-${lane}`}>
-        <Icon name={icon} size={12} />{name}<span className="yd-count">{total}</span>
+        <Icon name={icon} size={12} />{title}<span className="yd-count">{total}</span>
       </h2>
       {cards.length > 0
         ? (
@@ -76,10 +81,10 @@ function ColumnView({ column, name, icon, onOpen, onOpenBoard }: {
             {cards.map((c, i) => <CardView key={c.id} card={c} first={i === 0} lane={lane} onOpen={onOpen} />)}
           </ul>
         )
-        : <p className="yd-none">Nothing here</p>}
-      {more > 0 && (
+        : <p className="yd-none">{day ? 'Nothing yet today' : 'Nothing here'}</p>}
+      {week > total && (
         <button type="button" className="yd-more" data-anchor={`yd-more-${lane}`} title="Open the board" onClick={onOpenBoard}>
-          +{more} more
+          {week} this week
         </button>
       )}
     </section>
@@ -232,8 +237,8 @@ export interface YourDayProps {
 
 /**
  * The collapsed dropdown: a mini board. Next, In progress and Done side by side, each on its own well with its
- * total; the first three cards of each, what needs the user first, and "+N more" to open the board. Done is the
- * week so far. Data refreshes by itself (each show, every five minutes, ⌘R); the line under the header says so.
+ * total; every card of each, what needs the user first, in a list that scrolls by itself. Done is today's finished
+ * work (else yesterday's), with the week's count under it. Data refreshes by itself (each show, every five minutes, ⌘R); the line under the header says so.
  */
 export function YourDay({
   board, items, onOpen, onOpenBoard, now: fixedNow, line = 'idle', notice = null, onSignIn, signInError = null,
