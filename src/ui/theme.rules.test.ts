@@ -126,6 +126,15 @@ describe('theme.css fixed frame', () => {
     expect(bodyOf('.yd .yd-card:focus-visible')).toMatch(/0 0 0 2px var\(--ac\)/)
   })
 
+  it("scrolls each dropdown column by itself, with 2px of room all round for the cards' focus ring", () => {
+    // `.yd ul` resets list padding: the column's own rule must outrank it, or the ring is cut at the bottom.
+    const body = bodyOf('.yd .yd-list')
+    expect(body).toMatch(/overflow-y:\s*auto/)
+    expect(body).toMatch(/max-height:\s*\d+px/)
+    expect(body).toMatch(/(^|[;\s])padding:\s*2px(;|$|\s*$)/m)
+    expect(bodyOf('.yd-list')).toBe('')
+  })
+
   it('sets the dropdown as three equal columns on washed wells, each card title clamped to two lines', () => {
     expect(bodyOf('.yd-cols')).toMatch(/grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/)
     // One height for all three, and each column's "more" link pinned to its foot, so the wells and links line up.

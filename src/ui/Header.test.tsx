@@ -36,6 +36,7 @@ describe('noticeText', () => {
     [{ kind: 'scope', missing: ['read:project'] }, "Your token can't read projects. Add the read:project scope."],
     [{ kind: 'auth' }, 'GitHub refused the token. Sign in again.'],
     [{ kind: 'rate_limited', until: '2026-12-16T07:05:00Z' }, 'GitHub rate limit reached. Retrying at 14:05.'],
+    [{ kind: 'board_failed' }, "Couldn't load everyone's work: GitHub turned down a large request. Yours is up to date."],
   ])('%o', (notice, text) => {
     expect(noticeText(notice)).toBe(text)
   })

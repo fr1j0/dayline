@@ -28,6 +28,14 @@ export class RateLimitError extends Error {
   }
 }
 
+/** GitHub found a query too heavy to run (its resource limits). A smaller one, fewer items a page, usually passes. */
+export class ResourceLimitError extends GithubError {
+  constructor(message: string, status: number) {
+    super(message, status)
+    this.name = 'ResourceLimitError'
+  }
+}
+
 /** Without a reset time, a minute is waited. */
 const FALLBACK_WAIT_MS = 60_000
 
@@ -38,6 +46,9 @@ function resetAt(headers: Headers): string {
 }
 
 interface GqlError { type?: string; message?: string }
+
+const tooHeavy = (e: GqlError) =>
+  e.type === 'RESOURCE_LIMITS_EXCEEDED' || /resource limits for this query exceeded/i.test(e.message ?? '')
 
 // GitHub names the needed scopes as "requires one of the following scopes: ['read:project']".
 function missingScopes(errors: GqlError[]): string[] {
@@ -61,6 +72,14 @@ export async function gql<T>(
     if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
       throw new RateLimitError(resetAt(res.headers))
     }
+    // A secondary rate limit (too many requests at once): requests remain, but GitHub asks to wait a while.
+    if (res.status === 403 || res.status === 429) {
+      const wait = Number(res.headers.get('retry-after'))
+      const text = await res.text().catch(() => '')
+      if (wait > 0 || /secondary rate limit/i.test(text)) {
+        throw new RateLimitError(new Date(Date.now() + (wait > 0 ? wait * 1000 : FALLBACK_WAIT_MS)).toISOString())
+      }
+    }
     throw new GithubError(`GitHub answered ${res.status} ${res.statusText}`.trim(), res.status)
   }
 
@@ -74,6 +93,9 @@ export async function gql<T>(
   // A node the token cannot see comes back null with NOT_FOUND or FORBIDDEN
   // (for example an org with SAML); the rest of the data is still good.
   const partial = body.data != null && errors.every((e) => e.type === 'NOT_FOUND' || e.type === 'FORBIDDEN')
+  if (errors.length > 0 && !partial && errors.some(tooHeavy)) {
+    throw new ResourceLimitError(errors.map((e) => e.message ?? 'Unknown error').join('; '), res.status)
+  }
   if (errors.length > 0 && !partial) throw new GithubError(errors.map((e) => e.message ?? 'Unknown error').join('; '), res.status)
   if (body.data == null) throw new GithubError('GitHub returned no data', res.status)
   return body.data

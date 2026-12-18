@@ -75,7 +75,7 @@ const EXPECTED: Record<View, string[]> = {
   ],
   collapsed: [
     'yd-brand', 'yd-expand', 'yd-h-next', 'yd-h-progress', 'yd-h-done',
-    'yd-card-next', 'yd-card-progress', 'yd-card-done', 'yd-more-next', 'yd-more-done',
+    'yd-card-next', 'yd-card-progress', 'yd-card-done', 'yd-more-done',
   ],
 }
 

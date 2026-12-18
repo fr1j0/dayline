@@ -1,6 +1,6 @@
 import type { MineReason, MineSettings, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
 import { dedupItems } from '../rules/board'
-import { GithubError, gql } from './graphql'
+import { GithubError, ResourceLimitError, gql } from './graphql'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
 import {
   PARENTS_QUERY, PROJECT_ITEMS_QUERY, PROJECT_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
@@ -76,6 +76,26 @@ interface ItemsPage {
   node: { items: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: { content: unknown }[] } } | null
 }
 
+/** Runs `fn` over `items`, at most `limit` at once, keeping their order: GitHub refuses many heavy requests at once. */
+async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await fn(items[i])
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return out
+}
+
+/** How many of the whole board's heavy requests run at once. */
+const BOARD_CONCURRENCY = 2
+/** A project page's size, halved each time GitHub finds a page too heavy, down to the smallest. */
+const PAGE = 50
+const SMALLEST_PAGE = 10
+
 /** GitHub's gateway gave up on a heavy page (502, 504): it usually answers the same page on a second try. */
 const gatewayTimeout = (e: unknown) => e instanceof GithubError && (e.status === 502 || e.status === 504)
 
@@ -85,9 +105,22 @@ async function projectItems(
 ): Promise<{ search: { nodes: unknown[] } }> {
   const nodes: unknown[] = []
   let cursor: string | null = null
-  const ask = () => gql<ItemsPage>(token, PROJECT_ITEMS_QUERY, { id, q, cursor, viewer }, fetchImpl)
+  let first = PAGE
+  const ask = () => gql<ItemsPage>(token, PROJECT_ITEMS_QUERY, { id, q, cursor, viewer, first }, fetchImpl)
   for (;;) {
-    const page: ItemsPage = await ask().catch((e: unknown) => { if (gatewayTimeout(e)) return ask(); throw e })
+    let page: ItemsPage
+    let retried = false
+    for (;;) {
+      try {
+        page = await ask()
+        break
+      } catch (e) {
+        // Too heavy: the same page, smaller, and the rest at that size. A gateway timeout: once more, as it was.
+        if (e instanceof ResourceLimitError && first > SMALLEST_PAGE) first = Math.max(SMALLEST_PAGE, Math.floor(first / 2))
+        else if (gatewayTimeout(e) && !retried) retried = true
+        else throw e
+      }
+    }
     if (!page.node) break
     nodes.push(...page.node.items.nodes.map((n) => n.content))
     const { hasNextPage, endCursor } = page.node.items.pageInfo
@@ -140,11 +173,19 @@ async function hydrateParents(
   const batches: string[][] = []
   const list = [...ids]
   for (let i = 0; i < list.length; i += PARENT_BATCH) batches.push(list.slice(i, i + PARENT_BATCH))
-  const pages = await Promise.all(
-    batches.map((b) => gql<{ nodes: (ParentNode | null)[] }>(token, PARENTS_QUERY, { ids: b }, fetchImpl)),
-  )
-  const parents = new Map(pages.flatMap((p) => p.nodes).filter((n) => n !== null).map((n) => [n.id, n]))
-  await Promise.all([...parents.values()].map((p) => completeSubIssues(token, p, fetchImpl)))
+  // A batch GitHub finds too heavy is split in two, until each part passes or is a single parent.
+  const parentsOf = async (ids: string[]): Promise<(ParentNode | null)[]> => {
+    try {
+      return (await gql<{ nodes: (ParentNode | null)[] }>(token, PARENTS_QUERY, { ids }, fetchImpl)).nodes
+    } catch (e) {
+      if (!(e instanceof ResourceLimitError) || ids.length < 2) throw e
+      const half = Math.ceil(ids.length / 2)
+      return [...await parentsOf(ids.slice(0, half)), ...await parentsOf(ids.slice(half))]
+    }
+  }
+  const pages = await mapLimit(batches, BOARD_CONCURRENCY, parentsOf)
+  const parents = new Map(pages.flat().filter((n) => n !== null).map((n) => [n.id, n]))
+  await mapLimit([...parents.values()], BOARD_CONCURRENCY, (p) => completeSubIssues(token, p, fetchImpl))
   for (const issue of issues) {
     const own = parents.get(issue.id)
     if (own) {
@@ -172,10 +213,8 @@ function metasOf(token: string, items: WorkItem[], fetchImpl: typeof fetch): Pro
 export async function fetchBoard(
   token: string, projectIds: readonly string[], doneSince: string, viewer: string, fetchImpl: typeof fetch = fetch,
 ): Promise<{ items: WorkItem[]; projects: ProjectMeta[] }> {
-  const pages = await Promise.all(projectIds.flatMap((id) => [
-    projectItems(token, id, 'is:open', viewer, fetchImpl),
-    projectItems(token, id, `is:closed closed:>=${doneSince}`, viewer, fetchImpl),
-  ]))
+  const streams = projectIds.flatMap((id) => [{ id, q: 'is:open' }, { id, q: `is:closed closed:>=${doneSince}` }])
+  const pages = await mapLimit(streams, BOARD_CONCURRENCY, (s) => projectItems(token, s.id, s.q, viewer, fetchImpl))
   await hydrateParents(token, pages, fetchImpl)
   const items = dedupItems(pages.flatMap((p) => normalizeIssues(p, null)))
   return { items, projects: await metasOf(token, items, fetchImpl) }

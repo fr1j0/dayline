@@ -1184,7 +1184,12 @@ html, body, * { scrollbar-width: none; }
   padding: 0 4px; border-radius: var(--r-pill); background: var(--yd-pill); color: var(--fa); font-size: 10.5px; line-height: 14px;
   font-variant-numeric: tabular-nums;
 }
-.yd-list { display: flex; flex-direction: column; gap: 4px; }
+/* Each column scrolls by itself, about three and a half cards tall, so the next card peeks out. The 2px padding,
+   given back by the negative margin, keeps the cards' 2px focus ring and edges inside the scroller's clip. */
+.yd .yd-list {
+  display: flex; flex-direction: column; gap: 4px; max-height: 224px; overflow-y: auto; overscroll-behavior: contain;
+  margin: -2px -2px 0; padding: 2px;
+}
 /* A card: type, number and signal on top, the title below on two lines at most. */
 .yd .yd-card {
   display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border-radius: var(--r-chip);
@@ -1214,7 +1219,7 @@ html, body, * { scrollbar-width: none; }
 .yd-pill.bad { background: var(--badbg); color: var(--bad); }
 .yd-pill.rv { background: var(--rvbg); color: var(--rv); }
 .yd-pill.due { background: var(--duebg); color: var(--due); }
-/* How many more: quiet text under the cards that opens the board. */
+/* The week's count under Done: quiet text that opens the board. */
 .yd .yd-more {
   /* Pinned to the well's foot: every column's link sits on one line. */
   align-self: flex-start; margin-top: auto; padding: 4px 4px 0; border-radius: var(--r-ctl); font-size: 10.5px; line-height: 16px;

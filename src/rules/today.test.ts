@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ParentSummary, PullSignal, RowKind, WorkItem } from '../domain/types'
-import { MAX_CARDS, pickColumns, pillText, type MiniCard } from './today'
+import { pickColumns, pillText, type MiniCard } from './today'
 
 // Invented data. Wednesday 16 December 2026, 09:41 local (the tests run at +07:00).
 const now = new Date(2026, 11, 16, 9, 41)
@@ -62,10 +62,11 @@ describe('pickColumns: Next and In progress', () => {
       card('reviews', 'next', 3, { kind: 'pr' }),
       card('work', 'next', 4, { pulls: [pull(40, 'fail')] }),
     ])
-    expect(numbers(c.next.cards)).toEqual([4, 3, 2])
-    expect(c.next.cards.map((r) => r.signal)).toEqual([{ kind: 'failing' }, { kind: 'review' }, { kind: 'late', days: 2 }])
+    expect(numbers(c.next.cards)).toEqual([4, 3, 2, 1, 5])
+    expect(c.next.cards.map((r) => r.signal)).toEqual([
+      { kind: 'failing' }, { kind: 'review' }, { kind: 'late', days: 2 }, { kind: 'due_today' }, null,
+    ])
     expect(c.next.total).toBe(5)
-    expect(c.next.more).toBe(2)
   })
 
   it('puts each card in its own lane, in board order (bugs, work, reviews) when nothing needs the user', () => {
@@ -77,17 +78,15 @@ describe('pickColumns: Next and In progress', () => {
     ])
     expect(numbers(c.next.cards)).toEqual([20, 21])
     expect(numbers(c.progress.cards)).toEqual([23, 22])
-    expect([c.next.more, c.progress.more]).toEqual([0, 0])
   })
 
-  it(`shows ${MAX_CARDS} cards a column at most, and counts the rest as more`, () => {
+  it('keeps every card of Next and In progress, counted: the column scrolls, nothing is left out', () => {
     const next = Array.from({ length: 12 }, (_, i) => card('work', 'next', 100 + i))
     const progress = Array.from({ length: 2 }, (_, i) => card('work', 'progress', 200 + i))
     const c = cols([...next, ...progress])
-    expect(MAX_CARDS).toBe(3)
-    expect(numbers(c.next.cards)).toEqual([100, 101, 102])
-    expect(c.next).toMatchObject({ total: 12, more: 9 })
-    expect(c.progress).toMatchObject({ total: 2, more: 0 })
+    expect(numbers(c.next.cards)).toEqual(next.map((n) => n.item.number))
+    expect(c.next.total).toBe(12)
+    expect(c.progress.total).toBe(2)
   })
 
   it('orders overdue bugs first, then the most overdue; reviews oldest first', () => {
@@ -98,9 +97,8 @@ describe('pickColumns: Next and In progress', () => {
       card('reviews', 'next', 13, { kind: 'pr', updatedAt: '2026-12-15T10:00:00Z' }),
       card('reviews', 'next', 14, { kind: 'pr', updatedAt: '2026-12-12T10:00:00Z' }),
     ])
-    expect(numbers(c.next.cards)).toEqual([14, 13, 12])
-    expect(c.next.more).toBe(2)
-    // Past the cap, the order holds: the rest are 10 (4 days late), then 11.
+    expect(numbers(c.next.cards)).toEqual([14, 13, 12, 10, 11])
+    // Among overdue work alone: the bug first, then the most overdue.
     expect(numbers(pickColumns(board([
       card('work', 'next', 10, { due: '2026-12-10' }), card('work', 'next', 11, { due: '2026-12-15' }),
       card('bugs', 'next', 12, { due: '2026-12-15' }),
@@ -163,37 +161,47 @@ describe('pickColumns: Next and In progress', () => {
   })
 
   it('is empty on an empty board', () => {
-    const empty = { cards: [], total: 0, more: 0 }
+    const empty = { cards: [], total: 0 }
     expect(cols([])).toEqual({
-      next: { lane: 'next', ...empty }, progress: { lane: 'progress', ...empty }, done: { lane: 'done', ...empty },
+      next: { lane: 'next', ...empty }, progress: { lane: 'progress', ...empty },
+      done: { lane: 'done', ...empty, day: 'today', week: 0 },
     })
   })
 })
 
 describe('pickColumns: Done', () => {
-  // Wednesday: the week runs from Monday 14 December, local (+07:00).
-  it('holds this week\'s finished work, Monday to now, newest first', () => {
+  // Wednesday 16 December, 09:41 local (+07:00); the week runs from Monday 14 December.
+  it('holds today\'s finished work, newest first, and counts the whole week apart', () => {
     const c = cols([], [
-      finished(1, '2026-12-14T01:00:00Z'),
-      finished(2, '2026-12-16T01:00:00Z'),
-      finished(3, '2026-12-15T09:00:00Z', { kind: 'pr', state: 'merged', reasons: ['created'], closedReason: null }),
-      // Sunday evening, local: last week.
-      finished(4, '2026-12-13T12:00:00Z'),
-      // Monday 00:30 local is still this week.
-      finished(5, '2026-12-13T17:30:00Z'),
+      finished(1, '2026-12-14T01:00:00Z'), // Monday
+      finished(2, '2026-12-16T01:00:00Z'), // today, 08:00
+      finished(3, '2026-12-16T02:00:00Z', { kind: 'pr', state: 'merged', reasons: ['created'], closedReason: null }), // today, 09:00
+      finished(4, '2026-12-13T12:00:00Z'), // Sunday evening: last week
+      finished(5, '2026-12-15T09:00:00Z'), // yesterday
     ])
-    expect(numbers(c.done.cards)).toEqual([2, 3, 1])
-    expect(c.done).toMatchObject({ total: 4, more: 1 })
-    expect(c.done.cards.map((r) => r.type)).toEqual(['closed', 'merged', 'closed'])
+    expect(numbers(c.done.cards)).toEqual([3, 2])
+    expect(c.done).toMatchObject({ day: 'today', total: 2, week: 4 })
+    expect(c.done.cards.map((r) => r.type)).toEqual(['merged', 'closed'])
     expect(c.done.cards.every((r) => r.signal === null)).toBe(true)
+  })
+
+  it('holds yesterday\'s when nothing is finished yet today', () => {
+    const c = cols([], [finished(1, '2026-12-14T01:00:00Z'), finished(2, '2026-12-15T09:00:00Z'), finished(3, '2026-12-15T03:00:00Z')])
+    expect(numbers(c.done.cards)).toEqual([2, 3])
+    expect(c.done).toMatchObject({ day: 'yesterday', total: 2, week: 3 })
+  })
+
+  it('is empty, on today, with nothing finished today or yesterday, and still counts the week', () => {
+    const c = cols([], [finished(1, '2026-12-14T01:00:00Z')])
+    expect(c.done).toMatchObject({ day: 'today', cards: [], total: 0, week: 1 })
   })
 
   it('counts what the recap counts: completed issues assigned to me, my merged pulls, not open or not-planned work', () => {
     const c = cols([], [
-      finished(1, '2026-12-15T01:00:00Z', { closedReason: 'not_planned' }),
-      finished(2, '2026-12-15T01:00:00Z', { reasons: ['mentioned'] }),
-      { ...item(3), updatedAt: '2026-12-15T01:00:00Z' },
-      finished(4, '2026-12-15T02:00:00Z'),
+      finished(1, '2026-12-16T01:00:00Z', { closedReason: 'not_planned' }),
+      finished(2, '2026-12-16T01:00:00Z', { reasons: ['mentioned'] }),
+      { ...item(3), updatedAt: '2026-12-16T01:00:00Z' },
+      finished(4, '2026-12-16T02:00:00Z'),
     ])
     expect(numbers(c.done.cards)).toEqual([4])
   })
@@ -203,8 +211,7 @@ describe('pickColumns: Done', () => {
     expect(numbers(c.done.cards)).toEqual([1])
   })
 
-  // At the weekend the week bar shows the working week just ended, and Done follows it: Monday 14 December to now,
-  // the weekend's own work included, never last week's.
+  // At the weekend the week is the working week just ended, Monday 14 December to now; the day is still today.
   const weekend = [
     finished(1, '2026-12-13T12:00:00Z'), // Sunday 13, 19:00 local: last week
     finished(2, '2026-12-14T01:00:00Z'), // Monday 14
@@ -213,17 +220,16 @@ describe('pickColumns: Done', () => {
     finished(5, '2026-12-20T02:00:00Z'), // Sunday 20, 09:00 local
   ]
 
-  it('on a Saturday, holds the week just ended, Monday to now, Saturday\'s work included', () => {
+  it('on a Saturday, holds Saturday\'s work and counts the week just ended', () => {
     const { done } = pickColumns(board([]), weekend, new Date(2026, 11, 19, 15, 0))
-    expect(numbers(done.cards)).toEqual([4, 3, 2])
-    expect(done).toMatchObject({ total: 3, more: 0 })
+    expect(numbers(done.cards)).toEqual([4])
+    expect(done).toMatchObject({ day: 'today', week: 3 })
   })
 
-  it('on a Sunday, still holds that week, Monday to now, the whole weekend included', () => {
+  it('on a Sunday, holds Sunday\'s work and counts the whole weekend in the week', () => {
     const { done } = pickColumns(board([]), weekend, new Date(2026, 11, 20, 18, 0))
-    expect(numbers(done.cards)).toEqual([5, 4, 3])
-    // Monday's is the fourth: counted, behind "+1 more"; Sunday 13's is last week's and not counted.
-    expect(done).toMatchObject({ total: 4, more: 1 })
+    expect(numbers(done.cards)).toEqual([5])
+    expect(done).toMatchObject({ day: 'today', week: 4 })
   })
 })
 
