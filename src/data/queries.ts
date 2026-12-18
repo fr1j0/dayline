@@ -83,14 +83,14 @@ query Search($q: String!, $cursor: String, $viewer: String!) {
   }
 }`
 
-// One page of a project's items, filtered on GitHub's side with the project's own filter syntax ("is:open"), so
+// One page of a project's items, `first` at a time (smaller when GitHub finds a page too heavy), filtered on GitHub's side with the project's own filter syntax ("is:open"), so
 // the closed history behind the done window is never paged through. Draft issues have no content type the board
 // reads and are skipped.
 export const PROJECT_ITEMS_QUERY = `
-query ProjectItems($id: ID!, $q: String!, $cursor: String, $viewer: String!) {
+query ProjectItems($id: ID!, $q: String!, $cursor: String, $viewer: String!, $first: Int!) {
   node(id: $id) {
     ... on ProjectV2 {
-      items(first: 50, after: $cursor, query: $q) {
+      items(first: $first, after: $cursor, query: $q) {
         pageInfo { hasNextPage endCursor }
         nodes { content { ${ITEM(1)} } }
       }
