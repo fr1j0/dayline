@@ -1,9 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
-import type { Board, WorkItem } from '../../domain/types'
-import { pickColumns, pillText, type Column, type MiniCard, type MiniLane, type MiniType, type TodaySignal } from '../../rules/today'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import type { Board, ProjectMeta, WorkItem } from '../../domain/types'
+import {
+  pickColumns, pillText, type Column, type MiniCard, type MiniLane, type MiniType, type TodaySignal,
+} from '../../rules/today'
 import type { ReadyNotice } from '../../state/viewState'
 import { RefreshLine, type RefreshLineState } from '../Footer'
 import { Brand, noticeText } from '../Header'
+import { CardActions } from '../board/CardActions'
+import { CardPeek, type PeekSource } from './CardPeek'
 import { Icon, type OcticonName } from '../Icon'
 import { useNow } from '../useNow'
 
@@ -34,17 +38,21 @@ const LANES: { lane: MiniLane; name: string; icon: OcticonName }[] = [
 
 /**
  * One card: type, "#n" and the signal's pill on top, the title below on two lines at most. A failing card is tinted;
- * Done's titles are quieter. Click or Enter opens it on GitHub.
+ * Done's titles are quieter. Click or Enter shows it on the board, in the app; on hover, two quiet icons open it on
+ * GitHub, the one way out, or copy its link.
  */
-function CardView({ card, first, lane, onOpen }: { card: MiniCard; first: boolean; lane: MiniLane; onOpen(url: string): void }) {
+function CardView({ card, first, lane, faded, onOpen, onShow }: {
+  card: MiniCard; first: boolean; lane: MiniLane; faded: boolean; onOpen(url: string): void; onShow(id: string): void
+}) {
   const type = TYPE[card.type]
   const tone = card.signal ? TONE[card.signal.kind] : null
-  const cls = ['yd-card', card.signal?.kind === 'failing' && 't-bad', lane === 'done' && 'dim'].filter(Boolean).join(' ')
+  const cls = ['yd-card', card.signal?.kind === 'failing' && 't-bad', lane === 'done' && 'dim', faded && 'faded']
+    .filter(Boolean).join(' ')
   return (
-    <li>
+    <li className="yd-li">
       <button
         type="button" className={cls} data-row={card.id} data-anchor={first ? `yd-card-${lane}` : undefined} title={card.title}
-        onClick={() => onOpen(card.url)}
+        onClick={() => onShow(card.id)}
       >
         <span className="yd-ct">
           <span className={`yd-ti ${type.tone}`} role="img" aria-label={type.label}><Icon name={type.icon} size={12} /></span>
@@ -54,7 +62,11 @@ function CardView({ card, first, lane, onOpen }: { card: MiniCard; first: boolea
           )}
         </span>
         <span className="yd-t">{card.title}</span>
+        {card.project && (
+          <span className="yd-pj"><span className={`pm c${card.project.colorIndex % 6}`} aria-hidden="true" />{card.project.title}</span>
+        )}
       </button>
+      <CardActions url={card.url} onOpen={onOpen} className="yd-ca" />
     </li>
   )
 }
@@ -64,20 +76,54 @@ function CardView({ card, first, lane, onOpen }: { card: MiniCard; first: boolea
  * Done is today's (else yesterday's) and says which; under it, the week's count when it holds more, which opens the
  * board.
  */
-function ColumnView({ column, name, icon, onOpen, onOpenBoard }: {
-  column: Column; name: string; icon: OcticonName; onOpen(url: string): void; onOpenBoard(): void
+/** The order of urgency: the first kind a column holds sets its need button's colour. */
+const URGENCY: TodaySignal['kind'][] = ['failing', 'review', 'late', 'due_today']
+
+/**
+ * A column's need button, at the right of its heading: how many of its cards need the user, in the colour of the most
+ * urgent. Its icon is that kind's when every one shares it, a bell when they are mixed (each card's own pill says
+ * which). Pressed: the column's other cards fade in place; pressed again, every card evenly. None: no button.
+ */
+function NeedButton({ column, picked, onPick }: { column: Column; picked: boolean; onPick(): void }) {
+  const kinds = column.cards.flatMap((c) => (c.signal ? [c.signal.kind] : []))
+  if (column.lane === 'done' || kinds.length === 0) return null
+  const top = URGENCY.find((k) => kinds.includes(k))!
+  const mixed = kinds.some((k) => k !== kinds[0])
+  const n = kinds.length
+  return (
+    <button
+      type="button" className={`yd-need ${TONE[top].tone}`} aria-pressed={picked}
+      aria-label={`${n} ${n === 1 ? 'needs' : 'need'} you`} title={picked ? 'Show every card evenly' : 'Highlight what needs you'}
+      onClick={onPick}
+    >
+      <Icon name={mixed ? 'bell' : TONE[top].icon} size={12} />{n}
+    </button>
+  )
+}
+
+function ColumnView({ column, name, icon, picked, onPick, onOpen, onOpenBoard, onShow }: {
+  column: Column; name: string; icon: OcticonName; picked: boolean; onPick(): void; onOpen(url: string): void
+  onOpenBoard(): void; onShow(id: string): void
 }) {
   const { lane, cards, total, day, week = 0 } = column
   const title = day ? `${name} ${day}` : name
   return (
     <section className="yd-col" data-col={lane} aria-labelledby={`yd-h-${lane}`}>
-      <h2 id={`yd-h-${lane}`} data-anchor={`yd-h-${lane}`}>
-        <Icon name={icon} size={12} />{title}<span className="yd-count">{total}</span>
-      </h2>
+      <div className="yd-colh">
+        <h2 id={`yd-h-${lane}`} data-anchor={`yd-h-${lane}`}>
+          <Icon name={icon} size={12} />{title}<span className="yd-count">{total}</span>
+        </h2>
+        <NeedButton column={column} picked={picked} onPick={onPick} />
+      </div>
       {cards.length > 0
         ? (
           <ul className="yd-list">
-            {cards.map((c, i) => <CardView key={c.id} card={c} first={i === 0} lane={lane} onOpen={onOpen} />)}
+            {cards.map((c, i) => (
+              <CardView
+                key={c.id} card={c} first={i === 0} lane={lane} onOpen={onOpen} onShow={onShow}
+                faded={picked && !c.signal}
+              />
+            ))}
           </ul>
         )
         : <p className="yd-none">{day ? 'Nothing yet today' : 'Nothing here'}</p>}
@@ -219,10 +265,15 @@ function Header({ onOpenBoard, line }: { onOpenBoard(): void; line: RefreshLineS
 
 export interface YourDayProps {
   board: Board
-  /** The fetched work, the weekly recap's: Done is what of it finished this week. */
+  /** The fetched work, the weekly recap's: Done is what of it finished today, its week counted. */
   items: WorkItem[]
+  /** The fetch's projects: finished work's project, by name and colour. */
+  projects?: readonly ProjectMeta[]
+  /** Opens a link on GitHub: only from a card's "Open on GitHub" icon, the one way out of the app. */
   onOpen(url: string): void
   onOpenBoard(): void
+  /** Fetches an item's description for its preview. */
+  loadDescription?(id: string): Promise<string | null>
   now?: Date
   /** The refresh line under the header: a streak while any fetch runs. */
   line?: RefreshLineState
@@ -240,17 +291,104 @@ export interface YourDayProps {
  * work (else yesterday's), with the week's count under it. Data refreshes by itself (each show, every five minutes, ⌘R); the line under the header says so.
  */
 export function YourDay({
-  board, items, onOpen, onOpenBoard, now: fixedNow, line = 'idle', notice = null, onSignIn, signInError = null,
+  board, items, projects = NO_PROJECTS, onOpen, onOpenBoard, loadDescription, now: fixedNow, line = 'idle', notice = null, onSignIn,
+  signInError = null,
 }: YourDayProps) {
   const now = useNow(fixedNow)
-  const columns = useMemo(() => pickColumns(board, items, now), [board, items, now])
+  const columns = useMemo(() => pickColumns(board, items, now, projects), [board, items, now, projects])
+  // A column's need button pressed: its cards that need the user stand out, the rest fade in place. A column a
+  // refresh leaves with none shows every card evenly again.
+  const [picked, setPicked] = useState<MiniLane | null>(null)
+  const only = picked && columns[picked].cards.some((c) => c.signal) ? picked : null
   const list = useRef<HTMLDivElement | null>(null)
   useCardKeys(list)
   useKeepFocus(list, columns)
+  // A column picked: it scrolls to its first highlighted card, which may sit below the fold. Only on the pick
+  // itself, so a refresh never moves a column the user scrolled.
+  useEffect(() => {
+    const el = list.current
+    if (!only || !el) return
+    el.querySelector<HTMLElement>(`[data-col=${only}] .yd-card:not(.faded)`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [only])
+  // A card clicked: its preview floats by it, over the columns, so nothing moves. Clicked again, Esc, a click
+  // elsewhere or a scroll closes it, and focus goes back to the card.
+  const root = useRef<HTMLDivElement>(null)
+  const [peek, setPeek] = useState<{ id: string; cardTop: number; cardBottom: number; left: number } | null>(null)
+  const show = useCallback((id: string) => {
+    if (peek?.id === id) { setPeek(null); return }
+    const box = root.current?.getBoundingClientRect()
+    const el = list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)
+    if (!box || !el) return
+    const r = el.getBoundingClientRect()
+    const width = Math.min(300, box.width - 16)
+    setPeek({
+      id, cardTop: r.top - box.top, cardBottom: r.bottom - box.top,
+      left: Math.max(8, Math.min(r.left - box.left + 12, box.width - width - 8)),
+    })
+  }, [peek])
+  const close = useCallback(() => {
+    const id = peek?.id
+    setPeek(null)
+    if (id) list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
+  }, [peek])
+  useEffect(() => {
+    if (!peek) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Element | null
+      if (t?.closest('.ydp') || t?.closest(`[data-row="${CSS.escape(peek.id)}"]`)) return
+      setPeek(null)
+    }
+    const onScroll = () => setPeek(null)
+    const scrollers = [...(list.current?.querySelectorAll('.yd-list') ?? [])]
+    window.addEventListener('keydown', onKey, true)
+    document.addEventListener('mousedown', onDown, true)
+    scrollers.forEach((el) => el.addEventListener('scroll', onScroll))
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('mousedown', onDown, true)
+      scrollers.forEach((el) => el.removeEventListener('scroll', onScroll))
+    }
+  }, [peek, close])
+  const source = useMemo((): PeekSource | null => {
+    if (!peek) return null
+    for (const lanes of Object.values(board.cells)) {
+      for (const cards of Object.values(lanes)) {
+        const card = cards.find((c) => c.item.id === peek.id)
+        if (card) return { item: card.item, card }
+      }
+    }
+    const item = items.find((i) => i.id === peek.id)
+    return item ? { item, card: null } : null
+  }, [peek, board, items])
   const empty = LANES.every(({ lane }) => columns[lane].total === 0)
   return (
-    <div className="yd">
+    <div className="yd" ref={root}>
       <Header onOpenBoard={onOpenBoard} line={line} />
+      {/* The header stays put; when the screen is too short for it all, only this part scrolls. No edge fade: the
+          window is see-through, so a fade shows the desktop through it as a dark band. */}
+      <div className="yd-scroll" ref={list} data-fit-scroll="">
+        {empty
+          ? <p className="yd-empty">Nothing open. Enjoy the quiet.</p>
+          : (
+            <div className="yd-cols">
+              {LANES.map(({ lane, name, icon }) => (
+                <ColumnView
+                  key={lane} column={columns[lane]} name={name} icon={icon} picked={only === lane} onPick={() => setPicked(only === lane ? null : lane)} onOpen={onOpen} onOpenBoard={onOpenBoard}
+                  onShow={show}
+                />
+              ))}
+            </div>
+          )}
+      </div>
+      {peek && source && (
+        <CardPeek
+          source={source} projects={projects} now={now} cardTop={peek.cardTop} cardBottom={peek.cardBottom} left={peek.left}
+          onOpen={onOpen} onClose={close} loadDescription={loadDescription}
+        />
+      )}
+      {/* At the bottom, so the columns never move when a notice comes or goes; the header and the line keep the top. */}
+      {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
       {notice && (
         <p className="yd-notice" role="status" title={noticeText(notice)}>
           <Icon name={notice.kind === 'offline' ? 'cloud-offline' : 'alert'} size={12} />
@@ -260,23 +398,11 @@ export function YourDay({
           )}
         </p>
       )}
-      {signInError && <p className="yd-msg yd-err" role="alert">{signInError}</p>}
-      {/* The header stays put; when the screen is too short for it all, only this part scrolls. No edge fade: the
-          window is see-through, so a fade shows the desktop through it as a dark band. */}
-      <div className="yd-scroll" ref={list} data-fit-scroll="">
-        {empty
-          ? <p className="yd-empty">Nothing open. Enjoy the quiet.</p>
-          : (
-            <div className="yd-cols">
-              {LANES.map(({ lane, name, icon }) => (
-                <ColumnView key={lane} column={columns[lane]} name={name} icon={icon} onOpen={onOpen} onOpenBoard={onOpenBoard} />
-              ))}
-            </div>
-          )}
-      </div>
     </div>
   )
 }
+
+const NO_PROJECTS: readonly ProjectMeta[] = []
 
 /** Loading stand-ins: three columns of cards, shaped like them. They say nothing themselves: the status speaks. */
 export function SkeletonColumns() {

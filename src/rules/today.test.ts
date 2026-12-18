@@ -233,6 +233,22 @@ describe('pickColumns: Done', () => {
   })
 })
 
+describe('pickColumns: projects', () => {
+  it('gives each open card its project, and none for work on no project', () => {
+    const none = { ...card('work', 'next', 2), project: null }
+    const c = cols([card('work', 'next', 1), none])
+    expect(c.next.cards.map((x) => x.project)).toEqual([{ title: 'Acme App', colorIndex: 0 }, null])
+  })
+
+  it('gives finished work the first of its projects the fetch knows', () => {
+    const meta = { id: 'P_a', number: 1, title: 'Acme App', owner: 'acme', url: '', colorIndex: 3, statusFields: [], iteration: null,
+      size: null, estimateFieldName: null, targetDateFieldName: null, priority: null }
+    const lost = finished(2, '2026-12-16T01:00:00Z', { projectValues: [] })
+    const { done } = pickColumns(board([]), [finished(1, '2026-12-16T02:00:00Z'), lost], now, [meta])
+    expect(done.cards.map((x) => x.project)).toEqual([{ title: 'Acme App', colorIndex: 3 }, null])
+  })
+})
+
 describe('pillText', () => {
   it('keeps each signal to a word or two', () => {
     expect(pillText({ kind: 'failing' })).toBe('Failing')

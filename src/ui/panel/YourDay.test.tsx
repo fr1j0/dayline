@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { Icon } from '../Icon'
 import type { Board, Card, Lane, PullSignal, RowKind, WorkItem } from '../../domain/types'
 import { SkeletonColumns, YourDay, YourDayMessage } from './YourDay'
 
@@ -223,12 +224,97 @@ describe('YourDay cards', () => {
     expect(card$('Toast hides behind the keyboard').querySelector('.yd-pill')).toBeNull()
   })
 
-  it('opens a card on GitHub on click (Enter on a button clicks it)', () => {
+  it('stays in the app on a click: it opens the card\'s preview, not GitHub', () => {
     const onOpen = vi.fn()
     render(<YourDay {...props({ onOpen })} />)
     fireEvent.click(card$('Add retry to the sync worker'))
-    fireEvent.click(card$('Toast hides behind the keyboard'))
-    expect(onOpen.mock.calls).toEqual([['https://github.com/acme/app/issues/436'], ['https://github.com/acme/app/issues/410']])
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: '#436 Add retry to the sync worker' })).toBeInTheDocument()
+  })
+})
+
+describe('YourDay card preview', () => {
+  const open = (title: string) => { fireEvent.click(card$(title)); return screen.getByRole('dialog') }
+
+  it('says what the item is and where it lives, with its whole title and project', () => {
+    render(<YourDay {...props()} />)
+    const dialog = open('Keyboard shortcuts for the board')
+    expect(within(dialog).getByText('Pull request #398')).toBeInTheDocument()
+    expect(within(dialog).getByText('· acme/app')).toBeInTheDocument()
+    expect(within(dialog).getByText('Acme App')).toBeInTheDocument()
+    expect(within(dialog).getByText('Keyboard shortcuts for the board')).toBeInTheDocument()
+  })
+
+  it('opens on GitHub only from its GitHub button, which takes focus, and copies the link', async () => {
+    const onOpen = vi.fn()
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<YourDay {...props({ onOpen })} />)
+    const dialog = open('Invite teammates screen')
+    const github = within(dialog).getByRole('button', { name: 'Open on GitHub' })
+    expect(github).toHaveFocus()
+    fireEvent.click(github)
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/401')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Copy link' }))
+    expect(writeText).toHaveBeenCalledWith('https://github.com/acme/app/issues/401')
+    expect(await within(dialog).findByRole('button', { name: 'Link copied' })).toBeInTheDocument()
+  })
+
+  it('lists the pull requests, the failing first, each opening on GitHub', () => {
+    const onOpen = vi.fn()
+    render(<YourDay {...props({ onOpen })} />)
+    const dialog = open('Move the status icon next to the title')
+    expect(within(dialog).getByRole('heading', { name: 'Pull request' })).toBeInTheDocument()
+    expect(within(dialog).getByText('Checks failing')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: '#900' }))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/pull/900')
+  })
+
+  it('shows the due date when no pill says it, and the description once it comes', async () => {
+    const loadDescription = vi.fn(() => Promise.resolve('Copy for the invite step.'))
+    render(<YourDay {...props({ loadDescription })} />)
+    const dialog = open('Invite teammates screen')
+    expect(loadDescription).toHaveBeenCalledWith('I_401')
+    expect(within(dialog).getByLabelText('Loading the description')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Copy for the invite step.')).toBeInTheDocument()
+    expect(within(dialog).getByText(/^Due /)).toBeInTheDocument()
+  })
+
+  it('shows no description when it is empty or fails', async () => {
+    const loadDescription = vi.fn(() => Promise.reject(new Error('offline')))
+    render(<YourDay {...props({ loadDescription })} />)
+    const dialog = open('Empty state art')
+    await act(async () => {})
+    expect(dialog.querySelector('.ydp-desc')).toBeNull()
+  })
+
+  it('closes on Esc, giving focus back to the card; on a second click of the card; and on a click outside', () => {
+    render(<YourDay {...props()} />)
+    const dialog = open('Empty state art')
+    fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Open on GitHub' }), { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(card$('Empty state art')).toHaveFocus()
+    open('Empty state art')
+    fireEvent.click(card$('Empty state art'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    open('Empty state art')
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('closes when its column scrolls, as it would no longer sit by the card', () => {
+    const { container } = render(<YourDay {...props()} />)
+    open('Empty state art')
+    fireEvent.scroll(container.querySelector('.yd-list')!)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('moves to another card on its click, one preview at a time', () => {
+    render(<YourDay {...props()} />)
+    open('Empty state art')
+    fireEvent.click(card$('Retry banner wording'))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('#407 Retry banner wording')
   })
 })
 
@@ -289,14 +375,17 @@ describe('YourDay keyboard', () => {
 
   it('lets Tab walk every card and the week\'s count in reading order', () => {
     render(<YourDay {...props()} />)
-    const order = [...document.querySelectorAll<HTMLElement>('.yd-cols button')].map((b) => b.title || b.textContent)
+    // The hover icons stay out of the Tab order: the preview holds the same two buttons.
+    const tabbable = [...document.querySelectorAll<HTMLElement>('.yd-cols button')].filter((b) => b.tabIndex !== -1)
+    const order = tabbable.map((b) => b.title || b.textContent)
     expect(order).toEqual([
-      'Add retry to the sync worker', 'Date picker opens on the wrong month', 'Invite teammates screen',
+      'Highlight what needs you', 'Add retry to the sync worker', 'Date picker opens on the wrong month', 'Invite teammates screen',
       'Onboarding checklist copy', 'Empty state art', 'Retry banner wording',
-      'Move the status icon next to the title', 'Keyboard shortcuts for the board',
+      'Highlight what needs you', 'Move the status icon next to the title', 'Keyboard shortcuts for the board',
       'Toast hides behind the keyboard', 'Open the board',
     ])
-    for (const b of document.querySelectorAll('.yd-cols button')) expect(b).not.toHaveAttribute('tabindex')
+    for (const b of tabbable) expect(b).not.toHaveAttribute('tabindex')
+    expect(document.querySelectorAll('.yd-ca button')).toHaveLength(9 * 2)
   })
 
   it('keeps focus on its item when a refresh moves it to another place, else on the card at the same place', () => {
@@ -351,15 +440,103 @@ describe('YourDay keyboard', () => {
   })
 })
 
+describe('YourDay needs you', () => {
+  const need = (col: string) => document.querySelector<HTMLButtonElement>(`[data-col=${col}] .yd-need`)
+  const faded = () => allCards().filter((c) => c.classList.contains('faded')).map((c) => c.title)
+
+  it('puts a need button by Next and In progress, counting their cards that need the user, none by Done', () => {
+    render(<YourDay {...props()} />)
+    expect(need('next')).toHaveAccessibleName('3 need you')
+    expect(need('progress')).toHaveAccessibleName('1 needs you')
+    expect(need('done')).toBeNull()
+    // No strip under the header: the header holds the app's name alone.
+    expect(document.querySelector('.yd-needs')).toBeNull()
+  })
+
+  it('tints it as the most urgent need; a bell when its cards need different things, else that need\'s icon', () => {
+    const drawn = (name: 'bell' | 'x-circle') => render(<Icon name={name} size={12} />).container.querySelector('svg')!.innerHTML
+    const bell = drawn('bell')
+    const xCircle = drawn('x-circle')
+    cleanup()
+    render(<YourDay {...props()} />)
+    // Next holds a review, a late card and one due today: mixed, review the most urgent.
+    expect(need('next')).toHaveClass('rv')
+    expect(need('next')!.querySelector('.ic')!.innerHTML).toBe(bell)
+    // In progress holds one failing card.
+    expect(need('progress')).toHaveClass('bad')
+    expect(need('progress')!.querySelector('.ic')!.innerHTML).toBe(xCircle)
+  })
+
+  it('highlights that column\'s cards on a click, fading its others in place, and every card evenly on a second', () => {
+    render(<YourDay {...props()} />)
+    const next = need('next')!
+    expect(next).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(next)
+    expect(next).toHaveAttribute('aria-pressed', 'true')
+    // Every card stays, counted as before; only Next fades.
+    expect(titles('Next')).toHaveLength(6)
+    expect(faded()).toEqual(['Onboarding checklist copy', 'Empty state art', 'Retry banner wording'])
+    // Another column's button moves the highlight there.
+    fireEvent.click(need('progress')!)
+    expect(next).toHaveAttribute('aria-pressed', 'false')
+    expect(faded()).toEqual(['Keyboard shortcuts for the board'])
+    fireEvent.click(need('progress')!)
+    expect(faded()).toEqual([])
+  })
+
+  it('scrolls the column to its first highlighted card, which may sit below the fold', () => {
+    const seen: string[] = []
+    // jsdom lays nothing out and has no scrollIntoView: a stand-in records which card asked.
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true, value(this: HTMLElement) { seen.push(this.title) },
+    })
+    try {
+      render(<YourDay {...props()} />)
+      fireEvent.click(need('progress')!)
+      expect(seen).toEqual(['Move the status icon next to the title'])
+      // Unpicking moves nothing.
+      seen.length = 0
+      fireEvent.click(need('progress')!)
+      expect(seen).toEqual([])
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  it('has no button when nothing in the column needs the user', () => {
+    render(<YourDay {...props({ board: boardOf([card('work', 'next', 405, 'Onboarding checklist copy')]) })} />)
+    expect(document.querySelector('.yd-need')).toBeNull()
+  })
+})
+
+describe('YourDay projects', () => {
+  const meta = { id: 'P_app', number: 1, title: 'Acme App', owner: 'acme', url: '', colorIndex: 2, statusFields: [],
+    iteration: null, size: null, estimateFieldName: null, targetDateFieldName: null, priority: null }
+
+  it('shows each card\'s project, its colour mark and name, under the title', () => {
+    render(<YourDay {...props({ projects: [meta] })} />)
+    const pj = card$('Invite teammates screen').querySelector('.yd-pj')!
+    expect(pj).toHaveTextContent('Acme App')
+    expect(pj.querySelector('.pm')).toHaveClass('c0')
+    // Finished work takes its project from the fetch's projects.
+    expect(card$('Toast hides behind the keyboard').querySelector('.yd-pj .pm')).toHaveClass('c2')
+  })
+
+  it('shows no project line on work with no project', () => {
+    render(<YourDay {...props()} />)
+    expect(card$('Toast hides behind the keyboard').querySelector('.yd-pj')).toBeNull()
+  })
+})
+
 describe('YourDay notices', () => {
-  it('puts an offline or rate-limit notice on one line under the header, above the columns', () => {
+  it('puts an offline or rate-limit notice on one line at the bottom, under the columns', () => {
     const { rerender } = render(<YourDay {...props({ notice: { kind: 'offline', since: '2026-12-16T04:00:00Z' } })} />)
     expect(screen.getByRole('status')).toHaveTextContent('Offline, showing data from 11:00')
     rerender(<YourDay {...props({ notice: { kind: 'rate_limited', until: '2026-12-16T05:00:00Z' } })} />)
     expect(screen.getByRole('status')).toHaveTextContent(/rate limit/i)
     const notice = document.querySelector('.yd-notice')!
-    expect(document.querySelector('.yd-h')!.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(notice.compareDocumentPosition(document.querySelector('.yd-scroll')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.querySelector('.yd-scroll')!.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(notice.nextElementSibling).toBeNull()
   })
 
   it.each([
