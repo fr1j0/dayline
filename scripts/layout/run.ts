@@ -65,6 +65,11 @@ const ALLOWED = {
     reason: 'GitHub rate-limited: Refresh says so in its own place ("Rate limited until …"), alone in the footer\'s '
       + 'left corner, so only it grows, into empty room; nothing beside it moves.',
   },
+  syncLabel: {
+    anchors: /^refresh$/, axes: ['w'],
+    reason: 'The user synced: Sync fits what it says (Sync, Syncing…, Up to date), easing to each width. It has the '
+      + 'footer\'s left corner to itself, so only its right edge moves, into empty room; nothing beside it moves.',
+  },
   // Only for data-refresh steps.
   arrived: {
     anchors: /^card-next$/, axes: ['y'],
@@ -116,9 +121,9 @@ const CARD_DELAY_MS = 300
 
 /** Refresh, idle to busy to "Up to date" and back to idle, the fake clock moved on past each timer. */
 const refreshSteps: Step[] = [
-  { name: 'busy', act: click('[data-anchor=refresh]'), until: shows('[data-anchor=refresh][aria-busy=true]') },
-  { name: 'success', act: (p) => advance(p, FETCH_MS), until: shows('[data-anchor=refresh].done') },
-  { name: 'idle', act: (p) => advance(p, DONE_MS), until: gone('[data-anchor=refresh].done') },
+  { name: 'busy', act: click('[data-anchor=refresh]'), until: shows('[data-anchor=refresh][aria-busy=true]'), allow: [ALLOWED.syncLabel] },
+  { name: 'success', act: (p) => advance(p, FETCH_MS), until: shows('[data-anchor=refresh].done'), allow: [ALLOWED.syncLabel] },
+  { name: 'idle', act: (p) => advance(p, DONE_MS), until: gone('[data-anchor=refresh].done'), allow: [ALLOWED.syncLabel] },
 ]
 
 const SCENARIOS: Scenario[] = [

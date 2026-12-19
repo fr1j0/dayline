@@ -86,10 +86,10 @@ describe('RefreshButton', () => {
     expect(run).toHaveBeenCalledTimes(1)
   })
 
-  it('reserves the widest of its labels, so a new label moves nothing', () => {
+  it('fits its label: no box reserved for a longer one, so no empty room after "Sync"', () => {
     render(<RefreshButton control={control()} />)
-    const ghosts = [...refreshButton().querySelectorAll('.stable-v')].map((g) => g.textContent)
-    expect(ghosts).toEqual(['Sync', 'Syncing…', 'Up to date'])
+    expect(refreshButton().querySelector('.stable, .stable-v')).toBeNull()
+    expect(refreshButton().querySelector('.rf-in')).toHaveTextContent(/^Sync$/)
   })
 
   it('is busy for a fetch nobody asked for too (the timer, a show): "Syncing…", and a click does nothing', () => {
@@ -271,6 +271,24 @@ describe('RefreshButton motion', () => {
     expect(out.opts.duration).toBe(200)
     expect(into.opts.duration).toBe(200)
     expect(container.querySelector('.rf-out')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('eases its width to the new label over --t-med, from the width it had', () => {
+    const widths = new Map<string, number>([['Sync', 60], ['Syncing…', 74], ['Up to date', 88]])
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('ft-refresh') ? widths.get(this.querySelector('.rf-in')?.textContent ?? '') ?? 0 : 0
+    })
+    const { rerender } = render(button('idle'))
+    rerender(button('busy'))
+    const eased = on('ft-refresh').filter((c) => c.keys.some((k) => 'width' in k))
+    expect(eased).toHaveLength(1)
+    expect(eased[0].keys).toEqual([{ width: '60px' }, { width: '74px' }])
+    expect(eased[0].opts.duration).toBe(200)
+    // Reduced motion: the width just changes.
+    reduced = true
+    rerender(button('done'))
+    expect(on('ft-refresh').filter((c) => c.keys.some((k) => 'width' in k))).toHaveLength(1)
+    spy.mockRestore()
   })
 
   it('crossfades the icon into a check on success, over --t-med, and back', () => {

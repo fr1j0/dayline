@@ -539,13 +539,16 @@ describe('theme.css Refresh button', () => {
     expect(at(rule)).toBeGreaterThan(at(`.st-seg .seg.${lane}:has(input:checked)`))
   })
 
-  it('presses to .96 over --t-fast, drops its icon but keeps its width while busy, and lands in the success ink', () => {
+  it('presses to .96 over --t-fast, fits its label with even padding, and lands in the success ink', () => {
     const body = bodyOf('.ft-refresh')
     expect(body).toMatch(/transition:[^;]*transform var\(--t-fast\) var\(--ease\)/)
     expect(body).toMatch(/transition:[^;]*color var\(--t-med\) var\(--ease\)/)
     expect(bodyOf('.ft-refresh:not([aria-disabled=true]):active')).toMatch(/transform:\s*scale\(\.96\)/)
-    // Busy, the 12px icon and its 4px gap are gone: the end padding takes their 16px, so nothing beside it moves.
-    expect(bodyOf('.ft-refresh.busy')).toMatch(/padding-right:\s*24px/)
+    // Busy, the icon goes and the button narrows with it: no end padding stands in for it.
+    expect(bodyOf('.ft-refresh.busy')).not.toMatch(/padding/)
+    expect(body).toMatch(/padding:\s*4px 8px/)
+    // The leaving label overlays the new one rather than holding the old width.
+    expect(bodyOf('.rf-out')).toMatch(/position:\s*absolute/)
     expect(bodyOf('.ft-refresh.done')).toMatch(/color:\s*var\(--ok\)/)
     expect(bodyOf('.ft-refresh:focus-visible')).toMatch(/box-shadow:\s*var\(--focus\)/)
   })

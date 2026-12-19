@@ -1052,7 +1052,6 @@ html, body, * { scrollbar-width: none; }
 /* Fetching: disabled, its icon gone, only the message; no hover, no press. */
 .ft-refresh.busy, .ft-refresh.busy:hover { background: none; color: var(--mt); }
 /* The icon (12px) and its gap (4px) go; the end padding takes their room, so the button keeps its width. */
-.ft-refresh.busy { padding-right: 24px; }
 .ft-refresh:focus-visible { outline: none; box-shadow: var(--focus); }
 /* The icon's slot holds the arc and the check in one cell; they crossfade in place. */
 .rf-icon { display: inline-grid; transition: color var(--t-med) var(--ease); }
@@ -1066,8 +1065,9 @@ html, body, * { scrollbar-width: none; }
 .app-ft > .rf-line { top: -1px; }
 .rf-line.done { background: var(--ok); }
 /* The label's leaving and arriving words share one cell while they crossfade. */
-.rf-l { display: inline-grid; }
-.rf-l > * { grid-area: 1 / 1; }
+.rf-l { position: relative; white-space: nowrap; }
+/* The leaving label sits over the new one, so the button is already as wide as what it now says. */
+.rf-out { position: absolute; left: 0; top: 0; }
 .ft-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Standup: the week as a script to read out, over the whole expanded window (its frame, rounded corners included).
    Teleprompter: the week strip, then every topic rising past a reading line, the one on it lit in its project's colour
