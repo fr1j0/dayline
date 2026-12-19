@@ -534,6 +534,31 @@ kbd {
   cursor: default; transition: box-shadow var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 .cd:hover { background: var(--card-hover); box-shadow: var(--sh-card-hover); --av-ring: var(--card-hover); }
+/* An open card (a click on it, on the board): a 1px accent edge, and its details under its own lines. */
+.cd.open, .cd.open:hover { box-shadow: 0 0 0 1px var(--ac), var(--sh-card); }
+.cd.sm.open { flex-wrap: wrap; }
+.cd.sm > .cdx-fold { flex-basis: 100%; }
+.cd.sm.open .cd-ca { top: 4px; translate: none; }
+.cdx {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--sep);
+  font-size: 12px; line-height: 16px; color: var(--mt);
+}
+.cdx-desc { margin: 0; color: var(--tx); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.cdx-desc.none { color: var(--mt); }
+.cdx-shim { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+.cdx-shim i { display: block; height: 8px; border-radius: var(--r-pill); background: var(--pill); }
+.cdx-shim i:nth-child(2) { width: 90%; } .cdx-shim i:nth-child(3) { width: 60%; }
+.cdx-prs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cdx-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cdx-t, .cdx-link { color: var(--tx); }
+.cdx-link { padding: 0; border: 0; background: none; font: inherit; border-radius: var(--r-chip); cursor: default; }
+.cdx-link:hover { color: var(--ac); }
+.cdx-link:focus-visible { outline: none; box-shadow: var(--focus); }
+.cdx-st { flex: none; margin-left: auto; white-space: nowrap; }
+.cdx-st.bad { color: var(--bad); font-weight: 600; } .cdx-st.ok { color: var(--ok); }
+.cdx-st.rv { color: var(--rv); } .cdx-st.mrg { color: var(--mrg); }
+.cdx-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cdx-upd { flex: none; margin-left: auto; }
 .cd:active { box-shadow: var(--sh-card); }
 /* The title button is the focus target; the ring goes round the whole card. */
 .tl {

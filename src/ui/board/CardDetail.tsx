@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react'
+import type { Card } from '../../domain/types'
+import { urgentSignal, type CardSize } from '../../rules/cardSize'
+import { cardValues } from '../../rules/signal'
+import { updatedAgo } from '../../rules/time'
+import { Icon } from '../Icon'
+import { pullState } from '../panel/CardPeek'
+
+const SHOWN_PEOPLE = 3
+
+/** "Mon, 21 Dec": the day a date-only field names, read at noon so no time zone moves it. */
+const dayText = (ymd: string) =>
+  new Date(`${ymd}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+
+/**
+ * An open card's details, in the card itself, under its own lines (the board's answer to a click, as the table's
+ * row details are): only what the card does not already say. The start of the description; the due date, unless the
+ * card's signal gives it; an issue's pull requests with their state, unless a large card lists them; who is on it and
+ * when it changed, that last unless a large card says it. A parent's sub-issues stay in its own list, below.
+ */
+export function CardDetail({ card, size = 'medium', today, onOpen, loadDescription }: {
+  card: Card; size?: CardSize; today: Date
+  onOpen(url: string): void
+  loadDescription?(id: string): Promise<string | null>
+}) {
+  const { item } = card
+  const [description, setDescription] = useState<string | null | 'loading'>(loadDescription ? 'loading' : null)
+  useEffect(() => {
+    if (!loadDescription) return
+    let live = true
+    setDescription('loading')
+    loadDescription(item.id).then((t) => { if (live) setDescription(t?.trim() || null) }, () => { if (live) setDescription(null) })
+    return () => { live = false }
+  }, [item.id, loadDescription])
+
+  const large = size === 'large'
+  const target = cardValues(card)?.targetDate ?? null
+  // A small card's one signal may be the due date itself; a larger card's own signal, too.
+  const shown = size === 'small' ? urgentSignal(card, today) : card.signal
+  const signalSaysDue = shown?.kind === 'overdue' || shown?.kind === 'due_soon'
+  const due = target && card.lane !== 'done' && !signalSaysDue ? target : null
+  const pulls = item.kind === 'pr' || large ? [] : [...item.pulls].sort((a, b) => pullState(a).rank - pullState(b).rank)
+  const people = item.people.map((p) => p.login)
+  const who = people.length > SHOWN_PEOPLE
+    ? `${people.slice(0, SHOWN_PEOPLE).join(', ')} +${people.length - SHOWN_PEOPLE}`
+    : people.join(', ')
+
+  return (
+    <div className="cdx" role="region" aria-label={`Details of #${item.number} ${item.title}`}>
+      {loadDescription && (
+        description === 'loading'
+          ? <div className="cdx-shim" aria-label="Loading the description"><i /><i /><i /></div>
+          : <p className={description ? 'cdx-desc' : 'cdx-desc none'}>{description ?? 'No description'}</p>
+      )}
+      {due && (
+        <div className="cdx-row"><Icon name="calendar" size={12} /><span className="cdx-t">Due {dayText(due)}</span></div>
+      )}
+      {pulls.length > 0 && (
+        <ul className="cdx-prs" aria-label="Pull requests">
+          {pulls.map((p) => {
+            const st = pullState(p)
+            return (
+              <li key={p.number} className="cdx-row">
+                <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={12} className={p.state === 'merged' ? 'i-mrg' : 'i-ok'} />
+                <button type="button" className="cdx-link" aria-label={`Open #${p.number} on GitHub`} onClick={() => onOpen(p.url)}>
+                  #{p.number}
+                </button>
+                <span className={`cdx-st ${st.tone}`}>{st.text}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {(who || !large) && (
+        <div className="cdx-row cdx-ft">
+          {who && <span className="cdx-who">{who}</span>}
+          {!large && <span className="cdx-upd">{updatedAgo(item.updatedAt, today)}</span>}
+        </div>
+      )}
+    </div>
+  )
+}

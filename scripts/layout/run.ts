@@ -555,15 +555,35 @@ const CHECKS: Check[] = [
     },
   },
   {
-    // A card's detail popover, the collapsed view's own, opens by the card in the expanded view: for the lowest card
-    // in Next in the smallest window it flips above it and stays inside; a table row's too.
-    name: "Menus at 820×520: a card's detail popover on the board, and a row's details in the table",
+    // A card opens in place on the board: the lowest card in Next, in the smallest window, unfolds its details and
+    // comes into its column's view, whole, nothing over it; a table row's details unfold under it the same way.
+    name: "Menus at 820×520: a card's details on the board, and a row's details in the table",
     view: 'expanded',
     params: 'frame=window',
     run: async (page) => {
       await atMinimumWindow(page)
       const last = page.locator('.board .col').first().locator('[data-peek] [data-card]').last()
-      const problems = await opensInside(page, "the lowest Next card's popover", () => last.click({ force: true }), '.yd-host .ydp')
+      await last.click({ force: true })
+      await page.waitForSelector('.board .col .cd.open .cdx')
+      // The fold and the timer that brings the card into view run on the page's clock; the smooth scroll on real time.
+      await settle(page)
+      await page.waitForFunction(() => {
+        const l = document.querySelector('.board .col .col-list') as HTMLElement & { _last?: number }
+        const same = l._last === l.scrollTop
+        l._last = l.scrollTop
+        return same
+      }, undefined, { polling: 200, timeout: 3000 })
+      const problems: string[] = []
+      const fit = await page.evaluate(() => {
+        const card = document.querySelector('.board .col .cd.open')!.getBoundingClientRect()
+        const list = document.querySelector('.board .col .col-list')!.getBoundingClientRect()
+        return { card: [card.top, card.bottom], list: [list.top, list.bottom], popover: document.querySelector('.ydp') !== null }
+      })
+      if (fit.popover) problems.push('a popover opened over the board')
+      const [ct, cb] = fit.card, [lt, lb] = fit.list
+      if (cb - ct <= lb - lt ? ct < lt - 1 || cb > lb + 1 : Math.abs(ct - lt) > 1) {
+        problems.push(`the open card is not in its column's view: card ${ct.toFixed(0)}–${cb.toFixed(0)}, column ${lt.toFixed(0)}–${lb.toFixed(0)}`)
+      }
       // The table opens a row's details under it instead: for the last row they unfold, then come into view inside
       // the table, the row still above them, and as wide as the table's visible area.
       await page.getByRole('button', { name: 'Table' }).click()
