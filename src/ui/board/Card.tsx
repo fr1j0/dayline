@@ -243,7 +243,7 @@ export function Card({ card, onOpen, size = 'medium', today, glow = false, ancho
   if (size === 'small') {
     const signal = urgentSignal(card, now)
     return (
-      <article className={cardClass(`cd sm${done}`, card, glow)} data-flip={card.key} data-anchor={anchor}>
+      <article className={cardClass(`cd sm${done}`, card, glow)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
         <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} project={card.project} lines={1} />
         {signal && <UrgentText signal={signal} />}
         <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />
@@ -252,7 +252,7 @@ export function Card({ card, onOpen, size = 'medium', today, glow = false, ancho
   }
   const large = size === 'large'
   return (
-    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}`, card, glow)} data-flip={card.key} data-anchor={anchor}>
+    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}`, card, glow)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
       <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} />
       <CardMeta card={card} />
       {large && <PullLines pulls={item.pulls} onOpen={onOpen} />}

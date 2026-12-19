@@ -494,6 +494,53 @@ const CHECKS: Check[] = [
     },
   },
   {
+    // A card's detail popover, the collapsed view's own, opens by the card in the expanded view: for the lowest card
+    // in Next in the smallest window it flips above it and stays inside; a table row's too.
+    name: "Menus at 820×520: a card's detail popover on the board, and a row's details in the table",
+    view: 'expanded',
+    params: 'frame=window',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      const last = page.locator('.board .col').first().locator('[data-peek] [data-card]').last()
+      const problems = await opensInside(page, "the lowest Next card's popover", () => last.click({ force: true }), '.yd-host .ydp')
+      // The table opens a row's details under it instead: for the last row they unfold, then come into view inside
+      // the table, the row still above them, and as wide as the table's visible area.
+      await page.getByRole('button', { name: 'Table' }).click()
+      await page.locator('.tw tr.row').last().locator('td').nth(1).click({ force: true })
+      await page.waitForSelector('.rd-in')
+      // The fold and the timer that scrolls the details in run on the page's clock; the smooth scroll after on real time.
+      await settle(page)
+      await page.waitForFunction(() => {
+        const w = document.querySelector('.tw-wrap') as HTMLElement & { _last?: number }
+        const same = w._last === w.scrollTop
+        w._last = w.scrollTop
+        return same
+      }, undefined, { polling: 200, timeout: 3000 })
+      const box = await page.evaluate(() => {
+        const wrap = document.querySelector('.tw-wrap')!.getBoundingClientRect()
+        const d = document.querySelector('.rd-in')!.getBoundingClientRect()
+        const row = document.querySelector('.tw tr.row.open')!.getBoundingClientRect()
+        return { wrap: [wrap.left, wrap.top, wrap.right, wrap.bottom], d: [d.left, d.top, d.right, d.bottom], rowTop: row.top }
+      })
+      const [wl, wt, wr, wb] = box.wrap
+      const [dl, dt, dr, db] = box.d
+      if (dl < wl - TOLERANCE || dr > wr + TOLERANCE || dt < wt - TOLERANCE || db > wb + TOLERANCE || box.rowTop < wt - TOLERANCE) {
+        problems.push(`the last row's details are not in view inside the table: ${box.d.map(Math.round).join(', ')} in ${box.wrap.map(Math.round).join(', ')}`)
+      }
+      // Scrolled sideways, as far as the table goes, the details stay in view: they follow the scroll.
+      const side = await page.evaluate(() => {
+        const wrap = document.querySelector('.tw-wrap') as HTMLElement
+        wrap.scrollLeft = wrap.scrollWidth
+        return { scrolled: wrap.scrollLeft, wrap: wrap.getBoundingClientRect().left, d: document.querySelector('.rd-in')!.getBoundingClientRect().left }
+      })
+      if (side.scrolled < 40) problems.push(`the table does not scroll sideways at 820×520 (${side.scrolled}px), so this check proves nothing`)
+      else if (Math.abs(side.d - side.wrap) > TOLERANCE) problems.push(`scrolled ${side.scrolled}px sideways, the details moved off with the table: their left ${Math.round(side.d)}, the table's ${Math.round(side.wrap)}`)
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('.rd-in', { state: 'detached' })
+      return problems
+    },
+  },
+  {
     // The applied view's panel opens under its chip inside the smallest window, 300px wide; the last view's ··· menu
     // inside it too, 200px wide. Its divider stands out from the panel in both themes.
     name: "Menus at 820×520: the saved view's panel, the last view's ··· menu in it, the panel's divider",

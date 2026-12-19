@@ -17,7 +17,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ hide: hideMock, onResized: async () => () => {} }),
 }))
-vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }))
+vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn(async () => {}) }))
 const signOutMock = vi.fn(async () => {})
 const refreshMock = vi.fn()
 const refreshNowMock = vi.fn(async () => 'ok' as const)
@@ -520,6 +520,29 @@ describe('the command bar', () => {
     expect(within(screen.getByRole('dialog')).getByText('Edited')).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save changes' }))
     expect(setSettingsMock.mock.lastCall![0].savedViews).toEqual([{ ...v, size: 'large' }])
+  })
+})
+
+describe('the detail popover in the expanded view', () => {
+  it('opens on a card click on the board; in the table a row click opens its details under it; neither leaves the app', async () => {
+    const { openUrl } = await import('@tauri-apps/plugin-opener')
+    vi.mocked(openUrl).mockClear()
+    settings = EXPANDED
+    const { unmount } = render(<App />)
+    const first = document.querySelector<HTMLElement>('.board [data-peek] [data-card]')!
+    fireEvent.click(first)
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(first.textContent!.replace(/, .*$/, ''))
+    unmount()
+    settings = { ...EXPANDED, view: 'table' }
+    render(<App />)
+    const row = document.querySelector<HTMLElement>('.tw tr.row')!
+    fireEvent.click(row.querySelector('td:last-child')!)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('region', { name: /^Details of #/ })).toBeInTheDocument()
+    expect(openUrl).not.toHaveBeenCalled()
+    // Open on GitHub, there, is the way out.
+    fireEvent.click(within(screen.getByRole('region', { name: /^Details of #/ })).getByRole('button', { name: 'Open on GitHub' }))
+    expect(openUrl).toHaveBeenCalledTimes(1)
   })
 })
 

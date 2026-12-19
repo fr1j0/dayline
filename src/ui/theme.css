@@ -792,6 +792,85 @@ kbd {
 .tbl tr.child .c-t .cell { padding-left: 32px; }
 .tbl tr.sub-more .cell { padding: 8px 12px 8px 56px; }
 .tbl .more { margin-top: 0; font-size: 12px; }
+/* A row's details (RowDetail), opened by a click on the row. The open row and its details are one surface: a light
+   accent tint (no edge stripe: the shared tint joins them); the open row's title wraps instead of its ellipsis.
+   Inside, the details draw their sections as the popover does (a well, a small heading), sized for the table. */
+.tbl {
+  --rd-tint: color-mix(in srgb, var(--acbg) 55%, var(--panel));
+  --rd-line: color-mix(in srgb, var(--tx) 12%, transparent);
+}
+/* The open row is the block's heading: a deeper tint than its details, and no line under it (a line cut the block from its content). Its pills sit on the panel colour, since the
+   in-progress pill's own fill is that tint. */
+.tbl tr.row.open td, .tbl tr.row.open:hover td { background: var(--acbg); border-bottom-color: transparent; }
+.tbl tr.row.open .pl { background: var(--panel); }
+.tbl tr.row.open .ct .tl { overflow: visible; white-space: normal; }
+.tbl tr.row.open .c-t .cell { padding-top: 4px; padding-bottom: 4px; }
+.tbl tr.rd td { padding: 0; background: var(--rd-tint); white-space: normal; color: var(--tx); }
+/* Clipped while it folds, but not a scroll container (overflow: hidden would be one), so the sticky details inside
+   still follow the table's own sideways scroll. */
+.tbl tr.rd .collapse-in { margin: 0; padding: 0; overflow: clip; }
+/* The details take the table's width and never set it: no width of their own in the column sizing (a fixed-width
+   child of a spanning cell would all go to the Title column, pushing the others out of view). */
+.tbl tr.rd td > .collapse { width: 0; min-width: 100%; }
+/* Its one column as wide as the cell, so the sticky details have the table's width to slide along (a column as
+   wide as its content would leave them none). */
+.tbl tr.rd .collapse { grid-template-columns: minmax(0, 1fr); }
+/* As wide as the table's visible area (--tw-w, measured), so the details stay in view when it scrolls sideways. */
+.rd-in { position: sticky; left: 0; box-sizing: border-box; width: var(--tw-w, 100%); }
+/* The details' text starts under the row's title text: its indent is the cell's 12px, the 14px icon and the 8px gap
+   (a sub-issue row's cell is 32px in). */
+.tbl tr.rd { --rd-x: calc(12px + 14px + 8px); }
+.tbl tr.rd.rd-kid { --rd-x: calc(32px + 14px + 8px); }
+/* No boxes: sections sit on the tint. One alone keeps a reading width; two share the row, a hairline between. */
+.rd-cols { display: grid; grid-template-columns: minmax(0, 640px); padding: 8px 24px 0 var(--rd-x); }
+.rd-cols.two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 24px; }
+/* The hairline between is a 1px background, not a border: a neutral rule, never an edge stripe. */
+.rd-cols.two > .rd-sec + .rd-sec { padding-left: 24px; background: linear-gradient(var(--rd-line), var(--rd-line)) left / 1px 100% no-repeat; }
+.rd-sec { min-width: 0; }
+.rd-work { display: flex; flex-direction: column; gap: 16px; }
+.rd-bh { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.rd-ba { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+/* A long description stops at six lines (6 × 20px) and scrolls inside, so the details never grow past that. */
+.rd-scroll { max-height: 120px; overflow-y: auto; overscroll-behavior: contain; font-size: 13px; line-height: 20px; }
+.rd-scroll p { margin: 0; overflow-wrap: anywhere; }
+.rd-none { color: var(--fa); }
+.rd-shim { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+.rd-shim i { display: block; height: 8px; border-radius: var(--r-pill); background: var(--pill); }
+.rd-shim i:nth-child(2) { width: 90%; } .rd-shim i:nth-child(3) { width: 60%; }
+.rd-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.rd-list li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; line-height: 28px; }
+.rd-list li > .ic:first-child, .rd-sub > .ic:first-child { flex: none; color: var(--fa); }
+.rd-list li.pr-open > .ic:first-child { color: var(--ok); }
+.rd-list li.pr-merged > .ic:first-child { color: var(--mrg); }
+.rd-list li.pr-closed > .ic:first-child, .rd-list li.fail .rd-sub > .ic:first-child { color: var(--bad); }
+.rd-list li.lane-progress .rd-sub > .ic:first-child { color: var(--lane-doing-ink); }
+.rd-list li.lane-next .rd-sub > .ic:first-child { color: var(--lane-next-ink); }
+.rd-link { font-weight: 600; color: var(--tx); text-decoration: underline; text-underline-offset: 2px; }
+.rd-st { flex: none; margin-left: auto; font-size: 12px; color: var(--mt); }
+.rd-st.bad { color: var(--bad); font-weight: 600; } .rd-st.ok { color: var(--ok); }
+.rd-st.rv { color: var(--rv); } .rd-st.mrg { color: var(--mrg); }
+.rd-sub, .rd-all, .rd-link { border: 0; background: none; padding: 0; cursor: default; }
+/* A sub-issue reads like a row's title: its number, then its name, one phrase. */
+.rd-sub { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; margin: 0 -8px; padding: 0 8px; border-radius: var(--r-ctl); color: var(--tx); text-align: left; }
+.rd-sub:hover { background: var(--hover); }
+.rd-sub .nm { color: var(--mt); }
+.rd-ell { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-bar { display: block; height: 4px; margin: 4px 0; border-radius: var(--r-xs); background: var(--pill); overflow: hidden; }
+.rd-bar i { display: block; height: 100%; background: var(--ok); }
+.rd-all { margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--ac); }
+.rd-all:hover { text-decoration: underline; text-underline-offset: 2px; }
+/* One quiet line closes the details, on the same tint: who, when, where; then the two actions, labelled. */
+.rd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 12px var(--rd-x); font-size: 12px; line-height: 16px; color: var(--fa); }
+.rd-meta .av { width: 20px; height: 20px; }
+.rd-fact + .rd-fact::before { content: '·'; margin-right: 8px; }
+.rd-acts { display: flex; gap: 8px; margin-left: auto; }
+.rd-btn {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid var(--rd-line);
+  border-radius: var(--r-ctl); background: var(--panel); color: var(--mt); font-size: 12px; font-weight: 500; cursor: default;
+}
+.rd-btn:hover { color: var(--tx); }
+.rd-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.rd-sub:focus-visible, .rd-all:focus-visible, .rd-link:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-xs); }
 /* Group headings are section headings: no band, a larger label, a muted count, a hairline below, space above. */
 .tbl tr.gr td { background: none; padding: 24px 0 0; }
 .tbl tbody tr.gr:first-child td { padding-top: 8px; }
@@ -921,6 +1000,8 @@ html, body, * { scrollbar-width: none; }
 .content > .tw { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 /* Both axes fade on the table's one scroller: two mask layers, intersected. The top fade starts under the
    sticky head, so the head never fades. */
+/* A row scrolled into view (opened details, J/K) stops below the sticky head, not under it. */
+.tw-wrap { scroll-padding-top: var(--hh, 0px); }
 .tw > .tw-wrap.fade-xy {
   --hh: 0px; --f-t: #000; --f-b: #000; --f-l: #000; --f-r: #000;
   -webkit-mask-image:
@@ -1259,6 +1340,13 @@ html, body, * { scrollbar-width: none; }
 /* A card's preview, opened by a click: it floats by the card over the columns, so nothing moves; over it when the
    card sits low. */
 .yd { position: relative; }
+/* The same popover in the expanded view: a see-through layer over the content area, none of the collapsed view's
+   surface (its tint, padding and ring), so every .yd .ydp rule applies as it is. Only the popover takes the pointer. */
+.yd.yd-host {
+  position: absolute; inset: 0; z-index: 20; padding: 0; background: none; box-shadow: none;
+  pointer-events: none;
+}
+.yd.yd-host .ydp { pointer-events: auto; }
 .yd .ydp {
   position: absolute; z-index: 5; width: min(300px, calc(100% - 16px)); overflow: hidden; border-radius: var(--r-card);
   background: var(--pop); box-shadow: var(--sh-pop); color: var(--tx); font-size: 11.5px; line-height: 16px;

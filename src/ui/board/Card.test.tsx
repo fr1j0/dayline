@@ -77,6 +77,14 @@ describe('Card', () => {
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/101')
   })
 
+  it('marks itself for the detail popover with its item, at every size', () => {
+    for (const size of ['small', 'medium', 'large'] as const) {
+      const { container, unmount } = render(<Card card={card()} onOpen={() => {}} size={size} />)
+      expect(container.firstElementChild).toHaveAttribute('data-peek', card().item.id)
+      unmount()
+    }
+  })
+
   it('copies the link and says so for a moment', async () => {
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })

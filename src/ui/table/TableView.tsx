@@ -8,10 +8,12 @@ import { cardValues } from '../../rules/signal'
 import { dueSignal } from '../../rules/time'
 import { laneName, stepFocus } from '../board/BoardView'
 import { DimNote } from '../board/Card'
-import { Collapse, FoldRows } from '../Collapse'
+import { Collapse, FOLD_MS, FoldRows } from '../Collapse'
 import { Icon, type OcticonName } from '../Icon'
 import { usePopoverPlacement } from '../placement'
 import { useScrollFade } from '../useScrollFade'
+import { escBelongsElsewhere } from '../escape'
+import { RowDetail } from './RowDetail'
 import { DEFAULT_SETTINGS } from '../../state/settings'
 
 export type ColumnId = 'title' | 'project' | 'status' | 'size' | 'priority' | 'target' | 'prs' | 'checks' | 'updated'
@@ -352,16 +354,22 @@ export interface TableViewProps {
   board: Board
   hidden: string[]
   onHiddenChange: (cols: string[]) => void
-  onOpen: (url: string) => void
   doneWindowDays?: number
   /** Where the Columns icon goes, normally the command bar's tools slot. Without one it sits above the table. */
   menuHost?: HTMLElement | null
   /** The card size sets the row height: 28, 36 or 44px. */
   cardSize?: CardSize
+  /** Opens a link on GitHub: the details' Open on GitHub and pull request numbers, the only ways out. */
+  onOpen?(url: string): void
+  /** Fetches an item's description when its details open. */
+  loadDescription?(id: string): Promise<string | null>
 }
 
+/** What a click in a row may hit and still mean "the row": anything but its own controls. */
+const CONTROL = 'a, button, input, select, textarea'
+
 export function TableView({
-  board, hidden, onHiddenChange, onOpen, doneWindowDays = 7, menuHost, cardSize = 'medium',
+  board, hidden, onHiddenChange, doneWindowDays = 7, menuHost, cardSize = 'medium', onOpen, loadDescription,
 }: TableViewProps) {
   const wrap = useRef<HTMLDivElement>(null)
   // One scroller both ways, so the head can stick while the rows scroll: both axes fade (CSS .fade-xy).
@@ -371,7 +379,12 @@ export function TableView({
     wrap.current = el
     const stopX = fadeX(el)
     const stopY = fadeY(el)
-    return () => { stopX?.(); stopY?.() }
+    // The details are as wide as the table's visible area, so they stay in view when it scrolls sideways.
+    const sync = () => el?.style.setProperty('--tw-w', `${el.clientWidth}px`)
+    sync()
+    const observer = el && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null
+    if (el) observer?.observe(el)
+    return () => { stopX?.(); stopY?.(); observer?.disconnect() }
   }, [fadeX, fadeY])
   // The top fade starts under the sticky head, so it never covers the head's hairline. The head measures
   // itself into the scroller's --hh whenever it mounts, and again whenever it changes height.
@@ -389,6 +402,11 @@ export function TableView({
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [allKids, setAllKids] = useState<Set<string>>(() => new Set())
   const [chosenSort, setSort] = useState<Sort>(null)
+  // The one row whose details show, by its row key.
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  // "Updated 2h ago" is as of the opening.
+  const [openedAt, setOpenedAt] = useState(() => new Date())
+  const openRow = (key: string | null) => { setOpenKey(key); setOpenedAt(new Date()) }
   const today = new Date(board.generatedAt)
 
   // A past day is about what was done on it, so its Done group opens.
@@ -396,6 +414,41 @@ export function TableView({
   useEffect(() => {
     if (pastDay) setFolded((f) => { const next = new Set(f); next.delete('done'); return next })
   }, [pastDay])
+
+  // An open row that is no longer drawn (its group folded, its parent's sub-issues hidden, a refresh or filter took
+  // it) is forgotten, so it never comes back on its own and the next Esc is not spent on it.
+  useEffect(() => {
+    if (openKey && !wrap.current?.querySelector('tr.rd')) setOpenKey(null)
+  })
+
+  // Esc shuts the open details, focus back on the row's title; it goes no further (the window stays). An Esc meant
+  // for a field, a menu or a panel is left to it.
+  useEffect(() => {
+    if (!openKey) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || escBelongsElsewhere(e) || !wrap.current?.querySelector('tr.rd')) return
+      e.preventDefault()
+      e.stopPropagation()
+      const title = wrap.current?.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(openKey)}"] [data-card]`)
+      setOpenKey(null)
+      title?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [openKey])
+  // Opened details come into view once they have unfolded (a row near the bottom, or a sub-issue opened from its
+  // parent's details), the row itself kept in view above them.
+  useEffect(() => {
+    if (!openKey) return
+    const t = setTimeout(() => {
+      const row = wrap.current?.querySelector(`tr[data-row="${CSS.escape(openKey)}"]`)
+      const details = row?.nextElementSibling
+      if (!details?.classList.contains('rd')) return
+      details.scrollIntoView?.({ block: 'nearest' })
+      row?.scrollIntoView?.({ block: 'nearest' })
+    }, FOLD_MS)
+    return () => clearTimeout(t)
+  }, [openKey])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => stepFocus(e, wrap.current)
@@ -424,19 +477,29 @@ export function TableView({
     <Collapse open={open} className={enter ? 'enter' : undefined}><div className={className}>{content}</div></Collapse>
   )
 
+  /** A click anywhere in a row but on its own controls opens its details, or shuts them; selecting text opens nothing. */
+  const onRowClick = (key: string) => (e: React.MouseEvent) => {
+    const ctl = (e.target as Element).closest(CONTROL)
+    if (ctl && !ctl.matches('[data-card]')) return
+    if (window.getSelection()?.toString()) return
+    openRow(openKey === key ? null : key)
+  }
+
   const renderRow = (row: RowData, open: boolean, enter: boolean, opts: { parent?: Card; kid?: boolean } = {}) => {
     const s = opts.parent?.parent ?? null
     const kidsOpen = opts.parent ? expanded.has(opts.parent.key) : false
     const icon = rowIcon(row, s !== null)
-    const classes = ['row', s && 'parent', opts.kid && 'child',
+    const isOpen = open && openKey === row.key
+    const classes = ['row', s && 'parent', opts.kid && 'child', isOpen && 'open',
       row.lane === 'done' && 'done', row.dim && 'dim', !open && 'shut'].filter(Boolean).join(' ')
     return (
-      <tr key={row.key} className={classes} onClick={() => { if (!window.getSelection()?.toString()) onOpen(row.item.url) }}>
+      // A click on the row opens its details under it; only Open on GitHub and a pull request's number leave the app.
+      <tr key={row.key} className={classes} data-row={row.key} onClick={onRowClick(row.key)}>
         <td className="c-t">
           {cell(open, enter, (
             <>
               <Icon name={icon.name} className={icon.tone} />
-              <button type="button" className="tl" data-card="">
+              <button type="button" className="tl" data-card="" aria-expanded={isOpen}>
                 <span className="nm">#{row.item.number}</span>{' '}{row.item.title}<DimNote dim={row.dim} />
               </button>
               {s && s.total > 0 && <ProgressBar s={s} />}
@@ -463,21 +526,44 @@ export function TableView({
   /** A card's row, then its sub-issue rows, which fold open under it; past the first few, "Show N more". */
   const renderCard = (card: Card, open: boolean, enter: boolean) => {
     const s = card.parent
-    const row = renderRow(cardRow(card), open, enter, { parent: s ? card : undefined })
-    if (!s || s.children.length === 0) return [row]
+    const kidsShown = expanded.has(card.key)
+    /** The details under a row, when it is the open one. */
+    const detail = (key: string, item: WorkItem, of: Card | null, o: boolean) => (o && openKey === key
+      ? [
+        <RowDetail
+          key={`${key}/details`} item={item} card={of} columns={columns.length} kid={of === null} now={openedAt}
+          kidsOpen={kidsShown} onOpen={onOpen} loadDescription={loadDescription}
+          onOpenSub={(id) => {
+            const at = s?.children.findIndex((c) => c.item.id === id) ?? -1
+            setExpanded((x) => new Set(x).add(card.key))
+            if (at >= FOLDED_KIDS) setAllKids((x) => new Set(x).add(card.key))
+            openRow(`${card.key}/${id}`)
+          }}
+          onShowAll={() => {
+            if (kidsShown) { setExpanded(flip(expanded, card.key)); return }
+            setExpanded((x) => new Set(x).add(card.key))
+            setAllKids((x) => new Set(x).add(card.key))
+          }}
+        />,
+      ]
+      : [])
+    const row = [renderRow(cardRow(card), open, enter, { parent: s ? card : undefined }), ...detail(card.key, card.item, card, open)]
+    if (!s || s.children.length === 0) return row
     const all = allKids.has(card.key)
-    const kidRow = (k: ParentSummary['children'][number], o: boolean, e: boolean) =>
-      renderRow(childRow(card, k, titles), o, e, { kid: true })
+    const kidRow = (k: ParentSummary['children'][number], o: boolean, e: boolean) => {
+      const data = childRow(card, k, titles)
+      return [renderRow(data, o, e, { kid: true }), ...detail(data.key, k.item, null, o)]
+    }
     const more = s.children.length - FOLDED_KIDS
     return [
-      row,
+      ...row,
       <FoldRows
         key={`${card.key}/kids`} open={open && expanded.has(card.key)}
         render={(o, e) => [
-          ...s.children.slice(0, FOLDED_KIDS).map((k) => kidRow(k, o, e)),
+          ...s.children.slice(0, FOLDED_KIDS).flatMap((k) => kidRow(k, o, e)),
           <FoldRows
             key={`${card.key}/rest`} open={o && all}
-            render={(o2, e2) => s.children.slice(FOLDED_KIDS).map((k) => kidRow(k, o2, e2))}
+            render={(o2, e2) => s.children.slice(FOLDED_KIDS).flatMap((k) => kidRow(k, o2, e2))}
           />,
           ...(more > 0
             ? [

@@ -4,6 +4,7 @@ import { BoardView } from '../ui/board/BoardView'
 import { Brand, Header } from '../ui/Header'
 import { CommandBar } from '../ui/CommandBar'
 import { useViewShortcuts } from '../ui/useViewShortcuts'
+import { ExpandedPeek } from '../ui/ExpandedPeek'
 import { Greeting } from '../ui/Greeting'
 import { helloFor, pickHello, type Hello } from '../rules/greeting'
 import { preloadScriptFont } from '../ui/fonts'
@@ -45,7 +46,7 @@ const SCENE = `
   .scene .tray { display: inline-flex; padding: 3px 7px; border-radius: 6px; background: rgba(127,127,127,.25); position: relative; }
   .scene .tray i { position: absolute; top: 2px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #E5484D; }
   .scene .dd { position: absolute; top: 36px; right: 8px; max-height: none; overflow: visible; }
-  .scene .yd {
+  .scene .yd:not(.yd-host) {
     width: 540px; backdrop-filter: blur(30px) saturate(1.5);
     box-shadow: var(--sh-window), inset 0 0 0 1px var(--yd-line);
   }
@@ -299,8 +300,9 @@ function Preview() {
         {view === 'table'
           ? (
             <TableView
-              board={shown} hidden={hidden} onHiddenChange={setHidden} onOpen={(url) => console.info('open', url)} menuHost={slot}
-              cardSize={cardSize}
+              board={shown} hidden={hidden} onHiddenChange={setHidden} menuHost={slot}
+              cardSize={cardSize} onOpen={(url) => console.info('open', url)}
+              loadDescription={async () => 'Inputs, selects, checkboxes and radios for the library, with their focus, error and disabled states. Each ships with tokens from the theme and a story per state.'}
             />
           )
           : (
@@ -311,6 +313,7 @@ function Preview() {
               refreshId={refreshed ? `${updated}+${refreshed}` : updated}
             />
           )}
+        <ExpandedPeek key={view} area={contentRef} board={shown} projects={projects} onOpen={(url) => console.info('open', url)} />
       </div>
       <AppFooter
         refresh={refresh} notice={notice} cardSize={cardSize}
