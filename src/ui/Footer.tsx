@@ -8,7 +8,6 @@ import { noticeText } from './Header'
 import { ShortcutsMenu } from './MenuButton'
 import { Icon } from './Icon'
 import { canAnimate, EASE, MOTION, reducedMotion } from './motion'
-import { StableText } from './StableText'
 import { Standup, type StandupView } from './Standup'
 import type { RefreshPhase } from './useRefresh'
 
@@ -50,7 +49,6 @@ export function pausedLabel(notice: ReadyNotice | null): string | null {
 }
 
 const LABEL: Record<RefreshPhase, string> = { idle: 'Sync', busy: 'Syncing…', done: 'Up to date' }
-const LABELS = Object.values(LABEL)
 const SLIDE = { duration: MOTION.med, easing: EASE }
 
 /** The refresh line's state: a streak while a fetch runs, the success ink once a refresh lands, else nothing. */
@@ -111,6 +109,23 @@ export function RefreshButton({ control, fetching = false }: {
     return () => clearTimeout(gone)
   }, [leaving, label])
 
+  // The width follows the label (and the icon, gone while busy): eased from the width it had, never jumped.
+  const width = useRef<number | null>(null)
+  const easing = useRef<Animation | null>(null)
+  useLayoutEffect(() => {
+    const el = button.current
+    if (!el) return
+    // A change mid-ease starts from where it is, measured without the ease holding it.
+    const mid = easing.current?.playState === 'running' ? el.getBoundingClientRect().width : null
+    easing.current?.cancel()
+    easing.current = null
+    const was = mid ?? width.current
+    const now = el.offsetWidth
+    width.current = now
+    if (was === null || was === now || !canAnimate(el) || reducedMotion()) return
+    easing.current = el.animate([{ width: `${was}px` }, { width: `${now}px` }], SLIDE)
+  }, [label])
+
   // The icon: the arc becomes a check on success, and back, crossfading in place. Nothing turns or grows.
   const wasDone = useRef(done)
   useLayoutEffect(() => {
@@ -161,12 +176,11 @@ export function RefreshButton({ control, fetching = false }: {
             <span className="rf-check" ref={check}><Icon name="check" size={12} /></span>
           </span>
         )}
-        <StableText values={until ? [...LABELS, label] : LABELS}>
-          <span className="rf-l">
-            {leaving && <span className="rf-out" ref={out} aria-hidden="true">{leaving}</span>}
-            <span className="rf-in" ref={into} key={label}>{label}</span>
-          </span>
-        </StableText>
+        {/* As wide as what it says: the leaving label overlays the new one, and the width eases between them. */}
+        <span className="rf-l">
+          {leaving && <span className="rf-out" ref={out} aria-hidden="true">{leaving}</span>}
+          <span className="rf-in" ref={into} key={label}>{label}</span>
+        </span>
       </button>
       {/* Beside the button, not in it: a button's children are presentational, so a region there is not read. */}
       <span className="vh" aria-live="polite">{said}</span>
