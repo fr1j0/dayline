@@ -48,8 +48,20 @@ export function pausedLabel(notice: ReadyNotice | null): string | null {
   return notice?.kind === 'rate_limited' ? `Refresh paused until ${clockTime(notice.until)}: GitHub rate limit reached` : null
 }
 
-const LABEL: Record<RefreshPhase, string> = { idle: 'Refresh', busy: 'Refreshing…', done: 'Up to date' }
-const LABELS = Object.values(LABEL)
+const LABEL: Record<Exclude<RefreshPhase, 'busy'>, string> = { idle: 'Refresh', done: 'Up to date' }
+
+/**
+ * What Refresh says while a fetch runs, one picked at random for each fetch: light and polite, for everyone, not
+ * only developers. Each is about as short as "Rate limited until 15:02", the widest label, so none widens the button.
+ * Screen readers hear "Refreshing…".
+ */
+export const REFRESH_MESSAGES = [
+  'Herding cats…', 'Asking nicely…', 'Making coffee first…', 'Doing the rounds…', 'Shaking the tree…',
+  'Rounding up your tasks…', 'Checking under the sofa…', 'Knocking on doors…', 'Tidying your desk…',
+  'Counting to ten…', 'Saying hi to the octocat…', 'Asking GitHub politely…',
+]
+const LABELS = [...Object.values(LABEL), ...REFRESH_MESSAGES]
+const pickMessage = () => REFRESH_MESSAGES[Math.floor(Math.random() * REFRESH_MESSAGES.length)]
 const SLIDE = { duration: MOTION.med, easing: EASE }
 
 /** The refresh line's state: a streak while a fetch runs, the success ink once a refresh lands, else nothing. */
@@ -77,19 +89,27 @@ export function RefreshLine({ state }: { state: RefreshLineState }) {
  * turns. The label crossfades with a 4px slide inside a box as wide as its widest label, so nothing beside it
  * moves. Under reduced motion only the colour changes; labels swap at once.
  */
-export function RefreshButton({ control }: { control: RefreshControl }) {
+export function RefreshButton({ control, fetching = false }: {
+  control: RefreshControl
+  /** A fetch nobody asked for (the timer, a show) is running: the button is busy too, and ends with no "Up to date". */
+  fetching?: boolean
+}) {
   const { phase, failures, refused, run, paused, until = null } = control
   const button = useRef<HTMLButtonElement>(null)
   const arc = useRef<HTMLSpanElement>(null)
   const check = useRef<HTMLSpanElement>(null)
   const into = useRef<HTMLSpanElement>(null)
   const out = useRef<HTMLSpanElement>(null)
-  const busy = phase === 'busy'
+  const busy = phase === 'busy' || fetching
+  // One message per fetch: picked when the fetch starts, held until it ends.
+  const message = useRef<string | null>(null)
+  if (!busy) message.current = null
+  else message.current ??= pickMessage()
   const done = phase === 'done'
 
   // The label: the old one leaves up 4px as the new one rises 4px into place.
   // Rate-limited, the button is GitHub's status: its mark and when the limit lifts, in place of Refresh.
-  const label = until ? `Rate limited until ${until}` : LABEL[phase]
+  const label = until ? `Rate limited until ${until}` : busy ? message.current! : LABEL[phase === 'done' ? 'done' : 'idle']
   const [leaving, setLeaving] = useState<string | null>(null)
   const shown = useRef(label)
   useLayoutEffect(() => {
@@ -146,7 +166,7 @@ export function RefreshButton({ control }: { control: RefreshControl }) {
       <button
         ref={button} type="button" data-anchor="refresh"
         className={until ? 'ft-refresh paused' : done ? 'ft-refresh done' : 'ft-refresh'}
-        aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? undefined}
+        aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? (busy ? 'Refreshing…' : undefined)}
         title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
       >
         <span className="rf-icon" aria-hidden="true">
@@ -211,7 +231,7 @@ export function AppFooter({
       <RefreshLine state={refreshLineState(refresh.phase, fetching)} />
       {/* Refresh has the bottom-left corner to itself: it doubles as GitHub's status and grows when rate-limited, into
           empty room. Standup has nothing to do with it and opens the right group. */}
-      <RefreshButton control={refresh} />
+      <RefreshButton control={refresh} fetching={fetching} />
       {/* GitHub's state, said here so nothing above the board moves: offline, or the whole board turned down. The
           rate limit needs no note: Refresh itself says it. */}
       {notice?.kind === 'offline' && <span className="ft-note">{noticeText(notice)}</span>}

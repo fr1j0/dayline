@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import octicons from '@primer/octicons'
-import { AppFooter, pausedLabel, pausedUntil, RefreshButton, type AppFooterProps, type RefreshControl } from './Footer'
+import { AppFooter, pausedLabel, pausedUntil, REFRESH_MESSAGES, RefreshButton, type AppFooterProps, type RefreshControl } from './Footer'
 
 const control = (over: Partial<RefreshControl> = {}): RefreshControl => ({ phase: 'idle', failures: 0, refused: 0, run: () => {}, paused: null, ...over })
 const props = (over: Partial<AppFooterProps> = {}): AppFooterProps => ({
@@ -89,7 +89,56 @@ describe('RefreshButton', () => {
   it('reserves the widest of its labels, so a new label moves nothing', () => {
     render(<RefreshButton control={control()} />)
     const ghosts = [...refreshButton().querySelectorAll('.stable-v')].map((g) => g.textContent)
-    expect(ghosts).toEqual(['Refresh', 'Refreshing…', 'Up to date'])
+    expect(ghosts).toEqual(['Refresh', 'Up to date', ...REFRESH_MESSAGES])
+  })
+
+  it('has a short, polite list of fetching messages, all of them distinct', () => {
+    expect(REFRESH_MESSAGES).toEqual([
+      'Herding cats…', 'Asking nicely…', 'Making coffee first…', 'Doing the rounds…', 'Shaking the tree…',
+      'Rounding up your tasks…', 'Checking under the sofa…', 'Knocking on doors…', 'Tidying your desk…',
+      'Counting to ten…', 'Saying hi to the octocat…', 'Asking GitHub politely…',
+    ])
+    expect(new Set(REFRESH_MESSAGES).size).toBe(REFRESH_MESSAGES.length)
+  })
+
+  it('shows one of the messages while busy, named "Refreshing…" for screen readers', () => {
+    render(<RefreshButton control={control({ phase: 'busy' })} />)
+    const button = screen.getByRole('button', { name: 'Refreshing…' })
+    expect(REFRESH_MESSAGES).toContain(button.querySelector('.rf-in')!.textContent)
+  })
+
+  it('picks the message once per fetch: it holds while the fetch runs, and the next fetch may pick another', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { rerender } = render(<RefreshButton control={control()} fetching />)
+    const shown = () => screen.getByRole('button', { name: 'Refreshing…' }).querySelector('.rf-in')!.textContent
+    expect(shown()).toBe(REFRESH_MESSAGES[0])
+    random.mockReturnValue(0.99)
+    rerender(<RefreshButton control={control()} fetching />)
+    expect(shown()).toBe(REFRESH_MESSAGES[0])
+    rerender(<RefreshButton control={control()} />)
+    rerender(<RefreshButton control={control()} fetching />)
+    expect(shown()).toBe(REFRESH_MESSAGES[REFRESH_MESSAGES.length - 1])
+    random.mockRestore()
+  })
+
+  it('is busy for a fetch nobody asked for too (the timer, a show): the message, the accent icon, a click does nothing', () => {
+    const run = vi.fn()
+    render(<RefreshButton control={control({ run })} fetching />)
+    const button = screen.getByRole('button', { name: 'Refreshing…' })
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(button)
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('goes quietly back to Refresh after a fetch nobody asked for: no "Up to date"', () => {
+    const { rerender } = render(<RefreshButton control={control()} fetching />)
+    rerender(<RefreshButton control={control()} />)
+    expect(screen.getByRole('button', { name: 'Refresh' })).not.toHaveClass('done')
+  })
+
+  it('passes the footer\'s fetching on to Refresh', () => {
+    render(<AppFooter {...props({ fetching: true })} />)
+    expect(screen.getByRole('button', { name: 'Refreshing…' })).toHaveAttribute('aria-busy', 'true')
   })
 
   it('is busy while the fetch runs: aria-busy, "Refreshing…", and a click does nothing more', () => {
