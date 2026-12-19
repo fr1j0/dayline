@@ -162,6 +162,18 @@ describe('theme.css fixed frame', () => {
     for (const selector of ['.yd', '.yd-h', '.yd-cols', '.yd-col']) expect(scrolls(bodyOf(selector)), selector).toBe(false)
   })
 
+  it('draws settings with the app\'s own controls: a switch, segmented lanes in their colours, no native spinner', () => {
+    expect(bodyOf('.st-sw')).toMatch(/appearance:\s*none/)
+    expect(bodyOf('.st-sw:checked')).toMatch(/background:\s*var\(--ac\)/)
+    expect(bodyOf('.st-seg .seg.l-next:has(input:checked)')).toMatch(/var\(--lane-next-pill\)/)
+    expect(bodyOf('.st-seg .seg.l-doing:has(input:checked)')).toMatch(/var\(--lane-doing-pill\)/)
+    expect(bodyOf('.st-seg .seg.l-done:has(input:checked)')).toMatch(/var\(--lane-done-pill\)/)
+    expect(bodyOf('.st-num')).toMatch(/appearance:\s*textfield/)
+    // No legends to float any more, and no faded controls.
+    expect(css).not.toMatch(/\.st-sec > legend/)
+    expect(css).not.toMatch(/\.st-[\w-]+[^{}]*\{[^}]*opacity/)
+  })
+
   it('scrolls only the settings content, under its fixed header', () => {
     expect(bodyOf('.st-scroll')).toMatch(/overflow-y:\s*auto/)
     expect(scrolls(bodyOf('.st-head'))).toBe(false)
