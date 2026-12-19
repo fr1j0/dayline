@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
-import { clockTime, rateLimitText } from '../rules/time'
+import { clockTime, isWeekend, rateLimitText } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
 import { Icon, type OcticonName } from './Icon'
@@ -124,7 +124,7 @@ function DayButton({ day, label, browse }: { day: string; label: string; browse:
   const ahead = kind === 'future'
   return (
     <button
-      type="button" className={`day ${kind}`}
+      type="button" className={isWeekend(day) ? `day ${kind} wknd` : `day ${kind}`}
       aria-pressed={(browse.day ?? today) === day} aria-label={`Show ${dayName(day)}`}
       disabled={!ahead && !canBrowse(day, browse.bounds)}
       aria-disabled={ahead || undefined} tabIndex={ahead ? -1 : undefined} title={ahead ? 'Nothing to show yet' : undefined}
@@ -193,7 +193,7 @@ function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps;
       </div>
     )
   }
-  // The browsed day's week; on a Saturday or a Sunday, the week just ended.
+  // The browsed day's week, in its order: the working days, the weekend when shown, and today always.
   return (
     <div className="week" role="group" aria-label="Days" title={about} ref={week}>
       {plate}

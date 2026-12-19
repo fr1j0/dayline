@@ -1,4 +1,4 @@
-import type { ProjectMeta, TimeMode } from '../domain/types'
+import type { ProjectMeta, TimeMode, WeekRule } from '../domain/types'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -32,9 +32,19 @@ export function workingDaysSince(date: string, today: Date): number {
   return count
 }
 
+/** The week when none is set: it starts on Monday, and the bar shows Monday to Friday. */
+export const DEFAULT_WEEK: WeekRule = { start: 'monday', weekends: false }
+
+/** The board's week rule. */
+export const weekOf = (mode: TimeMode): WeekRule => mode.week ?? DEFAULT_WEEK
+
+/** 0 Sunday .. 6 Saturday: whether a YYYY-MM-DD falls on a Saturday or a Sunday. */
+export const isWeekend = (day: string): boolean => { const d = weekdayOf(dayNumber(day)); return d === 0 || d === 6 }
+
 export function timeMode(
-  projects: ProjectMeta[], filterProjectId: string | null, today: Date, doneWindowDays: number,
+  projects: ProjectMeta[], filterProjectId: string | null, today: Date, doneWindowDays: number, week?: WeekRule,
 ): TimeMode {
+  const withWeek = <T extends TimeMode>(m: T): T => (week ? { ...m, week } : m)
   const todayStr = localDate(today)
   if (filterProjectId) {
     const iterations = projects.find((p) => p.id === filterProjectId)?.iteration?.iterations ?? []
@@ -43,17 +53,17 @@ export function timeMode(
       const now = dayNumber(todayStr)
       if (start <= now && now < start + it.durationDays) {
         const end = addDays(it.startDate, it.durationDays - 1)
-        return { kind: 'sprint', title: it.title, start: it.startDate, end, daysLeft: dayNumber(end) - now }
+        return withWeek({ kind: 'sprint', title: it.title, start: it.startDate, end, daysLeft: dayNumber(end) - now })
       }
     }
   }
   const dow = today.getDay() // 0 Sun .. 6 Sat
-  return {
+  return withWeek({
     kind: 'week',
     weekdays: WEEKDAYS,
     todayIndex: dow >= 1 && dow <= 5 ? dow - 1 : -1,
     doneSince: addDays(todayStr, -doneWindowDays),
-  }
+  })
 }
 
 export function inDoneWindow(closedAt: string, mode: TimeMode, _today: Date): boolean {

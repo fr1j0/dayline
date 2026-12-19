@@ -1,6 +1,6 @@
 import type {
   Board, BoardDay, Card, Lane, ParentSummary, ProjectMeta, ProjectValues, ReviewItem, RowKind, Signal, StatusMappings, TimeMode,
-  WorkItem,
+  WeekRule, WorkItem,
 } from '../domain/types'
 import { finishedOn, markDay } from './browse'
 import { isBug } from './bugs'
@@ -20,6 +20,8 @@ export interface BoardInput {
    * an item with no reasons shows only as the parent of my work.
    */
   whole?: boolean
+  /** The user's week: its first day, and whether the week bar shows the weekend. */
+  week?: WeekRule
 }
 
 /**
@@ -112,7 +114,7 @@ function nextOrder(metas: Map<string, ProjectMeta>, filterProjectId: string | nu
 
 export function buildBoard(input: BoardInput): Board {
   const { projects, mappings, filterProjectId, doneWindowDays, today } = input
-  const mode = timeMode(projects, filterProjectId, today, doneWindowDays)
+  const mode = timeMode(projects, filterProjectId, today, doneWindowDays, input.week)
   const todayStr = localDate(today)
   // Browsing stops at today: a later day shows today's board.
   const day: BoardDay | null = input.day && input.day < todayStr ? { date: input.day } : null

@@ -1,9 +1,9 @@
-import type { Board, Card, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
+import type { Board, Card, ProjectMeta, ReviewItem, WeekStart, WorkItem } from '../domain/types'
 import { dedupItems } from './board'
-import { weekBarMonday } from './browse'
+import { weekBarStart } from './browse'
 import { isBug } from './bugs'
 import { chooseValues } from './projectChoice'
-import { addDays, dayNumber, localDate } from './time'
+import { addDays, dayNumber, localDate, weekOf } from './time'
 
 /**
  * What the weekly recap reads: the fetched items and reviews, which reach back to the week's Monday, and today's
@@ -17,8 +17,11 @@ export interface RecapData {
 /** Items a topic names before folding the rest into "and N other things". */
 export const RECAP_NAMED = 3
 
-/** The week the recap covers: its Monday (YYYY-MM-DD, local) up to now. On a weekend, the week just ended. */
-export const recapMonday = (now: Date): string => weekBarMonday(localDate(now))
+/**
+ * The week the recap covers: its first day (YYYY-MM-DD, local) up to now, the same week the week bar shows. A Monday
+ * week on a weekend is the week just ended.
+ */
+export const recapStart = (now: Date, start: WeekStart = 'monday'): string => weekBarStart(localDate(now), start)
 
 const COMMIT_TYPES = 'feat|fix|chore|docs|refactor|test|tests|perf|build|ci|style|revert|deps|hotfix'
 const PREFIX = new RegExp(`^\\s*(?:${COMMIT_TYPES})(?:\\([^)]*\\))?!?\\s*:\\s*`, 'i')
@@ -333,7 +336,7 @@ const weekdayName = (ymd: string) => {
  * data gives the same script: the wording varies by week and day, never at random.
  */
 export function buildScript(data: RecapData, now: Date): Script {
-  const monday = recapMonday(now)
+  const monday = recapStart(now, weekOf(data.board.mode).start)
   const today = localDate(now)
   const seed = dayNumber(monday)
   const items = dedupItems(data.items)

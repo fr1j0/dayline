@@ -22,7 +22,7 @@ import { TableView } from '../ui/table/TableView'
 import { WindowControls } from '../ui/WindowControls'
 import { useScrollFade } from '../ui/useScrollFade'
 import { useDaySlide } from '../ui/useDaySlide'
-import type { Board, RowKind } from '../domain/types'
+import type { Board, RowKind, TimeMode } from '../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import type { ReadyNotice } from '../state/viewState'
@@ -121,7 +121,13 @@ function SettingsPreview() {
   )
 }
 
-const bounds = browseBounds(board.mode, today)
+// The week rule: ?weekends=1 shows the weekend, ?weekstart=sunday starts the week on Sunday.
+const weekParams = new URLSearchParams(location.search)
+const mode: TimeMode = {
+  ...board.mode,
+  week: { start: weekParams.get('weekstart') === 'sunday' ? 'sunday' : 'monday', weekends: weekParams.get('weekends') === '1' },
+}
+const bounds = browseBounds(mode, today)
 const DAY_PARAM: Record<string, string> = { past: '2026-12-15' }
 
 /** The day the preview shows: ?day=past|YYYY-MM-DD, then the week bar, chips and arrows. */
@@ -267,7 +273,7 @@ function Preview() {
   const app = (
     <main className="app">
       <Header
-        mode={board.mode} today={today} projects={projects} filterProjectId={filter}
+        mode={mode} today={today} projects={projects} filterProjectId={filter}
         doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
         onOpenSettings={() => {}} notice={notice} onSignIn={() => {}}
         browse={browse} greeting={greeting}

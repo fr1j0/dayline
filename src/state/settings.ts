@@ -1,5 +1,5 @@
 import { load } from '@tauri-apps/plugin-store'
-import type { MineSettings, RowKind, StatusMappings } from '../domain/types'
+import type { MineSettings, RowKind, StatusMappings, WeekStart } from '../domain/types'
 import { knownSize, type CardSize } from '../rules/cardSize'
 import { knownFilters, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
 import { knownExpandedSize, type WindowSize } from '../rules/windowSize'
@@ -35,6 +35,10 @@ export interface Settings {
   expandedSize: WindowSize | null
   /** How Standup shows the week: the teleprompter (the default) or one card at a time. */
   standupView: 'prompter' | 'cards'
+  /** The day the week starts on, for the week bar, "this week" and Standup. */
+  weekStart: WeekStart
+  /** The week bar shows Saturday and Sunday too; today always shows. */
+  showWeekends: boolean
 }
 
 export const SETTINGS_FILE = 'settings.json'
@@ -60,6 +64,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pinned: false,
   expanded: false,
   expandedSize: null,
+  weekStart: 'monday',
+  showWeekends: false,
 }
 
 type StoredSettings = Partial<Record<string, unknown>> & {
@@ -109,6 +115,8 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     ...plain,
     view: stored.view === 'table' ? 'table' : 'board',
     standupView: stored.standupView === 'cards' ? 'cards' : 'prompter',
+    weekStart: stored.weekStart === 'sunday' ? 'sunday' : 'monday',
+    showWeekends: stored.showWeekends === true,
     filterProjectId: idOrNull(stored.filterProjectId),
     filters: withMine(knownFilters(stored.filters)),
     savedViews,

@@ -5,13 +5,13 @@ import { isPermissionGranted, requestPermission, sendNotification } from '@tauri
 import { load } from '@tauri-apps/plugin-store'
 import { clearProjectCache, fetchBoard, fetchMine, projectIdsOf } from '../data/fetchMine'
 import { GithubError, RateLimitError, TokenScopeError } from '../data/graphql'
-import type { Board, ProjectMeta, ReviewItem, WorkItem } from '../domain/types'
+import type { Board, ProjectMeta, ReviewItem, WeekRule, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
 import { filterBoard, wantsWholeBoard, withKnownProject } from '../rules/filters'
 import { firstName } from '../rules/greeting'
 import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
-import { recapMonday, type RecapData } from '../rules/recap'
+import { recapStart, type RecapData } from '../rules/recap'
 import { searchSince } from '../rules/time'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 import { deriveViewState, type ViewState } from './viewState'
@@ -422,14 +422,18 @@ export function useMyWork(): {
     if (known !== tokens) setSettings({ ...s, filterProjectId: null })
   }, [snapshot, setSettings])
 
+  // The user's week, for every board: its first day, and whether the week bar shows the weekend.
+  const weekRule = useMemo<WeekRule>(
+    () => ({ start: settings.weekStart, weekends: settings.showWeekends }), [settings.weekStart, settings.showWeekends],
+  )
   const todayBoard = useMemo(() => {
     if (!snapshot) return null
     return buildBoard({
       items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
       mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
-      doneWindowDays: settings.doneWindowDays, today: new Date(),
+      doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(),
     })
-  }, [snapshot, settings])
+  }, [snapshot, settings, weekRule])
 
   // A day the current board cannot reach (another project's sprint, a new day) falls back to today.
   const bounds = todayBoard ? browseBounds(todayBoard.mode, new Date()) : null
@@ -439,9 +443,9 @@ export function useMyWork(): {
   const allBoard = useCallback((d: string | null) => (snapshot
     ? buildBoard({
       items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
-      mappings: settings.statusMappings, filterProjectId: null, doneWindowDays: settings.doneWindowDays, today: new Date(), day: d,
+      mappings: settings.statusMappings, filterProjectId: null, doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(), day: d,
     })
-    : null), [snapshot, settings])
+    : null), [snapshot, settings, weekRule])
   const allToday = useMemo(
     () => (settings.filterProjectId === null ? todayBoard : allBoard(null)), [settings.filterProjectId, todayBoard, allBoard],
   )
@@ -457,12 +461,12 @@ export function useMyWork(): {
       ? buildBoard({
         items: whole ? [...snapshot.items, ...(snapshot.board ?? [])] : snapshot.items, reviews: snapshot.reviews,
         projects: snapshot.projects, mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
-        doneWindowDays: settings.doneWindowDays, today: new Date(), day, whole,
+        doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(), day, whole,
       })
       : todayBoard
     const filtered = filterBoard(shown, settings.filters, { mode: shown.mode, today: new Date() })
     return { ...filtered, needsYou }
-  }, [snapshot, settings, todayBoard, day, needsYou])
+  }, [snapshot, settings, weekRule, todayBoard, day, needsYou])
 
   const covered = snapshot
     ? snapshot.since ?? searchSince(snapshot.projects, new Date(snapshot.fetchedAt), settings.doneWindowDays)
@@ -477,14 +481,14 @@ export function useMyWork(): {
   // The recap's week reaches back like a browsed day: the earliest of the two is what every fetch covers.
   const coveredRef = useRef(covered)
   coveredRef.current = covered
-  const weekStart = recapMonday(new Date())
+  const weekStart = recapStart(new Date(), weekRule.start)
   const loadWeek = useCallback(() => {
-    const monday = recapMonday(new Date())
+    const monday = recapStart(new Date(), weekRule.start)
     const have = coveredRef.current
     if (have === null || !needsReachBack(monday, have)) return
     if (reachBack.current === null || reachBack.current > monday) reachBack.current = monday
     refresh()
-  }, [refresh])
+  }, [refresh, weekRule.start])
   const weekData = useMemo<RecapData | null>(() => (snapshot && allToday
     ? { items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects, board: allToday }
     : null), [snapshot, allToday])

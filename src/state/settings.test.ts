@@ -27,6 +27,13 @@ describe('DEFAULT_SETTINGS', () => {
     expect(DEFAULT_SETTINGS.expanded).toBe(false)
     expect(DEFAULT_SETTINGS.cardSize).toBe('medium')
     expect(DEFAULT_SETTINGS.expandedSize).toBeNull()
+    expect(DEFAULT_SETTINGS.weekStart).toBe('monday')
+    expect(DEFAULT_SETTINGS.showWeekends).toBe(false)
+  })
+
+  it('keeps a stored week start and weekends switch, and reads anything else as the defaults', () => {
+    expect(mergeSettings({ weekStart: 'sunday', showWeekends: true })).toMatchObject({ weekStart: 'sunday', showWeekends: true })
+    expect(mergeSettings({ weekStart: 'friday', showWeekends: 'yes' } as never)).toMatchObject({ weekStart: 'monday', showWeekends: false })
   })
 })
 

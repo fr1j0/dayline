@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { Card, TimeMode } from '../domain/types'
 import {
-  browseBounds, browseWeek, canBrowse, dayKind, finishedOn, markDay, needsReachBack, sprintDays, stepDay, weekBarMonday,
+  browseBounds, browseWeek, canBrowse, dayKind, finishedOn, markDay, needsReachBack, sprintDays, stepDay, weekBarStart,
 } from './browse'
 
 // Tests run in Asia/Bangkok (+07:00). Wednesday 16 December 2026.
 const wed = new Date(2026, 11, 16, 10, 0)
 const week: TimeMode = { kind: 'week', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], todayIndex: 2, doneSince: '2026-12-09' }
+const sunWeek = (weekends: boolean): TimeMode => ({ ...week, week: { start: 'sunday', weekends } })
+const monWeek = (weekends: boolean): TimeMode => ({ ...week, week: { start: 'monday', weekends } })
 const sprint = (start: string, end: string): TimeMode => ({ kind: 'sprint', title: 'Sprint 12', start, end, daysLeft: 0 })
 
 describe('browseBounds', () => {
   it('reaches back 30 days and stops at today', () => {
-    expect(browseBounds(week, wed)).toEqual({ today: '2026-12-16', min: '2026-11-16', max: '2026-12-16', weekends: false })
+    expect(browseBounds(week, wed)).toEqual({ today: '2026-12-16', min: '2026-11-16', max: '2026-12-16', weekends: false, start: 'monday' })
   })
 
   it('stops at today on a Saturday and on a Sunday', () => {
@@ -21,7 +23,7 @@ describe('browseBounds', () => {
 
   it("keeps to the sprint's days in sprint mode, stopping at today", () => {
     expect(browseBounds(sprint('2026-12-07', '2026-12-18'), wed))
-      .toEqual({ today: '2026-12-16', min: '2026-12-07', max: '2026-12-16', weekends: false })
+      .toEqual({ today: '2026-12-16', min: '2026-12-07', max: '2026-12-16', weekends: false, start: 'monday' })
   })
 
   it('stops at today in a sprint that already ended', () => {
@@ -34,6 +36,11 @@ describe('browseBounds', () => {
 
   it('includes weekends when the sprint itself starts on one', () => {
     expect(browseBounds(sprint('2026-12-12', '2026-12-25'), wed).weekends).toBe(true)
+  })
+
+  it('takes the week rule: weekends when they are shown, and the day the week starts on', () => {
+    expect(browseBounds(sunWeek(true), wed)).toMatchObject({ weekends: true, start: 'sunday' })
+    expect(browseBounds(monWeek(false), wed)).toMatchObject({ weekends: false, start: 'monday' })
   })
 })
 
@@ -79,12 +86,18 @@ describe('stepDay', () => {
   })
 })
 
-describe('weekBarMonday', () => {
+describe('weekBarStart', () => {
   it('is the Monday of the day\'s own week, a Sunday ending its week', () => {
-    expect(weekBarMonday('2026-12-16')).toBe('2026-12-14')
-    expect(weekBarMonday('2026-12-19')).toBe('2026-12-14')
-    expect(weekBarMonday('2026-12-20')).toBe('2026-12-14')
-    expect(weekBarMonday('2026-12-21')).toBe('2026-12-21')
+    expect(weekBarStart('2026-12-16')).toBe('2026-12-14')
+    expect(weekBarStart('2026-12-19')).toBe('2026-12-14')
+    expect(weekBarStart('2026-12-20')).toBe('2026-12-14')
+    expect(weekBarStart('2026-12-21')).toBe('2026-12-21')
+  })
+
+  it('is the Sunday of the day\'s own week when the week starts on Sunday, a Saturday ending it', () => {
+    expect(weekBarStart('2026-12-16', 'sunday')).toBe('2026-12-13')
+    expect(weekBarStart('2026-12-19', 'sunday')).toBe('2026-12-13')
+    expect(weekBarStart('2026-12-20', 'sunday')).toBe('2026-12-20')
   })
 })
 
@@ -108,10 +121,10 @@ describe('browseWeek and sprintDays', () => {
     expect(browseWeek('2026-12-09', b)[0]).toBe('2026-12-07')
   })
 
-  it('shows the week that just ended on a Saturday and on a Sunday', () => {
+  it('shows the week that just ended on a Saturday and on a Sunday, with today after it', () => {
     const ended = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']
-    expect(browseWeek(null, browseBounds(week, new Date(2026, 11, 19, 10)))).toEqual(ended)
-    expect(browseWeek(null, browseBounds(week, new Date(2026, 11, 20, 10)))).toEqual(ended)
+    expect(browseWeek(null, browseBounds(week, new Date(2026, 11, 19, 10)))).toEqual([...ended, '2026-12-19'])
+    expect(browseWeek(null, browseBounds(week, new Date(2026, 11, 20, 10)))).toEqual([...ended, '2026-12-20'])
   })
 
   it("makes every day of the ended week browsable on a Sunday", () => {
@@ -124,6 +137,30 @@ describe('browseWeek and sprintDays', () => {
     expect(browseWeek(null, s)).toEqual([
       '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20',
     ])
+  })
+
+  it('shows the weekend, in the week\'s own order, when weekends are shown', () => {
+    expect(browseWeek(null, browseBounds(monWeek(true), wed))).toEqual([
+      '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20',
+    ])
+    expect(browseWeek(null, browseBounds(sunWeek(true), wed))).toEqual([
+      '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19',
+    ])
+  })
+
+  it('always gives today a place, on a weekend with weekends hidden, and only in its own week', () => {
+    const sat = browseBounds(monWeek(false), new Date(2026, 11, 19, 10))
+    expect(browseWeek(null, sat)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19'])
+    expect(browseWeek('2026-12-09', sat)).toEqual(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'])
+    // A Sunday starts the week when it starts on Sunday: today first, then the coming working days.
+    const sun = browseBounds(sunWeek(false), new Date(2026, 11, 20, 10))
+    expect(browseWeek(null, sun)).toEqual(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'])
+  })
+
+  it('browses weekend days when weekends are shown', () => {
+    const sat = browseBounds(monWeek(true), new Date(2026, 11, 21, 10))
+    expect(canBrowse('2026-12-19', sat)).toBe(true)
+    expect(stepDay(null, -1, sat)).toBe('2026-12-20')
   })
 
   it("lists a sprint's working days", () => {

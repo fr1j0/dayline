@@ -210,6 +210,21 @@ describe('Header: browsing days', () => {
     expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'false'])
   })
 
+  it('shows the weekend in the week\'s order when weekends are shown, marked as the weekend', () => {
+    const sunday = browseBounds({ ...board.mode, week: { start: 'sunday', weekends: true } }, today)
+    render(<Header {...props({ browse: browse({ bounds: sunday }) })} />)
+    expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
+      'Show Sunday 13 December', 'Show Monday 14 December', 'Show Tuesday 15 December', 'Show Wednesday 16 December',
+      'Show Thursday 17 December', 'Show Friday 18 December', 'Show Saturday 19 December',
+    ])
+    expect(days().map((d) => d.classList.contains('wknd'))).toEqual([true, false, false, false, false, false, true])
+  })
+
+  it('draws weekend days in their own colour, set a little apart from the working days', () => {
+    expect(css).toMatch(/--wkd:\s*#[0-9A-Fa-f]{6}/)
+    expect(css).toMatch(/\.day\.wknd span\s*\{[^}]*color:\s*var\(--wkd\)/)
+  })
+
   it('glides one day marker, by transform, to the day shown', () => {
     const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
       return this.classList.contains('day') ? [...this.parentElement!.querySelectorAll('.day')].indexOf(this) * 54 : 0
@@ -276,14 +291,14 @@ describe('Header: browsing days', () => {
     }
   })
 
-  it('on a Sunday shows the week just ended, every day selectable, none pressed', () => {
+  it('on a Sunday shows the week just ended, every day selectable, and today after it, pressed', () => {
     const sunday = new Date(2026, 11, 20, 10)
     render(<Header {...props({ today: sunday, browse: browse({ bounds: browseBounds(board.mode, sunday) }) })} />)
     expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
       'Show Monday 14 December', 'Show Tuesday 15 December', 'Show Wednesday 16 December', 'Show Thursday 17 December',
-      'Show Friday 18 December',
+      'Show Friday 18 December', 'Show Sunday 20 December',
     ])
-    expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false', 'false'])
+    expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false', 'false', 'true'])
     expect(days().every((d) => !(d as HTMLButtonElement).disabled && !d.hasAttribute('aria-disabled'))).toBe(true)
   })
 

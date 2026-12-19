@@ -504,6 +504,16 @@ describe('useMyWork: browsing days', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
+  it('follows the week settings: the week bar\'s start and weekends, and the board\'s week', async () => {
+    files.set('settings.json', new Map([['settings', { weekStart: 'sunday', showWeekends: true }]]))
+    const hook = await loaded()
+    expect(hook.current.browse.bounds).toMatchObject({ start: 'sunday', weekends: true })
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board.mode.week).toEqual({ start: 'sunday', weekends: true })
+    // A weekend day can be browsed.
+    act(() => hook.current.browse.select('2026-12-13'))
+    expect(hook.current.browse.day).toBe('2026-12-13')
+  })
+
   it('shows a chosen day, and today again as null', async () => {
     const hook = await loaded()
     expect(hook.current.browse.day).toBeNull()

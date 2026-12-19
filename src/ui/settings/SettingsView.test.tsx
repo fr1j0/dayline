@@ -132,6 +132,23 @@ describe('SettingsView', () => {
     expect(last().theme).toBe('dark')
   })
 
+  it('chooses the day the week starts on, Monday by default', () => {
+    const { last } = setup()
+    const start = screen.getByRole('radiogroup', { name: 'Week starts on' })
+    expect(within(start).getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['Monday', 'Sunday'])
+    expect(within(start).getByRole('radio', { name: 'Monday' })).toBeChecked()
+    fireEvent.click(within(start).getByRole('radio', { name: 'Sunday' }))
+    expect(last().weekStart).toBe('sunday')
+  })
+
+  it('shows weekends in the week bar with a switch, off by default', () => {
+    const { last } = setup()
+    const weekends = screen.getByRole('switch', { name: 'Show weekends' })
+    expect(weekends).not.toBeChecked()
+    fireEvent.click(weekends)
+    expect(last().showWeekends).toBe(true)
+  })
+
   it('signs out', () => {
     const { onSignOut } = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))

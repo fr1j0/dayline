@@ -1,7 +1,7 @@
-import type { Board, Card, Lane, RowKind, TimeMode } from '../domain/types'
+import type { Board, Card, Lane, RowKind, TimeMode, WeekStart } from '../domain/types'
 import { knownSize, type CardSize } from './cardSize'
 import { cardTargetDate } from './signal'
-import { addDays, dayNumber, localDate, weekdayOf } from './time'
+import { addDays, dayNumber, localDate, weekdayOf, weekOf } from './time'
 
 /** The quick filters, in the order the command bar offers them. */
 export const FILTER_KEYS = ['mine', 'assigned', 'created', 'review', 'needsMe', 'bugs', 'dueThisWeek', 'openPull'] as const
@@ -42,18 +42,20 @@ export interface FilterContext {
 const reviewWaiting = (card: Card) => card.row === 'reviews' && card.lane === 'next'
 
 /**
- * The Monday "Due this week" counts from: the current week on a weekday, the coming one on a Saturday or Sunday,
- * because due dates look forward. The week bar looks back instead (browse.ts weekBarMonday).
+ * The first day "Due this week" counts from, because due dates look forward: a Monday week counts the current week
+ * on a weekday and the coming one on a weekend; a Sunday week counts the current week, and on its last day, a
+ * Saturday, the coming one. The week bar looks back instead (browse.ts weekBarStart).
  */
-export function dueWeekMonday(day: string): string {
+export function dueWeekStart(day: string, start: WeekStart = 'monday'): string {
   const dow = weekdayOf(dayNumber(day))
+  if (start === 'sunday') return addDays(day, dow === 6 ? 1 : -dow)
   return addDays(day, dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow)
 }
 
-/** Monday to Sunday of the due week, or the sprint's first and last day. */
+/** The seven days of the due week, or the sprint's first and last day. */
 function dueRange(mode: TimeMode, today: Date): [string, string] {
   if (mode.kind === 'sprint') return [mode.start, mode.end]
-  const start = dueWeekMonday(localDate(today))
+  const start = dueWeekStart(localDate(today), weekOf(mode).start)
   return [start, addDays(start, 6)]
 }
 

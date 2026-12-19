@@ -474,6 +474,41 @@ const CHECKS: Check[] = [
   // The smallest window: the header shrinks sideways, its centre line holds.
   headerLine(' at 820×520', 'frame=window', true),
   {
+    // Seven days are wider than five: at the smallest window the bar still fits before the controls, nothing
+    // overlapping, every day's name inside its day. The date may hide to make room, as the header does when tight.
+    name: 'Header at 820×520 with the weekend shown: the seven-day week bar fits, overlapping nothing',
+    view: 'expanded',
+    params: 'frame=window&weekends=1&weekstart=sunday',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      return page.evaluate(() => {
+        const box = (sel: string) => document.querySelector(sel)?.getBoundingClientRect() ?? null
+        const week = box('.hd-row > .week')!
+        const wc = box('.hd-row > .wc')!
+        const row = box('.hd-row')!
+        const problems: string[] = []
+        const days = [...document.querySelectorAll('.hd-row > .week .day')]
+        if (days.length !== 7) problems.push(`the week bar shows ${days.length} days, not 7`)
+        if (week.right > wc.left + 0.5) problems.push(`the week bar ends at ${week.right}px, past the controls at ${wc.left}px`)
+        if (week.left < row.left || wc.right > row.right + 0.5) {
+          problems.push(`the header row overflows: the week bar from ${week.left}px, the controls to ${wc.right}px, the row ${row.left} to ${row.right}px`)
+        }
+        for (const sel of ['.hd-row .hdate', '.hd-row > .h1']) {
+          const r = box(sel)
+          if (r && r.width > 0 && getComputedStyle(document.querySelector(sel)!).visibility !== 'hidden' && r.right > week.left + 0.5) {
+            problems.push(`${sel} ends at ${r.right}px, over the week bar at ${week.left}px`)
+          }
+        }
+        for (const d of days) {
+          const span = d.querySelector('span')!
+          const [s, b] = [span.getBoundingClientRect(), d.getBoundingClientRect()]
+          if (s.left + span.scrollWidth > b.right + 0.5) problems.push(`"${span.textContent}" runs past its day`)
+        }
+        return problems
+      })
+    },
+  },
+  {
     // The table's Columns icon sits in the command bar, after the Board | Table switch, near the right edge: its
     // menu must open leftward, not off the edge. Nothing takes a row under the bar: the header ends with it.
     name: 'Menus at 820×520: Columns in the command bar, Standup over the whole frame, the suggestions',

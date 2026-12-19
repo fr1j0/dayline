@@ -27,6 +27,11 @@ describe('timeMode', () => {
       kind: 'sprint', title: 'Sprint 24', start: '2026-12-09', end: '2026-12-22', daysLeft: 6,
     })
   })
+  it('carries the week rule it is given, in week mode and in a sprint', () => {
+    const rule = { start: 'sunday', weekends: true } as const
+    expect(timeMode([project('b', false)], null, wed, 7, rule)).toMatchObject({ kind: 'week', week: rule })
+    expect(timeMode([project('a', true)], 'a', wed, 7, rule)).toMatchObject({ kind: 'sprint', week: rule })
+  })
   it('returns week mode without a project filter', () => {
     expect(timeMode([project('a', true), project('b', false)], null, wed, 7).kind).toBe('week')
   })
