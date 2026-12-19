@@ -496,16 +496,39 @@ const CHECKS: Check[] = [
   {
     // A card's detail popover, the collapsed view's own, opens by the card in the expanded view: for the lowest card
     // in Next in the smallest window it flips above it and stays inside; a table row's too.
-    name: "Menus at 820×520: a card's detail popover on the board and a row's in the table",
+    name: "Menus at 820×520: a card's detail popover on the board, and a row's details in the table",
     view: 'expanded',
     params: 'frame=window',
     run: async (page) => {
       await atMinimumWindow(page)
       const last = page.locator('.board .col').first().locator('[data-peek] [data-card]').last()
       const problems = await opensInside(page, "the lowest Next card's popover", () => last.click({ force: true }), '.yd-host .ydp')
+      // The table opens a row's details under it instead: for the last row they unfold, then come into view inside
+      // the table, the row still above them, and as wide as the table's visible area.
       await page.getByRole('button', { name: 'Table' }).click()
-      const row = page.locator('.tw tr[data-peek]').last()
-      problems.push(...await opensInside(page, "the last row's popover", () => row.locator('td').nth(1).click({ force: true }), '.yd-host .ydp'))
+      await page.locator('.tw tr.row').last().locator('td').nth(1).click({ force: true })
+      await page.waitForSelector('.rd-in')
+      // The fold and the timer that scrolls the details in run on the page's clock; the smooth scroll after on real time.
+      await settle(page)
+      await page.waitForFunction(() => {
+        const w = document.querySelector('.tw-wrap') as HTMLElement & { _last?: number }
+        const same = w._last === w.scrollTop
+        w._last = w.scrollTop
+        return same
+      }, undefined, { polling: 200, timeout: 3000 })
+      const box = await page.evaluate(() => {
+        const wrap = document.querySelector('.tw-wrap')!.getBoundingClientRect()
+        const d = document.querySelector('.rd-in')!.getBoundingClientRect()
+        const row = document.querySelector('.tw tr.row.open')!.getBoundingClientRect()
+        return { wrap: [wrap.left, wrap.top, wrap.right, wrap.bottom], d: [d.left, d.top, d.right, d.bottom], rowTop: row.top }
+      })
+      const [wl, wt, wr, wb] = box.wrap
+      const [dl, dt, dr, db] = box.d
+      if (dl < wl - TOLERANCE || dr > wr + TOLERANCE || dt < wt - TOLERANCE || db > wb + TOLERANCE || box.rowTop < wt - TOLERANCE) {
+        problems.push(`the last row's details are not in view inside the table: ${box.d.map(Math.round).join(', ')} in ${box.wrap.map(Math.round).join(', ')}`)
+      }
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('.rd-in', { state: 'detached' })
       return problems
     },
   },

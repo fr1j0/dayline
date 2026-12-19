@@ -14,7 +14,7 @@ const SIGNAL_ICON: Record<Signal['kind'], OcticonName> = {
 const PILL: Record<Signal['tone'], string> = { bad: 'bad', warn: 'due', review: 'rv', ok: 'ok', merged: 'mrg', muted: '' }
 
 /** A pull request's state in words, with its tone and a rank: worst first. */
-function pullState(p: PullSignal): { text: string; tone: string; rank: number } {
+export function pullState(p: PullSignal): { text: string; tone: string; rank: number } {
   if (p.state === 'merged') return { text: 'Merged', tone: 'mrg', rank: 6 }
   if (p.state === 'closed') return { text: 'Closed', tone: '', rank: 7 }
   if (p.checks === 'fail') return { text: 'Checks failing', tone: 'bad', rank: 0 }

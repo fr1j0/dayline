@@ -21,8 +21,8 @@ export function findPeekSource(board: Board, id: string): PeekSource | null {
 const CONTROL = 'a, button, input, select, textarea, [role=menuitem]'
 
 /**
- * The detail popover of the collapsed view, in the expanded one: a click on a card or a table row (anything marked
- * `data-peek`), or Enter on its focused title, shows it by that card. Its own controls keep their actions. Esc, a
+ * The detail popover of the collapsed view, on the expanded board: a click on a card (anything marked `data-peek`),
+ * or Enter on its focused title, shows it by that card. (The table opens a row's details in place instead.) Its own controls keep their actions. Esc, a
  * press elsewhere or a scroll closes it; Esc puts focus back on the card's title and never reaches the window.
  * Render it last inside the content area, which must be positioned.
  */

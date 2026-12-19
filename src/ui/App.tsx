@@ -421,6 +421,7 @@ export default function App() {
               <TableView
                 board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange}
                 doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot} cardSize={settings.cardSize}
+                onOpen={open} loadDescription={loadDescription}
               />
             )
             : (

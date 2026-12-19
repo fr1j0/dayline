@@ -301,7 +301,8 @@ function Preview() {
           ? (
             <TableView
               board={shown} hidden={hidden} onHiddenChange={setHidden} menuHost={slot}
-              cardSize={cardSize}
+              cardSize={cardSize} onOpen={(url) => console.info('open', url)}
+              loadDescription={async () => 'Inputs, selects, checkboxes and radios for the library, with their focus, error and disabled states. Each ships with tokens from the theme and a story per state.'}
             />
           )
           : (

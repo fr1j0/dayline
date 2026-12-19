@@ -794,6 +794,74 @@ kbd {
 .tbl tr.child .c-t .cell { padding-left: 32px; }
 .tbl tr.sub-more .cell { padding: 8px 12px 8px 56px; }
 .tbl .more { margin-top: 0; font-size: 12px; }
+/* A row's details (RowDetail), opened by a click on the row. The open row and its details are one surface: a light
+   accent tint, no line between them (no edge stripe: the shared tint joins them); the open row's title wraps instead of its ellipsis.
+   Inside, the details draw their sections as the popover does (a well, a small heading), sized for the table. */
+.tbl {
+  --rd-tint: color-mix(in srgb, var(--acbg) 55%, var(--panel));
+  --rd-line: color-mix(in srgb, var(--tx) 12%, transparent);
+}
+.tbl tr.row.open td, .tbl tr.row.open:hover td { background: var(--rd-tint); border-bottom-color: transparent; }
+.tbl tr.row.open .ct .tl { overflow: visible; white-space: normal; }
+.tbl tr.row.open .c-t .cell { padding-top: 4px; padding-bottom: 4px; }
+.tbl tr.rd td { padding: 0; background: var(--rd-tint); white-space: normal; color: var(--tx); }
+.tbl tr.rd .collapse-in { margin: 0; padding: 0; }
+/* The details take the table's width and never set it: no width of their own in the column sizing (a fixed-width
+   child of a spanning cell would all go to the Title column, pushing the others out of view). */
+.tbl tr.rd td > .collapse { width: 0; min-width: 100%; }
+/* As wide as the table's visible area (--tw-w, measured), so the details stay in view when it scrolls sideways. */
+.rd-in { position: sticky; left: 0; box-sizing: border-box; width: var(--tw-w, 100%); }
+/* A section's text starts under the row's title text: the title's indent (the cell's 12px, the 14px icon, the 8px
+   gap; a sub-issue row's cell is 32px in) less the section's own 12px. The footer's content starts there too. */
+.tbl tr.rd { --rd-x: calc(12px + 14px + 8px); }
+.tbl tr.rd.rd-kid { --rd-x: calc(32px + 14px + 8px); }
+.rd-cols { display: grid; gap: 12px; align-items: start; padding: 4px 16px 12px calc(var(--rd-x) - 12px); }
+.rd-cols[data-parts="desc mid facts"] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(180px, .7fr); }
+.rd-cols[data-parts="desc facts"], .rd-cols[data-parts="mid facts"] { grid-template-columns: minmax(0, 2fr) minmax(180px, .7fr); }
+.rd-mid { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rd-box { min-width: 0; padding: 8px 12px; border-radius: var(--r-chip); background: var(--panel); }
+.rd-bh { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.rd-ba { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+/* A long description stops at six lines (6 × 20px) and scrolls inside, so the details never grow past that. */
+.rd-scroll { max-height: 120px; overflow-y: auto; overscroll-behavior: contain; font-size: 13px; line-height: 20px; }
+.rd-scroll p { margin: 0; overflow-wrap: anywhere; }
+.rd-none { color: var(--fa); }
+.rd-shim { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+.rd-shim i { display: block; height: 8px; border-radius: var(--r-pill); background: var(--pill); }
+.rd-shim i:nth-child(2) { width: 90%; } .rd-shim i:nth-child(3) { width: 60%; }
+.rd-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.rd-list li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; line-height: 24px; }
+.rd-list li > .ic:first-child, .rd-sub > .ic:first-child { flex: none; color: var(--fa); }
+.rd-list li.pr-open > .ic:first-child { color: var(--ok); }
+.rd-list li.pr-merged > .ic:first-child { color: var(--mrg); }
+.rd-list li.pr-closed > .ic:first-child, .rd-list li.fail .rd-sub > .ic:first-child { color: var(--bad); }
+.rd-list li.lane-progress .rd-sub > .ic:first-child { color: var(--lane-doing-ink); }
+.rd-list li.lane-next .rd-sub > .ic:first-child { color: var(--lane-next-ink); }
+.rd-link { font-weight: 600; color: var(--tx); text-decoration: underline; text-underline-offset: 2px; }
+.rd-st { flex: none; margin-left: auto; font-size: 12px; color: var(--mt); }
+.rd-st.bad { color: var(--bad); font-weight: 600; } .rd-st.ok { color: var(--ok); }
+.rd-st.rv { color: var(--rv); } .rd-st.mrg { color: var(--mrg); }
+.rd-sub, .rd-all, .rd-link { border: 0; background: none; padding: 0; cursor: default; }
+.rd-sub { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; margin: 0 -4px; padding: 0 4px; border-radius: var(--r-ctl); color: var(--tx); text-align: left; }
+.rd-sub:hover { background: var(--hover); }
+.rd-sub .nm { flex: none; color: var(--mt); }
+.rd-ell { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-bar { display: block; height: 4px; margin: 4px 0 8px; border-radius: var(--r-xs); background: var(--pill); overflow: hidden; }
+.rd-bar i { display: block; height: 100%; background: var(--ok); }
+.rd-all { margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--ac); }
+.rd-all:hover { text-decoration: underline; text-underline-offset: 2px; }
+.rd-facts dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 13px; line-height: 20px; }
+.rd-facts dt { color: var(--mt); }
+.rd-facts dd { margin: 0; overflow-wrap: anywhere; }
+/* The footer closes the block, as the popover's does: who, when, then the two icons. */
+.rd-foot {
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px var(--rd-x); border-top: 1px solid var(--rd-line);
+  background: color-mix(in srgb, var(--acbg) 90%, var(--panel));
+}
+.rd-foot .av { width: 18px; height: 18px; }
+.rd-ago { font-size: 12px; color: var(--fa); white-space: nowrap; }
+.rd-ic { display: flex; margin-left: auto; }
+.rd-sub:focus-visible, .rd-all:focus-visible, .rd-link:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-xs); }
 /* Group headings are section headings: no band, a larger label, a muted count, a hairline below, space above. */
 .tbl tr.gr td { background: none; padding: 24px 0 0; }
 .tbl tbody tr.gr:first-child td { padding-top: 8px; }
