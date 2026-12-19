@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProjectValues, PullSignal, StatusMappings, WorkItem } from '../domain/types'
-import { guessLane, laneFor } from './statusMap'
+import { guessLane, laneFor, statusLane } from './statusMap'
 
 const item = (over: Partial<WorkItem> = {}): WorkItem => ({
   id: 'i1', kind: 'issue', number: 1, repo: 'acme/app', title: 't', url: 'u',
@@ -17,6 +17,16 @@ const pr = (state: PullSignal['state'], isDraft = false): PullSignal => ({
   number: 9, url: 'u', state, isDraft, checks: 'none', reviewDecision: null,
 })
 const none: StatusMappings = {}
+
+describe('statusLane', () => {
+  it("gives a status value its own lane, whatever the item's: the saved mapping first, then its name", () => {
+    expect(statusLane(values('Backlog'), none)).toBe('next')
+    expect(statusLane(values('In progress'), none)).toBe('progress')
+    expect(statusLane(values('Doing it'), { p1: { Status: { 'Doing it': 'progress' } } })).toBe('progress')
+    expect(statusLane(values(null), none)).toBeNull()
+    expect(statusLane(null, none)).toBeNull()
+  })
+})
 
 describe('guessLane', () => {
   it.each([['Done'], ['Closed'], ['Shipped'], ['done'], ['SHIPPED']])('%s is done', (o) => {

@@ -205,6 +205,25 @@ describe('TableView', () => {
     expect(within(row(2)).getByText('No status')).toHaveClass('fa')
   })
 
+  it('colours a status chip by its value, the same in every lane', () => {
+    const withStatus = (n: number, option: string, lane: 'next' | 'progress', statusLane: 'next' | 'progress') => ({
+      ...card(item(n, `Item ${n}`, { projectValues: [values({ status: { fieldName: 'Status', option } })] }), 'work', lane),
+      statusLane,
+    })
+    const b = board({
+      work: {
+        next: [withStatus(1, 'Backlog', 'next', 'next')],
+        progress: [withStatus(2, 'Backlog', 'progress', 'next'), withStatus(3, 'In progress', 'progress', 'progress')],
+      },
+    })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
+    const chip = (n: number, text: string) =>
+      within(screen.getByRole('button', { name: new RegExp(`^#${n} `) }).closest('tr')!).getByText(text)
+    expect(chip(1, 'Backlog').className).toBe('pl')
+    expect(chip(2, 'Backlog').className).toBe('pl')
+    expect(chip(3, 'In progress').className).toBe('pl p')
+  })
+
   it('moves focus through the row titles with J and K', () => {
     const b = board({ work: { next: [card(item(1, 'One'), 'work', 'next'), card(item(2, 'Two'), 'work', 'next')] } })
     render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)

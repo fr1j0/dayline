@@ -143,6 +143,10 @@ describe('Card', () => {
     expect(container.querySelector('.spill')).toBeNull()
     rerender(<Card card={card({ lane: 'done', item: status('Done') })} onOpen={() => {}} />)
     expect(container.querySelector('.spill')).toBeNull()
+    // In progress by its PR but still Backlog in the project: the pill keeps Backlog's colour.
+    rerender(<Card card={{ ...card({ lane: 'progress', item: status('Backlog') }), statusLane: 'next' }} onOpen={() => {}} />)
+    expect(container.querySelector('.spill')).toHaveClass('next')
+    expect(container.querySelector('.spill')).not.toHaveClass('doing')
     rerender(<Card card={card({ lane: 'next' })} onOpen={() => {}} />)
     expect(container.querySelector('.spill')).toBeNull()
   })

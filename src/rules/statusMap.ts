@@ -30,6 +30,17 @@ function savedLane(m: StatusMappings, projectId: string, field: string, option: 
   return own(options, option) ? options[option] : undefined
 }
 
+/**
+ * The lane a project status value means on its own, by the saved mapping or else its name: the colour of its chip
+ * wherever it shows, the same whatever lane the item sits in (an open PR, or a parent with work under way, can sit
+ * in progress while its status still says Backlog). Null without a status.
+ */
+export function statusLane(values: ProjectValues | null, mappings: StatusMappings): Lane | null {
+  if (!values?.status) return null
+  const { fieldName, option } = values.status
+  return savedLane(mappings, values.projectId, fieldName, option) ?? guessLane(option)
+}
+
 export function laneFor(
   item: WorkItem,
   values: ProjectValues | null,

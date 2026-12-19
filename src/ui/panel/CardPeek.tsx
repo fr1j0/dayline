@@ -150,7 +150,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
   const facts: { key: string; icon: OcticonName | null; text: string; tone: string; bars?: number; badge?: string }[] = []
   const statusText = values?.status?.option ?? null
   if (statusText && (!card || statusText.toLowerCase() !== LANE_NAME[card.lane])) {
-    facts.push({ key: 'status', icon: 'dot-fill', text: statusText, tone: card ? `lane-${card.lane}` : '' })
+    facts.push({ key: 'status', icon: 'dot-fill', text: statusText, tone: card ? `lane-${card.statusLane ?? card.lane}` : '' })
   }
   const dueAlready = signal?.kind === 'overdue' || signal?.kind === 'due_soon'
   if (values?.targetDate && !dueAlready && item.state === 'open') {
