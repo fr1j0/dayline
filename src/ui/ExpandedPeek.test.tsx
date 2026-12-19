@@ -100,6 +100,22 @@ describe('ExpandedPeek', () => {
     expect(dialog()).toBeNull()
   })
 
+  it('follows its card on a scroll (a click on a half-hidden card scrolls its column), and closes once the card is out of view', () => {
+    render(<Harness />)
+    const card = title('#2 Release notes draft').closest('article')!
+    const host = document.querySelector('.yd-host')!
+    vi.spyOn(host, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500, left: 0, right: 800, width: 800, height: 500, x: 0, y: 0, toJSON() {} } as DOMRect)
+    let top = 300
+    vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => ({ top, bottom: top + 60, left: 20, right: 300, width: 280, height: 60, x: 20, y: top, toJSON() {} }) as DOMRect)
+    fireEvent.click(title('#2 Release notes draft'))
+    top = 200
+    fireEvent.scroll(document.querySelector('.content')!)
+    expect(dialog()).not.toBeNull()
+    top = -200
+    fireEvent.scroll(document.querySelector('.content')!)
+    expect(dialog()).toBeNull()
+  })
+
   it('opens nothing while text is selected', () => {
     render(<Harness />)
     const range = document.createRange()

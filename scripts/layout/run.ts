@@ -494,6 +494,22 @@ const CHECKS: Check[] = [
     },
   },
   {
+    // A card's detail popover, the collapsed view's own, opens by the card in the expanded view: for the lowest card
+    // in Next in the smallest window it flips above it and stays inside; a table row's too.
+    name: "Menus at 820×520: a card's detail popover on the board and a row's in the table",
+    view: 'expanded',
+    params: 'frame=window',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      const last = page.locator('.board .col').first().locator('[data-peek] [data-card]').last()
+      const problems = await opensInside(page, "the lowest Next card's popover", () => last.click({ force: true }), '.yd-host .ydp')
+      await page.getByRole('button', { name: 'Table' }).click()
+      const row = page.locator('.tw tr[data-peek]').last()
+      problems.push(...await opensInside(page, "the last row's popover", () => row.locator('td').nth(1).click({ force: true }), '.yd-host .ydp'))
+      return problems
+    },
+  },
+  {
     // The applied view's panel opens under its chip inside the smallest window, 300px wide; the last view's ··· menu
     // inside it too, 200px wide. Its divider stands out from the panel in both themes.
     name: "Menus at 820×520: the saved view's panel, the last view's ··· menu in it, the panel's divider",

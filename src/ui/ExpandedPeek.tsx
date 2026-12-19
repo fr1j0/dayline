@@ -87,8 +87,16 @@ export function ExpandedPeek({ area, board, projects, onOpen, loadDescription }:
       if (t?.closest('.ydp') || (t && anchor.current?.contains(t))) return
       setPeek(null)
     }
-    // A scroll anywhere in the content (a column, the table) moves the card from under the popover: it closes.
-    const onScroll = () => setPeek(null)
+    // A scroll in the content (a column, the table; also the one a click on a half-hidden card starts, as its title
+    // takes focus) carries the popover with its card, until the card leaves the content's view: then it closes.
+    const onScroll = () => {
+      const el = anchor.current
+      const box = host.current?.getBoundingClientRect()
+      if (!el?.isConnected || !box) { setPeek(null); return }
+      const r = el.getBoundingClientRect()
+      if (r.bottom <= box.top || r.top >= box.bottom) { setPeek(null); return }
+      show(peek.id, el)
+    }
     const el = area.current
     window.addEventListener('keydown', onKey, true)
     document.addEventListener('mousedown', onDown, true)
@@ -98,7 +106,7 @@ export function ExpandedPeek({ area, board, projects, onOpen, loadDescription }:
       document.removeEventListener('mousedown', onDown, true)
       el?.removeEventListener('scroll', onScroll, true)
     }
-  }, [peek, close, area])
+  }, [peek, close, area, show])
 
   const source = useMemo(() => (peek ? findPeekSource(board, peek.id) : null), [peek, board])
   // "Updated 2h ago" is as of the opening, not of each render.

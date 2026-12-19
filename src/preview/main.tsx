@@ -46,7 +46,7 @@ const SCENE = `
   .scene .tray { display: inline-flex; padding: 3px 7px; border-radius: 6px; background: rgba(127,127,127,.25); position: relative; }
   .scene .tray i { position: absolute; top: 2px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #E5484D; }
   .scene .dd { position: absolute; top: 36px; right: 8px; max-height: none; overflow: visible; }
-  .scene .yd {
+  .scene .yd:not(.yd-host) {
     width: 540px; backdrop-filter: blur(30px) saturate(1.5);
     box-shadow: var(--sh-window), inset 0 0 0 1px var(--yd-line);
   }
