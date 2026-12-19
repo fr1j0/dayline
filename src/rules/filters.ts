@@ -31,8 +31,6 @@ export const BUILT_IN_DEFAULT: ViewTokens = { view: 'board', project: null, filt
 
 /** The view shows the whole board, not only my work: Mine is not among its filters. */
 export const wantsWholeBoard = (filters: readonly FilterKey[]) => !filters.includes('mine')
-/** Saved views shown as chips under the bar; the rest are in the Views group of the suggestions. */
-export const MAX_CHIPS = 6
 
 export interface FilterContext {
   /** The board's time mode: Due this week follows the sprint when there is one. */

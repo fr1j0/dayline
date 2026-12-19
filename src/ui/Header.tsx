@@ -245,8 +245,6 @@ export interface HeaderProps {
   greeting?: ReactNode
   /** The command bar, full width under the header row. */
   bar?: ReactNode
-  /** Saved view chips, under the bar. */
-  chips?: ReactNode
   /** The dropdown's own controls (pin, collapse), after the settings gear. */
   controls?: ReactNode
   /** The day shown and how to choose another; without it the bar shows today and its days do nothing. */
@@ -294,7 +292,6 @@ export function Header(props: HeaderProps) {
           </div>
         </div>
         {props.bar}
-        <div className="hd-bar">{props.chips}</div>
       </header>
       <DayBanner
         day={browse.day} today={browse.bounds.today} loading={browse.loading} failed={browse.failed}

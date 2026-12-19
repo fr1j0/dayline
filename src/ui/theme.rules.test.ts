@@ -279,11 +279,6 @@ describe('theme.css medium meta', () => {
   })
 })
 
-describe('theme.css chips row', () => {
-  it('takes no room without saved views', () => {
-    expect(bodyOf('.hd-bar:empty')).toMatch(/display:\s*none/)
-  })
-})
 
 describe('theme.css consistency', () => {
   it('draws one focus ring: every focus state is var(--focus), or none where a parent draws it', () => {
@@ -499,10 +494,11 @@ describe('theme.css week bar days', () => {
 })
 
 describe('theme.css saved view menu', () => {
-  // .menu (260px) comes later in the file: at equal specificity it would win, so the chip menu's 200px needs both classes.
-  it('sizes the chip menu at 200px, more specific than the shared .menu width', () => {
-    expect(bodyOf('.menu.vc-menu')).toMatch(/width:\s*200px/)
-    expect(bodyOf('.vc-menu')).not.toMatch(/width/)
+  // .menu (260px) comes later in the file: at equal specificity it would win, so the panel and its view menus need both classes.
+  it('sizes the panel at 300px and a view\'s menu at 200px, more specific than the shared .menu width', () => {
+    expect(bodyOf('.menu.svc-pop')).toMatch(/width:\s*300px/)
+    expect(bodyOf('.menu.svc-menu')).toMatch(/width:\s*200px/)
+    expect(bodyOf('.svc-menu')).not.toMatch(/width/)
   })
 })
 

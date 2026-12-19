@@ -4,7 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { fetchDescription } from '../data/description'
 import type { RowKind, WorkItem } from '../domain/types'
-import { moveView, moveViewTo, suggestName, withKnownProject, type SavedView, type ViewTokens } from '../rules/filters'
+import { moveView, suggestName, withKnownProject, type SavedView, type ViewTokens } from '../rules/filters'
 import { knownSize, type CardSize } from '../rules/cardSize'
 import { clockTime } from '../rules/time'
 import { expandedRequest, type WindowSize } from '../rules/windowSize'
@@ -15,7 +15,7 @@ import { CommandBar, inCommandBar } from './CommandBar'
 import { AppFooter, pausedLabel, refreshLineState, type RefreshControl } from './Footer'
 import { useRefresh } from './useRefresh'
 import { Greeting, greetingCardOpen, useHello } from './Greeting'
-import { ViewChips } from './ViewChips'
+import { useViewShortcuts } from './useViewShortcuts'
 import { Brand, Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
 import { Icon } from './Icon'
@@ -297,6 +297,8 @@ export default function App() {
       // Taking a view's token off takes off what it narrowed (filters and project); Board/Table and card size stay.
       : { appliedViewId: null, filters: [], filterProjectId: null })
   }, [shownViews, update])
+  // ⌥1 to ⌥9 apply the saved views in order.
+  useViewShortcuts(shownViews, onApplyView)
   const views = settings.savedViews
   const onClearFilters = useCallback(() => update({ filters: [] }), [update])
   const onSaveView = useCallback((name: string) => {
@@ -317,7 +319,6 @@ export default function App() {
     }),
     onMakeDefault: (id: string | null) => update({ defaultViewId: id }),
     onMove: (id: string, dir: -1 | 1) => update({ savedViews: moveView(views, id, dir) }),
-    onMoveTo: (id: string, index: number) => update({ savedViews: moveViewTo(views, id, index) }),
   }
   const onCycleTheme = useCallback(() => update({ theme: nextTheme(settings.theme) }), [settings.theme, update])
   const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
@@ -407,12 +408,7 @@ export default function App() {
               tokens={tokens} onTokens={onTokens} projects={projects} views={shownViews}
               appliedViewId={settings.appliedViewId} onApplyView={onApplyView} items={goTo} onOpen={open}
               onSaveView={onSaveView} suggestedName={suggestName(tokens, projects)} toolsSlot={setToolsSlot}
-            />
-          )}
-          chips={(
-            <ViewChips
-              views={shownViews} tokens={tokens} appliedViewId={settings.appliedViewId} defaultViewId={settings.defaultViewId}
-              {...viewActions}
+              defaultViewId={settings.defaultViewId} viewActions={viewActions}
             />
           )}
         />
