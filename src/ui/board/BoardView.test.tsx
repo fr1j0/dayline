@@ -184,17 +184,21 @@ describe('BoardView columns and groups', () => {
 })
 
 describe('BoardView on a browsed day', () => {
-  it("names a past day's Done column for that day", () => {
-    render(<BoardView board={{ ...board, day: { date: '2026-12-15' } }} onOpen={() => {}} />)
-    expect(screen.getAllByText('Done on Tuesday').length).toBeGreaterThan(0)
+  it("names a past day's Done column for that date, weekday and all, and outlines it", () => {
+    const { container } = render(<BoardView board={{ ...board, day: { date: '2026-12-15' } }} onOpen={() => {}} />)
+    expect(column('Done on Tue 15 Dec')).toHaveClass('on-day')
+    expect(container.querySelectorAll('.col.on-day')).toHaveLength(1)
   })
 
-  it('says In progress is as of now on a past day, and only then', () => {
+  it('tags Next and In progress as now on a past day, and only then', () => {
     const { container, rerender } = render(<BoardView board={{ ...board, day: { date: '2026-12-15' } }} onOpen={() => {}} />)
-    expect(container.querySelector('[data-anchor=heading-progress] .as-of')).toHaveTextContent('as of now')
-    expect(container.querySelectorAll('.as-of')).toHaveLength(1)
-    rerender(<BoardView board={board} onOpen={() => {}} />)
+    expect(container.querySelector('[data-anchor=heading-next] .now-tag')).toHaveTextContent('Now')
+    expect(container.querySelector('[data-anchor=heading-progress] .now-tag')).toHaveTextContent('Now')
+    expect(container.querySelectorAll('.now-tag')).toHaveLength(2)
     expect(container.querySelector('.as-of')).toBeNull()
+    rerender(<BoardView board={board} onOpen={() => {}} />)
+    expect(container.querySelector('.now-tag')).toBeNull()
+    expect(container.querySelector('.col.on-day')).toBeNull()
   })
 
   it('dims parent cards too', () => {
@@ -228,6 +232,30 @@ describe('BoardView with filters', () => {
     expect(within(column('Next')).queryByText(/with these filters/)).toBeNull()
     fireEvent.click(within(done).getByRole('button', { name: 'Clear filters' }))
     expect(onClearFilters).toHaveBeenCalledTimes(1)
+  })
+
+  it("says when nothing finished on a past day, and when the filters hide what did", () => {
+    const onClearFilters = vi.fn()
+    const past = { ...empty('done'), day: { date: '2026-12-15' } }
+    const { rerender } = render(
+      <BoardView board={{ ...past, hidden: { next: 0, progress: 0, done: 0 } }} onOpen={() => {}} filtersActive onClearFilters={onClearFilters} />,
+    )
+    expect(column('Done on Tue 15 Dec')).toHaveTextContent('Nothing finished on Tue 15 Dec')
+    expect(within(column('Done on Tue 15 Dec')).queryByRole('button', { name: 'Clear filters' })).toBeNull()
+    rerender(<BoardView board={{ ...past, hidden: { next: 0, progress: 0, done: 3 } }} onOpen={() => {}} filtersActive onClearFilters={onClearFilters} />)
+    expect(column('Done on Tue 15 Dec')).toHaveTextContent('3 finished on Tue 15 Dec, none match these filters')
+    fireEvent.click(within(column('Done on Tue 15 Dec')).getByRole('button', { name: 'Clear filters' }))
+    expect(onClearFilters).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts what the filters hide: all of a column, or the rest under the cards shown', () => {
+    const { rerender } = render(
+      <BoardView board={{ ...empty('next'), hidden: { next: 1, progress: 0, done: 0 } }} onOpen={() => {}} filtersActive onClearFilters={() => {}} />,
+    )
+    expect(column('Next')).toHaveTextContent('1 item, none match these filters')
+    rerender(<BoardView board={{ ...board, hidden: { next: 0, progress: 2, done: 0 } }} onOpen={() => {}} filtersActive />)
+    expect(within(column('In progress')).getByText('2 more hidden by filters')).toBeInTheDocument()
+    expect(within(column('Next')).queryByText(/hidden by filters/)).toBeNull()
   })
 
   it('keeps the plain empty line without filters', () => {

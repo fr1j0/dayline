@@ -8,7 +8,7 @@ import { Greeting } from '../ui/Greeting'
 import { helloFor, pickHello, type Hello } from '../rules/greeting'
 import { preloadScriptFont } from '../ui/fonts'
 import {
-  filterBoard, knownFilters, moveView, suggestName, type SavedView, type ViewTokens,
+  filterBoard, hiddenCounts, knownFilters, moveView, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import { Icon } from '../ui/Icon'
 import { AppFooter, pausedLabel, pausedUntil, refreshLineState, type RefreshControl } from '../ui/Footer'
@@ -252,7 +252,8 @@ function Preview() {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const browse = useBrowse()
   const data = refreshed ? refreshedBoard(refreshed) : boardFor(browse.day)
-  const shown = filterBoard(data, tokens.filters, { mode: board.mode, today, projects: filterProjects, viewer: 'jo-park' }, tokens.query)
+  const fctx = { mode: board.mode, today, projects: filterProjects, viewer: 'jo-park' }
+  const shown = { ...filterBoard(data, tokens.filters, fctx, tokens.query), hidden: hiddenCounts(data, tokens.filters, fctx, tokens.query) }
   useEffectiveTheme(theme)
   const ui = params.get('ui') ?? navigator.language
   const forced = params.get('hello')

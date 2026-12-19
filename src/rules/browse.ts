@@ -1,4 +1,4 @@
-import type { Card, TimeMode, WeekStart } from '../domain/types'
+import type { TimeMode, WeekStart } from '../domain/types'
 import { addDays, dayNumber, isWeekend, localDate, weekdayOf, weekOf } from './time'
 
 /** How far back the week bar and the arrows reach. */
@@ -85,12 +85,4 @@ export function finishedOn(iso: string, day: string): boolean {
 /** A day before what the last fetch covered needs its closed work fetched. */
 export function needsReachBack(day: string | null, coveredSince: string): boolean {
   return day !== null && day < coveredSince
-}
-
-/**
- * A past day, keeping the order: its Done holds what finished that day, while Next and In progress
- * show work as it is now, dimmed, because GitHub keeps no per-day status history.
- */
-export function markDay(cards: Card[]): Card[] {
-  return cards.map((card) => (card.lane === 'done' ? card : { ...card, dim: 'now' }))
 }

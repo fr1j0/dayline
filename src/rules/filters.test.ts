@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ProjectValues, RowKind, Signal, TimeMode, WorkItem } from '../domain/types'
 import {
   BUILT_IN_DEFAULT, dueWeekStart, FILTER_KEYS, filterBoard, knownFilters, knownQuery, matchesFilter, moveView, moveViewTo, openingTokens,
-  sameTokens, suggestName, validViews, viewDiff, wantsWholeBoard, withKnownProject, type FilterContext, type SavedView,
+  sameTokens, suggestName, validViews, viewDiff, wantsWholeBoard, withKnownProject, type FilterContext, type SavedView, hiddenCounts,
 } from './filters'
 
 // Wednesday 16 December 2026, local (the tests run at +07:00).
@@ -151,6 +151,20 @@ describe('filterBoard', () => {
     expect(keys(filterBoard(board, ['needsMe'], ctx))).toEqual(['b', 'r'])
     expect(keys(filterBoard(board, ['needsMe', 'bugs'], ctx))).toEqual(['b'])
     expect(keys(filterBoard(board, ['openPull', 'bugs'], ctx))).toEqual([])
+  })
+
+  it('counts, per column, the cards the filters hide, beyond what Mine leaves out', () => {
+    // No filters: nothing hidden.
+    expect(hiddenCounts(board, [], ctx)).toEqual({ next: 0, progress: 0, done: 0 })
+    // Bugs only hides the feature in Next and the one in progress.
+    expect(hiddenCounts(board, ['bugs'], ctx)).toEqual({ next: 2, progress: 1, done: 0 })
+    // Mine is the baseline, not a hider: with Mine on, only what the other filters drop counts.
+    const theirs = { ...board, cells: { ...board.cells, work: lanes([card({ key: 'w' }), card({ key: 'x' }, { reasons: [] })]) } }
+    expect(hiddenCounts(theirs, ['mine'], ctx)).toEqual({ next: 0, progress: 0, done: 0 })
+    expect(hiddenCounts(theirs, ['mine', 'bugs'], ctx)).toEqual({ next: 2, progress: 0, done: 0 })
+    // Qualifiers hide too.
+    const labelled: Board = { ...board, cells: { ...board.cells, work: lanes([card({ key: 'w' }, { labels: ['bug'] })]) } }
+    expect(hiddenCounts(labelled, [], ctx, ['label:bug'])).toEqual({ next: 2, progress: 0, done: 0 })
   })
 
   it('applies GitHub qualifiers with the quick filters, skipping one no project can evaluate', () => {

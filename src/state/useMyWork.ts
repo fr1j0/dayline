@@ -8,7 +8,7 @@ import { GithubError, RateLimitError, TokenScopeError } from '../data/graphql'
 import type { Board, ProjectMeta, ReviewItem, WeekRule, WorkItem } from '../domain/types'
 import { diffForNotifications, type AppNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
-import { filterBoard, wantsWholeBoard, withKnownProject } from '../rules/filters'
+import { filterBoard, hiddenCounts, wantsWholeBoard, withKnownProject } from '../rules/filters'
 import { firstName } from '../rules/greeting'
 import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
 import { recapStart, type RecapData } from '../rules/recap'
@@ -474,10 +474,9 @@ export function useMyWork(): {
         doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(), day, whole,
       })
       : todayBoard
-    const filtered = filterBoard(shown, settings.filters, {
-      mode: shown.mode, today: new Date(), projects: snapshot.projects, viewer: snapshot.viewer,
-    }, settings.query)
-    return { ...filtered, needsYou }
+    const fctx = { mode: shown.mode, today: new Date(), projects: snapshot.projects, viewer: snapshot.viewer }
+    const filtered = filterBoard(shown, settings.filters, fctx, settings.query)
+    return { ...filtered, needsYou, hidden: hiddenCounts(shown, settings.filters, fctx, settings.query) }
   }, [snapshot, settings, weekRule, todayBoard, day, needsYou])
 
   const covered = snapshot

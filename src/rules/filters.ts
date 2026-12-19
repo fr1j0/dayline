@@ -113,6 +113,21 @@ export function filterBoard(board: Board, filters: readonly FilterKey[], ctx: Fi
   return { ...board, cells }
 }
 
+const laneCounts = (board: Board): Record<Lane, number> => Object.fromEntries(
+  LANES.map((lane) => [lane, ROWS.reduce((n, row) => n + board.cells[row][lane].length, 0)]),
+) as Record<Lane, number>
+
+/**
+ * Per column, how many cards the filters hide, so an empty column can tell "nothing there" from "filtered out".
+ * Mine is the baseline, not a hider: it decides what is loaded, so what it leaves out (other people's work) is never
+ * counted. Only the other quick filters and the qualifiers count.
+ */
+export function hiddenCounts(board: Board, filters: readonly FilterKey[], ctx: FilterContext, query: readonly string[] = []): Record<Lane, number> {
+  const base = laneCounts(filterBoard(board, filters.filter((f) => f === 'mine'), ctx))
+  const shown = laneCounts(filterBoard(board, filters, ctx, query))
+  return Object.fromEntries(LANES.map((lane) => [lane, base[lane] - shown[lane]])) as Record<Lane, number>
+}
+
 const queryOf = (t: ViewTokens) => t.query ?? []
 
 /** Same view, project, filters, qualifiers and card size; the order of filters and qualifiers does not matter. */

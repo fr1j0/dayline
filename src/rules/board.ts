@@ -2,7 +2,7 @@ import type {
   Board, BoardDay, Card, Lane, ParentSummary, ProjectMeta, ProjectValues, ReviewItem, RowKind, Signal, StatusMappings, TimeMode,
   WeekRule, WorkItem,
 } from '../domain/types'
-import { finishedOn, markDay } from './browse'
+import { finishedOn } from './browse'
 import { isBug } from './bugs'
 import { overdueChild, placeParent, summarizeParent } from './parents'
 import { chooseValues } from './projectChoice'
@@ -228,7 +228,6 @@ export function buildBoard(input: BoardInput): Board {
   const order = nextOrder(metas, filterProjectId)
   for (const row of ['bugs', 'work', 'reviews'] as RowKind[]) {
     cells[row].next.sort(order)
-    if (day) for (const lane of ['next', 'progress', 'done'] as Lane[]) cells[row][lane] = markDay(cells[row][lane])
   }
 
   const urgent = workCards.filter((c) => c.signal?.kind === 'checks_failing' || c.signal?.kind === 'overdue').length
