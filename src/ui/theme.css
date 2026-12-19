@@ -795,15 +795,15 @@ kbd {
 .tbl tr.sub-more .cell { padding: 8px 12px 8px 56px; }
 .tbl .more { margin-top: 0; font-size: 12px; }
 /* A row's details (RowDetail), opened by a click on the row. The open row and its details are one surface: a light
-   accent tint, no line between them (no edge stripe: the shared tint joins them); the open row's title wraps instead of its ellipsis.
+   accent tint (no edge stripe: the shared tint joins them); the open row's title wraps instead of its ellipsis.
    Inside, the details draw their sections as the popover does (a well, a small heading), sized for the table. */
 .tbl {
   --rd-tint: color-mix(in srgb, var(--acbg) 55%, var(--panel));
   --rd-line: color-mix(in srgb, var(--tx) 12%, transparent);
 }
-/* The open row is the block's heading: a deeper tint than its details. Its pills sit on the panel colour, since the
+/* The open row is the block's heading: a deeper tint than its details, a hairline under it from side to side. Its pills sit on the panel colour, since the
    in-progress pill's own fill is that tint. */
-.tbl tr.row.open td, .tbl tr.row.open:hover td { background: var(--acbg); border-bottom-color: transparent; }
+.tbl tr.row.open td, .tbl tr.row.open:hover td { background: var(--acbg); border-bottom-color: var(--rd-line); }
 .tbl tr.row.open .pl { background: var(--panel); }
 .tbl tr.row.open .ct .tl { overflow: visible; white-space: normal; }
 .tbl tr.row.open .c-t .cell { padding-top: 4px; padding-bottom: 4px; }
