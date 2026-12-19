@@ -800,12 +800,10 @@ kbd {
 .tbl {
   --rd-tint: color-mix(in srgb, var(--acbg) 55%, var(--panel));
   --rd-line: color-mix(in srgb, var(--tx) 12%, transparent);
-  /* Under the open row: a faint step in the accent's own hue, not a grey cut, so it never splits the block. */
-  --rd-head-line: color-mix(in srgb, var(--ac) 10%, transparent);
 }
-/* The open row is the block's heading: a deeper tint than its details, a hairline under it from side to side. Its pills sit on the panel colour, since the
+/* The open row is the block's heading: a deeper tint than its details, and no line under it (a line cut the block from its content). Its pills sit on the panel colour, since the
    in-progress pill's own fill is that tint. */
-.tbl tr.row.open td, .tbl tr.row.open:hover td { background: var(--acbg); border-bottom-color: var(--rd-head-line); }
+.tbl tr.row.open td, .tbl tr.row.open:hover td { background: var(--acbg); border-bottom-color: transparent; }
 .tbl tr.row.open .pl { background: var(--panel); }
 .tbl tr.row.open .ct .tl { overflow: visible; white-space: normal; }
 .tbl tr.row.open .c-t .cell { padding-top: 4px; padding-bottom: 4px; }
