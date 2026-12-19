@@ -360,6 +360,8 @@ kbd {
 .cmd-k { flex-shrink: 0; margin: 0 4px 0 2px; }
 .cmd-hint { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding-right: 8px; font-size: 12px; color: var(--fa); }
 .tok-x:focus-visible, .seg:focus-visible { outline: none; box-shadow: var(--focus); }
+/* A focused segment, size or choice paints over the one beside it, so its ring is whole. */
+.seg:focus-visible, .ft-size button:focus-visible, .st-seg .seg:has(input:focus-visible) { position: relative; z-index: 1; }
 .cmd-pop {
   position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; width: 420px;
   background: var(--pop); border-radius: var(--r-card); box-shadow: var(--sh-pop);
@@ -1583,6 +1585,8 @@ html, body, * { scrollbar-width: none; }
 .st-seg .seg.l-next:has(input:checked) { background: var(--lane-next-pill); color: var(--lane-next-ink); box-shadow: none; }
 .st-seg .seg.l-doing:has(input:checked) { background: var(--lane-doing-pill); color: var(--lane-doing-ink); box-shadow: none; }
 .st-seg .seg.l-done:has(input:checked) { background: var(--lane-done-pill); color: var(--lane-done-ink); box-shadow: none; }
+/* A lane-coloured choice drops the card shadow, but never the focus ring. */
+.st-seg .seg.l-next:has(input:focus-visible), .st-seg .seg.l-doing:has(input:focus-visible), .st-seg .seg.l-done:has(input:focus-visible) { box-shadow: var(--focus); }
 .st-seg .seg:has(input:focus-visible) { box-shadow: var(--focus); }
 /* The Done window: − [n] days +, the number typeable, no native spinner. */
 .st-step {

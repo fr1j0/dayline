@@ -523,6 +523,22 @@ describe('theme.css Refresh button', () => {
     expect(bodyOf('.cgh:focus-visible')).toMatch(/z-index:\s*1/)
   })
 
+  it.each(['.ft-size button:focus-visible', '.seg:focus-visible', '.st-seg .seg:has(input:focus-visible)'])(
+    'draws %s above the button beside it, so its focus ring is whole',
+    (selector) => {
+      expect(bodyOf(selector)).toMatch(/position:\s*relative/)
+      expect(bodyOf(selector)).toMatch(/z-index:\s*1/)
+    },
+  )
+
+  it.each(['l-next', 'l-doing', 'l-done'])('keeps the focus ring on a lane-coloured choice in Settings (%s)', (lane) => {
+    // The lane colours drop the card shadow; a focused one still shows the ring, so this rule must come after them.
+    const rule = `.st-seg .seg.${lane}:has(input:focus-visible)`
+    expect(bodyOf(rule)).toMatch(/box-shadow:\s*var\(--focus\)/)
+    const at = (sel: string) => rules.findIndex(([x]) => x.split(',').map((y) => y.trim()).includes(sel))
+    expect(at(rule)).toBeGreaterThan(at(`.st-seg .seg.${lane}:has(input:checked)`))
+  })
+
   it('presses to .96 over --t-fast, drops its icon but keeps its width while busy, and lands in the success ink', () => {
     const body = bodyOf('.ft-refresh')
     expect(body).toMatch(/transition:[^;]*transform var\(--t-fast\) var\(--ease\)/)
