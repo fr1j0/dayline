@@ -79,6 +79,10 @@ export function qualifierProblem(q: Qualifier, ctx: QueryContext): string | null
   if (q.error) return q.error
   if (q.kind === 'title') return null
   if (UNREAD[q.field]) return `Dayline doesn't read ${UNREAD[q.field]}`
+  // A project's other status fields ("Delivery Status") come without options or values: only the one a card's lane
+  // comes from is read. Matching them would quietly find nothing.
+  const statusFields = ctx.projects.flatMap((p) => p.statusFields).filter((f) => slugField(f.name) === q.field)
+  if (statusFields.length > 0 && statusFields.every((f) => f.options.length === 0)) return `Dayline doesn't read the “${statusFields[0].name}” field`
   const kind = kindOf(q.field, ctx)
   // Dayline's own name for a field none of the projects has: say which kind of field is missing.
   if (!kind && ALIASES[q.field]) return `None of these projects has ${ROLE_NAME[ALIASES[q.field]]} field`

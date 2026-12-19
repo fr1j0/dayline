@@ -398,7 +398,8 @@ describe('CommandBar', () => {
     const spy = vi.fn()
     render(<Harness spy={spy} start={{ view: 'board', project: null, filters: [], size: 'medium' }} />)
     fireEvent.change(box(), { target: { value: 'size' } })
-    expect(groupNames()).toEqual(['View', 'Fields', 'Search'])
+    // No project here has a Size field, so there is no size: to suggest.
+    expect(groupNames()).toEqual(['View', 'Search'])
     const sizes = within(screen.getByRole('group', { name: 'View' })).getAllByRole('option')
     expect(sizes.map((o) => o.textContent)).toEqual(['Size: Small', 'Size: Medium', 'Size: Large'])
     expect(sizes.map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])

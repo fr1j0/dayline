@@ -41,6 +41,19 @@ describe('querySuggestions: field names', () => {
     expect(inserts('pri').slice(0, 3)).toEqual(['priority:', 'no:priority', 'has:priority'])
   })
 
+  it('offers no field none of the projects has, and lists me once', () => {
+    const bare = { ...ctx, projects: [{ ...meta, iteration: null, priority: null }] }
+    expect(querySuggestions('no:', cards, bare).list.map((x) => x.insert)).not.toContain('no:iteration')
+    expect(querySuggestions('prio', cards, bare).list).toEqual([])
+    const withMe = [...cards, card({ id: 'm', people: [{ login: 'jo-park', avatarUrl: '' }] })]
+    expect(querySuggestions('assignee:', withMe, ctx).list.map((x) => x.insert)).toEqual(['assignee:@me', 'assignee:ria-ng', 'assignee:tom-ek'])
+  })
+
+  it('offers no status field Dayline holds no values for', () => {
+    const more = { ...ctx, projects: [{ ...meta, statusFields: [...meta.statusFields, { id: 'f3', name: 'Delivery Status', options: [] }] }] }
+    expect(querySuggestions('deliv', cards, more).list).toEqual([])
+  })
+
   it('offers a project\'s own field names', () => {
     expect(inserts('spr')[0]).toBe('sprint:')
     expect(inserts('due')[0]).toBe('due-date:')

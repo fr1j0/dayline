@@ -48,14 +48,20 @@ function fieldsOf(ctx: QueryContext): Field[] {
   add({ name: 'updated', display: 'Updated', emptyable: false })
   add({ name: 'last-updated', display: 'Last updated', emptyable: false })
   for (const p of ctx.projects) {
-    for (const f of p.statusFields) add({ name: slugField(f.name), display: f.name, role: 'status', statusField: f.name, meta: p, emptyable: true })
+    // Status fields Dayline holds no options or values for are left out: they could only filter wrongly.
+    for (const f of p.statusFields.filter((sf) => sf.options.length > 0)) add({ name: slugField(f.name), display: f.name, role: 'status', statusField: f.name, meta: p, emptyable: true })
     if (p.iteration) add({ name: slugField(p.iteration.fieldName), display: p.iteration.fieldName, role: 'iteration', meta: p, emptyable: true })
     if (p.targetDateFieldName) add({ name: slugField(p.targetDateFieldName), display: p.targetDateFieldName, role: 'target', meta: p, emptyable: true })
     if (p.priority) add({ name: slugField(p.priority.fieldName), display: p.priority.fieldName, role: 'priority', meta: p, emptyable: true })
     if (p.size) add({ name: slugField(p.size.fieldName), display: p.size.fieldName, role: 'size', meta: p, emptyable: true })
     if (p.estimateFieldName) add({ name: slugField(p.estimateFieldName), display: p.estimateFieldName, role: 'estimate', meta: p, emptyable: true })
   }
-  return out
+  // Dayline's own names only where a project has the field: iteration: on boards without sprints would be flagged.
+  const has = (role: Role, p: ProjectMeta) => ({
+    status: p.statusFields.some((f) => f.options.length > 0), iteration: p.iteration !== null, target: p.targetDateFieldName !== null,
+    priority: p.priority !== null, size: p.size !== null, estimate: p.estimateFieldName !== null,
+  })[role]
+  return out.filter((f) => !f.role || ctx.projects.some((p) => has(f.role!, p)))
 }
 
 const uniq = (xs: string[]) => xs.filter((x, i) => x !== '' && xs.indexOf(x) === i)
@@ -75,7 +81,8 @@ function valuesFor(f: Field, cards: Card[], ctx: QueryContext): [string, string?
     plain(cards.map((c) => { const v = pick(c); return v === null || v === undefined ? '' : String(v) }))
   switch (f.name) {
     case 'label': return plain(cards.flatMap((c) => c.item.labels))
-    case 'assignee': return [['@me', ctx.viewer], ...plain(cards.filter((c) => c.row !== 'reviews').flatMap((c) => c.item.people.map((p) => p.login)))]
+    // Me once, as @me.
+    case 'assignee': return [['@me', ctx.viewer], ...plain(cards.filter((c) => c.row !== 'reviews').flatMap((c) => c.item.people.map((p) => p.login)).filter((l) => l.toLowerCase() !== ctx.viewer.toLowerCase()))]
     case 'repo': return plain(cards.map((c) => c.item.repo))
     case 'type': return plain(cards.map((c) => c.item.issueType ?? ''))
     case 'is': return plain(['issue', 'pr', 'open', 'closed', 'merged', 'draft'])

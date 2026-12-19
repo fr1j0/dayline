@@ -171,6 +171,12 @@ describe('qualifierProblem', () => {
     expect(p('target:>tomorrow')).toBe('“tomorrow” isn\'t a date: use YYYY-MM-DD or @today')
     expect(p('estimate:>lots')).toBe('“lots” isn\'t a number')
   })
+  it('flags a status field Dayline holds no values for (its options were never fetched)', () => {
+    const more = { ...ctx, projects: [{ ...meta, statusFields: [...meta.statusFields, { id: 'f3', name: 'Delivery Status', options: [] }] }] }
+    expect(qualifierProblem(parseQualifier('delivery-status:Done'), more)).toBe("Dayline doesn't read the “Delivery Status” field")
+    expect(qualifierProblem(parseQualifier('no:delivery-status'), more)).toBe("Dayline doesn't read the “Delivery Status” field")
+    expect(qualifierProblem(parseQualifier('bug-status:Done'), more)).toBeNull()
+  })
   it('flags comparisons on fields that have no order', () => {
     expect(p('label:>bug')).toBe('“label:” can\'t be compared')
     expect(p('status:a..b')).toBe('“status:” can\'t be compared')
