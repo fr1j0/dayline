@@ -38,16 +38,17 @@ const framesOn = (cls: string) => animate.mock.calls
   .filter((_, i) => (animate.mock.contexts[i] as HTMLElement).classList.contains(cls)).map((c) => c[0] as Keyframe[])
 
 describe('useWindowMotion', () => {
-  it('grows the page from the menu bar each time the dropdown shows: scale .97 to 1 and a fade, about 180ms', async () => {
+  it('shows the window as it is, at once, as a standard Mac menu-bar window does: no fade or grow on a show', async () => {
+    let visibility: DocumentVisibilityState = 'hidden'
+    const spy = vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
     const { container } = render(<Window expanded={false} />)
     await act(async () => {})
-    expect(animate).not.toHaveBeenCalled()
     act(() => emit('dropdown-shown'))
-    const root = container.firstElementChild as HTMLElement
-    expect(animate.mock.contexts[0]).toBe(root)
-    expect(animate.mock.calls[0][0]).toEqual([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }])
-    expect(animate.mock.calls[0][1]).toMatchObject({ duration: 180 })
-    expect(root.style.transformOrigin).toMatch(/^50% 0(px)?$/)
+    visibility = 'visible'
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(animate).not.toHaveBeenCalled()
+    expect((container.firstElementChild as HTMLElement).style.opacity).toBe('')
+    spy.mockRestore()
   })
 
   it('crossfades between Your day and the full app, so the window never shows empty', () => {
@@ -58,34 +59,6 @@ describe('useWindowMotion', () => {
     expect(ghost).toHaveAttribute('aria-hidden', 'true')
     expect(framesOn('yd')[0]).toEqual([{ opacity: 1 }, { opacity: 0 }])
     expect(framesOn('dd-x')[0]).toEqual([{ opacity: 0 }, { opacity: 1 }])
-  })
-
-  it('grows on a show that only the page sees, through the one show listener, and once for a show sending both', async () => {
-    let visibility: DocumentVisibilityState = 'hidden'
-    const spy = vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
-    render(<Window expanded={false} />)
-    await act(async () => {})
-    visibility = 'visible'
-    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
-    expect(animate).toHaveBeenCalledTimes(1)
-    // The same show's event, just after, does not grow it twice.
-    act(() => emit('dropdown-shown'))
-    expect(animate).toHaveBeenCalledTimes(1)
-    spy.mockRestore()
-  })
-
-  it('does not grow again on a show while the page stayed visible and focused', async () => {
-    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
-    render(<Window expanded={false} />)
-    await act(async () => {})
-    act(() => emit('dropdown-shown'))
-    expect(animate).toHaveBeenCalledTimes(1)
-    act(() => emit('dropdown-shown'))
-    expect(animate).toHaveBeenCalledTimes(1)
-    act(() => { window.dispatchEvent(new Event('blur')) })
-    act(() => emit('dropdown-shown'))
-    expect(animate).toHaveBeenCalledTimes(2)
-    vi.mocked(document.hasFocus).mockRestore()
   })
 
   it('keeps the scrolled place of the old view in its ghost, so the crossfade does not jump', () => {
