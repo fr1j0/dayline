@@ -101,8 +101,9 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
     else if (cardTop + 8 - h >= 8) setTop(cardTop + 8 - h)
     else setTop(Math.max(8, room - 8 - h))
   }, [cardTop, cardBottom, item.id, description])
-  const first = useRef<HTMLButtonElement>(null)
-  useEffect(() => { first.current?.focus({ preventScroll: true }) }, [item.id])
+  // Focus goes to the popover itself, so keys (Esc, Tab to its buttons) work in it, and a click draws no focus ring on
+  // its first button: WebKit rings a button focused by script, even after a mouse click.
+  useEffect(() => { box.current?.focus({ preventScroll: true }) }, [item.id])
 
   // The sections, each only when it has something to say.
   const sections: { key: string; node: ReactNode }[] = []
@@ -201,7 +202,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
 
   return (
     <div
-      ref={box} className="ydp" role="dialog" aria-label={`#${item.number} ${item.title}`}
+      ref={box} tabIndex={-1} className="ydp" role="dialog" aria-label={`#${item.number} ${item.title}`}
       style={{ top, left }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}
     >
       <div className="ydp-head">
@@ -248,7 +249,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
         <span className="ydp-ago">{ago}</span>
         <span className="ydp-sp" />
         <span className="ydp-ic">
-          <button ref={first} type="button" className="ca-b" aria-label="Open on GitHub" data-tip="Open on GitHub" onClick={() => onOpen(item.url)}>
+          <button type="button" className="ca-b" aria-label="Open on GitHub" data-tip="Open on GitHub" onClick={() => onOpen(item.url)}>
             <Icon name="mark-github" size={14} />
           </button>
           <button type="button" className="ca-b" aria-label={copied ? 'Link copied' : 'Copy link'} data-tip={copied ? 'Copied' : 'Copy link'} onClick={copy}>

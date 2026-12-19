@@ -1347,6 +1347,8 @@ html, body, * { scrollbar-width: none; }
   pointer-events: none;
 }
 .yd.yd-host .ydp { pointer-events: auto; }
+/* The popover takes focus itself when it opens (for its keys); it is plainly there, so it draws no ring of its own. */
+.yd .ydp:focus { outline: none; }
 .yd .ydp {
   position: absolute; z-index: 5; width: min(300px, calc(100% - 16px)); overflow: hidden; border-radius: var(--r-card);
   background: var(--pop); box-shadow: var(--sh-pop); color: var(--tx); font-size: 11.5px; line-height: 16px;
