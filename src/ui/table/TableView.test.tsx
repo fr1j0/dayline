@@ -213,15 +213,20 @@ describe('TableView', () => {
     const b = board({
       work: {
         next: [withStatus(1, 'Backlog', 'next', 'next')],
-        progress: [withStatus(2, 'Backlog', 'progress', 'next'), withStatus(3, 'In progress', 'progress', 'progress')],
+        progress: [
+          withStatus(2, 'Backlog', 'progress', 'next'), withStatus(3, 'In progress', 'progress', 'progress'),
+          withStatus(4, 'In review', 'progress', 'progress'),
+        ],
       },
     })
     render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     const chip = (n: number, text: string) =>
       within(screen.getByRole('button', { name: new RegExp(`^#${n} `) }).closest('tr')!).getByText(text)
-    expect(chip(1, 'Backlog').className).toBe('pl')
-    expect(chip(2, 'Backlog').className).toBe('pl')
-    expect(chip(3, 'In progress').className).toBe('pl p')
+    // The board's colours: Backlog in Next's blue, In progress in its amber, a review in purple.
+    expect(chip(1, 'Backlog').className).toBe('pl next')
+    expect(chip(2, 'Backlog').className).toBe('pl next')
+    expect(chip(3, 'In progress').className).toBe('pl doing')
+    expect(chip(4, 'In review').className).toBe('pl review')
   })
 
   it('moves focus through the row titles with J and K', () => {

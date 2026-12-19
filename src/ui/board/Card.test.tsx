@@ -134,7 +134,8 @@ describe('Card', () => {
     })
     const { container, rerender } = render(<Card card={card({ lane: 'progress', item: status('In review') })} onOpen={() => {}} />)
     expect(container.querySelector('.spill')).toHaveTextContent('In review')
-    expect(container.querySelector('.spill')).toHaveClass('doing')
+    // A review status is purple, as in the table.
+    expect(container.querySelector('.spill')).toHaveClass('review')
     rerender(<Card card={card({ lane: 'next', item: status('Ready') })} onOpen={() => {}} />)
     expect(container.querySelector('.spill')).toHaveTextContent('Ready')
     expect(container.querySelector('.spill')).toHaveClass('next')

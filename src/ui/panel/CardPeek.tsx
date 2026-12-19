@@ -3,6 +3,7 @@ import type { Card, ProjectMeta, PullSignal, Signal, WorkItem } from '../../doma
 import { updatedAgo } from '../../rules/time'
 import { People } from '../board/Card'
 import { Icon, type OcticonName } from '../Icon'
+import { statusTone } from '../../rules/statusTone'
 
 /** What the preview shows of one card: the board's card when it has one, else the bare item (Done's finished work). */
 export interface PeekSource { item: WorkItem; card: Card | null }
@@ -150,7 +151,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
   const facts: { key: string; icon: OcticonName | null; text: string; tone: string; bars?: number; badge?: string }[] = []
   const statusText = values?.status?.option ?? null
   if (statusText && (!card || statusText.toLowerCase() !== LANE_NAME[card.lane])) {
-    facts.push({ key: 'status', icon: 'dot-fill', text: statusText, tone: card ? `lane-${card.statusLane ?? card.lane}` : '' })
+    facts.push({ key: 'status', icon: 'dot-fill', text: statusText, tone: card ? `tone-${statusTone(statusText, card.statusLane ?? card.lane)}` : '' })
   }
   const dueAlready = signal?.kind === 'overdue' || signal?.kind === 'due_soon'
   if (values?.targetDate && !dueAlready && item.state === 'open') {
