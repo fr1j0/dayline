@@ -176,6 +176,16 @@ describe('SavedViewChip', () => {
     expect(h.onDelete).toHaveBeenCalledWith('v2')
   })
 
+  it('manages the applied view itself from the ··· beside "Filters in this view"', () => {
+    const h = setup()
+    const p = open()
+    fireEvent.click(within(p.querySelector('.svc-h')! as HTMLElement).getByRole('button', { name: 'More for Acme App, Needs me' }))
+    const menu = screen.getByRole('menu', { name: 'Acme App, Needs me actions' })
+    expect(within(menu).getByRole('menuitem', { name: 'Move up' })).toBeDisabled()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete' }))
+    expect(h.onDelete).toHaveBeenCalledWith('v1')
+  })
+
   it('disables Move up on the first view of all', () => {
     setup({ view: views[1], tokens: { view: 'table', project: null, filters: ['review'] } })
     fireEvent.click(within(open('My reviews')).getByRole('button', { name: 'More for Acme App, Needs me' }))

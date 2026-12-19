@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CARD_SIZES, knownSize, type CardSize } from '../rules/cardSize'
 import {
-  FILTER_KEYS, FILTER_LABEL, type FilterKey, type SavedView, type ViewTokens,
+  FILTER_KEYS, FILTER_LABEL, viewDiff, type FilterKey, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import type { GoToItem } from '../state/useMyWork'
 import { Icon, type OcticonName } from './Icon'
 import { ShortcutsMenu } from './MenuButton'
+import { SavedViewChip, type ViewActions } from './SavedViewChip'
 import { usePopoverPlacement } from './placement'
 import { MOTION } from './motion'
 import { useFlip } from './useFlip'
@@ -92,6 +93,10 @@ export interface CommandBarProps {
   /** Issues and pull requests Go to can open. */
   items: GoToItem[]
   onOpen(url: string): void
+  /** The view that opens at launch, marked "Default" in the saved view's panel. */
+  defaultViewId?: string | null
+  /** Managing saved views from the applied view's panel; applying one is `onApplyView`. */
+  viewActions?: Omit<ViewActions, 'onApply'>
   /** The star's inline prompt: saves the current tokens under this name. Absent, there is no star. */
   onSaveView?(name: string): void
   /** The name the prompt starts with. */
@@ -123,6 +128,22 @@ export function CommandBar(props: CommandBarProps) {
 
   const applied = views.find((v) => v.id === appliedViewId) ?? null
   const project = projects.find((p) => p.id === tokens.project) ?? null
+  // An applied view is one chip; beside it, only what the tokens changed from it.
+  const diff = applied ? viewDiff(applied, tokens) : null
+  const shownProject = diff && !diff.project ? null : project
+  const shownFilters = diff ? diff.added : tokens.filters
+  const [host, setHost] = useState<HTMLElement | null>(null)
+  useEffect(() => { setHost(root.current) }, [])
+  // The bar's suggestions and the view's panel never show together: the suggestions opening closes the panel.
+  const [panelClose, setPanelClose] = useState(0)
+  useEffect(() => { if (open) setPanelClose((n) => n + 1) }, [open])
+  // The applied view gone from under the pointer (deleted from its panel): focus goes back to the input, not nowhere.
+  const wasApplied = useRef(applied?.id ?? null)
+  useEffect(() => {
+    const gone = wasApplied.current !== null && !applied
+    wasApplied.current = applied?.id ?? null
+    if (gone && (document.activeElement === null || document.activeElement === document.body)) input.current?.focus()
+  }, [applied])
   // Tokens pop in and shrink away; the ones that stay slide over.
   useFlip(root, `${applied?.id ?? ''}|${project?.id ?? ''}|${tokens.filters.join(',')}`, {
     moveMs: MOTION.med, enterFrom: { opacity: 0, transform: 'scale(.9)' }, leaveTo: { opacity: 0, transform: 'scale(.9)' },
@@ -158,7 +179,7 @@ export function CommandBar(props: CommandBarProps) {
       add({ key: `filter:${f}`, group: 'Filters', label: FILTER_LABEL[f], icon: FILTER_ICON[f], checked: tokens.filters.includes(f), run: () => toggleFilter(f) })
     }
     for (const v of views) {
-      add({ key: `saved:${v.id}`, group: 'Views', label: v.name, icon: 'bookmark', checked: v.id === appliedViewId, run: () => props.onApplyView(v.id) })
+      add({ key: `saved:${v.id}`, group: 'Views', label: v.name, icon: 'star', checked: v.id === appliedViewId, run: () => props.onApplyView(v.id) })
     }
     const q = query.trim()
     const digits = /^#?(\d+)$/.exec(q)?.[1]
@@ -194,8 +215,8 @@ export function CommandBar(props: CommandBarProps) {
   /** The removable tokens, in reading order; Backspace takes the last. */
   const removable: { key: string; remove(): void }[] = [
     ...(applied ? [{ key: 'saved', remove: () => props.onApplyView(null) }] : []),
-    ...(project ? [{ key: 'project', remove: () => set({ project: null }) }] : []),
-    ...tokens.filters.map((f) => ({ key: f, remove: () => toggleFilter(f) })),
+    ...(shownProject ? [{ key: 'project', remove: () => set({ project: null }) }] : []),
+    ...shownFilters.map((f) => ({ key: f, remove: () => toggleFilter(f) })),
   ]
 
   // ⌘K and / open the bar; ⌘1 and ⌘2 switch Board and Table.
@@ -326,15 +347,23 @@ export function CommandBar(props: CommandBarProps) {
       }}
     >
       <div className="cmd" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); focusInput() } }}>
-        <Icon name={naming ? 'star' : 'search'} className="cmd-i" />
+        <Icon name={naming ? 'star-fill' : 'search'} className="cmd-i" />
         <span className="toks" role="group" aria-label="Current view" data-flip-clip="">
           {applied && (
-            <span className="tok saved" data-flip="saved"><Icon name="bookmark" size={12} />{applied.name}{tokenX(`view ${applied.name}`, () => props.onApplyView(null))}</span>
+            <SavedViewChip
+              view={applied} views={views} tokens={tokens} projects={projects} defaultViewId={props.defaultViewId ?? null}
+              onTokens={onTokens} onSaveAsNew={startNaming} host={host} closeSignal={panelClose}
+              onOpenChange={(shown) => { if (shown) close() }}
+              onApply={(id) => { props.onApplyView(id); if (id === null) focusInput() }}
+              onUpdate={(id) => props.viewActions?.onUpdate(id)} onRename={(id, name) => props.viewActions?.onRename(id, name)}
+              onDelete={(id) => props.viewActions?.onDelete(id)} onMakeDefault={(id) => props.viewActions?.onMakeDefault(id)}
+              onMove={(id, dir) => props.viewActions?.onMove(id, dir)}
+            />
           )}
-          {project && (
+          {shownProject && project && (
             <span className="tok" data-flip="project"><span className={`pm c${project.colorIndex % 6}`} aria-hidden="true" />{project.title}{tokenX(project.title, () => set({ project: null }))}</span>
           )}
-          {tokens.filters.map((f) => (
+          {shownFilters.map((f) => (
             <span key={f} className="tok" data-flip={f}><Icon name={FILTER_ICON[f]} size={12} />{FILTER_LABEL[f]}{tokenX(FILTER_LABEL[f], () => toggleFilter(f))}</span>
           ))}
         </span>

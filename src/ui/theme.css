@@ -295,6 +295,9 @@ kbd {
 .menu.svc-pop { position: fixed; z-index: 30; width: 300px; padding: 0 0 4px; }
 .svc-h { display: flex; align-items: baseline; gap: 8px; padding: 12px 12px 8px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fa); }
 .svc-ed { font-weight: 500; color: var(--ac); }
+/* The panel's top row: the applied view's own ··· at its end, its menu under it. */
+.svc-top { position: relative; align-items: center; padding-right: 8px; }
+.svc-top .svc-more { margin-right: 0; visibility: visible; }
 .svc-fs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
 .tok.added { box-shadow: inset 0 0 0 1px var(--ac); }
 .svc-acts { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }

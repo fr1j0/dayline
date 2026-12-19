@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import type { SavedView, ViewTokens } from '../rules/filters'
 import { CommandBar, fuzzyMatch, type CommandBarProps } from './CommandBar'
+import { Icon } from './Icon'
 
 // Invented projects, views and issues.
 const projects = [
@@ -24,7 +25,8 @@ function Harness(over: Partial<CommandBarProps> & { start?: ViewTokens; spy?: (t
   return (
     <CommandBar
       tokens={tokens} onTokens={(t) => { setTokens(t); over.spy?.(t) }} projects={projects} views={views}
-      appliedViewId={null} onApplyView={() => {}} items={items} onOpen={() => {}} {...over}
+      appliedViewId={null} onApplyView={() => {}} items={items} onOpen={() => {}} defaultViewId={null}
+      viewActions={{ onUpdate() {}, onRename() {}, onDelete() {}, onMakeDefault() {}, onMove() {} }} {...over}
     />
   )
 }
@@ -288,6 +290,87 @@ describe('CommandBar', () => {
     render(<Harness appliedViewId="v2" onApplyView={onApplyView} />)
     fireEvent.click(screen.getByRole('button', { name: 'Remove view My reviews' }))
     expect(onApplyView).toHaveBeenCalledWith(null)
+  })
+
+  it('shows an applied view as one chip, without its own project and filters beside it', () => {
+    render(<Harness appliedViewId="v1" start={{ view: 'board', project: 'P_app', filters: ['needsMe'] }} />)
+    const toks = screen.getByRole('group', { name: 'Current view' })
+    expect(toks.children).toHaveLength(1)
+    expect(within(toks).getByRole('button', { name: 'Release prep, saved view' })).toBeInTheDocument()
+    expect(toks.querySelector('.svc-dot')).toBeNull()
+  })
+
+  it('beside an edited view, shows only what was added, and dots the chip', () => {
+    render(<Harness appliedViewId="v1" start={{ view: 'board', project: 'P_app', filters: ['needsMe', 'bugs'] }} />)
+    const toks = screen.getByRole('group', { name: 'Current view' })
+    expect([...toks.children].map((c) => c.textContent)).toEqual(['Release prep', 'Bugs only'])
+    expect(toks.querySelector('.svc-dot')).not.toBeNull()
+  })
+
+  it('shows another project beside an edited view, as it is not the view\'s own', () => {
+    render(<Harness appliedViewId="v1" start={{ view: 'board', project: 'P_relay', filters: ['needsMe'] }} />)
+    const toks = screen.getByRole('group', { name: 'Current view' })
+    expect([...toks.children].map((c) => c.textContent)).toEqual(['Release prep', 'Acme Relay'])
+  })
+
+  it('Backspace in an empty bar takes the added filter first, then the view', () => {
+    const onApplyView = vi.fn()
+    const spy = vi.fn()
+    render(<Harness appliedViewId="v1" onApplyView={onApplyView} spy={spy} start={{ view: 'board', project: 'P_app', filters: ['needsMe', 'bugs'] }} />)
+    fireEvent.keyDown(box(), { key: 'Backspace' })
+    expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: 'P_app', filters: ['needsMe'] })
+    expect(onApplyView).not.toHaveBeenCalled()
+    fireEvent.keyDown(box(), { key: 'Backspace' })
+    expect(onApplyView).toHaveBeenCalledWith(null)
+  })
+
+  it('opening the view\'s panel closes the suggestions, and opening the suggestions closes the panel', () => {
+    render(<Harness appliedViewId="v1" start={{ view: 'board', project: 'P_app', filters: ['needsMe'] }} />)
+    fireEvent.change(box(), { target: { value: 'a' } })
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Release prep, saved view' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('deleting the applied view from its panel closes it and puts focus in the input', () => {
+    function Live() {
+      const [list, setList] = useState(views)
+      const [applied, setApplied] = useState<string | null>('v2')
+      return (
+        <Harness
+          views={list} appliedViewId={applied} start={{ view: 'table', project: null, filters: ['review'] }}
+          viewActions={{ onUpdate() {}, onRename() {}, onMakeDefault() {}, onMove() {}, onDelete: (id) => { setList(list.filter((v) => v.id !== id)); if (id === applied) setApplied(null) } }}
+        />
+      )
+    }
+    render(<Live />)
+    fireEvent.click(screen.getByRole('button', { name: 'My reviews, saved view' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'More for My reviews' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'My reviews, saved view' })).toBeNull()
+    expect(box()).toHaveFocus()
+  })
+
+  it('"Save as new view" in the panel starts the naming prompt, under the filled star', async () => {
+    render(<Harness appliedViewId="v1" onSaveView={() => {}} suggestedName="Release prep 2" start={{ view: 'board', project: 'P_app', filters: ['needsMe', 'bugs'] }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Release prep, saved view' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save as new view' }))
+    const name = await screen.findByRole('textbox', { name: 'Name for the saved view' })
+    expect(name).toHaveValue('Release prep 2')
+    const filled = render(<Icon name="star-fill" />).container.querySelector('svg')!.innerHTML
+    expect(document.querySelector('.cmd-i')!.innerHTML).toBe(filled)
+  })
+
+  it('marks saved views with the star in the Views group', () => {
+    render(<Harness />)
+    fireEvent.change(box(), { target: { value: 'release' } })
+    const star = render(<Icon name="star" />).container.querySelector('svg')!.innerHTML
+    expect(options().find((o) => o.textContent === 'Release prep')!.querySelector('svg')!.innerHTML).toBe(star)
   })
 
   it('offers the card sizes under View, the current one checked, and applies one without a token', () => {

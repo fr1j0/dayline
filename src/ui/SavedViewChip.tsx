@@ -162,6 +162,44 @@ export function SavedViewChip(props: SavedViewChipProps) {
     setRenaming(null)
   }
 
+  const renameBox = (v: SavedView) => (
+    <input
+      className="svc-name" aria-label={`Rename ${v.name}`} value={draft} autoFocus
+      onChange={(e) => setDraft(e.target.value)} onBlur={() => endRename(true)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); endRename(true) }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(false) }
+      }}
+    />
+  )
+  // A view's ··· and its menu: for each view to switch to, and for the applied view at the panel's top.
+  const more = (v: SavedView, i: number) => (
+    <>
+      <button
+        type="button" className="svc-more" aria-label={`More for ${v.name}`} aria-haspopup="menu"
+        aria-expanded={menuFor === v.id} onClick={() => setMenuFor(menuFor === v.id ? null : v.id)}
+      >
+        <Icon name="kebab-horizontal" size={14} />
+      </button>
+      {menuFor === v.id && (
+        <ViewMenu
+          view={v} isDefault={v.id === defaultViewId} first={i === 0} last={i === views.length - 1}
+          onClose={(refocus) => {
+            setMenuFor(null)
+            if (refocus) pop.current?.querySelector<HTMLButtonElement>(`[aria-label="More for ${CSS.escape(v.name)}"]`)?.focus()
+          }}
+          actions={{
+            makeDefault: () => props.onMakeDefault(v.id === defaultViewId ? null : v.id),
+            rename: () => { setDraft(v.name); setRenaming(v.id) },
+            move: (dir) => props.onMove(v.id, dir),
+            remove: () => props.onDelete(v.id),
+          }}
+        />
+      )}
+    </>
+  )
+  const at = views.findIndex((v) => v.id === view.id)
+
   const panel: ReactNode = open && (
     <div
       className="menu svc-pop" role="dialog" id={panelId} aria-label={view.name} ref={pop} data-cmdbar=""
@@ -170,7 +208,11 @@ export function SavedViewChip(props: SavedViewChipProps) {
         if (e.key === 'Escape' && menuFor === null && renaming === null) { e.preventDefault(); e.stopPropagation(); closeToChip() }
       }}
     >
-      <div className="svc-h"><span className="grow">Filters in this view</span>{diff.edited && <span className="svc-ed">Edited</span>}</div>
+      <div className="svc-h svc-top">
+        {renaming === view.id ? renameBox(view) : <span className="grow">Filters in this view</span>}
+        {diff.edited && <span className="svc-ed">Edited</span>}
+        {more(view, at)}
+      </div>
       <div className="svc-fs">
         {project && (
           <span className={diff.project ? 'tok added' : 'tok'}>
@@ -204,16 +246,7 @@ export function SavedViewChip(props: SavedViewChipProps) {
             {others.map(({ v, i }) => (
               <li key={v.id} className="svc-row">
                 {renaming === v.id
-                  ? (
-                    <input
-                      className="svc-name" aria-label={`Rename ${v.name}`} value={draft} autoFocus
-                      onChange={(e) => setDraft(e.target.value)} onBlur={() => endRename(true)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') { e.preventDefault(); endRename(true) }
-                        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(false) }
-                      }}
-                    />
-                  )
+                  ? renameBox(v)
                   : (
                     <button type="button" className="svc-go" onClick={() => { props.onApply(v.id); setShown(false) }}>
                       <Icon name="star" size={14} />
@@ -222,27 +255,7 @@ export function SavedViewChip(props: SavedViewChipProps) {
                       {i < 9 && <kbd aria-hidden="true">⌥{i + 1}</kbd>}
                     </button>
                   )}
-                <button
-                  type="button" className="svc-more" aria-label={`More for ${v.name}`} aria-haspopup="menu"
-                  aria-expanded={menuFor === v.id} onClick={() => setMenuFor(menuFor === v.id ? null : v.id)}
-                >
-                  <Icon name="kebab-horizontal" size={14} />
-                </button>
-                {menuFor === v.id && (
-                  <ViewMenu
-                    view={v} isDefault={v.id === defaultViewId} first={i === 0} last={i === views.length - 1}
-                    onClose={(refocus) => {
-                      setMenuFor(null)
-                      if (refocus) pop.current?.querySelector<HTMLButtonElement>(`[aria-label="More for ${CSS.escape(v.name)}"]`)?.focus()
-                    }}
-                    actions={{
-                      makeDefault: () => props.onMakeDefault(v.id === defaultViewId ? null : v.id),
-                      rename: () => { setDraft(v.name); setRenaming(v.id) },
-                      move: (dir) => props.onMove(v.id, dir),
-                      remove: () => props.onDelete(v.id),
-                    }}
-                  />
-                )}
+                {more(v, i)}
               </li>
             ))}
           </ul>
