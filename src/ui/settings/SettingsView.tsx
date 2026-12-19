@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { Lane, MineSettings, ProjectMeta, StatusMappings } from '../../domain/types'
 import { guessLane } from '../../rules/statusMap'
 import type { Settings } from '../../state/settings'
-import { Icon } from '../Icon'
+import { Brand } from '../Header'
+import { Icon, type OcticonName } from '../Icon'
 import { useScrollFade } from '../useScrollFade'
 
 const LANES: { value: Lane; name: string }[] = [
@@ -20,6 +21,12 @@ const NOTIFY: { key: keyof Settings['notifications']; label: string }[] = [
   { key: 'reviewRequested', label: 'Someone requests my review' },
   { key: 'overdue', label: 'My work becomes overdue' },
 ]
+const THEMES: { value: Settings['theme']; name: string; icon: OcticonName }[] = [
+  { value: 'system', name: 'System', icon: 'device-desktop' },
+  { value: 'light', name: 'Daylight', icon: 'sun' },
+  { value: 'dark', name: 'Night shift', icon: 'moon' },
+]
+const LANE_CLASS: Record<Lane, string> = { next: 'l-next', progress: 'l-doing', done: 'l-done' }
 const MIN_DAYS = 1
 const MAX_DAYS = 30
 
@@ -45,13 +52,50 @@ function DaysInput({ value, onChange }: { value: number; onChange(days: number):
     }
   }
   return (
-    <input
-      id="done-days" className="st-num" type="number" min={MIN_DAYS} max={MAX_DAYS} step={1} value={draft}
-      aria-label="Done covers the last N days"
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
-    />
+    <span className="st-step">
+      <button type="button" className="st-sb" aria-label="Fewer days" disabled={value <= MIN_DAYS} onClick={() => onChange(value - 1)}>
+        <Icon name="dash" />
+      </button>
+      <input
+        id="done-days" className="st-num" type="number" min={MIN_DAYS} max={MAX_DAYS} step={1} value={draft}
+        aria-label="Done covers the last N days"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
+      />
+      <span className="st-unit" aria-hidden="true">days</span>
+      <button type="button" className="st-sb" aria-label="More days" disabled={value >= MAX_DAYS} onClick={() => onChange(value + 1)}>
+        <Icon name="plus" />
+      </button>
+    </span>
+  )
+}
+
+/** An on/off setting: its label, then the app's switch at the row's end. */
+function Switch({ label, checked, disabled, sub, onChange }: {
+  label: string; checked: boolean; disabled?: boolean; sub?: boolean; onChange(on: boolean): void
+}) {
+  return (
+    <label className={sub ? 'st-row sub' : 'st-row'}>
+      <span className="st-l">{label}</span>
+      <input type="checkbox" role="switch" className="st-sw" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  )
+}
+
+/** One choice of a few, the app's segmented control over native radios: arrows move, Tab leaves. */
+function Segmented<T extends string>({ name, label, options, value, onChange }: {
+  name: string; label: string; options: { value: T; name: string; icon?: OcticonName; tone?: string }[]; value: T; onChange(v: T): void
+}) {
+  return (
+    <span className="st-seg" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <label key={o.value} className={o.tone ? `seg ${o.tone}` : 'seg'}>
+          <input type="radio" className="vh" name={name} value={o.value} checked={o.value === value} onChange={() => onChange(o.value)} />
+          {o.icon && <Icon name={o.icon} />}{o.name}
+        </label>
+      ))}
+    </span>
   )
 }
 
@@ -84,98 +128,76 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose 
     <main className="settings">
       {/* The header stays put; only the sections scroll. */}
       <div className="st-head">
-        <div className="st-col">
-          <button type="button" className="bt st-back" onClick={onClose}>
-            <Icon name="arrow-left" />Back to board<kbd aria-hidden="true">esc</kbd>
-          </button>
+        <Brand />
+        <div className="st-col st-title">
+          <button type="button" className="st-back" aria-label="Back to board" onClick={onClose}><Icon name="arrow-left" /></button>
           <h1 className="h1">Settings</h1>
+          <kbd aria-hidden="true">esc</kbd>
         </div>
       </div>
       <div className="st-scroll" ref={fade}>
         <div className="st-col">
 
-          <fieldset className="st-sec">
-            <legend>What counts as mine</legend>
+          <section className="st-sec" role="group" aria-labelledby="st-mine">
+            <h2 id="st-mine">What counts as mine</h2>
             {MINE.map(({ key, label, sub }) => (
-              <label key={key} className={sub ? 'st-check sub' : 'st-check'}>
-                <input
-                  type="checkbox" checked={settings.mine[key]} disabled={sub && !settings.mine.reviews}
-                  onChange={(e) => setMine(key, e.target.checked)}
-                />
-                {label}
-              </label>
+              <Switch
+                key={key} label={label} sub={sub} checked={settings.mine[key]} disabled={sub && !settings.mine.reviews}
+                onChange={(on) => setMine(key, on)}
+              />
             ))}
-          </fieldset>
+          </section>
 
           <section className="st-sec" aria-labelledby="st-lanes">
             <h2 id="st-lanes">Lanes</h2>
             <p className="st-hint">Which lane each project status goes to. Dayline guesses until you choose.</p>
             {mapped.length === 0 && <p className="st-hint">No projects yet. They appear after the first refresh.</p>}
             {mapped.map((p, pi) => (
-              <fieldset key={p.id} className="st-project">
-                <legend>{p.title}</legend>
-                {p.statusFields.map((f, fi) => f.options.map((option, oi) => {
-                  // Option names can hold spaces and symbols; positions make a valid id.
-                  const id = `lane-${pi}-${fi}-${oi}`
-                  return (
-                    <div key={id} className="st-map">
-                      <label htmlFor={id}>
-                        {p.statusFields.length > 1 && <span className="st-field">{f.name}</span>}
-                        {option}
-                      </label>
-                      <select
-                        id={id} className="st-select" aria-label={`${f.name}: ${option}`}
-                        value={laneOf(settings.statusMappings, p.id, f.name, option)}
-                        onChange={(e) => onChange({
-                          ...settings,
-                          statusMappings: withLane(settings.statusMappings, p.id, f.name, option, e.target.value as Lane),
-                        })}
-                      >
-                        {LANES.map((l) => <option key={l.value} value={l.value}>{l.name}</option>)}
-                      </select>
-                    </div>
-                  )
-                }))}
-              </fieldset>
+              <div key={p.id} className="st-project" role="group" aria-labelledby={`st-p${pi}`}>
+                <h3 className="st-ph" id={`st-p${pi}`}><span className={`pm c${p.colorIndex % 6}`} aria-hidden="true" />{p.title}</h3>
+                {p.statusFields.map((f, fi) => (
+                  <div key={f.id} className="st-fieldset">
+                    {p.statusFields.length > 1 && <div className="st-field">{f.name}</div>}
+                    {f.options.map((option, oi) => (
+                      <div key={option} className="st-row">
+                        <span className="pl st-opt">{option}</span>
+                        <Segmented
+                          name={`lane-${pi}-${fi}-${oi}`} label={`${f.name}: ${option}`}
+                          options={LANES.map((l) => ({ ...l, tone: LANE_CLASS[l.value] }))}
+                          value={laneOf(settings.statusMappings, p.id, f.name, option)}
+                          onChange={(lane) => onChange({ ...settings, statusMappings: withLane(settings.statusMappings, p.id, f.name, option, lane) })}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
             ))}
           </section>
 
           <section className="st-sec" aria-labelledby="st-done">
             <h2 id="st-done">Done</h2>
             <div className="st-row">
-              <label htmlFor="done-days">Without a sprint, Done covers the last</label>
-              <span className="st-days">
-                <DaysInput value={settings.doneWindowDays} onChange={(n) => onChange({ ...settings, doneWindowDays: n })} />
-                days
-              </span>
+              <label htmlFor="done-days" className="st-l">Without a sprint, Done covers the last</label>
+              <DaysInput value={settings.doneWindowDays} onChange={(n) => onChange({ ...settings, doneWindowDays: n })} />
             </div>
           </section>
 
-          <fieldset className="st-sec">
-            <legend>Notifications</legend>
+          <section className="st-sec" role="group" aria-labelledby="st-notify">
+            <h2 id="st-notify">Notifications</h2>
             {NOTIFY.map(({ key, label }) => (
-              <label key={key} className="st-check">
-                <input
-                  type="checkbox" checked={settings.notifications[key]}
-                  onChange={(e) => onChange({ ...settings, notifications: { ...settings.notifications, [key]: e.target.checked } })}
-                />
-                {label}
-              </label>
+              <Switch
+                key={key} label={label} checked={settings.notifications[key]}
+                onChange={(on) => onChange({ ...settings, notifications: { ...settings.notifications, [key]: on } })}
+              />
             ))}
-          </fieldset>
+          </section>
 
           <section className="st-sec" aria-labelledby="st-look">
             <h2 id="st-look">Appearance</h2>
             <div className="st-row">
-              <label htmlFor="theme">Theme</label>
-              <select
-                id="theme" className="st-select" value={settings.theme}
-                onChange={(e) => onChange({ ...settings, theme: e.target.value as Settings['theme'] })}
-              >
-                <option value="system">System</option>
-                <option value="light">Daylight</option>
-                <option value="dark">Night shift</option>
-              </select>
+              <span className="st-l" aria-hidden="true">Theme</span>
+              <Segmented name="theme" label="Theme" options={THEMES} value={settings.theme} onChange={(theme) => onChange({ ...settings, theme })} />
             </div>
           </section>
 

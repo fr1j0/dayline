@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ProjectMeta } from '../../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../../state/settings'
 import { SettingsView } from './SettingsView'
@@ -27,11 +27,15 @@ function setup(settings: Settings = DEFAULT_SETTINGS) {
   return { onChange, onSignOut, onClose, last: (): Settings => onChange.mock.calls[onChange.mock.calls.length - 1][0] }
 }
 
+/** The lane checked in a status option's segmented control. */
+const laneIn = (scope: HTMLElement, name: string) =>
+  within(within(scope).getByRole('radiogroup', { name })).getAllByRole('radio').find((r) => (r as HTMLInputElement).checked)!.closest('label')!.textContent
+
 describe('SettingsView', () => {
   it('shows what counts as mine, including review requests to my teams', () => {
     const { last } = setup()
     const group = screen.getByRole('group', { name: 'What counts as mine' })
-    const box = (name: string) => within(group).getByRole('checkbox', { name })
+    const box = (name: string) => within(group).getByRole('switch', { name })
     expect(box('Assigned to me')).toBeChecked()
     expect(box('Pull requests waiting for my review')).toBeChecked()
     expect(box('Include review requests to my teams')).not.toBeChecked()
@@ -43,18 +47,22 @@ describe('SettingsView', () => {
     expect(last().mine.teamReviews).toBe(true)
   })
 
+  it('turns off review requests to my teams while reviews are off', () => {
+    setup({ ...DEFAULT_SETTINGS, mine: { ...DEFAULT_SETTINGS.mine, reviews: false } })
+    expect(screen.getByRole('switch', { name: 'Include review requests to my teams' })).toBeDisabled()
+  })
+
   it('lists every status option with a lane, guessed when nothing is saved', () => {
     setup()
     const app = screen.getByRole('group', { name: 'Acme App' })
-    const lane = (name: string) => within(app).getByRole('combobox', { name }) as HTMLSelectElement
-    expect(lane('Status: Backlog').value).toBe('next')
-    expect(lane('Status: In review').value).toBe('progress')
-    expect(lane('Status: Shipped').value).toBe('done')
-    expect(lane('Bug Status: Triage').value).toBe('next')
-    expect(lane('Bug Status: Fixed').value).toBe('done')
+    expect(laneIn(app, 'Status: Backlog')).toBe('Next')
+    expect(laneIn(app, 'Status: In review')).toBe('In progress')
+    expect(laneIn(app, 'Status: Shipped')).toBe('Done')
+    expect(laneIn(app, 'Bug Status: Triage')).toBe('Next')
+    expect(laneIn(app, 'Bug Status: Fixed')).toBe('Done')
     const ds = screen.getByRole('group', { name: 'Design system' })
-    expect((within(ds).getByRole('combobox', { name: 'Status: Doing' }) as HTMLSelectElement).value).toBe('progress')
-    expect(within(lane('Status: Backlog')).getAllByRole('option').map((o) => o.textContent))
+    expect(laneIn(ds, 'Status: Doing')).toBe('In progress')
+    expect(within(within(app).getByRole('radiogroup', { name: 'Status: Backlog' })).getAllByRole('radio').map((r) => r.closest('label')!.textContent))
       .toEqual(['Next', 'In progress', 'Done'])
   })
 
@@ -62,9 +70,9 @@ describe('SettingsView', () => {
     const saved: Settings = { ...DEFAULT_SETTINGS, statusMappings: { P_app: { Status: { Backlog: 'progress' } } } }
     const { last } = setup(saved)
     const app = screen.getByRole('group', { name: 'Acme App' })
-    expect((within(app).getByRole('combobox', { name: 'Status: Backlog' }) as HTMLSelectElement).value).toBe('progress')
-    fireEvent.change(within(app).getByRole('combobox', { name: 'Bug Status: Fixed' }), { target: { value: 'done' } })
-    expect(last().statusMappings).toEqual({ P_app: { Status: { Backlog: 'progress' }, 'Bug Status': { Fixed: 'done' } } })
+    expect(laneIn(app, 'Status: Backlog')).toBe('In progress')
+    fireEvent.click(within(within(app).getByRole('radiogroup', { name: 'Bug Status: Triage' })).getByRole('radio', { name: 'Done' }))
+    expect(last().statusMappings).toEqual({ P_app: { Status: { Backlog: 'progress' }, 'Bug Status': { Triage: 'done' } } })
   })
 
   it('sets how many days Done covers, from 1 to 30, on blur or Enter', () => {
@@ -88,10 +96,24 @@ describe('SettingsView', () => {
     expect(days).toHaveValue(7)
   })
 
+  it('steps the days with − and +, stopping at 1 and 30', () => {
+    const { last } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'More days' }))
+    expect(last().doneWindowDays).toBe(8)
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer days' }))
+    expect(last().doneWindowDays).toBe(6)
+    cleanup()
+    setup({ ...DEFAULT_SETTINGS, doneWindowDays: 30 })
+    expect(screen.getByRole('button', { name: 'More days' })).toBeDisabled()
+    cleanup()
+    setup({ ...DEFAULT_SETTINGS, doneWindowDays: 1 })
+    expect(screen.getByRole('button', { name: 'Fewer days' })).toBeDisabled()
+  })
+
   it('has the three notification toggles', () => {
     const { last } = setup()
     const group = screen.getByRole('group', { name: 'Notifications' })
-    const boxes = within(group).getAllByRole('checkbox')
+    const boxes = within(group).getAllByRole('switch')
     expect(boxes.map((b) => b.closest('label')!.textContent)).toEqual([
       'Checks fail on my work', 'Someone requests my review', 'My work becomes overdue',
     ])
@@ -102,10 +124,10 @@ describe('SettingsView', () => {
 
   it('chooses the theme: System, Daylight or Night shift', () => {
     const { last } = setup()
-    const theme = screen.getByRole('combobox', { name: 'Theme' }) as HTMLSelectElement
-    expect(within(theme).getAllByRole('option').map((o) => o.textContent)).toEqual(['System', 'Daylight', 'Night shift'])
-    expect(theme.value).toBe('system')
-    fireEvent.change(theme, { target: { value: 'dark' } })
+    const theme = screen.getByRole('radiogroup', { name: 'Theme' })
+    expect(within(theme).getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['System', 'Daylight', 'Night shift'])
+    expect(within(theme).getByRole('radio', { name: 'System' })).toBeChecked()
+    fireEvent.click(within(theme).getByRole('radio', { name: 'Night shift' }))
     expect(last().theme).toBe('dark')
   })
 
@@ -122,11 +144,27 @@ describe('SettingsView', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.'))
   })
 
-  it('gives every lane select a valid, unique id', () => {
+  it('gives every lane group its own radio name, so one row\'s choice never clears another\'s', () => {
     setup()
-    const ids = screen.getAllByRole('combobox').map((s) => s.id)
-    expect(new Set(ids).size).toBe(ids.length)
-    ids.forEach((id) => expect(id).toMatch(/^[\w:-]+$/))
+    const names = screen.getAllByRole('radiogroup').filter((g) => g.getAttribute('aria-label') !== 'Theme')
+      .map((g) => within(g).getAllByRole('radio')[0].getAttribute('name'))
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('has no legends: every section heading is a heading inside its card', () => {
+    const { container } = render(<SettingsView settings={DEFAULT_SETTINGS} projects={projects} onChange={() => {}} onSignOut={async () => {}} onClose={() => {}} />)
+    expect(container.querySelector('fieldset, legend')).toBeNull()
+    const secs = [...container.querySelectorAll('.st-sec')]
+    expect(secs.map((s) => s.firstElementChild!.tagName)).toEqual(secs.map(() => 'H2'))
+    expect(secs.map((s) => s.firstElementChild!.textContent))
+      .toEqual(['What counts as mine', 'Lanes', 'Done', 'Notifications', 'Appearance', 'Account'])
+  })
+
+  it('names a project\'s status field once above its rows, only when it has more than one', () => {
+    setup()
+    const app = screen.getByRole('group', { name: 'Acme App' })
+    expect([...app.querySelectorAll('.st-field')].map((f) => f.textContent)).toEqual(['Status', 'Bug Status'])
+    expect(screen.getByRole('group', { name: 'Design system' }).querySelector('.st-field')).toBeNull()
   })
 
   it('goes back to the board with the button or Escape', () => {
