@@ -45,10 +45,10 @@ export function pausedUntil(notice: ReadyNotice | null): string | null {
 
 /** Nothing is fetched while GitHub rate-limits, a manual refresh included; the button says until when. */
 export function pausedLabel(notice: ReadyNotice | null): string | null {
-  return notice?.kind === 'rate_limited' ? `Refresh paused until ${clockTime(notice.until)}: GitHub rate limit reached` : null
+  return notice?.kind === 'rate_limited' ? `Sync paused until ${clockTime(notice.until)}: GitHub rate limit reached` : null
 }
 
-const LABEL: Record<RefreshPhase, string> = { idle: 'Refresh', busy: 'Syncing…', done: 'Up to date' }
+const LABEL: Record<RefreshPhase, string> = { idle: 'Sync', busy: 'Syncing…', done: 'Up to date' }
 const LABELS = Object.values(LABEL)
 const SLIDE = { duration: MOTION.med, easing: EASE }
 
@@ -151,7 +151,7 @@ export function RefreshButton({ control, fetching = false }: {
         ref={button} type="button" data-anchor="refresh"
         className={until ? 'ft-refresh paused' : busy ? 'ft-refresh busy' : done ? 'ft-refresh done' : 'ft-refresh'}
         aria-busy={busy || undefined} aria-disabled={paused || busy ? true : undefined} aria-label={paused ?? undefined}
-        title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
+        title={paused ?? 'Sync (⌘R)'} onClick={() => { if (!busy) run() }}
       >
         {/* Fetching, the button is disabled and only says "Syncing…": the beam above says the rest. */}
         {!busy && (

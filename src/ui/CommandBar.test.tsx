@@ -63,7 +63,7 @@ describe('CommandBar', () => {
     expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
     const keys = screen.getByRole('list', { name: 'Keyboard shortcuts' })
     expect(within(keys).getAllByRole('listitem').map((k) => k.textContent)).toEqual([
-      '⌘K /Filter or jump to', 'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘1 ⌘2Board or table', '⌘− ⌘=Card size', '⌥1–9Apply a saved view', '⌘RRefresh', '⌘⇧SStandup: your week, to read out', 'EscBack to today, then close', '⌘QQuit Dayline',
+      '⌘K /Filter or jump to', 'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘1 ⌘2Board or table', '⌘− ⌘=Card size', '⌥1–9Apply a saved view', '⌘RSync', '⌘⇧SStandup: your week, to read out', 'EscBack to today, then close', '⌘QQuit Dayline',
     ])
     fireEvent.keyDown(keys, { key: 'Escape' })
     expect(cap).toHaveAttribute('aria-expanded', 'false')

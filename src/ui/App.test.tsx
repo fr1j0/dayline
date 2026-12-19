@@ -548,7 +548,7 @@ describe('the expanded frame', () => {
     expect(app.querySelector('.content .board')).not.toBeNull()
     // No update time anywhere; Refresh sits in the footer.
     expect(app).not.toHaveTextContent(/Updated|Not updated yet/)
-    expect(within(app.querySelector('.app-ft') as HTMLElement).getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
+    expect(within(app.querySelector('.app-ft') as HTMLElement).getByRole('button', { name: 'Sync' })).toBeInTheDocument()
   })
 
   it('says offline once, beside Refresh, pushing nothing down', () => {
@@ -571,7 +571,7 @@ describe('the expanded frame', () => {
   it('runs a full refresh from the footer button, and says up to date once it lands', async () => {
     settings = EXPANDED
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sync' }))
     expect(refreshNowMock).toHaveBeenCalledTimes(1)
     expect(await screen.findByRole('button', { name: 'Up to date' })).toBeInTheDocument()
   })
@@ -582,7 +582,7 @@ describe('the expanded frame', () => {
     const { container } = render(<App />)
     expect(key('r', { metaKey: true })).toBe(false)
     expect(refreshNowMock).not.toHaveBeenCalled()
-    expect(container.querySelector('.app-ft [aria-live="polite"]')).toHaveTextContent(/^Refresh paused until/)
+    expect(container.querySelector('.app-ft [aria-live="polite"]')).toHaveTextContent(/^Sync paused until/)
   })
 
   it('offers Sign in again in the dropdown when the token was refused', () => {
@@ -590,14 +590,14 @@ describe('the expanded frame', () => {
     state = { kind: 'error', message: 'GitHub refused the token.', canRetry: false }
     render(<App />)
     expect(screen.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sync' })).toBeNull()
   })
 
   it('holds the button while rate-limited, asking for nothing', () => {
     settings = EXPANDED
     state = { kind: 'ready', board, notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } }
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /^Refresh paused until/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Sync paused until/ }))
     expect(refreshNowMock).not.toHaveBeenCalled()
   })
 

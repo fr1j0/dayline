@@ -8,7 +8,7 @@ const props = (over: Partial<AppFooterProps> = {}): AppFooterProps => ({
   refresh: control(), notice: null, cardSize: 'medium', onCardSize: () => {},
   ...over,
 })
-const refreshButton = () => screen.getByRole('button', { name: /^Refresh|^Up to date|paused/ })
+const refreshButton = () => screen.getByRole('button', { name: /^Sync|^Up to date|paused/ })
 
 describe('AppFooter', () => {
   it('is one line: Refresh on the left, the size control and the version on the right; no update time or key hints', () => {
@@ -16,7 +16,7 @@ describe('AppFooter', () => {
     const footer = container.querySelector('footer.app-ft')!
     expect(footer).not.toHaveTextContent('Updated')
     expect(footer).not.toHaveTextContent('Not updated yet')
-    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sync' })).toBeInTheDocument()
     // The keys live in the settings menu; the footer shows none.
     expect(footer.querySelector('kbd')).toBeNull()
     const group = screen.getByRole('group', { name: 'Card size' })
@@ -78,8 +78,8 @@ describe('RefreshButton', () => {
   it('reads Refresh with the one-arc refresh icon, and refreshes on a click', () => {
     const run = vi.fn()
     render(<RefreshButton control={control({ run })} />)
-    const button = screen.getByRole('button', { name: 'Refresh' })
-    expect(button).toHaveAttribute('title', 'Refresh (⌘R)')
+    const button = screen.getByRole('button', { name: 'Sync' })
+    expect(button).toHaveAttribute('title', 'Sync (⌘R)')
     const arc = button.querySelector('.rf-arc svg path')
     expect(arc).toHaveAttribute('d', 'M13.25 8a5.25 5.25 0 1 1-1.54-3.71')
     fireEvent.click(button)
@@ -89,7 +89,7 @@ describe('RefreshButton', () => {
   it('reserves the widest of its labels, so a new label moves nothing', () => {
     render(<RefreshButton control={control()} />)
     const ghosts = [...refreshButton().querySelectorAll('.stable-v')].map((g) => g.textContent)
-    expect(ghosts).toEqual(['Refresh', 'Syncing…', 'Up to date'])
+    expect(ghosts).toEqual(['Sync', 'Syncing…', 'Up to date'])
   })
 
   it('is busy for a fetch nobody asked for too (the timer, a show): "Syncing…", and a click does nothing', () => {
@@ -115,7 +115,7 @@ describe('RefreshButton', () => {
   it('goes quietly back to Refresh after a fetch nobody asked for: no "Up to date"', () => {
     const { rerender } = render(<RefreshButton control={control()} fetching />)
     rerender(<RefreshButton control={control()} />)
-    expect(screen.getByRole('button', { name: 'Refresh' })).not.toHaveClass('done')
+    expect(screen.getByRole('button', { name: 'Sync' })).not.toHaveClass('done')
   })
 
   it('passes the footer\'s fetching on to Refresh', () => {
@@ -142,7 +142,7 @@ describe('RefreshButton', () => {
 
   it('pauses while GitHub rate-limits, and says until when; a click is passed on, to be refused', () => {
     const run = vi.fn()
-    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    const paused = 'Sync paused until 14:05: GitHub rate limit reached'
     render(<RefreshButton control={control({ run, paused })} />)
     const button = screen.getByRole('button', { name: paused })
     expect(button).toHaveAttribute('aria-disabled', 'true')
@@ -152,7 +152,7 @@ describe('RefreshButton', () => {
   })
 
   it("reads as GitHub's status while paused: the GitHub mark and \"Rate limited until\", not Refresh", () => {
-    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    const paused = 'Sync paused until 14:05: GitHub rate limit reached'
     render(<RefreshButton control={control({ paused, until: '14:05' })} />)
     const button = screen.getByRole('button', { name: paused })
     expect(button.querySelector('.rf-in')).toHaveTextContent('Rate limited until 14:05')
@@ -168,7 +168,7 @@ describe('RefreshButton', () => {
   })
 
   it('answers a refused refresh (⌘R or a click while paused) by announcing the pause politely', () => {
-    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    const paused = 'Sync paused until 14:05: GitHub rate limit reached'
     const { rerender, container } = render(<RefreshButton control={control({ paused })} />)
     const live = container.querySelector('[aria-live="polite"]')!
     // A button's children are presentational: the region sits beside it, so it is announced.
@@ -180,7 +180,7 @@ describe('RefreshButton', () => {
   })
 
   it('names the pause from the notice', () => {
-    expect(pausedLabel({ kind: 'rate_limited', until: '2026-12-16T07:05:00Z' })).toBe('Refresh paused until 14:05: GitHub rate limit reached')
+    expect(pausedLabel({ kind: 'rate_limited', until: '2026-12-16T07:05:00Z' })).toBe('Sync paused until 14:05: GitHub rate limit reached')
     expect(pausedLabel(null)).toBeNull()
     expect(pausedLabel({ kind: 'offline', since: '2026-12-16T03:20:00Z' })).toBeNull()
   })
@@ -263,7 +263,7 @@ describe('RefreshButton motion', () => {
   it('crossfades the label: the old one up and out 4px, the new one in from 4px below, over --t-med', () => {
     const { rerender, container } = render(button('idle'))
     rerender(button('busy'))
-    expect(container.querySelector('.rf-out')).toHaveTextContent('Refresh')
+    expect(container.querySelector('.rf-out')).toHaveTextContent('Sync')
     const out = on('rf-out')[0]
     const into = on('rf-in')[0]
     expect(out.keys).toEqual([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }])
@@ -296,7 +296,7 @@ describe('RefreshButton motion', () => {
   })
 
   it('shakes once when a refresh is refused while paused, as for a failure', () => {
-    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    const paused = 'Sync paused until 14:05: GitHub rate limit reached'
     const { rerender } = render(<RefreshButton control={control({ paused })} />)
     rerender(<RefreshButton control={control({ paused, refused: 1 })} />)
     const [shake] = on('ft-refresh')
@@ -310,7 +310,7 @@ describe('RefreshButton motion', () => {
     expect(screen.getByRole('button', { name: 'Syncing…' })).toBeInTheDocument()
     rerender(button('done'))
     rerender(button('idle', 1))
-    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    const paused = 'Sync paused until 14:05: GitHub rate limit reached'
     rerender(<RefreshButton control={control({ failures: 1, paused })} />)
     rerender(<RefreshButton control={control({ failures: 1, paused, refused: 1 })} />)
     expect(screen.getByText(paused, { selector: '[aria-live]' })).toBeInTheDocument()
