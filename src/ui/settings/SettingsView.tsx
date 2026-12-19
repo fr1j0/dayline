@@ -121,7 +121,10 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose 
     onSignOut().catch(() => setSignOutError(true))
   }
 
-  const mapped = projects.filter((p) => p.statusFields.length > 0)
+  // Only fields with options to map: a field with none has nothing to choose, and names nothing.
+  const mapped = projects
+    .map((p) => ({ ...p, statusFields: p.statusFields.filter((f) => f.options.length > 0) }))
+    .filter((p) => p.statusFields.length > 0)
   const setMine = (key: keyof MineSettings, on: boolean) => onChange({ ...settings, mine: { ...settings.mine, [key]: on } })
 
   return (

@@ -160,6 +160,23 @@ describe('SettingsView', () => {
       .toEqual(['What counts as mine', 'Lanes', 'Done', 'Notifications', 'Appearance', 'Account'])
   })
 
+  it('leaves out status fields with no options, and a project with none left; a lone field goes unnamed', () => {
+    const withEmpty = [
+      meta('P_x', 'Acme Ops', [
+        { id: 'F1', name: 'Status', options: ['Backlog', 'Done'] },
+        { id: 'F2', name: 'AC status', options: [] },
+        { id: 'F3', name: 'Bug Status', options: [] },
+      ]),
+      meta('P_y', 'Empty board', [{ id: 'F4', name: 'Status', options: [] }]),
+    ]
+    render(<SettingsView settings={DEFAULT_SETTINGS} projects={withEmpty} onChange={() => {}} onSignOut={async () => {}} onClose={() => {}} />)
+    const ops = screen.getByRole('group', { name: 'Acme Ops' })
+    expect(ops.querySelector('.st-field')).toBeNull()
+    expect(ops).not.toHaveTextContent('AC status')
+    expect(ops).not.toHaveTextContent('Bug Status')
+    expect(screen.queryByRole('group', { name: 'Empty board' })).toBeNull()
+  })
+
   it('names a project\'s status field once above its rows, only when it has more than one', () => {
     setup()
     const app = screen.getByRole('group', { name: 'Acme App' })
