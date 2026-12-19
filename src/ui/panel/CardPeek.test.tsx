@@ -26,7 +26,19 @@ describe('CardPeek: the status fact', () => {
       />,
     )
     const fact = [...container.querySelectorAll('.ydp-fact')].find((f) => f.textContent?.includes('Backlog'))!
-    expect(fact).toHaveClass('lane-next')
-    expect(fact).not.toHaveClass('lane-progress')
+    expect(fact).toHaveClass('tone-next')
+    expect(fact).not.toHaveClass('tone-doing')
+  })
+
+  it('makes a review status purple, as on cards and in the table', () => {
+    const inReview = { ...item, projectValues: [{ ...item.projectValues[0], status: { fieldName: 'Status', option: 'In review' } }] }
+    const { container } = render(
+      <CardPeek
+        source={{ item: inReview, card: { ...card, item: inReview, statusLane: 'progress' } }} projects={[]}
+        now={new Date(2026, 11, 16, 10)} cardTop={0} cardBottom={40} left={0} onOpen={() => {}} onClose={() => {}}
+      />,
+    )
+    const fact = [...container.querySelectorAll('.ydp-fact')].find((f) => f.textContent?.includes('In review'))!
+    expect(fact).toHaveClass('tone-review')
   })
 })

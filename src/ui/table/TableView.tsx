@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKe
 import { createPortal } from 'react-dom'
 import type { Board, Card, ChecksState, Lane, ParentSummary, Person, ProjectValues, PullSignal, WorkItem } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
+import { statusTone } from '../../rules/statusTone'
 import { isHighPriority } from '../../rules/note'
 import { chooseValues } from '../../rules/projectChoice'
 import { cardValues } from '../../rules/signal'
@@ -160,12 +161,11 @@ function rowIcon(row: RowData, isParent: boolean): { name: OcticonName; tone: st
 }
 
 function StatusCell({ row }: { row: RowData }) {
-  if (row.review) return <span className="pl r">{REVIEW_STATUS[row.lane]}</span>
+  if (row.review) return <span className="pl review">{REVIEW_STATUS[row.lane]}</span>
   const option = row.values?.status?.option
   if (!option) return <span className="fa">No status</span>
-  // By its value, never by the group it sits in: the same status reads the same everywhere.
-  const tone = /review/i.test(option) ? 'r' : row.statusLane === 'progress' ? 'p' : ''
-  return <span className={tone ? `pl ${tone}` : 'pl'}>{option}</span>
+  // By its value, never by the group it sits in: the same status reads the same here as on a board card.
+  return <span className={`pl ${statusTone(option, row.statusLane ?? row.lane)}`}>{option}</span>
 }
 
 function TargetCell({ row, today }: { row: RowData; today: Date }) {

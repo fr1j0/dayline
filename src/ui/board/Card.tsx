@@ -3,6 +3,7 @@ import type { Card as CardModel, Lane, Person, PullSignal, Signal } from '../../
 import { urgentSignal, type CardSize, type UrgentSignal } from '../../rules/cardSize'
 import { cardValues } from '../../rules/signal'
 import { extraStatus } from '../../rules/statusPill'
+import { statusTone } from '../../rules/statusTone'
 import { updatedAgo } from '../../rules/time'
 import { CardActions } from './CardActions'
 import { CardDetail } from './CardDetail'
@@ -30,11 +31,11 @@ export function SignalText({ signal }: { signal: Signal }) {
 /** The lane's colour on pills, tints and legend marks. */
 export const LANE_TONE: Record<Lane, 'next' | 'doing' | 'done'> = { next: 'next', progress: 'doing', done: 'done' }
 
-/** The card's project status, as a pill in the lane's colour, only when it says more than the column does. */
+/** The card's project status, as a pill in its value's colour (statusTone), only when it says more than the column does. */
 export function StatusPill({ card }: { card: CardModel }) {
   const shown = extraStatus(card.lane, cardValues(card)?.status?.option)
   // Coloured by what the status means, not by the column: an open PR's "Backlog" stays Backlog's colour.
-  return shown ? <span className={`spill ${LANE_TONE[card.statusLane ?? card.lane]}`}>{shown}</span> : null
+  return shown ? <span className={`spill ${statusTone(shown, card.statusLane ?? card.lane)}`}>{shown}</span> : null
 }
 
 const SHOWN_PEOPLE = 3

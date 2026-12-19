@@ -625,6 +625,7 @@ kbd {
 .spill.next { background: var(--lane-next-pill); color: var(--lane-next-ink); }
 .spill.doing { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
 .spill.done { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.spill.review { background: var(--rvbg); color: var(--rv); }
 .avs { display: inline-flex; align-items: center; flex-shrink: 0; }
 .av {
   width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--track);
@@ -921,8 +922,11 @@ kbd {
   display: inline-block; padding: 2px 8px; border-radius: var(--r-pill); font-size: 12px; font-weight: 500;
   background: var(--pill); color: var(--mt);
 }
-.pl.p { background: var(--acbg); color: var(--ac); }
-.pl.r { background: var(--rvbg); color: var(--rv); }
+/* A status pill takes the board's colours (statusTone), the same as a card's .spill. */
+.pl.next { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.pl.doing { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.pl.done { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.pl.review { background: var(--rvbg); color: var(--rv); }
 .pri.hi { color: var(--bad); font-weight: 600; }
 .dt { display: inline-flex; align-items: center; gap: 4px; }
 .dt.soon { color: var(--due); font-weight: 500; }
@@ -1685,15 +1689,16 @@ html, body, * { scrollbar-width: none; }
   white-space: nowrap;
 }
 .yd .ydp-fact .ic { color: var(--fa); }
-.yd .ydp-fact.lane-next .ic { color: var(--lane-next-ink); } .ydp-fact.lane-progress .ic { color: var(--lane-doing-ink); }
-.yd .ydp-fact.lane-done .ic { color: var(--lane-done-ink); }
+.yd .ydp-fact.tone-next .ic { color: var(--lane-next-ink); } .ydp-fact.tone-doing .ic { color: var(--lane-doing-ink); }
+.yd .ydp-fact.tone-done .ic { color: var(--lane-done-ink); } .ydp-fact.tone-review .ic { color: var(--rv); }
 .yd .ydp-fact.bad { background: var(--badbg); box-shadow: none; color: var(--bad); } .ydp-fact.bad .ic { color: var(--bad); }
 .yd .ydp-fact.due { background: var(--duebg); box-shadow: none; color: var(--due); } .ydp-fact.due .ic { color: var(--due); }
 .yd .ydp-fact.muted { color: var(--mt); }
 /* Eye candy, still quiet: status tinted in its column's colour; priority as signal bars; size as a badge. */
-.yd .ydp-fact.lane-next { background: var(--lane-next-pill); box-shadow: none; color: var(--lane-next-ink); }
-.yd .ydp-fact.lane-progress { background: var(--lane-doing-pill); box-shadow: none; color: var(--lane-doing-ink); }
-.yd .ydp-fact.lane-done { background: var(--lane-done-pill); box-shadow: none; color: var(--lane-done-ink); }
+.yd .ydp-fact.tone-next { background: var(--lane-next-pill); box-shadow: none; color: var(--lane-next-ink); }
+.yd .ydp-fact.tone-doing { background: var(--lane-doing-pill); box-shadow: none; color: var(--lane-doing-ink); }
+.yd .ydp-fact.tone-done { background: var(--lane-done-pill); box-shadow: none; color: var(--lane-done-ink); }
+.yd .ydp-fact.tone-review { background: var(--rvbg); box-shadow: none; color: var(--rv); }
 .yd .ydp-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; margin-right: 2px; }
 .yd .ydp-bars i { display: block; width: 3px; border-radius: 2px; background: currentColor; opacity: 1; }
 .yd .ydp-bars i:nth-child(1) { height: 5px; } .ydp-bars i:nth-child(2) { height: 8px; } .ydp-bars i:nth-child(3) { height: 11px; }
@@ -1704,12 +1709,13 @@ html, body, * { scrollbar-width: none; }
 }
 /* Fewer pills: the plan reads as plain coloured icons and words, one quiet line, no tiles. */
 .yd .ydp-facts { gap: 4px 12px; }
-.yd .ydp-fact, .yd .ydp-fact.bad, .yd .ydp-fact.due, .yd .ydp-fact.lane-next, .yd .ydp-fact.lane-progress, .yd .ydp-fact.lane-done {
+.yd .ydp-fact, .yd .ydp-fact.bad, .yd .ydp-fact.due, .yd .ydp-fact.tone-next, .yd .ydp-fact.tone-doing, .yd .ydp-fact.tone-done,
+.yd .ydp-fact.tone-review {
   height: auto; padding: 0; background: none; box-shadow: none;
 }
-.yd .ydp-fact.lane-next, .yd .ydp-fact.lane-progress, .yd .ydp-fact.lane-done { color: var(--tx); }
-.yd .ydp-fact.lane-next .ic { color: var(--lane-next-ink); } .yd .ydp-fact.lane-progress .ic { color: var(--lane-doing-ink); }
-.yd .ydp-fact.lane-done .ic { color: var(--lane-done-ink); }
+.yd .ydp-fact.tone-next, .yd .ydp-fact.tone-doing, .yd .ydp-fact.tone-done, .yd .ydp-fact.tone-review { color: var(--tx); }
+.yd .ydp-fact.tone-next .ic { color: var(--lane-next-ink); } .yd .ydp-fact.tone-doing .ic { color: var(--lane-doing-ink); }
+.yd .ydp-fact.tone-done .ic { color: var(--lane-done-ink); } .yd .ydp-fact.tone-review .ic { color: var(--rv); }
 /* The description: up to four lines of plain text, then the rest is on GitHub. A shimmer of three lines while it comes. */
 .yd .ydp-desc {
   margin-top: 8px !important; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
