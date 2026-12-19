@@ -151,15 +151,18 @@ function WeekMix({ script }: { script: Script }) {
  * default) scrolls every day past a reading line, its heading pinned while it is read, the day on the line lit; Cards
  * shows one day at a time with its items. Play rises the teleprompter slowly, or turns the cards, at a speed the user sets (− and +); Space plays
  * and pauses, to stop for a question. ↓ or → moves on a topic, ↑ or ← goes back, a click jumps. The bar on top shows
- * how far through it is; a clock shows how long it has been open. A number opens its item. Copy puts the script on the
+ * how far through it is; a clock shows how long the user has been speaking, from the first Play. A number opens its item. Copy puts the script on the
  * clipboard as text. ⌘⇧S opens it; Esc or Close closes it and gives the focus back to the button.
  */
 export function Standup({ week, notice, view, onView, onOpen }: {
   week: Week; notice: ReadyNotice | null; view: StandupView; onView(view: StandupView): void; onOpen(url: string): void
 }) {
   const [open, setOpen] = useState(false)
-  // The moment it opened: the script covers the week up to then, and the clock counts from it.
+  // The moment it opened: the script covers the week up to then.
   const [openedAt, setOpenedAt] = useState(() => new Date())
+  // The moment the first Play started it: the clock counts from it, pauses included (a question is still the user's
+  // turn). Null until then, so the clock waits at 0:00 while the user waits to speak.
+  const [startedAt, setStartedAt] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [place, setPlace] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -197,6 +200,7 @@ export function Standup({ week, notice, view, onView, onOpen }: {
     setHost(button.current?.closest<HTMLElement>('.dd-x') ?? document.body)
     setOpenedAt(new Date())
     setNow(Date.now())
+    setStartedAt(null)
     setKept(null)
     setPlace(0)
     setPlaying(false)
@@ -212,12 +216,18 @@ export function Standup({ week, notice, view, onView, onOpen }: {
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
-  // The clock: how long the standup has been open.
+  // The clock: how long the user has been speaking, from the first Play.
   useEffect(() => {
-    if (!open) return
+    if (playing && startedAt === null) {
+      setStartedAt(Date.now())
+      setNow(Date.now())
+    }
+  }, [playing, startedAt])
+  useEffect(() => {
+    if (!open || startedAt === null) return
     const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
-  }, [open])
+  }, [open, startedAt])
 
   // ⌘⇧S opens it from anywhere in the expanded view, except while the user types (a field, the command bar).
   useEffect(() => {
@@ -368,7 +378,7 @@ export function Standup({ week, notice, view, onView, onOpen }: {
 
   const current = topics[place]
   const next = topics[place + 1]
-  const elapsed = Math.max(0, Math.floor((now - openedAt.getTime()) / 1000))
+  const elapsed = startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000))
 
   const sheetEl = (
     <div
@@ -381,7 +391,10 @@ export function Standup({ week, notice, view, onView, onOpen }: {
             <h2 className="su-t" id={titleId}>Standup</h2>
             {script && <p className="su-range">{weekRange(script.monday, script.today)}</p>}
           </div>
-          <span className="su-live" role="timer" aria-label={`Open for ${clock(elapsed)}`} title="Time since you opened Standup">
+          <span
+            className={startedAt === null ? 'su-live' : 'su-live on'} role="timer" aria-label={`Speaking for ${clock(elapsed)}`}
+            title={startedAt === null ? 'Starts with Play' : 'Time since you pressed Play'}
+          >
             <i aria-hidden="true" />{clock(elapsed)}
           </span>
           <div className="su-seg" role="group" aria-label="View">

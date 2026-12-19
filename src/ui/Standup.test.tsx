@@ -214,13 +214,35 @@ describe('Standup', () => {
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   })
 
-  it('shows how long it has been open', () => {
-    render(<Harness />)
+  it('starts the clock on the first Play, and keeps it running through a pause', () => {
+    render(<Harness w={busy()} view="cards" />)
+    open()
+    const t = () => screen.getByRole('timer')
+    // Open but not yet started: the clock waits at 0:00, its dot still.
+    act(() => { vi.advanceTimersByTime(30_000) })
+    expect(t()).toHaveTextContent('0:00')
+    expect(t()).not.toHaveClass('on')
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    act(() => { vi.advanceTimersByTime(3000) })
+    expect(t()).toHaveTextContent('0:03')
+    expect(t()).toHaveClass('on')
+    // Paused for a question: still the user's turn, so it keeps counting.
+    press(' ')
+    act(() => { vi.advanceTimersByTime(20_000) })
+    expect(t()).toHaveTextContent('0:23')
+    expect(t()).toHaveClass('on')
+    expect(t()).toHaveAccessibleName('Speaking for 0:23')
+    expect(clock(725)).toBe('12:05')
+  })
+
+  it('starts the clock again from 0:00 on each opening', () => {
+    render(<Harness w={busy()} view="cards" />)
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    act(() => { vi.advanceTimersByTime(4000) })
+    press('Escape')
     open()
     expect(screen.getByRole('timer')).toHaveTextContent('0:00')
-    act(() => { vi.advanceTimersByTime(42_000) })
-    expect(screen.getByRole('timer')).toHaveTextContent('0:42')
-    expect(clock(725)).toBe('12:05')
   })
 
   it('opens an item from its number, without moving the place', () => {

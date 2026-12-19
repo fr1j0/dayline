@@ -1126,8 +1126,10 @@ html, body, * { scrollbar-width: none; }
   display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; margin-inline-end: 8px; border-radius: var(--r-pill);
   background: var(--panel); box-shadow: var(--sh-card); font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx); font-variant-numeric: tabular-nums;
 }
-.su-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
-@media (prefers-reduced-motion: no-preference) { .su-live i { animation: su-beat var(--t-shimmer) var(--ease) infinite; } }
+.su-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--mt); }
+/* Started: the dot turns red and breathes, as a recording light. */
+.su-live.on i { background: var(--bad); }
+@media (prefers-reduced-motion: no-preference) { .su-live.on i { animation: su-beat var(--t-shimmer) var(--ease) infinite; } }
 @keyframes su-beat { 50% { opacity: .35; } }
 .su-seg {
   display: inline-flex; gap: 2px; padding: 2px; margin-inline-end: 8px; border-radius: var(--r-chip); background: var(--pill);
