@@ -60,6 +60,17 @@ describe('ExpandedPeek', () => {
     expect(dialog()).toHaveAccessibleName('#2 Release notes draft')
   })
 
+  it('takes focus on the popover itself, not its Open on GitHub button, so a click draws no focus ring on that button', () => {
+    render(<Harness />)
+    fireEvent.click(title('#2 Release notes draft'))
+    const box = dialog()!
+    expect(document.activeElement).toBe(box)
+    expect(box).toHaveAttribute('tabindex', '-1')
+    // Esc still closes it from there.
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(dialog()).toBeNull()
+  })
+
   it('closes when the same card is clicked again', () => {
     render(<Harness />)
     fireEvent.click(title('#2 Release notes draft'))

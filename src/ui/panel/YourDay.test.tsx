@@ -246,14 +246,14 @@ describe('YourDay card preview', () => {
     expect(within(dialog).getByText('Keyboard shortcuts for the board')).toBeInTheDocument()
   })
 
-  it('opens on GitHub only from its GitHub button, which takes focus, and copies the link', async () => {
+  it('opens on GitHub only from its GitHub button, and copies the link; the popover, not the button, takes focus', async () => {
     const onOpen = vi.fn()
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     render(<YourDay {...props({ onOpen })} />)
     const dialog = open('Invite teammates screen')
     const github = within(dialog).getByRole('button', { name: 'Open on GitHub' })
-    expect(github).toHaveFocus()
+    expect(dialog).toHaveFocus()
     fireEvent.click(github)
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/401')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Copy link' }))
