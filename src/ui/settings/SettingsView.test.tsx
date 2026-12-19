@@ -232,9 +232,18 @@ describe('SettingsView', () => {
     expect(screen.getByRole('button', { name: 'Back to board' })).toBeInTheDocument()
   })
 
+  it('spells its Esc cap as every other one does', () => {
+    const { container } = render(<SettingsView settings={DEFAULT_SETTINGS} projects={projects} onChange={() => {}} onSignOut={async () => {}} onClose={() => {}} onQuit={() => {}} />)
+    expect(container.querySelector('.st-head kbd')).toHaveTextContent(/^Esc$/)
+    expect(screen.getByRole('button', { name: 'Back to board' })).toHaveAttribute('aria-keyshortcuts', 'Escape')
+  })
+
   it('ends with Quit Dayline, its key beside it', () => {
     const { onQuit } = setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
+    const quit = screen.getByRole('button', { name: 'Quit Dayline' })
+    expect(quit).toHaveAttribute('aria-keyshortcuts', 'Meta+Q')
+    expect(quit.querySelector('kbd')).toHaveTextContent('⌘Q')
+    fireEvent.click(quit)
     expect(onQuit).toHaveBeenCalledTimes(1)
   })
 

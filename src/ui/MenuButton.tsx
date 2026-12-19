@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { isTyping } from './CommandBar'
+import { Icon } from './Icon'
 import { usePopoverPlacement } from './placement'
 import { SHORTCUTS } from './shortcuts'
 
@@ -6,8 +8,10 @@ import { SHORTCUTS } from './shortcuts'
  * A button and its popover (the settings gear, the shortcuts cap): opened by the button, closed by Esc (back on the button), an outside click, or
  * focus leaving it. The popover's first button takes the focus, or the popover itself when it has none.
  */
-export function MenuButton({ label, title, face, className, children }: {
+export function MenuButton({ label, title, face, className, hotkey, children }: {
   label: string; title: string; face: ReactNode; className?: string
+  /** A key that opens it from anywhere but a text field, as aria-keyshortcuts names it (one printable key, no modifiers). */
+  hotkey?: string
   children(close: () => void): ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -25,6 +29,17 @@ export function MenuButton({ label, title, face, className, children }: {
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
+  useEffect(() => {
+    if (!hotkey) return
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== hotkey || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
+      e.preventDefault()
+      setOpen(true)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [hotkey])
+
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); close(true) }
   }
@@ -41,7 +56,7 @@ export function MenuButton({ label, title, face, className, children }: {
     >
       <button
         ref={trigger} type="button" className={className ?? 'ib'} aria-label={label} title={title}
-        aria-expanded={open} onClick={() => setOpen(!open)}
+        aria-expanded={open} aria-keyshortcuts={hotkey} onClick={() => setOpen(!open)}
       >
         {face}
       </button>
@@ -54,10 +69,10 @@ export function MenuButton({ label, title, face, className, children }: {
   )
 }
 
-/** A key cap at the end of the command bar, beside ⌘K: it opens the keys worth knowing, Quit included. */
+/** A question mark in the footer, and the ? key: the keys worth knowing, Quit included. */
 export function ShortcutsMenu() {
   return (
-    <MenuButton label="Keyboard shortcuts" title="Keyboard shortcuts" face={<kbd aria-hidden="true">A</kbd>} className="ib ib-cap">
+    <MenuButton label="Keyboard shortcuts" title="Keyboard shortcuts (?)" face={<Icon name="question" />} hotkey="?">
       {() => (
         <div className="menu-shortcuts">
           <h2 className="menu-h">Keyboard shortcuts</h2>

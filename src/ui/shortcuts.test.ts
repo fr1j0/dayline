@@ -6,10 +6,10 @@ import { SHORTCUTS } from './shortcuts'
 describe('the shortcut list', () => {
   it('is the documented set, in order', () => {
     expect(SHORTCUTS.map((s) => [s.keys.join(' '), s.what])).toEqual([
-      ['⌘K /', 'Filter or jump to'], ['J K', 'Next and previous card'], ['[ ]', 'Another day, or the arrow keys'],
+      ['⌘K /', 'Filter or jump to'], ['J K', 'Next or previous card (↑ ↓ too)'], ['[ ]', 'Previous or next day (← → too)'],
       ['E', 'Expand or collapse'], ['⌘1 ⌘2', 'Board or table'], ['⌘− ⌘=', 'Card size'], ['⌥1–9', 'Apply a saved view'], ['⌘R', 'Sync'],
       ['⌘⇧S', 'Standup: your week, to read out'],
-      ['Esc', 'Back to today, then close'], ['⌘Q', 'Quit Dayline'],
+      ['Esc', 'Close or go back, then hide'], ['⌘Q', 'Quit Dayline'], ['?', 'These shortcuts'],
     ])
   })
 })

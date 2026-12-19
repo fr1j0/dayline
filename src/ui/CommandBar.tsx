@@ -6,7 +6,6 @@ import {
 import type { GoToItem } from '../state/useMyWork'
 import { chipDate, weekdayName } from './Header'
 import { Icon, type OcticonName } from './Icon'
-import { ShortcutsMenu } from './MenuButton'
 import { SavedViewChip, type ViewActions } from './SavedViewChip'
 import { usePopoverPlacement } from './placement'
 import { MOTION } from './motion'
@@ -426,7 +425,7 @@ export function CommandBar(props: CommandBarProps) {
               {(['board', 'table'] as const).map((v, i) => (
                 <button
                   key={v} type="button" className={tokens.view === v ? 'seg seg-on' : 'seg'} aria-pressed={tokens.view === v}
-                  title={`${VIEW_LABEL[v]} (⌘${i + 1})`} onClick={() => { if (tokens.view !== v) set({ view: v }) }}
+                  title={`${VIEW_LABEL[v]} (⌘${i + 1})`} aria-keyshortcuts={`Meta+${i + 1}`} onClick={() => { if (tokens.view !== v) set({ view: v }) }}
                 >
                   <Icon name={VIEW_ICON[v]} size={14} />{VIEW_LABEL[v]}
                 </button>
@@ -440,7 +439,6 @@ export function CommandBar(props: CommandBarProps) {
           </button>
         )}
         {!naming && <kbd className="cmd-k" aria-hidden="true">⌘K</kbd>}
-        {!naming && <ShortcutsMenu />}
       </div>
       {open && !naming && (
         <div className="cmd-pop" ref={pop}>

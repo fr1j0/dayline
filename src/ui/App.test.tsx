@@ -391,7 +391,7 @@ describe('the expanded dropdown', () => {
     expect(screen.getByRole('contentinfo')).not.toHaveTextContent('Quit')
     expect(screen.queryByRole('button', { name: /Quit/ })).toBeNull()
     openSettings()
-    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline' }))
     expect(calls('app_quit')).toHaveLength(1)
   })
 })
@@ -981,6 +981,11 @@ describe('every key in the shortcut list', () => {
       // The webview would reload the page otherwise.
       expect(key('r', { metaKey: true })).toBe(false)
       expect(refreshNowMock).toHaveBeenCalledTimes(1)
+    },
+    '?': () => {
+      render(<App />)
+      key('?', { shiftKey: true })
+      expect(screen.getByRole('list', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
     },
   }
 

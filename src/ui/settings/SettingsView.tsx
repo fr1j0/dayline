@@ -141,9 +141,9 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose,
       {/* The header stays put; only the sections scroll. */}
       <div className="st-head">
         <div className="st-col st-title">
-          <button type="button" className="st-back" aria-label="Back to board" onClick={onClose}><Icon name="arrow-left" /></button>
+          <button type="button" className="st-back" aria-label="Back to board" aria-keyshortcuts="Escape" onClick={onClose}><Icon name="arrow-left" /></button>
           <h1 className="h1">Settings</h1>
-          <kbd aria-hidden="true">esc</kbd>
+          <kbd aria-hidden="true">Esc</kbd>
         </div>
       </div>
       <div className="st-scroll" ref={fade}>
@@ -229,7 +229,7 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose,
             {signOutError && <p className="st-err" role="alert"><Icon name="alert" />Could not sign out. Try again.</p>}
             <div className="st-row">
               <span className="st-hint">Closes Dayline and takes it off the menu bar.</span>
-              <button type="button" className="bt" onClick={onQuit}>Quit Dayline <kbd>⌘Q</kbd></button>
+              <button type="button" className="bt" aria-keyshortcuts="Meta+Q" onClick={onQuit}>Quit Dayline <kbd aria-hidden="true">⌘Q</kbd></button>
             </div>
           </section>
         </div>
