@@ -1528,7 +1528,6 @@ html, body, * { scrollbar-width: none; }
 .settings { min-height: 100vh; padding: 20px 28px 56px; }
 .st-col { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 /* The app's brand, then the title row: a back icon, Settings, and the key that also goes back. */
-.st-head .brand { display: flex; align-items: center; gap: 8px; height: 28px; }
 .st-title { flex-direction: row; align-items: center; gap: 8px; margin-top: 16px; margin-bottom: 12px; }
 .settings .h1 { flex: 1; margin: 0; }
 .st-back {

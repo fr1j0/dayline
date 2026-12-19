@@ -225,6 +225,13 @@ describe('SettingsView', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('heads with the way back and its title only, no second Dayline brand', () => {
+    const { container } = render(<SettingsView settings={DEFAULT_SETTINGS} projects={projects} onChange={() => {}} onSignOut={async () => {}} onClose={() => {}} onQuit={() => {}} />)
+    expect(container.querySelector('.st-head .brand')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back to board' })).toBeInTheDocument()
+  })
+
   it('ends with Quit Dayline, its key beside it', () => {
     const { onQuit } = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
