@@ -45,6 +45,21 @@ function ViewMenu({ view, isDefault, first, last, onClose, actions }: {
   actions: { makeDefault(): void; rename(): void; move(dir: -1 | 1): void; remove(): void }
 }) {
   const root = useRef<HTMLDivElement>(null)
+  // Fixed over the panel, which scrolls and would clip it: under its ···, end edges aligned, or above it when the
+  // window ends first (the last views of a short window).
+  const [up, setUp] = useState(false)
+  useLayoutEffect(() => {
+    const el = root.current
+    const more = el?.previousElementSibling
+    if (!el || !more) return
+    const size = el.getBoundingClientRect()
+    const at = placePopover(
+      more.getBoundingClientRect(), { width: size.width, height: size.height },
+      { width: window.innerWidth, height: window.innerHeight }, { gap: 4 },
+    )
+    Object.assign(el.style, { left: `${at.left}px`, top: `${at.top}px`, maxHeight: at.maxHeight === null ? '' : `${at.maxHeight}px` })
+    setUp(at.y === 'above')
+  }, [])
   // The first item takes focus when the menu opens, never again on a re-render.
   useEffect(() => { root.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus() }, [])
   const run = (fn: () => void) => () => { onClose(false); fn() }
@@ -63,7 +78,7 @@ function ViewMenu({ view, isDefault, first, last, onClose, actions }: {
     </button>
   )
   return (
-    <div className="menu svc-menu" role="menu" aria-label={`${view.name} actions`} ref={root} onKeyDown={onKey}>
+    <div className={up ? 'menu svc-menu up' : 'menu svc-menu'} role="menu" aria-label={`${view.name} actions`} ref={root} onKeyDown={onKey}>
       {item(isDefault ? 'Remove default' : 'Make default', actions.makeDefault)}
       {item('Rename', actions.rename)}
       {item('Move up', () => actions.move(-1), first)}

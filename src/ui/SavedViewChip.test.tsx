@@ -186,6 +186,22 @@ describe('SavedViewChip', () => {
     expect(h.onDelete).toHaveBeenCalledWith('v1')
   })
 
+  it('draws a view\'s menu over the panel, under its ··· or above it when the window ends first', () => {
+    setup()
+    const p = open()
+    const box = (top: number, height: number) => ({ top, bottom: top + height, left: 300, right: 300 + 200, width: 200, height, x: 300, y: top, toJSON() {} }) as DOMRect
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('svc-menu')) return box(0, 200)
+      if (this.classList.contains('svc-more')) return box(window.innerHeight - 44, 24)
+      return box(0, 0)
+    })
+    fireEvent.click(within(p).getByRole('button', { name: 'More for Bugs this week' }))
+    const menu = screen.getByRole('menu', { name: 'Bugs this week actions' })
+    expect(menu).toHaveClass('up')
+    expect(parseFloat(menu.style.top)).toBeLessThan(window.innerHeight - 44 - 200 + 1)
+    rect.mockRestore()
+  })
+
   it('disables Move up on the first view of all', () => {
     setup({ view: views[1], tokens: { view: 'table', project: null, filters: ['review'] } })
     fireEvent.click(within(open('My reviews')).getByRole('button', { name: 'More for Acme App, Needs me' }))

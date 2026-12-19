@@ -291,6 +291,7 @@ kbd {
 /* Its panel, under the chip: the view's filters (wrapping, never scrolling sideways), then the views to switch to. */
 .menu.svc-pop { position: fixed; z-index: 30; width: 300px; padding: 0 0 4px; }
 .svc-h { display: flex; align-items: baseline; gap: 8px; padding: 12px 12px 8px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.svc-h .grow { flex: 1; min-width: 0; }
 .svc-ed { font-weight: 500; color: var(--ac); }
 /* The panel's top row: the applied view's own ··· at its end, its menu under it. */
 .svc-top { position: relative; align-items: center; padding-right: 8px; }
@@ -324,7 +325,7 @@ kbd {
 .svc-more:hover { background: var(--hover); color: var(--tx); }
 .svc-go:focus-visible, .svc-more:focus-visible, .svc-act:focus-visible { outline: none; box-shadow: var(--focus); }
 .svc-name { flex: 1; min-width: 0; margin: 4px; padding: 4px 8px; border: 0; border-radius: var(--r-ctl); font: inherit; font-size: 13px; color: var(--tx); background: var(--btn); box-shadow: inset 0 0 0 1px var(--ac); outline: none; }
-.menu.svc-menu { top: 100%; right: 4px; left: auto; width: 200px; z-index: 31; }
+.menu.svc-menu { position: fixed; width: 200px; z-index: 31; }
 .cmd-in {
   flex: 1; min-width: 120px; border: 0; outline: none; background: none; font: inherit; font-size: 14px; line-height: 20px;
   padding: 8px 4px; color: var(--tx);
