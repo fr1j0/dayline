@@ -96,7 +96,8 @@ Values come from the card's own project, the same one `cardValues(card)` uses, s
 
 Some qualifiers name a field Dayline doesn't fetch (`milestone:`, a custom field), have a value that can't be parsed (`target:>tomorrow`), or contain a typo (`lable:bug`).
 
-- **The chip stays.** It is greyed and struck through, and it is not applied.
+- **The chip stays, and it isn't applied.** Its text reads normally, with no strike-through: that looked like an error, and like the `-` exclude filters. It has no fill and a 1px dashed border in `--due` (the amber of "Due soon"), with the Octicon `alert` icon in that amber where filter chips show `filter`. With focus, the border turns solid in `--ac`. Mockups: gf-warn-dark, gf-warn-light (approved).
+- **With focus, the list shows the reason**, with the alert icon. The key hints change to Enter Edit, Delete Remove, Esc Close.
 - **It says why.** Its accessible description gives the reason in words, such as "Dayline doesn't read milestones", and the same text shows when the chip has focus. The expanded view's rule of no hover tooltips stays as it is.
 - **Saved views keep these chips too.** Nothing the user typed is lost.
 
@@ -133,4 +134,3 @@ The eight quick filters stay as they are and are offered next to the qualifiers.
 
 - How the parser is structured, and the internal chip type, for example `{ text, field, negated, values, ok, reason }`.
 - How many value suggestions to show per field. The bar already has a per-group cap.
-- Exactly how a broken chip looks, within the existing token styles.
