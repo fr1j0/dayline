@@ -301,6 +301,16 @@ describe('theme.css consistency', () => {
     }
   })
 
+  it('cuts a long saved view name in its chip, and wraps the panel\'s filters without scrolling sideways', () => {
+    expect(bodyOf('.svc')).toMatch(/max-width:\s*200px/)
+    expect(bodyOf('.svc-n')).toMatch(/text-overflow:\s*ellipsis/)
+    expect(bodyOf('.svc-fs')).toMatch(/flex-wrap:\s*wrap/)
+    expect(bodyOf('.svc-fs')).not.toMatch(/overflow/)
+    // The divider is a line of its own colour, visible on the panel in both themes, never a faded one.
+    expect(bodyOf('.svc-sep')).toMatch(/background:\s*var\(--btnb\)/)
+    expect(bodyOf('.svc-sep')).not.toMatch(/opacity/)
+  })
+
   it('sets every count, time and number in tabular figures', () => {
     const tabular = rules.filter(([, b]) => /font-variant-numeric:\s*tabular-nums/.test(b))
       .flatMap(([s]) => s.split(',').map((x) => x.trim()))

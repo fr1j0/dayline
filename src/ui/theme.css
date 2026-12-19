@@ -280,6 +280,51 @@ kbd {
 }
 .tok .tok-x .ic { color: inherit; }
 .tok-x:hover { background: var(--hover); color: var(--tx); }
+/* The applied saved view: one chip, its name cut short past 200px, a dot when its filters moved on. */
+.svc-wrap { gap: 0; padding: 0 4px 0 0; }
+.svc {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 200px; height: 26px; padding: 0 4px 0 8px; border: 0;
+  border-radius: var(--r-chip); background: none; font: inherit; color: inherit; cursor: default;
+}
+.svc-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.svc-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ac); }
+.svc-chev { flex: none; }
+.svc-wrap:has(.svc[aria-expanded=true]) { background: color-mix(in srgb, var(--ac) 18%, var(--acbg)); }
+.svc:focus-visible { outline: none; box-shadow: var(--focus); }
+/* Its panel, under the chip: the view's filters (wrapping, never scrolling sideways), then the views to switch to. */
+.menu.svc-pop { position: fixed; z-index: 30; width: 300px; padding: 0 0 4px; }
+.svc-h { display: flex; align-items: baseline; gap: 8px; padding: 12px 12px 8px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.svc-ed { font-weight: 500; color: var(--ac); }
+.svc-fs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
+.tok.added { box-shadow: inset 0 0 0 1px var(--ac); }
+.svc-acts { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
+.svc-act {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-ctl);
+  background: none; font: inherit; font-size: 12px; font-weight: 500; color: var(--mt); cursor: default;
+}
+.svc-act:hover { background: var(--pop-hover); color: var(--tx); }
+.svc-act.main { background: var(--acbg); color: var(--ac); font-weight: 600; }
+.svc-sep { height: 1px; margin: 0 0 4px; background: var(--btnb); }
+.svc-list { list-style: none; margin: 0; padding: 0 4px; }
+.svc-row { position: relative; display: flex; align-items: center; border-radius: var(--r-ctl); }
+.svc-row:hover, .svc-row:focus-within { background: var(--pop-hover); }
+.svc-go {
+  display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 8px; border: 0; background: none;
+  font: inherit; font-size: 13px; text-align: left; color: var(--tx); cursor: default;
+}
+.svc-go .ic { color: var(--fa); }
+.svc-go .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svc-def { font-size: 11px; color: var(--fa); }
+.svc-go kbd { font-size: 11px; color: var(--fa); }
+.svc-more {
+  display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 4px; border: 0;
+  border-radius: var(--r-ctl); background: none; color: var(--mt); visibility: hidden; cursor: default;
+}
+.svc-row:hover .svc-more, .svc-row:focus-within .svc-more, .svc-more[aria-expanded=true] { visibility: visible; }
+.svc-more:hover { background: var(--hover); color: var(--tx); }
+.svc-go:focus-visible, .svc-more:focus-visible, .svc-act:focus-visible { outline: none; box-shadow: var(--focus); }
+.svc-name { flex: 1; min-width: 0; margin: 4px; padding: 4px 8px; border: 0; border-radius: var(--r-ctl); font: inherit; font-size: 13px; color: var(--tx); background: var(--btn); box-shadow: inset 0 0 0 1px var(--ac); outline: none; }
+.menu.svc-menu { top: 100%; right: 4px; left: auto; width: 200px; z-index: 31; }
 .cmd-in {
   flex: 1; min-width: 120px; border: 0; outline: none; background: none; font: inherit; font-size: 14px; line-height: 20px;
   padding: 8px 4px; color: var(--tx);
