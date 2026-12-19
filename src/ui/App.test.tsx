@@ -327,6 +327,25 @@ describe('the expanded dropdown', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
   })
 
+  it('leaves settings with Esc wherever focus is in it, never closing the dropdown', () => {
+    for (const pick of [
+      () => screen.getByRole('button', { name: 'Back to board' }),
+      () => screen.getAllByRole('switch')[0],
+      () => screen.getAllByRole('radio')[0],
+      () => screen.getAllByRole('spinbutton')[0],
+    ]) {
+      hideMock.mockClear()
+      const { unmount } = render(<App />)
+      openSettings()
+      const target = pick()
+      target.focus()
+      key('Escape', {}, target)
+      expect(screen.queryByRole('heading', { level: 1, name: 'Settings' })).not.toBeInTheDocument()
+      expect(hideMock).not.toHaveBeenCalled()
+      unmount()
+    }
+  })
+
   it('leaves settings with Esc instead of closing the dropdown', () => {
     render(<App />)
     openSettings()

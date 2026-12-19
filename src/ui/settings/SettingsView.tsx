@@ -109,7 +109,13 @@ export interface SettingsViewProps {
 
 export function SettingsView({ settings, projects, onChange, onSignOut, onClose }: SettingsViewProps) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose() }
+    // Esc goes back to the board, and is marked handled: the app's own Esc (close the window) skips a handled one.
+    // Without the mark it would close the window too, as the board's re-render lands between the two listeners.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      onClose()
+    }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])

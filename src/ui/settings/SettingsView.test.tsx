@@ -191,6 +191,22 @@ describe('SettingsView', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
+  it('marks its Esc as handled, so the window does not also close on it (the app skips a handled Esc)', () => {
+    const { onClose } = setup()
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(esc)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(esc.defaultPrevented).toBe(true)
+  })
+
+  it('leaves an Esc something else already handled alone', () => {
+    const { onClose } = setup()
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    esc.preventDefault()
+    document.body.dispatchEvent(esc)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('says when no project has a status field yet', () => {
     const onChange = vi.fn()
     render(<SettingsView settings={DEFAULT_SETTINGS} projects={[]} onChange={onChange} onSignOut={async () => {}} onClose={() => {}} />)
