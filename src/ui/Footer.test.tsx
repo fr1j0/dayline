@@ -130,6 +130,17 @@ describe('RefreshButton', () => {
     expect(run).not.toHaveBeenCalled()
   })
 
+  it('is disabled while any fetch runs, its icon gone: only the message shows', () => {
+    for (const el of [<RefreshButton key="a" control={control({ phase: 'busy' })} />, <RefreshButton key="b" control={control()} fetching />]) {
+      const { unmount } = render(el)
+      const button = screen.getByRole('button', { name: 'Refreshing…' })
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      expect(button.querySelector('.rf-icon')).toBeNull()
+      expect(button).toHaveClass('busy')
+      unmount()
+    }
+  })
+
   it('goes quietly back to Refresh after a fetch nobody asked for: no "Up to date"', () => {
     const { rerender } = render(<RefreshButton control={control()} fetching />)
     rerender(<RefreshButton control={control()} />)

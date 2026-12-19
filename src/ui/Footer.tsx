@@ -165,14 +165,17 @@ export function RefreshButton({ control, fetching = false }: {
     <>
       <button
         ref={button} type="button" data-anchor="refresh"
-        className={until ? 'ft-refresh paused' : done ? 'ft-refresh done' : 'ft-refresh'}
-        aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? (busy ? 'Refreshing…' : undefined)}
+        className={until ? 'ft-refresh paused' : busy ? 'ft-refresh busy' : done ? 'ft-refresh done' : 'ft-refresh'}
+        aria-busy={busy || undefined} aria-disabled={paused || busy ? true : undefined} aria-label={paused ?? (busy ? 'Refreshing…' : undefined)}
         title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
       >
-        <span className="rf-icon" aria-hidden="true">
-          <span className="rf-arc" ref={arc}><Icon name={until ? 'mark-github' : 'refresh'} size={12} /></span>
-          <span className="rf-check" ref={check}><Icon name="check" size={12} /></span>
-        </span>
+        {/* Fetching, the button is disabled and shows only its message: the beam above says the rest. */}
+        {!busy && (
+          <span className="rf-icon" aria-hidden="true">
+            <span className="rf-arc" ref={arc}><Icon name={until ? 'mark-github' : 'refresh'} size={12} /></span>
+            <span className="rf-check" ref={check}><Icon name="check" size={12} /></span>
+          </span>
+        )}
         <StableText values={until ? [...LABELS, label] : LABELS}>
           <span className="rf-l">
             {leaving && <span className="rf-out" ref={out} aria-hidden="true">{leaving}</span>}
