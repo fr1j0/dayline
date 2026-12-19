@@ -108,6 +108,19 @@ export function sameTokens(a: ViewTokens, b: ViewTokens): boolean {
     && a.filters.every((f) => b.filters.includes(f))
 }
 
+/** What the tokens changed from an applied view: the bar shows the view as one chip, and beside it only these. */
+export interface ViewDiff { edited: boolean; project: boolean; added: FilterKey[]; removed: FilterKey[] }
+
+/** How `tokens` differ from `view`: another project, the filters added and taken off (in the filters' own order). */
+export function viewDiff(view: ViewTokens, tokens: ViewTokens): ViewDiff {
+  return {
+    edited: !sameTokens(view, tokens),
+    project: view.project !== tokens.project,
+    added: FILTER_KEYS.filter((f) => tokens.filters.includes(f) && !view.filters.includes(f)),
+    removed: FILTER_KEYS.filter((f) => view.filters.includes(f) && !tokens.filters.includes(f)),
+  }
+}
+
 /** A name for the current tokens, such as "Acme App, Needs me". */
 export function suggestName(tokens: ViewTokens, projects: { id: string; title: string }[]): string {
   const parts: string[] = []
