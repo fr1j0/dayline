@@ -1261,6 +1261,13 @@ html, body, * { scrollbar-width: none; }
 /* A card's preview, opened by a click: it floats by the card over the columns, so nothing moves; over it when the
    card sits low. */
 .yd { position: relative; }
+/* The same popover in the expanded view: a see-through layer over the content area, none of the collapsed view's
+   surface (its tint, padding and ring), so every .yd .ydp rule applies as it is. Only the popover takes the pointer. */
+.yd.yd-host {
+  position: absolute; inset: 0; z-index: 20; padding: 0; background: none; box-shadow: none;
+  pointer-events: none;
+}
+.yd.yd-host .ydp { pointer-events: auto; }
 .yd .ydp {
   position: absolute; z-index: 5; width: min(300px, calc(100% - 16px)); overflow: hidden; border-radius: var(--r-card);
   background: var(--pop); box-shadow: var(--sh-pop); color: var(--tx); font-size: 11.5px; line-height: 16px;

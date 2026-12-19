@@ -4,6 +4,7 @@ import { BoardView } from '../ui/board/BoardView'
 import { Brand, Header } from '../ui/Header'
 import { CommandBar } from '../ui/CommandBar'
 import { useViewShortcuts } from '../ui/useViewShortcuts'
+import { ExpandedPeek } from '../ui/ExpandedPeek'
 import { Greeting } from '../ui/Greeting'
 import { helloFor, pickHello, type Hello } from '../rules/greeting'
 import { preloadScriptFont } from '../ui/fonts'
@@ -299,7 +300,7 @@ function Preview() {
         {view === 'table'
           ? (
             <TableView
-              board={shown} hidden={hidden} onHiddenChange={setHidden} onOpen={(url) => console.info('open', url)} menuHost={slot}
+              board={shown} hidden={hidden} onHiddenChange={setHidden} menuHost={slot}
               cardSize={cardSize}
             />
           )
@@ -311,6 +312,7 @@ function Preview() {
               refreshId={refreshed ? `${updated}+${refreshed}` : updated}
             />
           )}
+        <ExpandedPeek key={view} area={contentRef} board={shown} projects={projects} onOpen={(url) => console.info('open', url)} />
       </div>
       <AppFooter
         refresh={refresh} notice={notice} cardSize={cardSize}

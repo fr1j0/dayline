@@ -504,6 +504,25 @@ describe('the command bar', () => {
   })
 })
 
+describe('the detail popover in the expanded view', () => {
+  it('opens on a card click on the board and on a row click in the table, never leaving the app', async () => {
+    const { openUrl } = await import('@tauri-apps/plugin-opener')
+    vi.mocked(openUrl).mockClear()
+    settings = EXPANDED
+    const { unmount } = render(<App />)
+    const first = document.querySelector<HTMLElement>('.board [data-peek] [data-card]')!
+    fireEvent.click(first)
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(first.textContent!.replace(/, .*$/, ''))
+    unmount()
+    settings = { ...EXPANDED, view: 'table' }
+    render(<App />)
+    const row = document.querySelector<HTMLElement>('.tw tr[data-peek]')!
+    fireEvent.click(row.querySelector('td:last-child')!)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(openUrl).not.toHaveBeenCalled()
+  })
+})
+
 describe('the expanded frame', () => {
   it('stacks a fixed header, the content area and the footer; the board sits in the content area', () => {
     settings = EXPANDED

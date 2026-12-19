@@ -219,7 +219,7 @@ describe('Header', () => {
   it('keeps J and K working while a parent row is expanded in the table', () => {
     const parent = board.cells.work.progress.find((c) => c.parent)!
     render(<><Header {...props()} />
-      <TableView board={board} hidden={[]} onHiddenChange={() => {}} onOpen={() => {}} /></>)
+      <TableView board={board} hidden={[]} onHiddenChange={() => {}} /></>)
     fireEvent.click(screen.getByRole('button', { name: `Show sub-issues of #${parent.item.number}` }))
     fireEvent.keyDown(document.body, { key: 'j' })
     expect(document.activeElement).toHaveAttribute('data-card')
@@ -235,7 +235,7 @@ describe('Header', () => {
         />
       )
       return (<><Header {...props({ bar })} />
-        <TableView board={board} hidden={[]} onHiddenChange={() => {}} onOpen={() => {}} menuHost={host} /></>)
+        <TableView board={board} hidden={[]} onHiddenChange={() => {}} menuHost={host} /></>)
     }
     render(<Host />)
     const columns = screen.getByRole('button', { name: 'Columns' })

@@ -54,7 +54,7 @@ describe('TableView', () => {
         done: [card(item(3, 'Done work'), 'work', 'done'), card(item(4, 'Done too'), 'work', 'done')],
       },
     })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     const groups = screen.getAllByRole('button', { name: /^(In progress|Next|Done this week)/ })
     expect(groups.map((g) => g.textContent)).toEqual(['In progress1', 'Next1', 'Done this week2'])
     expect(groups[2]).toHaveAttribute('aria-expanded', 'false')
@@ -72,13 +72,13 @@ describe('TableView', () => {
       work: { next: [card(item(1, 'A task'), 'work', 'next')] },
       bugs: { next: [card(item(2, 'A bug', { issueType: 'Bug' }), 'bugs', 'next')] },
     })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     expect(titles()).toEqual(['#2 A bug', '#1 A task'])
   })
 
   it('marks a bug row with the bug icon before its number, not an accent stripe', () => {
     const b = board({ bugs: { next: [card(item(2, 'A bug', { issueType: 'Bug' }), 'bugs', 'next')] } })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     const title = screen.getByRole('button', { name: '#2 A bug' })
     const icon = title.previousElementSibling!
     expect(icon.tagName.toLowerCase()).toBe('svg')
@@ -93,7 +93,7 @@ describe('TableView', () => {
     ]
     const parent: ParentSummary = { done: 0, progress: 1, next: 1, total: 2, bugCount: 0, unfetched: 0, children: kids }
     const b = board({ work: { progress: [card(item(10, 'Parent'), 'work', 'progress', { parent })] } })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     expect(titles()).toEqual(['#10 Parent'])
 
     const expand = screen.getByRole('button', { name: 'Show sub-issues of #10' })
@@ -118,7 +118,7 @@ describe('TableView', () => {
   it('sorts by target date ascending with nulls last, then descending', () => {
     const at = (n: number, date: string | null) => card(item(n, `Item ${n}`, { projectValues: [values({ targetDate: date })] }), 'work', 'next')
     const b = board({ work: { next: [at(1, null), at(2, '2026-12-30'), at(3, '2026-12-18')] } })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     const header = screen.getByRole('button', { name: /Target date/ })
 
     fireEvent.click(header)
@@ -133,7 +133,7 @@ describe('TableView', () => {
   it('hides hidden columns and toggles them from the Columns menu', () => {
     const onHiddenChange = vi.fn()
     const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
-    render(<TableView board={b} hidden={['updated']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    render(<TableView board={b} hidden={['updated']} onHiddenChange={onHiddenChange} />)
     expect(screen.queryByRole('columnheader', { name: /Updated/ })).toBeNull()
     expect(screen.getByRole('columnheader', { name: /Target date/ })).toBeInTheDocument()
 
@@ -148,7 +148,7 @@ describe('TableView', () => {
 
   it('lays the Columns menu out as a count, then icon, name and switch per column, Title locked', () => {
     const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
-    render(<TableView board={b} hidden={['updated', 'size']} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={['updated', 'size']} onHiddenChange={noop} />)
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
     const menu = screen.getByRole('menu', { name: 'Columns' })
     expect(menu.querySelector('.cols-n')).toHaveTextContent('7 of 9 shown')
@@ -166,13 +166,13 @@ describe('TableView', () => {
   it('resets the columns to the default from the menu, and offers nothing to reset at the default', () => {
     const onHiddenChange = vi.fn()
     const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
-    const { rerender } = render(<TableView board={b} hidden={['size']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    const { rerender } = render(<TableView board={b} hidden={['size']} onHiddenChange={onHiddenChange} />)
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
     const reset = () => within(screen.getByRole('menu', { name: 'Columns' })).getByRole('menuitem', { name: 'Reset to default' })
     expect(reset()).not.toHaveAttribute('aria-disabled')
     fireEvent.click(reset())
     expect(onHiddenChange).toHaveBeenCalledWith(['updated'])
-    rerender(<TableView board={b} hidden={['updated']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    rerender(<TableView board={b} hidden={['updated']} onHiddenChange={onHiddenChange} />)
     expect(reset()).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(reset())
     expect(onHiddenChange).toHaveBeenCalledTimes(1)
@@ -180,7 +180,7 @@ describe('TableView', () => {
 
   it('walks the Columns menu with the arrows, Reset last', () => {
     const b = board({ work: { next: [card(item(1, 'A task'), 'work', 'next')] } })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
     const menu = screen.getByRole('menu', { name: 'Columns' })
     expect(document.activeElement).toHaveAccessibleName('Project')
@@ -198,24 +198,25 @@ describe('TableView', () => {
         ],
       },
     })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     const row = (n: number) => screen.getByRole('button', { name: new RegExp(`^#${n} `) }).closest('tr')!
     expect(within(row(1)).getByText('Ready')).toHaveClass('pl')
     expect(within(row(1)).queryByText('Next')).toBeNull()
     expect(within(row(2)).getByText('No status')).toHaveClass('fa')
   })
 
-  it('moves focus through the row titles with J and K, and opens a row on click', () => {
+  it('moves focus through the row titles with J and K, and keeps a row click in the app (the popover takes it)', () => {
     const onOpen = vi.fn()
     const b = board({ work: { next: [card(item(1, 'One'), 'work', 'next'), card(item(2, 'Two'), 'work', 'next')] } })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     fireEvent.keyDown(document.body, { key: 'j' })
     fireEvent.keyDown(document.body, { key: 'j' })
     expect(document.activeElement).toHaveTextContent('#2 Two')
     fireEvent.keyDown(document.body, { key: 'k' })
     expect(document.activeElement).toHaveTextContent('#1 One')
     fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
-    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/2')
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '#2 Two' }).closest('tr')).toHaveAttribute('data-peek', 'I_2')
   })
 
   describe('sorting', () => {
@@ -224,7 +225,7 @@ describe('TableView', () => {
 
     it('returns to board order on the third click', () => {
       const b = board({ work: { next: [at(1, null), at(2, '2026-12-30'), at(3, '2026-12-18')] } })
-      render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
       const header = screen.getByRole('button', { name: /Target date/ })
       fireEvent.click(header)
       fireEvent.click(header)
@@ -235,10 +236,10 @@ describe('TableView', () => {
 
     it('drops the sort when its column is hidden', () => {
       const b = board({ work: { next: [at(1, null), at(2, '2026-12-30'), at(3, '2026-12-18')] } })
-      const { rerender } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      const { rerender } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
       fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
       expect(titles()).toEqual(['#3 Item 3', '#2 Item 2', '#1 Item 1'])
-      rerender(<TableView board={b} hidden={['target']} onHiddenChange={noop} onOpen={noop} />)
+      rerender(<TableView board={b} hidden={['target']} onHiddenChange={noop} />)
       expect(titles()).toEqual(['#1 Item 1', '#2 Item 2', '#3 Item 3'])
       expect(screen.getAllByRole('columnheader').every((th) => th.getAttribute('aria-sort') === 'none')).toBe(true)
     })
@@ -248,7 +249,7 @@ describe('TableView', () => {
         work: { next: [at(1, '2026-12-18')] },
         bugs: { next: [at(2, '2026-12-30', 'bugs')] },
       })
-      render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
       fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
       expect(titles()).toEqual(['#2 Item 2', '#1 Item 1'])
     })
@@ -260,7 +261,7 @@ describe('TableView', () => {
       ]
       const parent: ParentSummary = { done: 0, progress: 0, next: 2, total: 2, bugCount: 0, unfetched: 0, children: kids }
       const b = board({ work: { next: [at(1, '2026-12-20'), at(10, '2026-12-25', 'work', { parent }), at(3, '2026-12-18')] } })
-      render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+      render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
       fireEvent.click(screen.getByRole('button', { name: 'Show sub-issues of #10' }))
       fireEvent.click(screen.getByRole('button', { name: /Target date/ }))
       expect(titles()).toEqual(['#3 Item 3', '#1 Item 1', '#10 Item 10', '#11 Child one', '#12 Child two'])
@@ -270,7 +271,7 @@ describe('TableView', () => {
   })
 
   it('splits pull requests into two columns, Pull request and Checks, each with its own heading', () => {
-    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} />)
     const heads = screen.getAllByRole('columnheader').map((th) => th.textContent)
     expect(heads).toContain('Pull request')
     expect(heads).toContain('Checks')
@@ -283,7 +284,7 @@ describe('TableView', () => {
       pull({ number: 117, checks: 'fail' }), pull({ number: 1143, checks: 'pending' }), pull({ number: 9, checks: 'pass' }),
     ]
     const b = board({ work: { next: [card(item(1, 'Many pulls', { pulls }), 'work', 'next')] } })
-    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     const row = screen.getByRole('button', { name: '#1 Many pulls' }).closest('tr')!
     const prLines = [...row.querySelectorAll('.c-prs .pr-line')].map((l) => l.textContent)
     expect(prLines).toEqual(['#117', '#1143', '+1'])
@@ -303,7 +304,7 @@ describe('TableView', () => {
       signal: { kind: 'from' as const, text: 'From sam-q', tone: 'review' as const },
     }
     const b = board({ work: { next: [passing, quiet] }, reviews: { next: [review] } })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     const cellOf = (title: string) => screen.getByRole('button', { name: new RegExp(title) }).closest('tr')!.querySelector('.c-checks')!
     expect(cellOf('Passing').querySelector('.ck')).toHaveClass('ok')
     expect(cellOf('Quiet').textContent).toBe('')
@@ -314,7 +315,7 @@ describe('TableView', () => {
 
   it('shows and hides each of the two columns from the Columns menu', () => {
     const onHiddenChange = vi.fn()
-    render(<TableView board={board({})} hidden={['checks']} onHiddenChange={onHiddenChange} onOpen={noop} />)
+    render(<TableView board={board({})} hidden={['checks']} onHiddenChange={onHiddenChange} />)
     expect(screen.queryByRole('columnheader', { name: 'Checks' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Columns/ }))
     expect(screen.getByRole('menuitemcheckbox', { name: 'Pull request' })).toHaveAttribute('aria-checked', 'true')
@@ -323,7 +324,7 @@ describe('TableView', () => {
   })
 
   it('fades the table sideways when it scrolls, instead of a scroll bar', () => {
-    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} />)
     const wrap = container.querySelector('.tw-wrap') as HTMLElement
     for (const [k, v] of Object.entries({ scrollWidth: 1400, clientWidth: 1000, scrollLeft: 0 })) {
       Object.defineProperty(wrap, k, { configurable: true, value: v, writable: true })
@@ -339,7 +340,7 @@ describe('TableView', () => {
     const spy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
       return this.tagName === 'THEAD' ? 41 : 0
     })
-    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} />)
     expect((container.querySelector('.tw-wrap') as HTMLElement).style.getPropertyValue('--hh')).toBe('41px')
     spy.mockRestore()
   })
@@ -357,7 +358,7 @@ describe('TableView', () => {
       disconnect() {}
     }
     vi.stubGlobal('ResizeObserver', Watch)
-    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} />)
     const wrap = container.querySelector('.tw-wrap') as HTMLElement
     const head = watched.find((w) => w.el.tagName === 'THEAD')
     expect(head).toBeDefined()
@@ -370,39 +371,25 @@ describe('TableView', () => {
   })
 
   it('puts scope="col" on the column headers', () => {
-    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} />)
     for (const th of screen.getAllByRole('columnheader')) expect(th).toHaveAttribute('scope', 'col')
   })
 
   it('closes the Columns menu on Tab without holding focus back', () => {
-    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} />)
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
     const tab = fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' })
     expect(tab).toBe(true) // not prevented, so focus moves on as usual
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('does not open a row when its text is being selected', () => {
-    const onOpen = vi.fn()
-    const b = board({ work: { next: [card(item(1, 'One'), 'work', 'next')] } })
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
-    const cell = screen.getByText('Acme App')
-    const range = document.createRange()
-    range.selectNodeContents(cell)
-    window.getSelection()!.removeAllRanges()
-    window.getSelection()!.addRange(range)
-    fireEvent.click(cell)
-    expect(onOpen).not.toHaveBeenCalled()
-    window.getSelection()!.removeAllRanges()
-    fireEvent.click(cell)
-    expect(onOpen).toHaveBeenCalledTimes(1)
-  })
+
 })
 
 describe('TableView on a browsed day', () => {
   it("shows a past day's Done open, named for that day", () => {
     const b = { ...board({ work: { done: [card(item(3, 'Done work'), 'work', 'done')] } }), day: { date: '2026-12-15' } }
-    render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     expect(screen.getByRole('button', { name: /^Done on Tuesday/ })).toHaveAttribute('aria-expanded', 'true')
     expect(titles()).toEqual(['#3 Done work'])
   })
@@ -425,7 +412,7 @@ describe('TableView on a browsed day', () => {
       }),
       day: { date: '2026-12-15' },
     }
-    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show sub-issues of #3' }))
     expect(screen.getByRole('button', { name: '#2 Open, as it is now' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '#1 Finished' })).toBeInTheDocument()
@@ -436,7 +423,7 @@ describe('TableView on a browsed day', () => {
   })
 
   it('scrolls its rows up and down in the same scroller, fading the bottom, the head staying put', () => {
-    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} />)
     const wrap = container.querySelector('.tw-wrap') as HTMLElement
     for (const [k, v] of Object.entries({ scrollHeight: 1200, clientHeight: 400, scrollTop: 0 })) {
       Object.defineProperty(wrap, k, { configurable: true, value: v, writable: true })
@@ -447,7 +434,7 @@ describe('TableView on a browsed day', () => {
   })
 
   it('follows the card size with its row height class', () => {
-    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} onOpen={noop} cardSize="small" />)
+    const { container } = render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} cardSize="small" />)
     expect(container.querySelector('table')).toHaveClass('tbl', 'size-small')
   })
 
@@ -455,7 +442,7 @@ describe('TableView on a browsed day', () => {
     const b = board({
       work: { next: [card(item(1, 'Next work'), 'work', 'next')], progress: [card(item(2, 'Progress work'), 'work', 'progress')] },
     })
-    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} onOpen={noop} />)
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     const group = screen.getByRole('button', { name: /^In progress/ })
     expect(group.querySelector('svg')).toHaveClass('chev')
     fireEvent.click(group)

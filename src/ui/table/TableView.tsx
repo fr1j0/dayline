@@ -352,7 +352,6 @@ export interface TableViewProps {
   board: Board
   hidden: string[]
   onHiddenChange: (cols: string[]) => void
-  onOpen: (url: string) => void
   doneWindowDays?: number
   /** Where the Columns icon goes, normally the command bar's tools slot. Without one it sits above the table. */
   menuHost?: HTMLElement | null
@@ -361,7 +360,7 @@ export interface TableViewProps {
 }
 
 export function TableView({
-  board, hidden, onHiddenChange, onOpen, doneWindowDays = 7, menuHost, cardSize = 'medium',
+  board, hidden, onHiddenChange, doneWindowDays = 7, menuHost, cardSize = 'medium',
 }: TableViewProps) {
   const wrap = useRef<HTMLDivElement>(null)
   // One scroller both ways, so the head can stick while the rows scroll: both axes fade (CSS .fade-xy).
@@ -431,7 +430,8 @@ export function TableView({
     const classes = ['row', s && 'parent', opts.kid && 'child',
       row.lane === 'done' && 'done', row.dim && 'dim', !open && 'shut'].filter(Boolean).join(' ')
     return (
-      <tr key={row.key} className={classes} onClick={() => { if (!window.getSelection()?.toString()) onOpen(row.item.url) }}>
+      // A click on the row shows its detail popover (ExpandedPeek, through data-peek); only its links leave the app.
+      <tr key={row.key} className={classes} data-peek={row.item.id}>
         <td className="c-t">
           {cell(open, enter, (
             <>

@@ -18,6 +18,7 @@ import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { useViewShortcuts } from './useViewShortcuts'
 import { Brand, Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
+import { ExpandedPeek } from './ExpandedPeek'
 import { Icon } from './Icon'
 import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
@@ -418,7 +419,7 @@ export default function App() {
           {settings.view === 'table'
             ? (
               <TableView
-                board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange} onOpen={open}
+                board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange}
                 doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot} cardSize={settings.cardSize}
               />
             )
@@ -431,6 +432,11 @@ export default function App() {
                 refreshId={lastUpdated}
               />
             )}
+          {/* Keyed by the view, so switching Board and Table closes an open popover. */}
+          <ExpandedPeek
+            key={settings.view} area={content} board={state.board} projects={projects} onOpen={open}
+            loadDescription={loadDescription}
+          />
         </div>
         <AppFooter
           refresh={refreshControl} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
