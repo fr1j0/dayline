@@ -299,13 +299,12 @@ describe('the expanded dropdown', () => {
     expect(setSettingsMock).toHaveBeenLastCalledWith(DEFAULT_SETTINGS)
   })
 
-  it('cycles the theme setting from the header, starting at System', () => {
-    const { rerender } = render(<App />)
-    for (const [label, next] of [['System', 'light'], ['Daylight', 'dark'], ['Night shift', 'system']] as const) {
-      fireEvent.click(screen.getByRole('button', { name: `Theme: ${label}` }))
-      expect(setSettingsMock).toHaveBeenLastCalledWith(expect.objectContaining({ theme: next }))
-      rerender(<App />)
-    }
+  it('sets the theme in Settings only: the header has no theme button', () => {
+    render(<App />)
+    expect(screen.queryByRole('button', { name: /^Theme/ })).toBeNull()
+    openSettings()
+    fireEvent.click(screen.getByRole('radio', { name: 'Night shift' }))
+    expect(setSettingsMock).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
   })
 
   it('saves a folded card group in settings and shows it folded in every column', () => {

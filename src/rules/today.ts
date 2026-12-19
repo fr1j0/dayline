@@ -2,9 +2,9 @@ import type { Board, Card, ProjectMeta, RowKind, WorkItem } from '../domain/type
 import { dedupItems } from './board'
 import { urgentSignal } from './cardSize'
 import { overdueChild } from './parents'
-import { doneThisWeek, recapMonday } from './recap'
+import { doneThisWeek, recapStart } from './recap'
 import { cardTargetDate, failingOpenPull } from './signal'
-import { dueSignal, localDate } from './time'
+import { dueSignal, localDate, weekOf } from './time'
 
 /** Why a card needs the user, in the dropdown's pill. */
 export type TodaySignal = { kind: 'failing' } | { kind: 'review' } | { kind: 'late'; days: number } | { kind: 'due_today' }
@@ -121,7 +121,7 @@ export function pickColumns(board: Board, items: WorkItem[], now: Date, projects
   const yesterday = today.length > 0 ? []
     : finished(localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)), new Date(midnight.getTime() - 1))
   const day = today.length === 0 && yesterday.length > 0 ? 'yesterday' : 'today'
-  const week = doneThisWeek(all, recapMonday(now), now).length
+  const week = doneThisWeek(all, recapStart(now, weekOf(board.mode).start), now).length
 
   return {
     next: column('next', lane('next')), progress: column('progress', lane('progress')),

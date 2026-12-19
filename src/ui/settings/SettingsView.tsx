@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Lane, MineSettings, ProjectMeta, StatusMappings } from '../../domain/types'
+import type { Lane, MineSettings, ProjectMeta, StatusMappings, WeekStart } from '../../domain/types'
 import { guessLane } from '../../rules/statusMap'
 import type { Settings } from '../../state/settings'
 import { Brand } from '../Header'
@@ -21,6 +21,8 @@ const NOTIFY: { key: keyof Settings['notifications']; label: string }[] = [
   { key: 'reviewRequested', label: 'Someone requests my review' },
   { key: 'overdue', label: 'My work becomes overdue' },
 ]
+/** The week bar, "this week" and Standup follow it; the weekend is Saturday and Sunday either way. */
+const WEEK_STARTS: { value: WeekStart; name: string }[] = [{ value: 'monday', name: 'Monday' }, { value: 'sunday', name: 'Sunday' }]
 const THEMES: { value: Settings['theme']; name: string; icon: OcticonName }[] = [
   { value: 'system', name: 'System', icon: 'device-desktop' },
   { value: 'light', name: 'Daylight', icon: 'sun' },
@@ -210,6 +212,14 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose,
               <span className="st-l" aria-hidden="true">Theme</span>
               <Segmented name="theme" label="Theme" options={THEMES} value={settings.theme} onChange={(theme) => onChange({ ...settings, theme })} />
             </div>
+            <div className="st-row">
+              <span className="st-l" aria-hidden="true">Week starts on</span>
+              <Segmented
+                name="weekStart" label="Week starts on" options={WEEK_STARTS} value={settings.weekStart}
+                onChange={(weekStart) => onChange({ ...settings, weekStart })}
+              />
+            </div>
+            <Switch label="Show weekends" checked={settings.showWeekends} onChange={(showWeekends) => onChange({ ...settings, showWeekends })} />
           </section>
 
           <section className="st-sec" aria-labelledby="st-account">

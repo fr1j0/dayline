@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ProjectMeta, ReviewItem, RowKind, WorkItem } from '../domain/types'
-import { buildScript, cleanTitle, recapMonday, sayText, scriptText, sentenceTitle, type RecapData } from './recap'
+import { buildScript, cleanTitle, recapStart, sayText, scriptText, sentenceTitle, type RecapData } from './recap'
 
 // Invented repos, titles and logins. TZ is Asia/Bangkok (+07:00) for every test.
 const meta = (id: string, title: string, colorIndex = 0): ProjectMeta => ({
@@ -94,21 +94,26 @@ describe('sentenceTitle', () => {
   })
 })
 
-describe('recapMonday', () => {
+describe('recapStart', () => {
+  it('is the Sunday of the week when the week starts on Sunday', () => {
+    expect(recapStart(WED, 'sunday')).toBe('2026-12-13')
+    expect(recapStart(new Date('2026-12-20T10:00:00+07:00'), 'sunday')).toBe('2026-12-20')
+  })
+
   it('is the Monday of the week, from its own midnight in the local zone', () => {
-    expect(recapMonday(WED)).toBe('2026-12-14')
+    expect(recapStart(WED)).toBe('2026-12-14')
     // 06:59 Monday in Bangkok is still Sunday in UTC.
-    expect(recapMonday(new Date('2026-12-14T06:59:00+07:00'))).toBe('2026-12-14')
+    expect(recapStart(new Date('2026-12-14T06:59:00+07:00'))).toBe('2026-12-14')
   })
 
   it('on a weekend, is the Monday of the week just ended', () => {
-    expect(recapMonday(new Date('2026-12-19T10:00:00+07:00'))).toBe('2026-12-14')
-    expect(recapMonday(new Date('2026-12-20T23:00:00+07:00'))).toBe('2026-12-14')
+    expect(recapStart(new Date('2026-12-19T10:00:00+07:00'))).toBe('2026-12-14')
+    expect(recapStart(new Date('2026-12-20T23:00:00+07:00'))).toBe('2026-12-14')
   })
 
   it('crosses a month and a year', () => {
-    expect(recapMonday(new Date('2026-12-02T09:00:00+07:00'))).toBe('2026-11-30')
-    expect(recapMonday(new Date('2027-01-01T09:00:00+07:00'))).toBe('2026-12-28')
+    expect(recapStart(new Date('2026-12-02T09:00:00+07:00'))).toBe('2026-11-30')
+    expect(recapStart(new Date('2027-01-01T09:00:00+07:00'))).toBe('2026-12-28')
   })
 })
 

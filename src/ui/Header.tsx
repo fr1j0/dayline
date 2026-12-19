@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
-import { clockTime, rateLimitText } from '../rules/time'
+import { clockTime, isWeekend, rateLimitText } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
-import { Icon, type OcticonName } from './Icon'
-import type { ThemeSetting } from './theme'
+import { Icon } from './Icon'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
@@ -124,7 +123,7 @@ function DayButton({ day, label, browse }: { day: string; label: string; browse:
   const ahead = kind === 'future'
   return (
     <button
-      type="button" className={`day ${kind}`}
+      type="button" className={isWeekend(day) ? `day ${kind} wknd` : `day ${kind}`}
       aria-pressed={(browse.day ?? today) === day} aria-label={`Show ${dayName(day)}`}
       disabled={!ahead && !canBrowse(day, browse.bounds)}
       aria-disabled={ahead || undefined} tabIndex={ahead ? -1 : undefined} title={ahead ? 'Nothing to show yet' : undefined}
@@ -193,7 +192,7 @@ function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps;
       </div>
     )
   }
-  // The browsed day's week; on a Saturday or a Sunday, the week just ended.
+  // The browsed day's week, in its order: the working days, the weekend when shown, and today always.
   return (
     <div className="week" role="group" aria-label="Days" title={about} ref={week}>
       {plate}
@@ -212,9 +211,6 @@ export interface HeaderProps {
   /** The chosen project, for what the week bar's tooltip says Done covers. */
   filterProjectId: string | null
   doneWindowDays: number
-  /** The theme setting, not the theme in effect: System shows as its own mode. */
-  theme: ThemeSetting
-  onCycleTheme(): void
   onOpenSettings(): void
   notice: ReadyNotice | null
   onSignIn(): void
@@ -228,11 +224,6 @@ export interface HeaderProps {
   browse?: BrowseProps
 }
 
-const THEME_MODE: Record<ThemeSetting, { name: string; icon: OcticonName }> = {
-  system: { name: 'System', icon: 'device-desktop' },
-  light: { name: 'Daylight', icon: 'sun' },
-  dark: { name: 'Night shift', icon: 'moon' },
-}
 
 export function Header(props: HeaderProps) {
   const { mode, projects, filterProjectId, notice } = props
@@ -257,13 +248,8 @@ export function Header(props: HeaderProps) {
           <p className="vh">{about}</p>
           <TimeBar mode={mode} browse={browse} about={about} />
           <div className="wc">
-            <button
-              type="button" className="ib" onClick={props.onCycleTheme}
-              aria-label={`Theme: ${THEME_MODE[props.theme].name}`} title={`Theme: ${THEME_MODE[props.theme].name}`}
-            >
-              <Icon name={THEME_MODE[props.theme].icon} />
-            </button>
-            {/* The gear opens Settings in one click; Quit lives at Settings' end and on the menu-bar icon's right click. */}
+            {/* The gear opens Settings in one click; Quit lives at Settings' end and on the menu-bar icon's right click. The
+                theme is set there too, once: the header keeps no control for it. */}
             <button type="button" className="ib" onClick={props.onOpenSettings} aria-label="Settings" title="Settings">
               <Icon name="gear" />
             </button>

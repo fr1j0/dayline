@@ -24,8 +24,8 @@ function lastRule(source: string, selector: string): string | undefined {
 }
 
 const props = (over: Partial<HeaderProps> = {}): HeaderProps => ({
-  mode: board.mode, today, projects, filterProjectId: null, doneWindowDays: 7, theme: 'system',
-  onCycleTheme: () => {}, onOpenSettings: () => {}, notice: null,
+  mode: board.mode, today, projects, filterProjectId: null, doneWindowDays: 7,
+  onOpenSettings: () => {}, notice: null,
   onSignIn: () => {}, ...over,
 })
 
@@ -57,19 +57,9 @@ describe('Header', () => {
     expect(brand.nextElementSibling).toHaveClass('brand-rule')
   })
 
-  it.each([
-    ['system', 'device-desktop', 'Theme: System'],
-    ['light', 'sun', 'Theme: Daylight'],
-    ['dark', 'moon', 'Theme: Night shift'],
-  ] as const)('names the %s theme and shows its icon', (theme, icon, label) => {
-    const onCycleTheme = vi.fn()
-    render(<Header {...props({ theme, onCycleTheme })} />)
-    const button = screen.getByRole('button', { name: label })
-    expect(button).toHaveAttribute('title', label)
-    const d = /d="([^"]+)"/.exec(octicons[icon].heights[16]!.path)![1]
-    expect(button.querySelector('path')!.getAttribute('d')).toBe(d)
-    fireEvent.click(button)
-    expect(onCycleTheme).toHaveBeenCalledTimes(1)
+  it('has no theme control: the theme is set once, in Settings', () => {
+    render(<Header {...props()} />)
+    expect(screen.queryByRole('button', { name: /^Theme/ })).toBeNull()
   })
 
   it('lays the header out on one row: brand, greeting and date, week bar, then the window controls', () => {
@@ -81,7 +71,7 @@ describe('Header', () => {
     expect(parts).toEqual(['brand', 'brand-rule', 'h1', 'hdate', 'vh', 'week', 'wc'])
     const controls = row.querySelector('.wc')!
     expect(within(controls as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
-      .toEqual(['Theme: System', 'Settings', 'Collapse'])
+      .toEqual(['Settings', 'Collapse'])
     // The command bar sits under it, full width, and ends the header: saved views live in the bar, no row of their own.
     expect(row.nextElementSibling).toHaveClass('cmd-wrap')
     expect(row.nextElementSibling?.nextElementSibling).toBeNull()
@@ -107,7 +97,7 @@ describe('Header', () => {
       expect(button).toHaveAttribute('aria-label')
       expect(button).toHaveAttribute('title')
     }
-    expect(container.querySelectorAll('button.ib')).toHaveLength(2)
+    expect(container.querySelectorAll('button.ib')).toHaveLength(1)
   })
 
   it('opens settings straight from the gear: one click, no menu, and no quit in the header', () => {
@@ -210,6 +200,21 @@ describe('Header: browsing days', () => {
     expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'false'])
   })
 
+  it('shows the weekend in the week\'s order when weekends are shown, marked as the weekend', () => {
+    const sunday = browseBounds({ ...board.mode, week: { start: 'sunday', weekends: true } }, today)
+    render(<Header {...props({ browse: browse({ bounds: sunday }) })} />)
+    expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
+      'Show Sunday 13 December', 'Show Monday 14 December', 'Show Tuesday 15 December', 'Show Wednesday 16 December',
+      'Show Thursday 17 December', 'Show Friday 18 December', 'Show Saturday 19 December',
+    ])
+    expect(days().map((d) => d.classList.contains('wknd'))).toEqual([true, false, false, false, false, false, true])
+  })
+
+  it('draws weekend days in their own colour, set a little apart from the working days', () => {
+    expect(css).toMatch(/--wkd:\s*#[0-9A-Fa-f]{6}/)
+    expect(css).toMatch(/\.day\.wknd span\s*\{[^}]*color:\s*var\(--wkd\)/)
+  })
+
   it('glides one day marker, by transform, to the day shown', () => {
     const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
       return this.classList.contains('day') ? [...this.parentElement!.querySelectorAll('.day')].indexOf(this) * 54 : 0
@@ -276,14 +281,14 @@ describe('Header: browsing days', () => {
     }
   })
 
-  it('on a Sunday shows the week just ended, every day selectable, none pressed', () => {
+  it('on a Sunday shows the week just ended, every day selectable, and today after it, pressed', () => {
     const sunday = new Date(2026, 11, 20, 10)
     render(<Header {...props({ today: sunday, browse: browse({ bounds: browseBounds(board.mode, sunday) }) })} />)
     expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
       'Show Monday 14 December', 'Show Tuesday 15 December', 'Show Wednesday 16 December', 'Show Thursday 17 December',
-      'Show Friday 18 December',
+      'Show Friday 18 December', 'Show Sunday 20 December',
     ])
-    expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false', 'false'])
+    expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false', 'false', 'true'])
     expect(days().every((d) => !(d as HTMLButtonElement).disabled && !d.hasAttribute('aria-disabled'))).toBe(true)
   })
 

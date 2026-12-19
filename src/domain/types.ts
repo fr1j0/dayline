@@ -57,9 +57,15 @@ export interface ReviewItem {
 }
 export interface StatusMappings { [projectId: string]: { [fieldName: string]: { [option: string]: Lane } } }
 
+/** The day the week starts on. The weekend is Saturday and Sunday either way. */
+export type WeekStart = 'monday' | 'sunday'
+/** How the user's week runs: its first day, and whether the week bar shows the weekend. */
+export interface WeekRule { start: WeekStart; weekends: boolean }
+
+/** `week` is the user's week rule; absent, a Monday week without weekends. */
 export type TimeMode =
-  | { kind: 'sprint'; title: string; start: string; end: string; daysLeft: number }
-  | { kind: 'week'; weekdays: string[]; todayIndex: number; doneSince: string }
+  | { kind: 'sprint'; title: string; start: string; end: string; daysLeft: number; week?: WeekRule }
+  | { kind: 'week'; weekdays: string[]; todayIndex: number; doneSince: string; week?: WeekRule }
 
 export type SignalTone = 'bad' | 'warn' | 'muted' | 'merged' | 'ok' | 'review'
 export interface Signal {

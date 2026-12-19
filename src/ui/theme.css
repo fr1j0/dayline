@@ -48,6 +48,8 @@
   --day-past: rgba(66,85,203,.45);
   /* A future day's hollow bar, its 1px ring: 1.6:1 on the header, weaker than the past tint (theme.contrast.test.ts). */
   --day-future-ring: #B8C0CD;
+  /* Weekend days, in a coral close to the app's red: have a look, but don't you dare work hard. */
+  --wkd: #C2342C;
   /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
   --key: #E2E7EF; --keyb: #B4BCC9;
   /* The same caps on a popover's surface. */
@@ -79,6 +81,7 @@
   --sk: #3A4357; --sk-hi: rgba(255,255,255,.06);
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
   --day-pl: #1D3550; --day-ink: #8CCBFF; --day-past: rgba(140,203,255,.5); --day-future-ring: #465066;
+  --wkd: #FFA184;
   --key: #2A3244; --keyb: #4A556B; --key-pop: #3A4459; --keyb-pop: #64718A;
   --rv: #CDB6FF; --rvbg: #33294F;
   /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
@@ -195,6 +198,13 @@ button { font: inherit; color: inherit; }
 .day.past span { color: var(--mt); }
 .day.future i { background: none; box-shadow: inset 0 0 0 1px var(--day-future-ring); }
 .day.today i { background: var(--ac); }
+/* A weekend day: its name and bar in coral (a day been filled softly, one to come a coral ring, today solid), set a
+   little apart from the working days on either side. */
+.day.wknd span { color: var(--wkd); }
+.day.wknd.past i { background: color-mix(in srgb, var(--wkd) 55%, transparent); }
+.day.wknd.future i { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wkd) 60%, transparent); }
+.day.wknd.today i { background: var(--wkd); }
+.week > .day:not(.wknd) + .day.wknd, .week > .day.wknd + .day:not(.wknd) { margin-left: 4px; }
 .day.today span { color: var(--tx); font-weight: 600; }
 .day:not(:disabled):not([aria-disabled=true]):not([aria-pressed=true]):hover { background: var(--hover); }
 .day[aria-pressed=true] span { color: var(--day-ink); font-weight: 600; }
