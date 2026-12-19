@@ -466,30 +466,43 @@ describe("TableView's expanded row", () => {
     expect(details(2)).not.toBeNull()
   })
 
-  it('names who and where, without repeating the row\'s columns', () => {
+  it('says who, when and where on one quiet line under the sections, without repeating the row\'s columns', () => {
     const people = [{ login: 'riya', avatarUrl: '' }, { login: 'tomas', avatarUrl: '' }]
-    const b = board({ work: { next: [card(item(2, 'Two', { people, labels: ['ui'] }), 'work', 'next', { alsoIn: 1 })] } })
+    const b = board({ work: { next: [card(item(2, 'Two', { people, labels: ['ui', 'forms'] }), 'work', 'next', { alsoIn: 1 })] } })
     render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
     fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
-    const d = details(2)!
-    const pairs = [...d.querySelectorAll('dt')].map((t) => `${t.textContent}: ${t.nextElementSibling!.textContent}`)
-    expect(pairs).toEqual(['Repo: acme/app', 'Labels: ui', 'Also in: 1 other project'])
-    // Who, as the popover shows them: their avatars in the footer.
-    expect(d.querySelectorAll('.rd-foot .av')).toHaveLength(2)
+    const meta = details(2)!.querySelector('.rd-meta')!
+    expect(meta.querySelectorAll('.av')).toHaveLength(2)
+    expect([...meta.querySelectorAll('.rd-fact')].map((f) => f.textContent)).toEqual([
+      expect.stringMatching(/^Updated /), 'acme/app', 'ui', 'forms', 'Also in 1 other project',
+    ])
+    // Nothing the row's own columns already say.
+    expect(details(2)).not.toHaveTextContent('Acme App')
   })
 
-  it('ends with when it changed, Copy link and Open on GitHub', () => {
+  it('ends that line with Copy link and Open on GitHub, labelled', () => {
     const onOpen = vi.fn()
     const writeText = vi.fn(async () => {})
     Object.assign(navigator, { clipboard: { writeText } })
     render(<TableView board={two()} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
     fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
-    const d = details(2)!
-    expect(within(d).getByText(/^Updated /)).toBeInTheDocument()
-    fireEvent.click(within(d).getByRole('button', { name: 'Copy link' }))
+    const meta = details(2)!.querySelector('.rd-meta') as HTMLElement
+    fireEvent.click(within(meta).getByRole('button', { name: 'Copy link' }))
     expect(writeText).toHaveBeenCalledWith('https://github.com/acme/app/issues/2')
-    fireEvent.click(within(d).getByRole('button', { name: 'Open on GitHub' }))
+    fireEvent.click(within(meta).getByRole('button', { name: 'Open on GitHub' }))
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/2')
+    expect(within(meta).getByRole('button', { name: 'Open on GitHub' })).toHaveTextContent('Open on GitHub')
+  })
+
+  it('puts pull requests and sub-issues in one Work section, beside the description', () => {
+    const kids: ParentSummary['children'] = [{ item: item(11, 'Kid'), lane: 'next', mine: true, checksFailing: false, targetDate: null }]
+    const parent: ParentSummary = { done: 0, progress: 0, next: 1, total: 1, bugCount: 0, unfetched: 0, children: kids }
+    const b = board({ work: { next: [card(item(10, 'Parent', { pulls: [pull({ number: 9 })] }), 'work', 'next', { parent })] } })
+    render(<TableView board={b} hidden={[]} onHiddenChange={noop} loadDescription={async () => 'Text'} />)
+    fireEvent.click(screen.getByRole('button', { name: '#10 Parent' }))
+    const sections = [...details(10)!.querySelectorAll('.rd-sec')]
+    expect(sections.map((x) => x.className)).toEqual(['rd-sec rd-desc', 'rd-sec rd-work'])
+    expect([...sections[1].querySelectorAll('.rd-bh > span:first-child')].map((h) => h.textContent)).toEqual(['Pull request', 'Sub-issues'])
   })
 
   describe('on a parent', () => {
