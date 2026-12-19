@@ -17,7 +17,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ hide: hideMock, onResized: async () => () => {} }),
 }))
-vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }))
+vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn(async () => {}) }))
 const signOutMock = vi.fn(async () => {})
 const refreshMock = vi.fn()
 const refreshNowMock = vi.fn(async () => 'ok' as const)
