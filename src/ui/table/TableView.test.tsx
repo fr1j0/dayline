@@ -574,6 +574,13 @@ describe("TableView's expanded row", () => {
 })
 
 describe('TableView on a browsed day', () => {
+  it('says In progress is as of now on a past day', () => {
+    const b = { ...board({ work: { progress: [card(item(4, 'Open work'), 'work', 'progress')] } }), day: { date: '2026-12-15' } }
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
+    expect(container.querySelectorAll('.gh .as-of')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /^In progress/ })).toHaveTextContent('as of now')
+  })
+
   it("shows a past day's Done open, named for that day", () => {
     const b = { ...board({ work: { done: [card(item(3, 'Done work'), 'work', 'done')] } }), day: { date: '2026-12-15' } }
     render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)

@@ -251,14 +251,12 @@ describe('Header: browsing days', () => {
     expect(days().map((d) => (d as HTMLButtonElement).disabled)).toEqual([true, true, false, false, false])
   })
 
-  it('says which past day it shows, what In progress means, and goes back to today', () => {
-    const onSelect = vi.fn()
-    render(<Header {...props({ browse: browse({ day: '2026-12-15', onSelect }) })} />)
-    const bar = screen.getByRole('status')
-    expect(bar).toHaveTextContent('Showing Tuesday, 15 December')
-    expect(bar).toHaveTextContent('In progress shows how things are now.')
-    fireEvent.click(within(bar).getByRole('button', { name: 'Back to today' }))
-    expect(onSelect).toHaveBeenCalledWith(null)
+  it('pushes nothing down on a past day: no band, only a hidden status saying which day and what In progress means', () => {
+    const { container } = render(<Header {...props({ browse: browse({ day: '2026-12-15' }) })} />)
+    expect(container.querySelector('.day-bar, .notice')).toBeNull()
+    const status = screen.getByRole('status')
+    expect(status).toHaveClass('vh')
+    expect(status).toHaveTextContent('Showing Tuesday, 15 December. In progress shows how things are now.')
   })
 
   it('says it is loading an older day', () => {
@@ -325,7 +323,7 @@ describe('Header: browsing days', () => {
   })
 })
 
-describe('Header: the day banner', () => {
+describe('Header: the day status', () => {
   const bounds = browseBounds(board.mode, today)
 
   it('keeps an empty live region on today, so the banner is announced when it appears', () => {
@@ -337,11 +335,9 @@ describe('Header: the day banner', () => {
     expect(region.isConnected).toBe(true)
   })
 
-  it('says an older day could not be loaded, and tries again', () => {
+  it('says an older day could not be loaded (the chip offers Try again)', () => {
     const onRetry = vi.fn()
     render(<Header {...props({ browse: { day: '2026-12-01', bounds, loading: false, failed: true, onRetry, onSelect: () => {} } })} />)
     expect(screen.getByRole('status')).toHaveTextContent("Couldn't load Tuesday.")
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(onRetry).toHaveBeenCalledTimes(1)
   })
 })

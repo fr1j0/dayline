@@ -719,6 +719,23 @@ describe('browsing days', () => {
     expect(selectMock).toHaveBeenCalledWith('2026-12-14')
   })
 
+  it('shows a past day as a chip in the command bar, pushing nothing down; its × goes back to today', () => {
+    browse = { ...browse, day: '2026-12-15' }
+    settings = EXPANDED
+    const { container } = render(<App />)
+    expect(container.querySelector('.day-bar')).toBeNull()
+    const chip = container.querySelector('.cmd .day-tok') as HTMLElement
+    expect(chip).toHaveTextContent('Tue 15 Dec')
+    fireEvent.click(within(chip).getByRole('button', { name: 'Back to today' }))
+    expect(selectMock).toHaveBeenCalledWith(null)
+  })
+
+  it('has no day chip on today', () => {
+    settings = EXPANDED
+    const { container } = render(<App />)
+    expect(container.querySelector('.day-tok')).toBeNull()
+  })
+
   it('returns to today with Esc before closing the dropdown', () => {
     browse = { ...browse, day: '2026-12-15' }
     settings = EXPANDED

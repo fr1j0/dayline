@@ -287,6 +287,8 @@ function Preview() {
               setApplied(id)
             }}
             suggestedName={suggestName(tokens, projects)} toolsSlot={setSlot} defaultViewId={defaultId}
+            day={browse.day && browse.day < browse.bounds.today
+              ? { day: browse.day, loading: browse.loading, onBack: () => browse.onSelect(null) } : undefined}
             viewActions={{
               onUpdate: (id) => setViews(views.map((v) => (v.id === id ? { ...v, ...tokens } : v))),
               onRename: (id, name) => setViews(views.map((v) => (v.id === id ? { ...v, name } : v))),

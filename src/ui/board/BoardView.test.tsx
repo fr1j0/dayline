@@ -189,6 +189,14 @@ describe('BoardView on a browsed day', () => {
     expect(screen.getAllByText('Done on Tuesday').length).toBeGreaterThan(0)
   })
 
+  it('says In progress is as of now on a past day, and only then', () => {
+    const { container, rerender } = render(<BoardView board={{ ...board, day: { date: '2026-12-15' } }} onOpen={() => {}} />)
+    expect(container.querySelector('[data-anchor=heading-progress] .as-of')).toHaveTextContent('as of now')
+    expect(container.querySelectorAll('.as-of')).toHaveLength(1)
+    rerender(<BoardView board={board} onOpen={() => {}} />)
+    expect(container.querySelector('.as-of')).toBeNull()
+  })
+
   it('dims parent cards too', () => {
     const progress = board.cells.work.progress.map((c) => ({ ...c, dim: 'now' as const }))
     const b = { ...board, cells: { ...board.cells, work: { ...board.cells.work, progress } } }

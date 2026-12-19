@@ -439,3 +439,37 @@ describe('CommandBar motion', () => {
     height.mockRestore()
   })
 })
+
+describe('CommandBar: the day chip', () => {
+  const chip = () => document.querySelector('.toks .day-tok') as HTMLElement | null
+
+  it('shows a past day as the first chip, in the week bar\'s short style; its × goes back to today', () => {
+    const onBack = vi.fn()
+    render(<Harness start={{ view: 'board', project: null, filters: ['bugs'] }} day={{ day: '2026-12-15', loading: false, onBack }} />)
+    expect(chip()).toHaveTextContent('Tue 15 Dec')
+    expect(document.querySelector('.toks')!.firstElementChild).toBe(chip())
+    const back = within(chip()!).getByRole('button', { name: 'Back to today' })
+    expect(back).toHaveAttribute('title', 'Back to today (Esc)')
+    fireEvent.click(back)
+    expect(onBack).toHaveBeenCalledTimes(1)
+    expect(box()).toHaveFocus()
+  })
+
+  it('has no day chip on today', () => {
+    render(<Harness />)
+    expect(chip()).toBeNull()
+  })
+
+  it('marks the chip busy while the day loads', () => {
+    render(<Harness day={{ day: '2026-12-15', loading: true, onBack: () => {} }} />)
+    expect(chip()).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('offers Try again in the chip when the day could not be loaded', () => {
+    const onRetry = vi.fn()
+    render(<Harness day={{ day: '2026-12-15', loading: false, failed: true, onRetry, onBack: () => {} }} />)
+    expect(chip()).toHaveClass('bad')
+    fireEvent.click(within(chip()!).getByRole('button', { name: "Couldn't load Tuesday. Try again" }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+})
