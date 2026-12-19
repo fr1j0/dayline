@@ -598,17 +598,22 @@ describe("TableView's expanded row", () => {
 })
 
 describe('TableView on a browsed day', () => {
-  it('says In progress is as of now on a past day', () => {
-    const b = { ...board({ work: { progress: [card(item(4, 'Open work'), 'work', 'progress')] } }), day: { date: '2026-12-15' } }
+  it('tags Next and In progress as now on a past day, and Done not', () => {
+    const b = {
+      ...board({ work: { next: [card(item(5, 'Next work'), 'work', 'next')], progress: [card(item(4, 'Open work'), 'work', 'progress')], done: [card(item(3, 'Done work'), 'work', 'done')] } }),
+      day: { date: '2026-12-15' },
+    }
     const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
-    expect(container.querySelectorAll('.gh .as-of')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: /^In progress/ })).toHaveTextContent('as of now')
+    expect(container.querySelectorAll('.gh .now-tag')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /^In progress/ })).toHaveTextContent('Now')
+    expect(screen.getByRole('button', { name: /^Next/ })).toHaveTextContent('Now')
+    expect(container.querySelector('.as-of')).toBeNull()
   })
 
   it("shows a past day's Done open, named for that day", () => {
     const b = { ...board({ work: { done: [card(item(3, 'Done work'), 'work', 'done')] } }), day: { date: '2026-12-15' } }
     render(<TableView board={b} hidden={[]} onHiddenChange={noop} />)
-    expect(screen.getByRole('button', { name: /^Done on Tuesday/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /^Done on Tue 15 Dec/ })).toHaveAttribute('aria-expanded', 'true')
     expect(titles()).toEqual(['#3 Done work'])
   })
 

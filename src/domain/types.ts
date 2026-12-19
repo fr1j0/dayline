@@ -100,4 +100,6 @@ export interface Board {
   needsYou: number                                // failing checks + new review requests + overdue (drives tray dot)
   generatedAt: string
   day?: BoardDay | null                           // null or absent: today
+  /** Per column, the cards the filters hide (hiddenCounts); absent when not counted. */
+  hidden?: Record<Lane, number>
 }

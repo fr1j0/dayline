@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Card, TimeMode } from '../domain/types'
+import type { TimeMode } from '../domain/types'
 import {
-  browseBounds, browseWeek, canBrowse, dayKind, finishedOn, markDay, needsReachBack, sprintDays, stepDay, weekBarStart,
+  browseBounds, browseWeek, canBrowse, dayKind, finishedOn, needsReachBack, sprintDays, stepDay, weekBarStart,
 } from './browse'
 
 // Tests run in Asia/Bangkok (+07:00). Wednesday 16 December 2026.
@@ -194,24 +194,3 @@ describe('needsReachBack', () => {
   })
 })
 
-describe('markDay', () => {
-  const card = (key: string, lane: Card['lane'], targetDate: string | null): Card => ({
-    key, lane, row: 'work', isBug: false, alsoIn: 0, signal: null, parent: null,
-    project: { id: 'p1', title: 'Web', colorIndex: 0 },
-    item: {
-      id: key, kind: 'issue', number: 1, repo: 'acme/app', title: key, url: 'u', state: 'open', closedReason: null,
-      closedAt: null, updatedAt: '2026-12-15T00:00:00Z', issueType: null, labels: [], reasons: ['assigned'],
-      projectValues: [{
-        projectId: 'p1', updatedAt: '2026-12-15T00:00:00Z', status: null, iterationId: null, size: null, estimate: null,
-        targetDate, priority: null,
-      }],
-      parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], people: [],
-    },
-  })
-
-  it('dims Next and In progress as they are now, leaves Done, and keeps the order', () => {
-    const cards = [card('a', 'next', '2026-12-15'), card('b', 'progress', null), card('c', 'done', null)]
-    const out = markDay(cards)
-    expect(out.map((c) => [c.key, c.dim ?? null])).toEqual([['a', 'now'], ['b', 'now'], ['c', null]])
-  })
-})

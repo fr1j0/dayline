@@ -484,6 +484,16 @@ kbd {
 .col-empty { margin: 2px 8px; font-size: 12px; color: var(--fa); }
 .col-empty .lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ac); border-radius: var(--r-xs); cursor: default; }
 .col-empty .lnk:hover { text-decoration: underline; }
+/* Under a column's cards: what the filters hide there, counted, quiet. */
+.col-hidden { margin: 8px 8px 2px; font-size: 12px; color: var(--fa); }
+/* A past day: Next and In progress are the board as it is now, and say so in a quiet tag at the heading's end; Done
+   is that day's, outlined in its ink. Neither changes a size, so nothing moves. */
+.now-tag {
+  margin-left: auto; align-self: center; padding: 0 8px; border-radius: var(--r-pill); background: var(--panel);
+  font-size: 11px; font-weight: 600; line-height: 16px; color: var(--mt);
+}
+.gh .now-tag { margin-left: 8px; background: var(--pill); }
+.col.on-day { box-shadow: inset 0 0 0 2px var(--lane-done-ink); }
 /* A group: its heading line (the fold control), then its cards. Folded, it is just the heading. */
 .cg { display: flex; flex-direction: column; }
 /* The cards sit under the heading in their own box, so the fold animates them as one; the gap above them

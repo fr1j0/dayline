@@ -4,6 +4,7 @@ import { foldSummary, type CardSize } from '../../rules/cardSize'
 import { CLOSE_MS, Collapse } from '../Collapse'
 import { inCommandBar } from '../CommandBar'
 import { escBelongsElsewhere } from '../escape'
+import { chipDate } from '../Header'
 import { Icon, type OcticonName } from '../Icon'
 import { reducedMotion } from '../motion'
 import { useChangedCards } from '../useChangedCards'
@@ -19,15 +20,28 @@ const GROUPS: { kind: RowKind; label: string; icon: OcticonName }[] = [
   { kind: 'reviews', label: 'Your reviews', icon: 'eye' },
 ]
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+/**
+ * An empty column says why: nothing there (on a past day's Done, nothing finished that day), or what the filters
+ * hide, counted, with Clear filters. Without a count (`hidden` absent) it falls back to "with these filters".
+ */
+function EmptyColumn({ lane, day, hidden, filtersActive, onClearFilters }: {
+  lane: Lane; day: string | null; hidden: number | undefined; filtersActive: boolean; onClearFilters?: () => void
+}) {
+  const clear = onClearFilters && <>{' '}<button type="button" className="lnk" onClick={onClearFilters}>Clear filters</button></>
+  const pastDone = day !== null && lane === 'done'
+  if (hidden !== undefined && hidden > 0) {
+    const what = pastDone ? `${hidden} finished on ${chipDate(day)}` : itemCount(hidden)
+    return <p className="col-empty">{what}, none match these filters{clear}</p>
+  }
+  if (hidden === undefined && filtersActive) return <p className="col-empty">Nothing here with these filters{clear}</p>
+  return <p className="col-empty">{pastDone ? `Nothing finished on ${chipDate(day)}` : 'Nothing here'}</p>
+}
 
 export function laneName(lane: Lane, board: Board, doneWindowDays: number): string {
   if (lane === 'next') return 'Next'
   if (lane === 'progress') return 'In progress'
-  if (board.day) {
-    const [y, m, d] = board.day.date.split('-').map(Number)
-    return `Done on ${WEEKDAYS[new Date(y, m - 1, d).getDay()]}`
-  }
+  // The date, not just the weekday: browsing reaches 30 days back, where two Tuesdays would read alike.
+  if (board.day) return `Done on ${chipDate(board.day.date)}`
   if (board.mode.kind === 'sprint') return 'Done this sprint'
   return doneWindowDays === 7 ? 'Done this week' : `Done in the last ${doneWindowDays} days`
 }
@@ -164,22 +178,22 @@ export function BoardView({
         const groups = GROUPS.filter((g) => board.cells[g.kind][lane].length > 0)
         const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)
         return (
-          <section key={lane} className={`col ${LANE_TONE[lane]}`} aria-label={name(lane)}>
+          <section
+            key={lane} className={`col ${LANE_TONE[lane]}${board.day && lane === 'done' ? ' on-day' : ''}`} aria-label={name(lane)}
+          >
             <div className="ch" data-anchor={`heading-${lane}`}>
               <span className="cn">{name(lane)}</span>
               <span className="cc">{itemCount(count)}</span>
-              {/* A past day: its Next and Done are that day's; In progress is how things are now. */}
-              {lane === 'progress' && board.day && <span className="cc as-of">· as of now</span>}
+              {/* A past day: only Done is that day's; Next and In progress are the board as it is now, and say so. */}
+              {lane !== 'done' && board.day && <span className="now-tag">Now</span>}
             </div>
             <div className="col-list" ref={listFade} data-flip-clip="">
-              {groups.length === 0 && (filtersActive
-                ? (
-                  <p className="col-empty">
-                    Nothing here with these filters
-                    {onClearFilters && <>{' '}<button type="button" className="lnk" onClick={onClearFilters}>Clear filters</button></>}
-                  </p>
-                )
-                : <p className="col-empty">Nothing here</p>)}
+              {groups.length === 0 && (
+                <EmptyColumn
+                  lane={lane} day={board.day?.date ?? null} hidden={board.hidden?.[lane]}
+                  filtersActive={filtersActive} onClearFilters={onClearFilters}
+                />
+              )}
               {groups.map((group, g) => {
                 const cards = board.cells[group.kind][lane]
                 const folded = foldedGroups.includes(group.kind)
@@ -233,6 +247,9 @@ export function BoardView({
                   </section>
                 )
               })}
+              {groups.length > 0 && (board.hidden?.[lane] ?? 0) > 0 && (
+                <p className="col-hidden">{board.hidden![lane]} more hidden by filters</p>
+              )}
             </div>
           </section>
         )

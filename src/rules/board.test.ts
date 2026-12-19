@@ -341,9 +341,9 @@ describe('buildBoard: a browsed day', () => {
     expect(ids(day('2026-12-14', { items: [merged] }).cells.work.done)).toEqual([])
   })
 
-  it('shows Next and In progress as they are now, dimmed', () => {
+  it('shows Next and In progress as they are now, at full strength: only Done is that day\'s', () => {
     const b = day('2026-12-15', { items: [mk({ id: 'open' })] })
-    expect(b.cells.work.next.map((c) => [c.item.id, c.dim])).toEqual([['open', 'now']])
+    expect(b.cells.work.next.map((c) => [c.item.id, c.dim])).toEqual([['open', undefined]])
   })
 
   it('puts reviews submitted that day in Done, by any of my reviews, even on a pull asked again', () => {
@@ -360,8 +360,9 @@ describe('buildBoard: a browsed day', () => {
     ]
     const b = day('2026-12-15', { reviews })
     expect(ids(b.cells.reviews.done)).toEqual(['r-submitted', 'again'])
-    expect(b.cells.reviews.next.map((c) => [c.item.id, c.dim])).toEqual([['again', 'now']])
-    expect(b.cells.reviews.progress.map((c) => [c.item.id, c.dim])).toEqual([['other', 'now']])
+    expect(ids(b.cells.reviews.next)).toEqual(['again'])
+    expect(ids(b.cells.reviews.progress)).toEqual(['other'])
+    expect(all(b).every((c) => c.dim === undefined)).toBe(true)
     // Each card keeps a key of its own.
     expect(new Set(all(b).map((c) => c.key)).size).toBe(all(b).length)
   })

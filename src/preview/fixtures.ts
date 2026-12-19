@@ -1,4 +1,3 @@
-import { markDay } from '../rules/browse'
 import type {
   Board, BoardDay, Card, Lane, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, ReviewItem, Signal, WorkItem,
 } from '../domain/types'
@@ -179,18 +178,12 @@ const tuesday: Pick<Board['cells'][keyof Board['cells']], 'done'>[] = [
 ]
 
 const ROW_KINDS = ['bugs', 'work', 'reviews'] as const
-function marked(cells: Board['cells']): Board['cells'] {
-  return Object.fromEntries(ROW_KINDS.map((row) => [row, {
-    next: markDay(cells[row].next), progress: markDay(cells[row].progress), done: markDay(cells[row].done),
-  }])) as Board['cells']
-}
-
 /** The fixture board as it shows a past day, holding Tuesday's finishes; today or later is today's board. */
 export function boardFor(date: string | null): Board {
   if (date === null || date >= '2026-12-16') return board
   const day: BoardDay = { date }
   const cells = Object.fromEntries(ROW_KINDS.map((row, i) => [row, { ...board.cells[row], done: tuesday[i].done }])) as Board['cells']
-  return { ...board, day, cells: marked(cells) }
+  return { ...board, day, cells }
 }
 
 
