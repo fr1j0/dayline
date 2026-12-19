@@ -11,14 +11,15 @@ export interface Shortcut {
 
 export const SHORTCUTS: Shortcut[] = [
   { keys: ['⌘K', '/'], what: 'Filter or jump to', handledIn: 'CommandBar' },
-  { keys: ['J', 'K'], what: 'Next and previous card', handledIn: 'BoardView' },
-  { keys: ['[', ']'], what: 'Another day, or the arrow keys', handledIn: 'App' },
+  { keys: ['J', 'K'], what: 'Next or previous card (↑ ↓ too)', handledIn: 'BoardView' },
+  { keys: ['[', ']'], what: 'Previous or next day (← → too)', handledIn: 'App' },
   { keys: ['E'], what: 'Expand or collapse', handledIn: 'App' },
   { keys: ['⌘1', '⌘2'], what: 'Board or table', handledIn: 'CommandBar' },
   { keys: ['⌘−', '⌘='], what: 'Card size', handledIn: 'Footer' },
   { keys: ['⌥1–9'], what: 'Apply a saved view', handledIn: 'App' },
   { keys: ['⌘R'], what: 'Sync', handledIn: 'App' },
   { keys: ['⌘⇧S'], what: 'Standup: your week, to read out', handledIn: 'Standup' },
-  { keys: ['Esc'], what: 'Back to today, then close', handledIn: 'App' },
+  { keys: ['Esc'], what: 'Close or go back, then hide', handledIn: 'App' },
   { keys: ['⌘Q'], what: 'Quit Dayline', handledIn: 'App' },
+  { keys: ['?'], what: 'These shortcuts', handledIn: 'Footer' },
 ]

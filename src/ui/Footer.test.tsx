@@ -17,7 +17,7 @@ describe('AppFooter', () => {
     expect(footer).not.toHaveTextContent('Updated')
     expect(footer).not.toHaveTextContent('Not updated yet')
     expect(screen.getByRole('button', { name: 'Sync' })).toBeInTheDocument()
-    // The keys live in the settings menu; the footer shows none.
+    // No key caps on the line itself: the keys are behind the ? button.
     expect(footer.querySelector('kbd')).toBeNull()
     const group = screen.getByRole('group', { name: 'Card size' })
     expect(group.compareDocumentPosition(footer.querySelector('.ft-ver')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -71,6 +71,56 @@ describe('AppFooter', () => {
   it('leaves the rate limit to the Refresh button: no note beside it', () => {
     const { container } = render(<AppFooter {...props({ notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } })} />)
     expect(container.querySelector('.ft-note')).toBeNull()
+  })
+})
+
+describe('AppFooter keyboard shortcuts', () => {
+  const cap = () => screen.getByRole('button', { name: 'Keyboard shortcuts' })
+
+  it('sits after the card size, before the version, as a question mark that says its key', () => {
+    const { container } = render(<AppFooter {...props()} />)
+    const group = screen.getByRole('group', { name: 'Card size' })
+    expect(group.compareDocumentPosition(cap()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(cap().compareDocumentPosition(container.querySelector('.ft-ver')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(cap().querySelector('svg')).not.toBeNull()
+    expect(cap()).toHaveAttribute('aria-keyshortcuts', '?')
+    expect(cap()).toHaveAttribute('title', 'Keyboard shortcuts (?)')
+  })
+
+  it('lists every key worth knowing, and closes with Esc back on the button', () => {
+    render(<AppFooter {...props()} />)
+    fireEvent.click(cap())
+    expect(cap()).toHaveAttribute('aria-expanded', 'true')
+    const keys = screen.getByRole('list', { name: 'Keyboard shortcuts' })
+    expect(within(keys).getAllByRole('listitem').map((k) => k.textContent)).toEqual([
+      '⌘K /Filter or jump to', 'J KNext or previous card (↑ ↓ too)', '[ ]Previous or next day (← → too)',
+      'EExpand or collapse', '⌘1 ⌘2Board or table', '⌘− ⌘=Card size', '⌥1–9Apply a saved view', '⌘RSync',
+      '⌘⇧SStandup: your week, to read out', 'EscClose or go back, then hide',
+      '⌘QQuit Dayline', '?These shortcuts',
+    ])
+    fireEvent.keyDown(keys, { key: 'Escape' })
+    expect(cap()).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(cap())
+  })
+
+  it('opens with ?, but not while typing or with ⌘ held', () => {
+    render(<><input aria-label="field" /><AppFooter {...props()} /></>)
+    fireEvent.keyDown(screen.getByLabelText('field'), { key: '?', shiftKey: true })
+    expect(cap()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.keyDown(document.body, { key: '?', shiftKey: true, metaKey: true })
+    expect(cap()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.keyDown(document.body, { key: '?', shiftKey: true })
+    expect(cap()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('names the keys of its other controls: Sync ⌘R, and ⌘− ⌘= on each size', () => {
+    render(<AppFooter {...props()} />)
+    expect(screen.getByRole('button', { name: 'Sync' })).toHaveAttribute('aria-keyshortcuts', 'Meta+R')
+    const sizes = within(screen.getByRole('group', { name: 'Card size' })).getAllByRole('button')
+    for (const b of sizes) {
+      expect(b.getAttribute('title')).toMatch(/\(⌘− ⌘= step the size\)$/)
+      expect(b).toHaveAttribute('aria-keyshortcuts', 'Meta+Minus Meta+Equal')
+    }
   })
 })
 
@@ -193,7 +243,7 @@ describe('AppFooter card size', () => {
     const group = screen.getByRole('group', { name: 'Card size' })
     const buttons = within(group).getAllByRole('button')
     expect(buttons.map((b) => b.textContent)).toEqual(['S', 'M', 'L'])
-    expect(buttons.map((b) => b.getAttribute('title'))).toEqual(['Small cards', 'Medium cards', 'Large cards'])
+    expect(buttons.map((b) => b.getAttribute('title'))).toEqual(['Small cards (⌘− ⌘= step the size)', 'Medium cards (⌘− ⌘= step the size)', 'Large cards (⌘− ⌘= step the size)'])
     expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
     fireEvent.click(buttons[2])
     expect(onCardSize).toHaveBeenCalledWith('large')

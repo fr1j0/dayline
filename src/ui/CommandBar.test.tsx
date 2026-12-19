@@ -53,21 +53,16 @@ describe('fuzzyMatch', () => {
 })
 
 describe('CommandBar', () => {
-  it('ends with a key cap beside ⌘K that lists every key worth knowing, and closes with Esc back on it', () => {
-    const { container } = render(<Harness />)
-    expect(container.querySelector('.cmd-k')!.nextElementSibling).toContainElement(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
-    const cap = screen.getByRole('button', { name: 'Keyboard shortcuts' })
-    expect(cap).toHaveTextContent('A')
-    fireEvent.click(cap)
-    expect(cap).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
-    const keys = screen.getByRole('list', { name: 'Keyboard shortcuts' })
-    expect(within(keys).getAllByRole('listitem').map((k) => k.textContent)).toEqual([
-      '⌘K /Filter or jump to', 'J KNext and previous card', '[ ]Another day, or the arrow keys', 'EExpand or collapse', '⌘1 ⌘2Board or table', '⌘− ⌘=Card size', '⌥1–9Apply a saved view', '⌘RSync', '⌘⇧SStandup: your week, to read out', 'EscBack to today, then close', '⌘QQuit Dayline',
-    ])
-    fireEvent.keyDown(keys, { key: 'Escape' })
-    expect(cap).toHaveAttribute('aria-expanded', 'false')
-    expect(document.activeElement).toBe(cap)
+  it('keeps the input to itself: no shortcuts button, those live in the footer', () => {
+    render(<Harness />)
+    expect(screen.queryByRole('button', { name: 'Keyboard shortcuts' })).toBeNull()
+  })
+
+  it('names the keys of Board and Table', () => {
+    render(<Harness />)
+    const seg = screen.getByRole('group', { name: 'Board or table' })
+    expect(within(seg).getByRole('button', { name: 'Board' })).toHaveAttribute('aria-keyshortcuts', 'Meta+1')
+    expect(within(seg).getByRole('button', { name: 'Table' })).toHaveAttribute('aria-keyshortcuts', 'Meta+2')
   })
 
   it('is a combobox with the placeholder, closed until asked', () => {

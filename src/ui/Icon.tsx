@@ -25,6 +25,7 @@ import deviceDesktop from '@primer/octicons/build/svg/device-desktop-16.svg?raw'
 import dotFill from '@primer/octicons/build/svg/dot-fill-16.svg?raw'
 import eye from '@primer/octicons/build/svg/eye-16.svg?raw'
 import gear from '@primer/octicons/build/svg/gear-16.svg?raw'
+import question from '@primer/octicons/build/svg/question-16.svg?raw'
 import gitMerge from '@primer/octicons/build/svg/git-merge-16.svg?raw'
 import gitPullRequest from '@primer/octicons/build/svg/git-pull-request-16.svg?raw'
 import history from '@primer/octicons/build/svg/history-16.svg?raw'
@@ -77,7 +78,7 @@ const pause = '<svg><rect x="4" y="3" width="2.75" height="10" rx=".9" fill="cur
 const SOURCES = {
   alert, 'arrow-left': arrowLeft, bug, calendar, check, 'check-circle': checkCircle, 'check-circle-fill': checkCircleFill, 'chevron-down': chevronDown, 'chevron-right': chevronRight,
   circle, clock, 'cloud-offline': cloudOffline, copy, 'device-desktop': deviceDesktop, 'dot-fill': dotFill, eye,
-  gear, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
+  gear, question, 'git-merge': gitMerge, 'git-pull-request': gitPullRequest, history,
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, refresh, search, 'sign-out': signOut, sliders, sun, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, 'person-fill': personFill, star,

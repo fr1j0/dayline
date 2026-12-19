@@ -235,8 +235,6 @@ button { font: inherit; color: inherit; }
 .menu-h { margin: 0; padding: 8px 8px 4px; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx); }
 .menu-shortcuts .menu-keys { margin: 0; border: 0; padding-top: 4px; }
 .menu:focus-visible { outline: none; }
-/* The shortcuts button: a key cap, as the caps it lists, in place of an icon. */
-.ib-cap kbd { pointer-events: none; }
 .menu-keys { list-style: none; margin: 4px 0; padding: 8px; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep); }
 .menu-keys li { display: flex; align-items: center; gap: 12px; min-height: 28px; font-size: 12px; line-height: 16px; color: var(--mt); }
 .menu-keys .keys { display: inline-flex; gap: 4px; width: 76px; flex-shrink: 0; }
@@ -266,7 +264,7 @@ kbd {
   background: var(--btn); border: 1px solid var(--btnb); cursor: text;
 }
 /* The ring marks the bar in use; the shortcuts list, open from the bar's end, is not the bar. */
-.cmd:focus-within:not(:has(.menu-shortcuts)) { box-shadow: var(--focus); }
+.cmd:focus-within { box-shadow: var(--focus); }
 .cmd-i { color: var(--fa); margin-right: 2px; }
 .naming .cmd-i { color: var(--ac); }
 .toks { display: flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1; overflow: hidden; }

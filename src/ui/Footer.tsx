@@ -5,6 +5,7 @@ import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { isTyping } from './CommandBar'
 import { noticeText } from './Header'
+import { ShortcutsMenu } from './MenuButton'
 import { Icon } from './Icon'
 import { canAnimate, EASE, MOTION, reducedMotion } from './motion'
 import { StableText } from './StableText'
@@ -151,7 +152,7 @@ export function RefreshButton({ control, fetching = false }: {
         ref={button} type="button" data-anchor="refresh"
         className={until ? 'ft-refresh paused' : busy ? 'ft-refresh busy' : done ? 'ft-refresh done' : 'ft-refresh'}
         aria-busy={busy || undefined} aria-disabled={paused || busy ? true : undefined} aria-label={paused ?? undefined}
-        title={paused ?? 'Sync (⌘R)'} onClick={() => { if (!busy) run() }}
+        title={paused ?? 'Sync (⌘R)'} aria-keyshortcuts="Meta+R" onClick={() => { if (!busy) run() }}
       >
         {/* Fetching, the button is disabled and only says "Syncing…": the beam above says the rest. */}
         {!busy && (
@@ -229,13 +230,15 @@ export function AppFooter({
       <div className="ft-size" data-anchor="size" role="group" aria-label="Card size">
         {CARD_SIZES.map((size) => (
           <button
-            key={size} type="button" aria-pressed={size === cardSize} title={SIZE_NAME[size]} aria-label={SIZE_NAME[size]}
+            key={size} type="button" aria-pressed={size === cardSize} title={`${SIZE_NAME[size]} (⌘− ⌘= step the size)`}
+            aria-label={SIZE_NAME[size]} aria-keyshortcuts="Meta+Minus Meta+Equal"
             onClick={() => onCardSize(size)}
           >
             <span aria-hidden="true">{SIZE_LETTER[size]}</span>
           </button>
         ))}
       </div>
+      <ShortcutsMenu />
       <span className="ft-ver" data-anchor="version">v{__APP_VERSION__}</span>
     </footer>
   )
