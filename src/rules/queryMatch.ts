@@ -43,13 +43,24 @@ function roleOn(name: string, meta: ProjectMeta | null): { role: Role; statusFie
   return null
 }
 
+/** Whether the project has a field in that role. */
+const hasRole = (role: Role, p: ProjectMeta) => ({
+  status: p.statusFields.length > 0, iteration: p.iteration !== null, target: p.targetDateFieldName !== null,
+  priority: p.priority !== null, size: p.size !== null, estimate: p.estimateFieldName !== null,
+})[role]
+const ROLE_NAME: Record<Role, string> = {
+  status: 'a status', iteration: 'an iteration', target: 'a target date', priority: 'a priority', size: 'a size', estimate: 'an estimate',
+}
+/** A role's kind on a project: a size in points is a number, a T-shirt size text. */
+const roleKind = (role: Role, meta: ProjectMeta | null): Kind =>
+  role === 'size' && meta?.size?.kind === 'points' ? 'number' : ROLE_KIND[role]
+
 /** The field's kind wherever any project on the board knows it; null when none does. */
 function kindOf(name: string, ctx: QueryContext): Kind | null {
   if (ITEM_KIND[name]) return ITEM_KIND[name]
-  if (ALIASES[name]) return ROLE_KIND[ALIASES[name]]
   for (const meta of ctx.projects) {
     const r = roleOn(name, meta)
-    if (r) return ROLE_KIND[r.role]
+    if (r && hasRole(r.role, meta)) return roleKind(r.role, meta)
   }
   return null
 }
@@ -69,8 +80,11 @@ export function qualifierProblem(q: Qualifier, ctx: QueryContext): string | null
   if (q.kind === 'title') return null
   if (UNREAD[q.field]) return `Dayline doesn't read ${UNREAD[q.field]}`
   const kind = kindOf(q.field, ctx)
+  // Dayline's own name for a field none of the projects has: say which kind of field is missing.
+  if (!kind && ALIASES[q.field]) return `None of these projects has ${ROLE_NAME[ALIASES[q.field]]} field`
   if (!kind) return `No field called “${q.field}” on these projects`
   if (q.kind !== 'field') return null
+  if (q.op !== '=' && kind === 'text') return `“${q.field}:” can't be compared`
   if (q.field === 'is') {
     const bad = q.values.find((v) => !IS_VALUES.includes(v.toLowerCase()))
     return bad === undefined ? null : '“is:” takes issue, pr, open, closed, merged or draft'
@@ -108,7 +122,7 @@ function valuesOf(card: Card, name: string, ctx: QueryContext): { kind: Kind; li
   const meta = ctx.projects.find((p) => p.id === card.project?.id) ?? null
   const role = roleOn(name, meta)
   const v = cardValues(card)
-  if (!role || !v) return { kind: role ? ROLE_KIND[role.role] : 'text', list: [] }
+  if (!role || !v) return { kind: role ? roleKind(role.role, meta) : 'text', list: [] }
   const some = (x: string | number | null | undefined) => (x === null || x === undefined || x === '' ? [] : [String(x)])
   switch (role.role) {
     case 'status': {
@@ -118,7 +132,7 @@ function valuesOf(card: Card, name: string, ctx: QueryContext): { kind: Kind; li
     case 'iteration': return { kind: 'iteration', list: some(v.iterationId) }
     case 'target': return { kind: 'date', list: some(v.targetDate) }
     case 'priority': return { kind: 'text', list: some(v.priority) }
-    case 'size': return { kind: 'text', list: some(v.size) }
+    case 'size': return { kind: roleKind('size', meta), list: some(v.size) }
     case 'estimate': return { kind: 'number', list: some(v.estimate) }
   }
 }
@@ -133,10 +147,30 @@ function valueMatches(have: string, want: string, q: Qualifier, kind: Kind, card
   if (kind === 'iteration') {
     const meta = ctx.projects.find((p) => p.id === card.project?.id)
     if (!meta) return false
+    // Iterations compare by their place in start order; '@current', '@next', '@previous' or a title name one.
     const { list, current } = iterationsAround(meta, ctx.today)
-    const at = { '@current': 0, '@next': 1, '@previous': -1 }[want.toLowerCase()]
-    if (at !== undefined) return current >= 0 && list[current + at]?.id === have
-    return list.find((it) => it.id === have)?.title.toLowerCase() === want.toLowerCase()
+    const place = (w: string): number | null => {
+      const at = { '@current': 0, '@next': 1, '@previous': -1 }[w.toLowerCase()]
+      if (at !== undefined) return current >= 0 && list[current + at] ? current + at : null
+      const i = list.findIndex((it) => it.title.toLowerCase() === w.toLowerCase())
+      return i < 0 ? null : i
+    }
+    const mine = list.findIndex((it) => it.id === have)
+    if (mine < 0) return false
+    if (q.op === 'range') {
+      const [from, to] = q.values.map((w) => (w === '*' ? '*' : place(w)))
+      if (from === null || to === null) return false
+      return (from === '*' || mine >= from) && (to === '*' || mine <= to)
+    }
+    const w = place(want)
+    if (w === null) return false
+    switch (q.op) {
+      case '>': return mine > w
+      case '>=': return mine >= w
+      case '<': return mine < w
+      case '<=': return mine <= w
+      default: return mine === w
+    }
   }
   const norm = (x: string) => (kind === 'date' ? dateOf(x, ctx.today) ?? x : x)
   if (q.op === 'range') {
@@ -172,7 +206,8 @@ export function matchQualifier(card: Card, q: Qualifier, ctx: QueryContext): boo
   }
   if (q.kind === 'has' || q.kind === 'no') {
     const any = valuesOf(card, q.field, ctx).list.length > 0
-    return q.kind === 'has' ? any : !any
+    const hit = q.kind === 'has' ? any : !any
+    return q.negated ? !hit : hit
   }
   let hit: boolean
   if (q.field === 'is') hit = q.values.some((v) => isMatch(card, v))

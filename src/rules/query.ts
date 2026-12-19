@@ -81,6 +81,10 @@ export function parseQualifier(raw: string): Qualifier {
   if (prefix) { op = prefix; rest = rest.slice(prefix.length) }
   const range = !prefix && !rest.startsWith('"') ? /^(.+?)\.\.(.+)$/.exec(rest) : null
   if (range) return { ...base, kind: 'field', op: 'range', values: [unquote(range[1]), unquote(range[2])], error: null }
+  // A space outside quotes: two qualifiers typed as one ("label:bug -status:Done"), or a value missing its quotes.
+  if (splitOutside(rest.trim(), (ch) => /\s/.test(ch)).length > 1) {
+    return { ...base, kind: 'field', op, values: [rest], error: 'Put quotes around a value with spaces, or add each filter as its own chip' }
+  }
   const values = splitOutside(rest, (ch) => ch === ',').map(unquote).filter((v) => v !== '')
   if (values.length === 0) return { ...base, kind: 'field', op, values, error: `A value is missing after “${body.slice(0, at)}:”` }
   return { ...base, kind: 'field', op, values, error: null }

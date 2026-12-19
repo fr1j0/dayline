@@ -569,16 +569,59 @@ describe('CommandBar: GitHub filters', () => {
     expect(pop.querySelector('.sg-f')).toHaveTextContent('EnterEditDeleteRemoveEscClose')
   })
 
-  it('Enter on a chip puts it back in the input to edit; Delete removes it', () => {
+  it('Enter or a click on a chip edits it in place; Delete removes it', () => {
     const spy = vi.fn()
     bar({ spy, start: { view: 'board', project: null, filters: [], query: ['label:bug', 'is:pr'] } })
     const chip = within(toks()).getByText('label:bug').closest('.tok') as HTMLElement
     fireEvent.keyDown(chip, { key: 'Enter' })
-    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['is:pr'] }))
     expect(box()).toHaveValue('label:bug')
+    expect(spy).not.toHaveBeenCalled()
+    fireEvent.change(box(), { target: { value: 'label:docs' } })
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    // Where it was, not at the end.
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:docs', 'is:pr'] }))
+    fireEvent.click(within(toks()).getByText('is:pr'))
+    expect(box()).toHaveValue('is:pr')
+    fireEvent.keyDown(box(), { key: 'Escape' })
     const pr = within(toks()).getByText('is:pr').closest('.tok') as HTMLElement
     fireEvent.keyDown(pr, { key: 'Delete' })
-    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: [] }))
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:docs'] }))
+  })
+
+  it('Esc while editing a chip keeps the chip as it was', () => {
+    const spy = vi.fn()
+    bar({ spy, start: { view: 'board', project: null, filters: [], query: ['label:bug'] } })
+    fireEvent.keyDown(within(toks()).getByText('label:bug').closest('.tok')!, { key: 'Enter' })
+    fireEvent.change(box(), { target: { value: 'label:x' } })
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    expect(spy).not.toHaveBeenCalled()
+    expect(within(toks()).getByText('label:bug')).toBeInTheDocument()
+    expect(box()).toHaveValue('')
+  })
+
+  it('makes a chip of each filter typed in one go, on Enter or a space after each', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    fireEvent.change(box(), { target: { value: 'label:bug -status:Done' } })
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:bug', '-status:Done'] }))
+    fireEvent.change(box(), { target: { value: 'is:pr ' } })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:bug', '-status:Done', 'is:pr'] }))
+    expect(box()).toHaveValue('')
+    // A space inside quotes is part of the value.
+    fireEvent.change(box(), { target: { value: 'status:"In ' } })
+    expect(box()).toHaveValue('status:"In ')
+  })
+
+  it('keeps a filter typed in full over a looser suggestion, and Tab picks the highlighted one', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    fireEvent.change(box(), { target: { value: 'updated:>@today-7d' } })
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['updated:>@today-7d'] }))
+    fireEvent.change(box(), { target: { value: 'label:ba' } })
+    fireEvent.keyDown(box(), { key: 'Tab' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['updated:>@today-7d', 'label:backend'] }))
   })
 
   it('takes the last chip off with Backspace in an empty input', () => {

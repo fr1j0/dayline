@@ -15,6 +15,10 @@ export interface QuerySuggestion {
   hits: number[]
   hint?: string
   icon: 'filter' | 'iterations' | 'calendar' | 'tag' | 'person'
+  /** The value typed in full: it ranks first. */
+  exact?: boolean
+  /** How well it matched: 0 at a word start, 1 inside a word, 2 scattered letters. */
+  score: number
 }
 export interface QuerySuggestions { group: string; list: QuerySuggestion[] }
 
@@ -131,10 +135,10 @@ export function querySuggestions(input: string, cards: Card[], ctx: QueryContext
     const list: QuerySuggestion[] = []
     for (const { f, m } of matched) {
       const values = valuesFor(f, cards, ctx).filter(([v]) => !v.startsWith('@') && !/^[<>]/.test(v)).slice(0, 3).map(([v]) => v)
-      list.push({ insert: `${minus}${f.name}:`, label: `${minus}${f.name}:`, hits: shift(m!.hits, minus.length), hint: values.length > 0 ? values.join(', ') : undefined, icon: iconOf(f) })
+      list.push({ insert: `${minus}${f.name}:`, label: `${minus}${f.name}:`, hits: shift(m!.hits, minus.length), hint: values.length > 0 ? values.join(', ') : undefined, icon: iconOf(f), score: m!.score })
       if (f.emptyable && !negated) {
-        list.push({ insert: `no:${f.name}`, label: `no:${f.name}`, hits: shift(m!.hits, 3), icon: iconOf(f) })
-        list.push({ insert: `has:${f.name}`, label: `has:${f.name}`, hits: shift(m!.hits, 4), icon: iconOf(f) })
+        list.push({ insert: `no:${f.name}`, label: `no:${f.name}`, hits: shift(m!.hits, 3), icon: iconOf(f), score: m!.score })
+        list.push({ insert: `has:${f.name}`, label: `has:${f.name}`, hits: shift(m!.hits, 4), icon: iconOf(f), score: m!.score })
       }
     }
     return { group: 'Fields', list: list.slice(0, QUERY_PER_GROUP) }
@@ -148,19 +152,23 @@ export function querySuggestions(input: string, cards: Card[], ctx: QueryContext
       .map((f, i) => ({ f, i, m: fuzzyMatch(f.name, partial) }))
       .filter((x) => good(x.m, partial))
       .sort((a, b) => a.m!.score - b.m!.score || a.i - b.i)
-      .map(({ f, m }) => ({ insert: `${name}:${f.name}`, label: `${name}:${f.name}`, hits: [...Array(name.length + 1).keys(), ...shift(m!.hits, name.length + 1)], icon: iconOf(f) }))
+      .map(({ f, m }) => ({ insert: `${name}:${f.name}`, label: `${name}:${f.name}`, hits: [...Array(name.length + 1).keys(), ...shift(m!.hits, name.length + 1)], icon: iconOf(f), score: m!.score }))
     return { group: 'Fields', list: list.slice(0, QUERY_PER_GROUP) }
   }
   const field = fields.find((f) => f.name === name)
   if (!field) return NONE
   const head = [...Array(prefix.length).keys()]
   const list = valuesFor(field, cards, ctx)
-    .map(([v, hint], i) => ({ v, hint, i, m: fuzzyMatch(v, partial) }))
+    .map(([v, hint], i) => ({ v, hint, i, m: fuzzyMatch(v, partial), exact: v.toLowerCase() === partial.trim().toLowerCase() }))
     .filter((x) => good(x.m, partial))
-    .sort((a, b) => a.m!.score - b.m!.score || a.i - b.i)
-    .map(({ v, hint, m }) => {
+    // A value typed in full first, whatever the board's order; then by how well it matched.
+    .sort((a, b) => Number(b.exact) - Number(a.exact) || a.m!.score - b.m!.score || a.i - b.i)
+    .map(({ v, hint, m, exact }) => {
       const q = quote(v)
-      return { insert: `${prefix}${q}`, label: `${prefix}${q}`, hits: [...head, ...shift(m!.hits, prefix.length + (q === v ? 0 : 1))], hint, icon: iconOf(field) }
+      return {
+        insert: `${prefix}${q}`, label: `${prefix}${q}`, hits: [...head, ...shift(m!.hits, prefix.length + (q === v ? 0 : 1))],
+        hint, icon: iconOf(field), exact, score: m!.score,
+      }
     })
   return { group: field.display, list: list.slice(0, QUERY_PER_GROUP) }
 }

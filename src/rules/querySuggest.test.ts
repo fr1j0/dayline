@@ -67,6 +67,12 @@ describe('querySuggestions: values', () => {
     expect(inserts('label:tri')).toEqual(['label:"needs triage"'])
   })
 
+  it('puts a value typed in full first, whatever the board\'s order', () => {
+    const board = [card({ id: 'x', labels: ['build-ui', 'ui'] })]
+    expect(querySuggestions('label:ui', board, ctx).list[0].insert).toBe('label:ui')
+    expect(querySuggestions('label:ui', board, ctx).list[0].exact).toBe(true)
+  })
+
   it('keeps the minus on every value', () => {
     expect(inserts('-label:u')).toEqual(['-label:ui'])
   })

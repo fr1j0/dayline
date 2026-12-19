@@ -52,6 +52,11 @@ describe('parseQualifier', () => {
     expect(parseQualifier('-cache')).toMatchObject({ kind: 'title', negated: true, values: ['cache'] })
   })
 
+  it('says so when a value has a space and no quotes: two qualifiers typed as one', () => {
+    expect(parseQualifier('label:bug -status:Done').error).toBe('Put quotes around a value with spaces, or add each filter as its own chip')
+    expect(parseQualifier('status:"In review"').error).toBeNull()
+  })
+
   it('trims the text it keeps', () => {
     expect(parseQualifier('  label:bug ').text).toBe('label:bug')
   })

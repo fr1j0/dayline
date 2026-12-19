@@ -88,6 +88,29 @@ describe('matchQualifier: project fields, from the card\'s own project', () => {
   })
 })
 
+describe('matchQualifier: what the review found', () => {
+  it('negates has: and no:', () => {
+    expect(m('-has:label')).toBe(false)
+    expect(m('-no:label')).toBe(true)
+  })
+
+  it('orders iterations: comparisons and ranges by start', () => {
+    expect(m('iteration:>@current', card({}, { iterationId: 'i15' }))).toBe(true)
+    expect(m('iteration:>@current')).toBe(false)
+    expect(m('sprint:<=@current', card({}, { iterationId: 'i13' }))).toBe(true)
+    expect(m('iteration:@current..@next')).toBe(true)
+    expect(m('iteration:@current..@next', card({}, { iterationId: 'i15' }))).toBe(true)
+    expect(m('iteration:@current..@next', card({}, { iterationId: 'i13' }))).toBe(false)
+  })
+
+  it('compares point sizes as numbers', () => {
+    const points = { ...ctx, projects: [{ ...meta, size: { fieldName: 'Size', kind: 'points' as const } }] }
+    expect(m('size:3..8', card({}, { size: 5 }), points)).toBe(true)
+    expect(m('size:3..8', card({}, { size: 10 }), points)).toBe(false)
+    expect(m('size:>3', card({}, { size: 25 }), points)).toBe(true)
+  })
+})
+
 describe('matchQualifier: item fields', () => {
   it('excludes a card with any of several values, and needs every chip', () => {
     expect(m('-label:bug,ui', card({ labels: ['ui'] }))).toBe(false)
@@ -147,5 +170,18 @@ describe('qualifierProblem', () => {
     expect(p('is:locked')).toBe('“is:” takes issue, pr, open, closed, merged or draft')
     expect(p('target:>tomorrow')).toBe('“tomorrow” isn\'t a date: use YYYY-MM-DD or @today')
     expect(p('estimate:>lots')).toBe('“lots” isn\'t a number')
+  })
+  it('flags comparisons on fields that have no order', () => {
+    expect(p('label:>bug')).toBe('“label:” can\'t be compared')
+    expect(p('status:a..b')).toBe('“status:” can\'t be compared')
+    expect(p('size:>3')).toBe('“size:” can\'t be compared')
+    expect(p('iteration:>@current')).toBeNull()
+  })
+  it('flags a field none of the projects has, even under Dayline\'s own name', () => {
+    const bare = { ...ctx, projects: [{ ...meta, iteration: null, priority: null, estimateFieldName: null }] }
+    expect(qualifierProblem(parseQualifier('iteration:@current'), bare)).toBe('None of these projects has an iteration field')
+    expect(qualifierProblem(parseQualifier('no:priority'), bare)).toBe('None of these projects has a priority field')
+    expect(qualifierProblem(parseQualifier('estimate:>1'), bare)).toBe('None of these projects has an estimate field')
+    expect(qualifierProblem(parseQualifier('status:Done'), bare)).toBeNull()
   })
 })

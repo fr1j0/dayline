@@ -55,6 +55,8 @@ interface Suggestion {
   icon?: OcticonName; mark?: number | null; hint?: string; checked?: boolean
   /** Fills the input instead of applying: the list stays open (a field name, "label:"). */
   stay?: boolean
+  /** A filter value that is exactly what was typed. */
+  exact?: boolean
   run(): void
 }
 
@@ -141,6 +143,8 @@ export function CommandBar(props: CommandBarProps) {
   const problemOf = (text: string) => qualifierProblem(parseQualifier(text), qctx)
   // The qualifier chip with focus: one that can't apply says why in the list's place.
   const [chipFocus, setChipFocus] = useState<string | null>(null)
+  // The qualifier chip being edited in the input: it stays until the edit is committed, which takes its place.
+  const [editing, setEditing] = useState<string | null>(null)
   const why = chipFocus !== null ? problemOf(chipFocus) : null
   const [host, setHost] = useState<HTMLElement | null>(null)
   useEffect(() => { setHost(root.current) }, [])
@@ -162,14 +166,19 @@ export function CommandBar(props: CommandBarProps) {
   const set = (patch: Partial<ViewTokens>) => onTokens({ ...tokens, ...patch })
   const toggleFilter = (f: FilterKey) =>
     set({ filters: tokens.filters.includes(f) ? tokens.filters.filter((x) => x !== f) : [...tokens.filters, f] })
-  /** Adds qualifier chips, each once, after the ones there. */
+  /** Adds qualifier chips, each once, after the ones there; or, for a chip being edited, in its place. */
   const addQuery = (texts: string[]) => {
     const now = tokens.query ?? []
-    const add = texts.map((t) => parseQualifier(t).text).filter((t, i, all) => t !== '' && !now.includes(t) && all.indexOf(t) === i)
-    if (add.length > 0) set({ query: [...now, ...add] })
+    const at = editing !== null ? now.indexOf(editing) : -1
+    const rest = at >= 0 ? now.filter((_, i) => i !== at) : now
+    const add = texts.map((t) => parseQualifier(t).text).filter((t, i, all) => t !== '' && !rest.includes(t) && all.indexOf(t) === i)
+    setEditing(null)
+    const next = at >= 0 ? [...rest.slice(0, at), ...add, ...rest.slice(at)] : [...rest, ...add]
+    if (next.length !== now.length || next.some((q, i) => q !== now[i])) set({ query: next })
   }
   const removeQuery = (text: string) => set({ query: (tokens.query ?? []).filter((q) => q !== text) })
-  const close = () => { setOpen(false); setQuery('') }
+  // Closing drops what is typed; a chip being edited stays as it was.
+  const close = () => { setOpen(false); setQuery(''); setEditing(null) }
   const focusInput = () => input.current?.focus()
 
   const suggestions = useMemo(() => {
@@ -180,7 +189,7 @@ export function CommandBar(props: CommandBarProps) {
     const queryOptions = fromQuery.list.map((q): Suggestion => {
       const stay = q.insert.endsWith(':')
       return {
-        key: `q:${q.insert}`, group: fromQuery.group, label: q.label, hits: q.hits, score: 0, icon: q.icon, hint: q.hint, stay,
+        key: `q:${q.insert}`, group: fromQuery.group, label: q.label, hits: q.hits, score: q.score, exact: q.exact, icon: q.icon, hint: q.hint, stay,
         run: () => { if (stay) { setQuery(q.insert); setActive(0) } else addQuery([q.insert]) },
       }
     })
@@ -252,10 +261,31 @@ export function CommandBar(props: CommandBarProps) {
     if (!s.stay) close()
     focusInput()
   }
-  /** The typed qualifier as a chip, as written. */
+  /** What is typed, as chips: each qualifier its own, as written. */
   const commitTyped = () => {
-    addQuery([query])
+    addQuery(splitQuery(query))
     close()
+  }
+  /** Enter on a qualifier being typed: the highlighted suggestion when it is what was meant, else the text as typed. */
+  const enterQualifier = () => {
+    const typed = query.trim()
+    const parts = splitQuery(typed)
+    if (parts.length > 1) { commitTyped(); return }
+    const s = open ? flat[current] : undefined
+    const complete = parseQualifier(typed).error === null
+    // A field name fills in; an exact value, or one that matched at least inside a word, is taken; scattered letters
+    // never replace a qualifier typed in full ("updated:>@today-7d" is not ">=").
+    if (s && (s.stay || s.exact || !complete || s.score < 2)) apply(s)
+    else commitTyped()
+  }
+  const editChip = (text: string) => {
+    setEditing(text)
+    setQuery(text)
+    setChipFocus(null)
+    setWhyOpen(false)
+    input.current?.focus()
+    setActive(0)
+    setOpen(true)
   }
   const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     if (naming) return
@@ -270,13 +300,7 @@ export function CommandBar(props: CommandBarProps) {
     if (e.target !== e.currentTarget) return
     if (e.key === 'Enter') {
       e.preventDefault()
-      removeQuery(text)
-      setQuery(text)
-      setChipFocus(null)
-      setWhyOpen(false)
-      input.current?.focus()
-      setActive(0)
-      setOpen(true)
+      editChip(text)
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()
       removeQuery(text)
@@ -390,9 +414,12 @@ export function CommandBar(props: CommandBarProps) {
       if (!open) { show(); return }
       if (flat.length === 0) return
       setActive((current + (e.key === 'ArrowDown' ? 1 : flat.length - 1)) % flat.length)
+    } else if (e.key === 'Tab' && open && query.trim() !== '' && flat[current]) {
+      // Tab takes the highlighted suggestion, as in a shell; with nothing typed it moves focus on as usual.
+      e.preventDefault()
+      apply(flat[current])
     } else if (e.key === 'Enter') {
-      // A qualifier nothing is offered for ("label:bugs-only") becomes a chip as typed.
-      if (looksLikeQualifier(query.trim()) && (!open || flat.length === 0)) { e.preventDefault(); commitTyped(); return }
+      if (looksLikeQualifier(query.trim())) { e.preventDefault(); enterQualifier(); return }
       if (!open) return
       e.preventDefault()
       apply(flat[current])
@@ -479,6 +506,7 @@ export function CommandBar(props: CommandBarProps) {
                 onFocus={(e) => { if (e.target === e.currentTarget) { setChipFocus(q); setOpen(false); setWhyOpen(problem !== null) } }}
                 onBlur={(e) => { if (e.target === e.currentTarget) { setChipFocus(null); setWhyOpen(false) } }}
                 onKeyDown={onChipKey(q)}
+                onClick={(e) => { if (!(e.target as Element).closest('.tok-x')) editChip(q) }}
               >
                 <Icon name={problem ? 'alert' : 'filter'} size={12} /><span className="q-t">{q}</span>{tokenX(q, () => removeQuery(q))}
               </span>
@@ -498,7 +526,21 @@ export function CommandBar(props: CommandBarProps) {
           aria-expanded={naming ? undefined : open} aria-controls={naming ? undefined : listId}
           aria-autocomplete={naming ? undefined : 'list'}
           aria-activedescendant={!naming && open && flat.length > 0 ? optionId(current) : undefined}
-          onChange={(e) => { setQuery(e.target.value); if (!naming) show() }}
+          onChange={(e) => {
+            const v = e.target.value
+            // A space after a complete qualifier, outside quotes, makes it a chip, as on GitHub.
+            if (!naming && /\s$/.test(v) && (v.match(/"/g)?.length ?? 0) % 2 === 0) {
+              const parts = splitQuery(v)
+              if (parts.length > 0 && parts.every((p) => looksLikeQualifier(p) && parseQualifier(p).error === null)) {
+                addQuery(parts)
+                setQuery('')
+                show()
+                return
+              }
+            }
+            setQuery(v)
+            if (!naming) show()
+          }}
           onPaste={onPaste}
           onKeyDown={onKeyDown}
           onBlur={(e) => {
