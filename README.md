@@ -17,7 +17,7 @@ Every issue, pull request and review that's yours, from every project, on one ca
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.webp">
-  <img src="docs/images/board-light.webp" alt="Dayline expanded from the menu bar: a board with Next, In progress and Done this week">
+  <img src="docs/images/board-light.webp" alt="Dayline expanded from the menu bar: a board with Next, In progress and Done this week, one card opened in place">
 </picture>
 
 ## Install
@@ -37,22 +37,25 @@ Open Dayline and sign in with your [GitHub token](#your-token). After that, <kbd
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-dark.webp">
-  <img src="docs/images/menu-bar-light.webp" alt="The menu bar dropdown: three short columns, with a failing check, a review request and late work first">
+  <img src="docs/images/menu-bar-light.webp" alt="The menu bar dropdown: Next, In progress and Done today, with a failing check, a review request and late work first">
 </picture>
 
-Click the icon and see what's next, what's moving and what you finished this week. Failing checks, reviews asked of you and late work come first. A red dot on the icon tells you when something needs you, so you can leave it closed the rest of the time.
+Click the icon and see what's next, what's moving and what you finished today. Failing checks, reviews asked of you and late work come first, and a small button on Next and In progress counts what needs you there: press it and everything else fades back. A red dot on the icon tells you when something needs you, so you can leave it closed the rest of the time.
+
+Clicks stay in the app. A card opens a preview beside it with its description, plan and pull requests; only the GitHub icon leaves for the browser.
 
 ## The whole board when you want it
 
 Press <kbd>E</kbd> and the dropdown grows into the board at the top of this page.
 
 - **Every project together.** No more opening five boards to find your own work.
+- **Open a card where it is.** A click unfolds it in place: the start of its description, its due date, its pull requests and who's on it. Another click or <kbd>Esc</kbd> folds it again.
 - **Big issues stay small.** An issue with 14 sub-issues is one card with a progress bar, and its column comes from the real state of its sub-issues.
 - **Bugs on top,** in every column.
 - **Yours, or everyone's.** Remove the Mine filter to see the full board of your projects.
-- **Any day.** Step back through the week to see what you finished when.
+- **Any day.** Step back through the week to see what you finished when. Your week can start on Sunday and show the weekend, if that's how you work.
 
-Prefer rows? <kbd>⌘</kbd> <kbd>2</kbd> turns it into a table you can sort, and the filters you use most can be saved as views.
+Prefer rows? <kbd>⌘</kbd> <kbd>2</kbd> turns it into a table you can sort. Click a row and its details open right under it, sub-issues included. The filters you use most can be saved as views, one chip in the command bar away.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.webp">
@@ -79,8 +82,10 @@ Prefer rows? <kbd>⌘</kbd> <kbd>2</kbd> turns it into a table you can sort, and
 | <kbd>[</kbd> <kbd>]</kbd> | Another day |
 | <kbd>⌘</kbd> <kbd>1</kbd> / <kbd>⌘</kbd> <kbd>2</kbd> | Board or table |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>S</kbd> | Standup |
+| <kbd>⌥</kbd> <kbd>1</kbd>–<kbd>9</kbd> | Apply a saved view |
+| <kbd>⌘</kbd> <kbd>R</kbd> | Sync |
 
-The **A** key cap in the app lists the rest.
+<kbd>?</kbd>, or the question mark in the footer, lists the rest.
 
 ## Look, don't touch
 
