@@ -1,9 +1,9 @@
 /**
  * The motion language, in milliseconds: theme.css holds the same numbers as --t-* tokens (a test keeps them
- * equal), so CSS transitions and the motion JS drives (FLIP, the crossfade, the day slide) share one source.
+ * equal), so CSS transitions and the motion JS drives (FLIP, the crossfade) share one source.
  * - fast: hover, press, a highlight moving between rows.
  * - med: folds, popovers, tokens, the crossfade between sizes.
- * - slow: layout (cards sliding to new places, the day slide, the day marker).
+ * - slow: layout (cards sliding to new places, the day marker).
  * - glow: a card that changed since the last refresh, once.
  * - shimmer: one sweep of a loading skeleton, and of the refresh line's streak.
  */

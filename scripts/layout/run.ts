@@ -55,11 +55,6 @@ const ALLOWED = {
     reason: 'The user chose a past day: it shows as the first chip in the command bar, and the input makes room for it; '
       + 'back on today it takes the room again. Nothing above the board grows, so the board does not move.',
   },
-  daySlide: {
-    anchors: /^(heading|card)-/, axes: ['x'],
-    reason: 'The user chose another day: the board slides a little toward it as the day changes, and settles where it '
-      + 'was; never up or down.',
-  },
   rateLimit: {
     anchors: /^refresh$/, axes: ['w'],
     reason: 'GitHub rate-limited: Refresh says so in its own place ("Rate limited until …"), alone in the footer\'s '
@@ -268,8 +263,8 @@ const SCENARIOS: Scenario[] = [
     name: 'Week bar: Left to yesterday and Esc back: the day is a chip in the command bar; the board stays put',
     view: 'expanded',
     steps: [
-      { name: 'yesterday', act: (p) => p.keyboard.press('ArrowLeft'), until: shows('.cmd .day-tok'), allow: [ALLOWED.dayChip, ALLOWED.daySlide] },
-      { name: 'today', act: (p) => p.keyboard.press('Escape'), until: gone('.cmd .day-tok'), allow: [ALLOWED.dayChip, ALLOWED.daySlide] },
+      { name: 'yesterday', act: (p) => p.keyboard.press('ArrowLeft'), until: shows('.cmd .day-tok'), allow: [ALLOWED.dayChip] },
+      { name: 'today', act: (p) => p.keyboard.press('Escape'), until: gone('.cmd .day-tok'), allow: [ALLOWED.dayChip] },
     ],
   },
   {
