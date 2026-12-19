@@ -267,7 +267,11 @@ kbd {
 .cmd:focus-within { box-shadow: var(--focus); }
 .cmd-i { color: var(--fa); margin-right: 2px; }
 .naming .cmd-i { color: var(--ac); }
-.toks { display: flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1; overflow: hidden; }
+.toks {
+  display: flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1; overflow: hidden;
+  /* Room for the focus ring inside the clip, given back outside so nothing moves. */
+  padding: 4px; margin: -4px;
+}
 .toks:empty { display: none; }
 .tok {
   display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 8px; border-radius: var(--r-chip);
@@ -283,6 +287,11 @@ kbd {
 }
 .tok .tok-x .ic { color: inherit; }
 .tok-x:hover { background: var(--hover); color: var(--tx); }
+/* A GitHub filter chip: focusable, to edit (Enter) or remove (Delete), with the app's one focus ring. */
+.tok.q:focus-visible { outline: none; box-shadow: var(--focus); }
+/* One Dayline can't apply: kept, not applied. A warning, not an error: no fill, a dashed amber edge, the alert icon. */
+.tok.q-off { background: transparent; box-shadow: none; outline: 1px dashed var(--due); outline-offset: -1px; }
+.tok.q-off > .ic { color: var(--due); }
 /* The applied saved view: one chip, its name cut short past 200px, a dot when its filters moved on. */
 .svc-wrap { gap: 0; padding: 0 4px 0 0; }
 .svc {
@@ -384,6 +393,9 @@ kbd {
 .sg-ck { color: var(--ac); }
 .sg-hint { flex-shrink: 0; font-size: 12px; color: var(--fa); }
 .sg-empty { padding: 8px 8px; font-size: 13px; color: var(--fa); }
+.sg-why { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; line-height: 16px; color: var(--mt); }
+.sg-why > .ic { flex: none; color: var(--due); }
+.sg-why b { color: var(--tx); font-weight: 500; }
 .sg-f {
   display: flex; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--sep); font-size: 12px; color: var(--fa);
 }
