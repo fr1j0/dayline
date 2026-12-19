@@ -410,6 +410,10 @@ export default function App() {
               appliedViewId={settings.appliedViewId} onApplyView={onApplyView} items={goTo} onOpen={open}
               onSaveView={onSaveView} suggestedName={suggestName(tokens, projects)} toolsSlot={setToolsSlot}
               defaultViewId={settings.defaultViewId} viewActions={viewActions}
+              day={browsedDay && browse.bounds && browsedDay < browse.bounds.today ? {
+                day: browsedDay, loading: browse.loading, failed: browse.failed, onRetry: browse.retry,
+                onBack: () => selectDay(null),
+              } : undefined}
             />
           )}
         />

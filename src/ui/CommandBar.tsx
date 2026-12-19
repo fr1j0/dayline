@@ -4,6 +4,7 @@ import {
   FILTER_KEYS, FILTER_LABEL, viewDiff, type FilterKey, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import type { GoToItem } from '../state/useMyWork'
+import { chipDate, weekdayName } from './Header'
 import { Icon, type OcticonName } from './Icon'
 import { ShortcutsMenu } from './MenuButton'
 import { SavedViewChip, type ViewActions } from './SavedViewChip'
@@ -82,6 +83,16 @@ export const isTyping = (t: EventTarget | null) =>
 /** True inside the command bar or its saved view chips: the board's own keys leave it alone. */
 export const inCommandBar = (t: EventTarget | null) => t instanceof Element && t.closest('[data-cmdbar]') !== null
 
+/** The day chip: a past day in the bar, like a filter, so nothing above the board moves for it. */
+export interface DayChip {
+  /** YYYY-MM-DD, local, before today. */
+  day: string
+  loading: boolean
+  failed?: boolean
+  onRetry?(): void
+  onBack(): void
+}
+
 export interface CommandBarProps {
   tokens: ViewTokens
   onTokens(tokens: ViewTokens): void
@@ -104,6 +115,8 @@ export interface CommandBarProps {
   /** Receives the element after the Board | Table switch where the active view puts its own tools (the table's
    * Columns icon). It stays mounted while naming, hidden, so the tools never fall back to a row of their own. */
   toolsSlot?: (el: HTMLElement | null) => void
+  /** A past day shown: the first chip, its × back to today. Absent on today. */
+  day?: DayChip
 }
 
 /**
@@ -145,7 +158,7 @@ export function CommandBar(props: CommandBarProps) {
     if (gone && (document.activeElement === null || document.activeElement === document.body)) input.current?.focus()
   }, [applied])
   // Tokens pop in and shrink away; the ones that stay slide over.
-  useFlip(root, `${applied?.id ?? ''}|${project?.id ?? ''}|${tokens.filters.join(',')}`, {
+  useFlip(root, `${props.day?.day ?? ''}|${applied?.id ?? ''}|${project?.id ?? ''}|${tokens.filters.join(',')}`, {
     moveMs: MOTION.med, enterFrom: { opacity: 0, transform: 'scale(.9)' }, leaveTo: { opacity: 0, transform: 'scale(.9)' },
   })
 
@@ -349,6 +362,29 @@ export function CommandBar(props: CommandBarProps) {
       <div className="cmd" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); focusInput() } }}>
         <Icon name={naming ? 'star-fill' : 'search'} className="cmd-i" />
         <span className="toks" role="group" aria-label="Current view" data-flip-clip="">
+          {props.day && (
+            <span
+              className={props.day.failed && !props.day.loading ? 'tok day-tok bad' : 'tok day-tok'} data-flip="day"
+              aria-busy={props.day.loading || undefined}
+            >
+              <Icon name="history" size={12} />{chipDate(props.day.day)}
+              {props.day.failed && !props.day.loading && props.day.onRetry && (
+                <button
+                  type="button" className="tok-x"
+                  aria-label={`Couldn't load ${weekdayName(props.day.day)}. Try again`}
+                  title={`Couldn't load ${weekdayName(props.day.day)}. Try again`} onClick={props.day.onRetry}
+                >
+                  <Icon name="refresh" size={12} />
+                </button>
+              )}
+              <button
+                type="button" className="tok-x" aria-label="Back to today" title="Back to today (Esc)"
+                onClick={() => { props.day?.onBack(); focusInput() }}
+              >
+                <Icon name="x" size={12} />
+              </button>
+            </span>
+          )}
           {applied && (
             <SavedViewChip
               view={applied} views={views} tokens={tokens} projects={projects} defaultViewId={props.defaultViewId ?? null}

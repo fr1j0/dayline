@@ -124,6 +124,8 @@ export function BoardView({
             <div className="ch" data-anchor={`heading-${lane}`}>
               <span className="cn">{name(lane)}</span>
               <span className="cc">{itemCount(count)}</span>
+              {/* A past day: its Next and Done are that day's; In progress is how things are now. */}
+              {lane === 'progress' && board.day && <span className="cc as-of">· as of now</span>}
             </div>
             <div className="col-list" ref={listFade} data-flip-clip="">
               {groups.length === 0 && (filtersActive

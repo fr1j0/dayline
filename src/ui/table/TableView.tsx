@@ -636,6 +636,7 @@ export function TableView({
                           <Icon name="triangle-down" size={12} className="chev" />
                           <span className="gn">{laneName(lane, board, doneWindowDays)}</span>
                           <span className="gc">{cards.length}</span>
+                          {lane === 'progress' && board.day && <span className="gc as-of">· as of now</span>}
                         </button>
                       </h2>
                     </td>

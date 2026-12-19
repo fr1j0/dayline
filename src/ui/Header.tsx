@@ -6,6 +6,7 @@ import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
 import { Icon } from './Icon'
 
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
   'November', 'December']
@@ -33,30 +34,31 @@ export function dayName(day: string): string {
   return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
 }
 
+/** "Tue 15 Dec": a day in the week bar's short style, for the command bar's day chip. */
+export function chipDate(day: string): string {
+  const d = dateOf(day)
+  return `${SHORT_DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`
+}
+
+/** "Tuesday" */
+export const weekdayName = (day: string): string => WEEKDAYS[dateOf(day).getDay()]
+
 /**
- * The banner while another day is shown: which day, what it holds, and the way back to today. Its live
- * region is always there, empty on today, so a screen reader announces the banner when it first appears.
+ * What a screen reader hears when another day is shown: which day, what it holds, or that it is loading or failed.
+ * Seen, the day is a chip in the command bar and nothing pushes the board down. The live region is always there,
+ * empty on today, so it is announced when it fills.
  */
-export function DayBanner({ day, today, loading, failed = false, onRetry, onBack, className = 'notice day-bar' }: {
-  day: string | null; today: string; loading: boolean; failed?: boolean; onRetry?(): void; onBack(): void
-  className?: string
+export function DayStatus({ day, today, loading, failed = false }: {
+  day: string | null; today: string; loading: boolean; failed?: boolean
 }) {
   // Browsing stops at today, so a day shown here is always a past one.
-  if (!day || day >= today) return <div role="status" />
-  const date = dateOf(day)
-  const weekday = WEEKDAYS[date.getDay()]
-  const note = loading ? `Loading ${weekday}…` : failed ? `Couldn't load ${weekday}.` : 'In progress shows how things are now.'
-  return (
-    <div className={className} role="status">
-      <Icon name="history" />
-      <span className="msg">
-        <span className="db-day">Showing {longDate(date)}</span>
-        <span className="db-note">{note}</span>
-      </span>
-      {failed && !loading && onRetry && <button type="button" className="bt" onClick={onRetry}>Try again</button>}
-      <button type="button" className="bt" onClick={onBack}>Back to today</button>
-    </div>
-  )
+  const past = day !== null && day < today
+  const weekday = past ? weekdayName(day) : ''
+  const text = !past ? ''
+    : loading ? `Loading ${weekday}…`
+      : failed ? `Couldn't load ${weekday}.`
+        : `Showing ${longDate(dateOf(day))}. In progress shows how things are now.`
+  return <p className="vh" role="status">{text}</p>
 }
 
 
@@ -134,7 +136,6 @@ function DayButton({ day, label, browse }: { day: string; label: string; browse:
   )
 }
 
-const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /**
  * The day shown's plate: one marker under the days that glides (by transform) to the pressed day. It lands
@@ -259,10 +260,7 @@ export function Header(props: HeaderProps) {
         </div>
         {props.bar}
       </header>
-      <DayBanner
-        day={browse.day} today={browse.bounds.today} loading={browse.loading} failed={browse.failed}
-        onRetry={browse.onRetry} onBack={() => browse.onSelect(null)}
-      />
+      <DayStatus day={browse.day} today={browse.bounds.today} loading={browse.loading} failed={browse.failed} />
       {/* Only what you must act on sits above the board; GitHub's state (offline, rate limit, a failed board) is said
           in the footer, so the board never moves for it. */}
       {(notice?.kind === 'auth' || notice?.kind === 'scope') && (

@@ -50,6 +50,16 @@ const ALLOWED = {
     anchors: /^(heading|card)-/, axes: ['y'],
     reason: 'A notice banner appeared or went, announced (role=status): it may move the board down or back up; never sideways.',
   },
+  dayChip: {
+    anchors: /^command$/, axes: ['x', 'w'],
+    reason: 'The user chose a past day: it shows as the first chip in the command bar, and the input makes room for it; '
+      + 'back on today it takes the room again. Nothing above the board grows, so the board does not move.',
+  },
+  daySlide: {
+    anchors: /^(heading|card)-/, axes: ['x'],
+    reason: 'The user chose another day: the board slides a little toward it as the day changes, and settles where it '
+      + 'was; never up or down.',
+  },
   rateLimit: {
     anchors: /^refresh$/, axes: ['w'],
     reason: 'GitHub rate-limited: Refresh says so in its own place ("Rate limited until …"), alone in the footer\'s '
@@ -250,15 +260,23 @@ const SCENARIOS: Scenario[] = [
     steps: [{ name: 'narrower', act: (p) => p.setViewportSize({ width: 1180, height: 800 }), allow: [ALLOWED.resize] }],
   },
   {
+    name: 'Week bar: Left to yesterday and Esc back: the day is a chip in the command bar; the board stays put',
+    view: 'expanded',
+    steps: [
+      { name: 'yesterday', act: (p) => p.keyboard.press('ArrowLeft'), until: shows('.cmd .day-tok'), allow: [ALLOWED.dayChip, ALLOWED.daySlide] },
+      { name: 'today', act: (p) => p.keyboard.press('Escape'), until: gone('.cmd .day-tok'), allow: [ALLOWED.dayChip, ALLOWED.daySlide] },
+    ],
+  },
+  {
     // Browsing stops at today: the days after it show but cannot be chosen, so the arrow leaves today shown and no
-    // banner comes in.
+    // day chip comes in.
     name: 'Week bar: Right on today moves nothing',
     view: 'expanded',
     steps: [{
       name: 'right', act: (p) => p.keyboard.press('ArrowRight'),
       until: async (p, timeout) => {
         await shows('.week .day.today[aria-pressed=true]')(p, timeout)
-        if (await p.$('.day-bar')) throw new Error('a day banner appeared')
+        if (await p.$('.day-tok')) throw new Error('a day chip appeared')
       },
     }],
   },

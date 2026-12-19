@@ -442,10 +442,11 @@ kbd {
 .notice .msg { flex: 1; }
 .notice .bt { padding: 4px 12px; font-size: 12px; }
 /* The day being browsed: which day, what it holds, and the way back. */
-.notice.day-bar { color: var(--mt); }
-.day-bar .ic { color: var(--ac); }
-.day-bar .msg { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
-.day-bar .db-day { color: var(--tx); font-weight: 600; }
+/* The day chip: a past day, first in the command bar, its clock in the accent. Loading, its words dim; failed, the
+   warning ink, and a retry before its ×. */
+.day-tok > .ic:first-child { color: var(--ac); }
+.day-tok[aria-busy=true] { color: var(--mt); }
+.day-tok.bad, .day-tok.bad > .ic:first-child { color: var(--bad); }
 
 /* The board: three tinted columns, edge to edge, each listing its cards in groups. No row gutter. The columns
    share the width up to --col-max, a 460px card plus the list's 8px sides; past that the board centres and the
