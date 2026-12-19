@@ -37,9 +37,9 @@ The user tried approaches 1 to 3 in a clickable prototype and picked 1.
 ### The bar
 
 - **No view applied:** unchanged. The bar shows the filter chips and the input.
-- **A view applied:** one chip with Octicon `bookmark`, the view's name, `chevron-down` and `x` (which clears the view, as today). The view's own project and filter chips are not shown in the bar.
+- **A view applied:** one chip with Octicon `star-fill`, the view's name, `chevron-down` and `x` (which clears the view, as today). The view's own project and filter chips are not shown in the bar.
 - **The view edited** (its filters changed after applying it): a small accent dot on the chip. Only the filters that differ from the view appear after it as ordinary chips, e.g. `[bug Bugs ×]`. A filter the view had and that was removed shows in the panel only.
-- **The save button** at the bar's right changes from `star` to `bookmark`, and so does the naming prompt's leading icon. The naming flow itself is unchanged: click, edit the suggested name, Enter to save, Esc to cancel.
+- **The save button** at the bar's right stays an outline `star`, and the naming prompt keeps its `star` icon. A saved view's chip shows the filled `star-fill`, so "save" and "saved" read as the same thing (today the chip shows a `bookmark`). The user compared bookmark, star, pin, filter, sliders and stack in the bar and picked the star; the bookmark felt dated. The naming flow is unchanged: click, edit the suggested name, Enter to save, Esc to cancel.
 
 ### The panel
 
@@ -52,7 +52,7 @@ Contents, top to bottom:
 
 1. **"Filters in this view"**: the view's project and filters as chips, each removable, wrapping onto new lines. With the view edited, the label row shows "Edited" at the right, an added filter is outlined in the accent colour, and two buttons appear under the chips: **Save changes** (`check`) and **Save as new view** (`plus`).
 2. A divider.
-3. **"Switch to"**: the other saved views, each with `bookmark`, its name and its ⌥ shortcut. Clicking one applies it. The row under the pointer shows a `kebab-horizontal` button opening that view's menu: Make default, Rename, Move up, Move down, Delete. These are the actions the row chips had.
+3. **"Switch to"**: the other saved views, each with an outline `star`, its name and its ⌥ shortcut. Clicking one applies it. The row under the pointer shows a `kebab-horizontal` button opening that view's menu: Make default, Rename, Move up, Move down, Delete. These are the actions the row chips had.
 
 ### What stays
 
@@ -64,4 +64,5 @@ Contents, top to bottom:
 - The exact hover delays, the panel's width (about 300px) and its placement and flipping near the window's edge, using the existing popover placement helper.
 - How renaming works from the panel (inline in the row, or reusing the bar's naming prompt).
 - Moving the existing `ViewChips` menu and its tests into the panel, and removing the saved-view row and its CSS.
-- Tests for: the bar showing one chip for an applied view, the edited dot and difference chips, the panel opening on hover and on click and Enter, Esc closing it, switching and managing views from it, and the bookmark save button.
+- The "Views" group in the command bar's list also moves from `bookmark` to `star`, so every saved view looks the same.
+- Tests for: the bar showing one chip for an applied view with `star-fill`, the edited dot and difference chips, the panel opening on hover and on click and Enter, Esc closing it, and switching and managing views from it.
