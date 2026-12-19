@@ -1,5 +1,18 @@
 # dayline
 
+## 0.6.0
+
+### Minor Changes
+
+- 4a663c3: The command bar takes GitHub Projects' filter syntax: type or paste `label:bug -status:Done sprint:@current` and each qualifier becomes a chip, matched against the board as GitHub would. Fields and values are suggested as you type, from your projects' own field names and the cards on the board, with `@me`, `@today` and `@current`. Plain words search titles from the last row of the list. A filter Dayline can't apply, such as a milestone, stays as a dashed amber chip that says why when it has focus. Saved views keep the filters.
+- 1dd159d: Looking back at a past day is clearer. Only Done changes: it is outlined and headed with the date ("Done on Tue 15 Dec"), and holds what finished that day. Next and In progress show the board as it is now, no longer dimmed, with a "Now" tag on their heading, on the board and in the table. An empty column now says why: "Nothing finished on Tue 15 Dec", or "3 finished on Tue 15 Dec, none match these filters" with Clear filters. Under the cards, "2 more hidden by filters" counts what your filters leave out, on any day.
+
+### Patch Changes
+
+- 37c80ec: Choosing another day in the week bar no longer slides the board sideways: the day's cards show in place, and only the day marker moves.
+- 6a76729: Standup's clock times your turn, not the window: it waits at 0:00, its dot grey, until you press Play, then counts from there, through a pause for a question too, its dot red. Each opening starts it again at 0:00.
+- 8d44e52: A status pill has the same colour on a board card, in the table and in a card's preview: the board's column colours (Backlog and Ready in Next's blue, In progress in its amber, Done in its green), and purple for any review status such as In review. The table used to show Next statuses in grey and In progress in indigo, and cards showed In review in amber.
+
 ## 0.5.0
 
 ### Minor Changes
