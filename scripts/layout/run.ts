@@ -527,6 +527,14 @@ const CHECKS: Check[] = [
       if (dl < wl - TOLERANCE || dr > wr + TOLERANCE || dt < wt - TOLERANCE || db > wb + TOLERANCE || box.rowTop < wt - TOLERANCE) {
         problems.push(`the last row's details are not in view inside the table: ${box.d.map(Math.round).join(', ')} in ${box.wrap.map(Math.round).join(', ')}`)
       }
+      // Scrolled sideways, as far as the table goes, the details stay in view: they follow the scroll.
+      const side = await page.evaluate(() => {
+        const wrap = document.querySelector('.tw-wrap') as HTMLElement
+        wrap.scrollLeft = wrap.scrollWidth
+        return { scrolled: wrap.scrollLeft, wrap: wrap.getBoundingClientRect().left, d: document.querySelector('.rd-in')!.getBoundingClientRect().left }
+      })
+      if (side.scrolled < 40) problems.push(`the table does not scroll sideways at 820×520 (${side.scrolled}px), so this check proves nothing`)
+      else if (Math.abs(side.d - side.wrap) > TOLERANCE) problems.push(`scrolled ${side.scrolled}px sideways, the details moved off with the table: their left ${Math.round(side.d)}, the table's ${Math.round(side.wrap)}`)
       await page.keyboard.press('Escape')
       await page.waitForSelector('.rd-in', { state: 'detached' })
       return problems

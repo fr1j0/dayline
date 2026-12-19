@@ -12,6 +12,7 @@ import { Collapse, FOLD_MS, FoldRows } from '../Collapse'
 import { Icon, type OcticonName } from '../Icon'
 import { usePopoverPlacement } from '../placement'
 import { useScrollFade } from '../useScrollFade'
+import { escBelongsElsewhere } from '../escape'
 import { RowDetail } from './RowDetail'
 import { DEFAULT_SETTINGS } from '../../state/settings'
 
@@ -414,11 +415,18 @@ export function TableView({
     if (pastDay) setFolded((f) => { const next = new Set(f); next.delete('done'); return next })
   }, [pastDay])
 
-  // Esc shuts the open details, focus back on the row's title; it goes no further (the window stays).
+  // An open row that is no longer drawn (its group folded, its parent's sub-issues hidden, a refresh or filter took
+  // it) is forgotten, so it never comes back on its own and the next Esc is not spent on it.
+  useEffect(() => {
+    if (openKey && !wrap.current?.querySelector('tr.rd')) setOpenKey(null)
+  })
+
+  // Esc shuts the open details, focus back on the row's title; it goes no further (the window stays). An Esc meant
+  // for a field, a menu or a panel is left to it.
   useEffect(() => {
     if (!openKey) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || escBelongsElsewhere(e) || !wrap.current?.querySelector('tr.rd')) return
       e.preventDefault()
       e.stopPropagation()
       const title = wrap.current?.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(openKey)}"] [data-card]`)
@@ -434,7 +442,9 @@ export function TableView({
     if (!openKey) return
     const t = setTimeout(() => {
       const row = wrap.current?.querySelector(`tr[data-row="${CSS.escape(openKey)}"]`)
-      ;(row?.nextElementSibling as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest' })
+      const details = row?.nextElementSibling
+      if (!details?.classList.contains('rd')) return
+      details.scrollIntoView?.({ block: 'nearest' })
       row?.scrollIntoView?.({ block: 'nearest' })
     }, FOLD_MS)
     return () => clearTimeout(t)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { Board, ProjectMeta } from '../domain/types'
+import { escBelongsElsewhere } from './escape'
 import { CardPeek, type PeekSource } from './panel/CardPeek'
 
 /** The card with this item on the board, or a parent's sub-issue with this item (it has no card of its own). */
@@ -77,7 +78,7 @@ export function ExpandedPeek({ area, board, projects, onOpen, loadDescription }:
   useEffect(() => {
     if (!peek) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || escBelongsElsewhere(e)) return
       e.preventDefault()
       e.stopPropagation()
       close(true)

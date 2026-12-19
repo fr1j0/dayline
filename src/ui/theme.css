@@ -808,10 +808,15 @@ kbd {
 .tbl tr.row.open .ct .tl { overflow: visible; white-space: normal; }
 .tbl tr.row.open .c-t .cell { padding-top: 4px; padding-bottom: 4px; }
 .tbl tr.rd td { padding: 0; background: var(--rd-tint); white-space: normal; color: var(--tx); }
-.tbl tr.rd .collapse-in { margin: 0; padding: 0; }
+/* Clipped while it folds, but not a scroll container (overflow: hidden would be one), so the sticky details inside
+   still follow the table's own sideways scroll. */
+.tbl tr.rd .collapse-in { margin: 0; padding: 0; overflow: clip; }
 /* The details take the table's width and never set it: no width of their own in the column sizing (a fixed-width
    child of a spanning cell would all go to the Title column, pushing the others out of view). */
 .tbl tr.rd td > .collapse { width: 0; min-width: 100%; }
+/* Its one column as wide as the cell, so the sticky details have the table's width to slide along (a column as
+   wide as its content would leave them none). */
+.tbl tr.rd .collapse { grid-template-columns: minmax(0, 1fr); }
 /* As wide as the table's visible area (--tw-w, measured), so the details stay in view when it scrolls sideways. */
 .rd-in { position: sticky; left: 0; box-sizing: border-box; width: var(--tw-w, 100%); }
 /* The details' text starts under the row's title text: its indent is the cell's 12px, the 14px icon and the 8px gap
@@ -997,6 +1002,8 @@ html, body, * { scrollbar-width: none; }
 .content > .tw { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 /* Both axes fade on the table's one scroller: two mask layers, intersected. The top fade starts under the
    sticky head, so the head never fades. */
+/* A row scrolled into view (opened details, J/K) stops below the sticky head, not under it. */
+.tw-wrap { scroll-padding-top: var(--hh, 0px); }
 .tw > .tw-wrap.fade-xy {
   --hh: 0px; --f-t: #000; --f-b: #000; --f-l: #000; --f-r: #000;
   -webkit-mask-image:

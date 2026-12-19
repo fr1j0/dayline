@@ -424,6 +424,34 @@ describe("TableView's expanded row", () => {
     window.removeEventListener('keydown', outer)
   })
 
+  it('leaves Esc to a text field, or to an open menu, while a row is open', () => {
+    render(<><input aria-label="Filter" /><TableView board={two()} hidden={[]} onHiddenChange={noop} /></>)
+    fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
+    const input = screen.getByRole('textbox', { name: 'Filter' })
+    input.focus()
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(details(2)).not.toBeNull()
+    // The Columns menu, open, takes its own Esc.
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByRole('menu', { name: 'Columns' })).toBeNull()
+    expect(details(2)).not.toBeNull()
+  })
+
+  it('forgets an open row once it is gone: folded away, the next Esc is the window\'s, and it does not come back', () => {
+    const outer = vi.fn()
+    window.addEventListener('keydown', outer)
+    render(<TableView board={two()} hidden={[]} onHiddenChange={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
+    const group = screen.getByRole('button', { name: /^Next/ })
+    fireEvent.click(group)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(outer).toHaveBeenCalledTimes(1)
+    fireEvent.click(group)
+    expect(details(2)).toBeNull()
+    window.removeEventListener('keydown', outer)
+  })
+
   it('opens nothing for a click on a control in the row, or while text is selected', () => {
     const kids: ParentSummary['children'] = [{ item: item(11, 'Kid'), lane: 'next', mine: true, checksFailing: false, targetDate: null }]
     const parent: ParentSummary = { done: 0, progress: 0, next: 1, total: 1, bugCount: 0, unfetched: 0, children: kids }

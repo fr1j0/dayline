@@ -116,6 +116,15 @@ describe('ExpandedPeek', () => {
     expect(dialog()).toBeNull()
   })
 
+  it('leaves Esc to a text field while the popover is open', () => {
+    render(<><input aria-label="Filter" /><Harness /></>)
+    fireEvent.click(title('#2 Release notes draft'))
+    const input = screen.getByRole('textbox', { name: 'Filter' })
+    input.focus()
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(dialog()).not.toBeNull()
+  })
+
   it('opens nothing while text is selected', () => {
     render(<Harness />)
     const range = document.createRange()
