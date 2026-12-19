@@ -48,7 +48,7 @@ export function pausedLabel(notice: ReadyNotice | null): string | null {
   return notice?.kind === 'rate_limited' ? `Refresh paused until ${clockTime(notice.until)}: GitHub rate limit reached` : null
 }
 
-const LABEL: Record<RefreshPhase, string> = { idle: 'Refresh', busy: 'Refreshing…', done: 'Up to date' }
+const LABEL: Record<RefreshPhase, string> = { idle: 'Refresh', busy: 'Syncing…', done: 'Up to date' }
 const LABELS = Object.values(LABEL)
 const SLIDE = { duration: MOTION.med, easing: EASE }
 
@@ -72,7 +72,7 @@ export function RefreshLine({ state }: { state: RefreshLineState }) {
 }
 
 /**
- * Refresh, with its label. Busy, the icon takes the accent ink and the label reads "Refreshing…"; landed, a check
+ * Refresh, with its label. Busy, the icon takes the accent ink and the label reads "Syncing…"; landed, a check
  * and "Up to date" in the success ink for 2s; failed, one small shake (the offline notice says why). The icon never
  * turns. The label crossfades with a 4px slide inside a box as wide as its widest label, so nothing beside it
  * moves. Under reduced motion only the colour changes; labels swap at once.
@@ -153,7 +153,7 @@ export function RefreshButton({ control, fetching = false }: {
         aria-busy={busy || undefined} aria-disabled={paused || busy ? true : undefined} aria-label={paused ?? undefined}
         title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
       >
-        {/* Fetching, the button is disabled and only says "Refreshing…": the beam above says the rest. */}
+        {/* Fetching, the button is disabled and only says "Syncing…": the beam above says the rest. */}
         {!busy && (
           <span className="rf-icon" aria-hidden="true">
             <span className="rf-arc" ref={arc}><Icon name={until ? 'mark-github' : 'refresh'} size={12} /></span>

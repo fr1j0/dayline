@@ -89,22 +89,22 @@ describe('RefreshButton', () => {
   it('reserves the widest of its labels, so a new label moves nothing', () => {
     render(<RefreshButton control={control()} />)
     const ghosts = [...refreshButton().querySelectorAll('.stable-v')].map((g) => g.textContent)
-    expect(ghosts).toEqual(['Refresh', 'Refreshing…', 'Up to date'])
+    expect(ghosts).toEqual(['Refresh', 'Syncing…', 'Up to date'])
   })
 
-  it('is busy for a fetch nobody asked for too (the timer, a show): "Refreshing…", and a click does nothing', () => {
+  it('is busy for a fetch nobody asked for too (the timer, a show): "Syncing…", and a click does nothing', () => {
     const run = vi.fn()
     render(<RefreshButton control={control({ run })} fetching />)
-    const button = screen.getByRole('button', { name: 'Refreshing…' })
+    const button = screen.getByRole('button', { name: 'Syncing…' })
     expect(button).toHaveAttribute('aria-busy', 'true')
     fireEvent.click(button)
     expect(run).not.toHaveBeenCalled()
   })
 
-  it('is disabled while any fetch runs, its icon gone: only "Refreshing…" shows', () => {
+  it('is disabled while any fetch runs, its icon gone: only "Syncing…" shows', () => {
     for (const el of [<RefreshButton key="a" control={control({ phase: 'busy' })} />, <RefreshButton key="b" control={control()} fetching />]) {
       const { unmount } = render(el)
-      const button = screen.getByRole('button', { name: 'Refreshing…' })
+      const button = screen.getByRole('button', { name: 'Syncing…' })
       expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button.querySelector('.rf-icon')).toBeNull()
       expect(button).toHaveClass('busy')
@@ -120,13 +120,13 @@ describe('RefreshButton', () => {
 
   it('passes the footer\'s fetching on to Refresh', () => {
     render(<AppFooter {...props({ fetching: true })} />)
-    expect(screen.getByRole('button', { name: 'Refreshing…' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('button', { name: 'Syncing…' })).toHaveAttribute('aria-busy', 'true')
   })
 
-  it('is busy while the fetch runs: aria-busy, "Refreshing…", and a click does nothing more', () => {
+  it('is busy while the fetch runs: aria-busy, "Syncing…", and a click does nothing more', () => {
     const run = vi.fn()
     render(<RefreshButton control={control({ run, phase: 'busy' })} />)
-    const button = screen.getByRole('button', { name: 'Refreshing…' })
+    const button = screen.getByRole('button', { name: 'Syncing…' })
     expect(button).toHaveAttribute('aria-busy', 'true')
     fireEvent.click(button)
     expect(run).not.toHaveBeenCalled()
@@ -307,7 +307,7 @@ describe('RefreshButton motion', () => {
     reduced = true
     const { rerender, container } = render(button('idle'))
     rerender(button('busy'))
-    expect(screen.getByRole('button', { name: 'Refreshing…' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Syncing…' })).toBeInTheDocument()
     rerender(button('done'))
     rerender(button('idle', 1))
     const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
