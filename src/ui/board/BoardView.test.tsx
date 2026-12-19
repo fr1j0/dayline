@@ -383,3 +383,56 @@ describe('BoardView motion', () => {
     vi.useRealTimers()
   })
 })
+
+describe('BoardView: a card opens in place', () => {
+  const titles = () => [...document.querySelectorAll<HTMLButtonElement>('.board [data-card]')]
+  const regionOf = (title: HTMLElement) => title.closest('article')!.querySelector('[role=region]')
+
+  it('opens a clicked card in place, under its own line, and folds it on a second click; never a popover', () => {
+    render(<BoardView board={board} onOpen={() => {}} />)
+    const first = titles()[0]
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(first)
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    expect(first.closest('article')).toHaveClass('open')
+    expect(regionOf(first)).toHaveAccessibleName(/^Details of #\d+ /)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(first)
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+    expect(first.closest('article')).not.toHaveClass('open')
+  })
+
+  it('opens one card at a time', () => {
+    render(<BoardView board={board} onOpen={() => {}} />)
+    const [a, b] = titles()
+    fireEvent.click(a)
+    fireEvent.click(b)
+    expect(a).toHaveAttribute('aria-expanded', 'false')
+    expect(b).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('opens from a click anywhere on the card but its controls, and a click inside the details keeps it open', () => {
+    const onOpen = vi.fn()
+    render(<BoardView board={board} onOpen={onOpen} />)
+    const first = titles()[0]
+    fireEvent.click(first.closest('article')!.querySelector('.ft, .cm, .tt')!)
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(regionOf(first)!)
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    // The GitHub button on the card does its own thing.
+    fireEvent.click(within(first.closest('article')!).getByRole('button', { name: 'Open on GitHub' }))
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('folds on Esc, focus back on the title, and the window never hears it', () => {
+    render(<BoardView board={board} onOpen={() => {}} />)
+    const first = titles()[0]
+    fireEvent.click(first)
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    act(() => { document.body.dispatchEvent(esc) })
+    expect(esc.defaultPrevented).toBe(true)
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(first)
+  })
+})

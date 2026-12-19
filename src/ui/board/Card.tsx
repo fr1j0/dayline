@@ -5,6 +5,8 @@ import { cardValues } from '../../rules/signal'
 import { extraStatus } from '../../rules/statusPill'
 import { updatedAgo } from '../../rules/time'
 import { CardActions } from './CardActions'
+import { CardDetail } from './CardDetail'
+import { Collapse } from '../Collapse'
 import { Icon, type OcticonName } from '../Icon'
 
 const SIGNAL_ICON: Partial<Record<Signal['kind'], OcticonName>> = {
@@ -131,8 +133,10 @@ export function DimNote({ dim }: { dim: CardModel['dim'] }) {
  * a small card puts its project mark first. A clamped title keeps the whole
  * title in the tooltip.
  */
-export function CardTitle({ number, title, bug = false, dim, project, lines }: {
+export function CardTitle({ number, title, bug = false, dim, project, lines, expanded }: {
   number: number; title: string; bug?: boolean; dim?: CardModel['dim']
+  /** On the board, whether the card is open: the title is the button that opens and folds it. */
+  expanded?: boolean
   /** Small cards: the project mark before the number. */
   project?: CardModel['project']
   /** The most lines the title may take; small cards take one, with an ellipsis. */
@@ -147,7 +151,7 @@ export function CardTitle({ number, title, bug = false, dim, project, lines }: {
   )
   return (
     <div className="tt">
-      <button type="button" className="tl" data-card="" title={lines ? `#${number} ${title}` : undefined}>
+      <button type="button" className="tl" data-card="" aria-expanded={expanded} title={lines ? `#${number} ${title}` : undefined}>
         {/* The clamp box must hold the text itself: a button lays out as one atomic box. */}
         {lines ? <span className={`tc l${lines}`}>{text}</span> : text}
       </button>
@@ -229,8 +233,11 @@ export const SIZE_CLASS: Record<CardSize, string> = { small: 'sm', medium: 'md',
  * - Medium (the default): the title on up to two lines, then one meta line (project, pill, signal, people).
  * - Large: the title on up to four lines, the meta row, each pull request, then labels and when it changed.
  */
-export function Card({ card, onOpen, size = 'medium', today, glow = false, anchor }: {
+export function Card({ card, onOpen, size = 'medium', today, glow = false, anchor, expanded, loadDescription }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize
+  /** On the board: whether the card is open, its details unfolded under its own lines. Undefined elsewhere. */
+  expanded?: boolean
+  loadDescription?(id: string): Promise<string | null>
   /** For the small card's signal and the large card's "Updated"; the board's own time. */
   today?: Date
   /** Its state changed with the latest refresh: it glows once. */
@@ -241,21 +248,29 @@ export function Card({ card, onOpen, size = 'medium', today, glow = false, ancho
   const { item } = card
   const done = card.lane === 'done' ? ' done' : ''
   const now = today ?? new Date()
+  const open = expanded ? ' open' : ''
+  const detail = expanded !== undefined && (
+    <Collapse open={expanded} className="cdx-fold">
+      <CardDetail card={card} size={size} today={now} onOpen={onOpen} loadDescription={loadDescription} />
+    </Collapse>
+  )
   if (size === 'small') {
     const signal = urgentSignal(card, now)
     return (
-      <article className={cardClass(`cd sm${done}`, card, glow)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
-        <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} project={card.project} lines={1} />
+      <article className={cardClass(`cd sm${done}${open}`, card, glow)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
+        <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} project={card.project} lines={1} expanded={expanded} />
         {signal && <UrgentText signal={signal} />}
+        {detail}
         <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />
       </article>
     )
   }
   const large = size === 'large'
   return (
-    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}`, card, glow)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
-      <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} />
+    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}${open}`, card, glow)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
+      <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
       <CardMeta card={card} />
+      {detail}
       {large && <PullLines pulls={item.pulls} onOpen={onOpen} />}
       {large && <LargeFooter card={card} today={now} />}
       <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />

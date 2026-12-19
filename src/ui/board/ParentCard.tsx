@@ -5,6 +5,7 @@ import { Collapse } from '../Collapse'
 import { Icon } from '../Icon'
 import { Card, CardMeta, CardTitle, LargeFooter, PullLines, SIZE_CLASS, SignalText, cardClass } from './Card'
 import { CardActions } from './CardActions'
+import { CardDetail } from './CardDetail'
 
 /** Sub-issues listed before "Show all N". */
 const FOLDED = 8
@@ -56,8 +57,11 @@ function Bar({ s }: { s: ParentSummary }) {
  * The toggle, the list and "Show all" / "Show fewer" never open the parent on GitHub; Esc inside the open
  * list folds it and returns focus to the toggle.
  */
-export function ParentCard({ card, onOpen, size = 'medium', today, glow = false, anchor }: {
+export function ParentCard({ card, onOpen, size = 'medium', today, glow = false, anchor, expanded, loadDescription }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize; today?: Date
+  /** On the board: whether the card is open, its details between its own lines and its sub-issues. */
+  expanded?: boolean
+  loadDescription?(id: string): Promise<string | null>
   /** Its state changed with the latest refresh: it glows once. */
   glow?: boolean
   /** Marks a card the layout guard watches (the first of its column). */
@@ -74,7 +78,9 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
     setListOpen(large)
     setAll(false)
   }
-  if (size === 'small') return <Card card={card} onOpen={onOpen} size="small" today={today} glow={glow} anchor={anchor} />
+  if (size === 'small') {
+    return <Card card={card} onOpen={onOpen} size="small" today={today} glow={glow} anchor={anchor} expanded={expanded} loadDescription={loadDescription} />
+  }
   const s = card.parent!
   const { item } = card
   // Stable sort: in progress, then next, then done; the summary's own order holds within each.
@@ -93,14 +99,14 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
     setListOpen(false)
     toggleRef.current?.focus()
   }
-  const classes = cardClass(`cd pc ${SIZE_CLASS[size]}${card.lane === 'done' ? ' done' : ''}`, card, glow)
+  const classes = cardClass(`cd pc ${SIZE_CLASS[size]}${card.lane === 'done' ? ' done' : ''}${expanded ? ' open' : ''}`, card, glow)
   const progress = `${s.done} of ${s.total} done`
 
   return (
     <article className={classes} data-flip={card.key} data-anchor={anchor} data-peek={card.item.id}>
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
-        <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} />
+        <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
       </div>
       <button
         ref={toggleRef} type="button" className="pb-b" aria-expanded={listOpen} aria-label={`Sub-issues: ${progress}`}
@@ -120,6 +126,11 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
           </span>
         )}
       />
+      {expanded !== undefined && (
+        <Collapse open={expanded} className="cdx-fold">
+          <CardDetail card={card} size={size} today={today ?? new Date()} onOpen={onOpen} loadDescription={loadDescription} />
+        </Collapse>
+      )}
       {children.length > 0 && (
         <Collapse open={listed}>
           {/* Its own region: a click in it (a gap, Show all) is never a click on the card. */}

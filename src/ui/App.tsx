@@ -18,7 +18,6 @@ import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { useViewShortcuts } from './useViewShortcuts'
 import { Brand, Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
-import { ExpandedPeek } from './ExpandedPeek'
 import { Icon } from './Icon'
 import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
@@ -241,9 +240,10 @@ export default function App() {
       if (document.querySelector('header.hd [aria-expanded="true"], .app-ft [aria-expanded="true"]')) return
       if (!showingDays || isTyping(e.target) || inCommandBar(e.target)) return
       if (e.key === 'Escape') {
-        // An open sub-issue list folds on its own Esc first.
+        // An open sub-issue list folds on its own Esc first, and so does an open card.
         const inSubIssues = e.target instanceof Element && e.target.closest('.kids') !== null
-        if (browsedDay === null || greetingCardOpen() || inSubIssues) return
+        const cardOpen = document.querySelector('.board .cd.open') !== null
+        if (browsedDay === null || greetingCardOpen() || inSubIssues || cardOpen) return
         e.preventDefault()
         e.stopPropagation()
         selectDay(null)
@@ -434,14 +434,9 @@ export default function App() {
                 foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
                 filtersActive={settings.filters.length > 0} onClearFilters={onClearFilters} cardSize={settings.cardSize}
                 layoutKey={`${settings.filterProjectId}|${settings.filters.join(',')}|${settings.appliedViewId}`}
-                refreshId={lastUpdated}
+                refreshId={lastUpdated} loadDescription={loadDescription}
               />
             )}
-          {/* Keyed by the view, so switching Board and Table closes an open popover. */}
-          <ExpandedPeek
-            key={settings.view} area={content} board={state.board} projects={projects} onOpen={open}
-            loadDescription={loadDescription}
-          />
         </div>
         <AppFooter
           refresh={refreshControl} notice={state.notice} cardSize={settings.cardSize}

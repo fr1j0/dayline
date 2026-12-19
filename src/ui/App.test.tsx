@@ -513,15 +513,17 @@ describe('the command bar', () => {
   })
 })
 
-describe('the detail popover in the expanded view', () => {
-  it('opens on a card click on the board; in the table a row click opens its details under it; neither leaves the app', async () => {
+describe('details in the expanded view', () => {
+  it('opens a board card in place on a click, a table row under it; no popover, and neither leaves the app', async () => {
     const { openUrl } = await import('@tauri-apps/plugin-opener')
     vi.mocked(openUrl).mockClear()
     settings = EXPANDED
     const { unmount } = render(<App />)
-    const first = document.querySelector<HTMLElement>('.board [data-peek] [data-card]')!
+    const first = document.querySelector<HTMLElement>('.board [data-card]')!
     fireEvent.click(first)
-    expect(screen.getByRole('dialog')).toHaveAccessibleName(first.textContent!.replace(/, .*$/, ''))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    expect(first.closest('article')!.querySelector('[role=region]')).toHaveAccessibleName(/^Details of #/)
     unmount()
     settings = { ...EXPANDED, view: 'table' }
     render(<App />)
@@ -533,6 +535,19 @@ describe('the detail popover in the expanded view', () => {
     // Open on GitHub, there, is the way out.
     fireEvent.click(within(screen.getByRole('region', { name: /^Details of #/ })).getByRole('button', { name: 'Open on GitHub' }))
     expect(openUrl).toHaveBeenCalledTimes(1)
+  })
+
+  it('on a past day, Esc folds an open card first, and only then goes back to today', () => {
+    browse = { ...browse, day: '2026-12-15' }
+    settings = EXPANDED
+    render(<App />)
+    const first = document.querySelector<HTMLElement>('.board [data-card]')!
+    fireEvent.click(first)
+    key('Escape')
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+    expect(selectMock).not.toHaveBeenCalledWith(null)
+    key('Escape')
+    expect(selectMock).toHaveBeenCalledWith(null)
   })
 })
 

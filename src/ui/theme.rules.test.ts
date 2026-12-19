@@ -539,6 +539,19 @@ describe('theme.css Refresh button', () => {
     expect(at(rule)).toBeGreaterThan(at(`.st-seg .seg.${lane}:has(input:checked)`))
   })
 
+  it('marks an open card with a 1px accent edge, its details under a hairline, the description at most three lines', () => {
+    expect(bodyOf('.cd.open:hover')).toMatch(/box-shadow:[^;]*0 0 0 1px var\(--ac\)/)
+    expect(bodyOf('.cd.open')).toMatch(/box-shadow:[^;]*0 0 0 1px var\(--ac\)/)
+    expect(bodyOf('.cdx')).toMatch(/border-top:\s*1px solid var\(--sep\)/)
+    expect(bodyOf('.cdx-desc')).toMatch(/-webkit-line-clamp:\s*3/)
+    // A small card is one line: open, it wraps, its details on their own full-width line.
+    expect(bodyOf('.cd.sm.open')).toMatch(/flex-wrap:\s*wrap/)
+    expect(bodyOf('.cd.sm > .cdx-fold')).toMatch(/flex-basis:\s*100%/)
+    // Its GitHub and copy buttons stay by its first line, not over the details.
+    expect(bodyOf('.cd.sm.open .cd-ca')).toMatch(/top:\s*4px/)
+    expect(bodyOf('.cd.sm.open .cd-ca')).toMatch(/translate:\s*none/)
+  })
+
   it('presses to .96 over --t-fast, fits its label with even padding, and lands in the success ink', () => {
     const body = bodyOf('.ft-refresh')
     expect(body).toMatch(/transition:[^;]*transform var\(--t-fast\) var\(--ease\)/)

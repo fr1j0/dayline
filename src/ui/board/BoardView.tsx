@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import type { Board, Lane, RowKind } from '../../domain/types'
 import { foldSummary, type CardSize } from '../../rules/cardSize'
-import { Collapse } from '../Collapse'
+import { CLOSE_MS, Collapse } from '../Collapse'
 import { inCommandBar } from '../CommandBar'
+import { escBelongsElsewhere } from '../escape'
 import { Icon, type OcticonName } from '../Icon'
+import { reducedMotion } from '../motion'
 import { useChangedCards } from '../useChangedCards'
 import { useFlip } from '../useFlip'
 import { useScrollFade } from '../useScrollFade'
@@ -61,6 +63,9 @@ export function stepFocus(e: KeyboardEvent, root: HTMLElement | null): void {
   ;(target.closest('article, tr') ?? target).scrollIntoView?.({ block: 'nearest' })
 }
 
+/** What a click on a card may hit and still mean "the card": anything but its own controls and links. */
+const CONTROL = 'a, button, input, select, textarea, [role=menuitem]'
+
 const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
 
 /**
@@ -71,7 +76,7 @@ const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
  */
 export function BoardView({
   board, onOpen, doneWindowDays = 7, foldedGroups = [], onFoldedGroupsChange, filtersActive = false, onClearFilters,
-  cardSize = 'medium', layoutKey = '', refreshId,
+  cardSize = 'medium', layoutKey = '', refreshId, loadDescription,
 }: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
   /** How much each card shows. */
@@ -86,6 +91,8 @@ export function BoardView({
   layoutKey?: string
   /** The refresh the data came from: a new one glows the cards whose state changed. */
   refreshId?: string | null
+  /** Fetches an item's description when its card opens. */
+  loadDescription?(id: string): Promise<string | null>
 }) {
   const root = useRef<HTMLDivElement>(null)
   useFlip(root, `${layoutKey}|${cardSize}`)
@@ -99,6 +106,43 @@ export function BoardView({
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [])
+
+  // One card open at a time, in place: a click on it (anything but its own controls and its details) or Enter on its
+  // title opens it, and folds it again; Esc folds it, focus back on its title. A card that leaves the board closes.
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const present = openKey !== null && Object.values(board.cells).some((lanes) => Object.values(lanes).some((cards) => cards.some((c) => c.key === openKey)))
+  const open = present ? openKey : null
+  const onCardClick = (e: ReactMouseEvent) => {
+    const t = e.target as Element
+    const article = t.closest<HTMLElement>('article[data-flip]')
+    if (!article || t.closest('.cdx')) return
+    const control = t.closest(CONTROL)
+    if (control && article.contains(control) && !control.matches('[data-card]')) return
+    if (window.getSelection()?.toString()) return
+    const key = article.dataset.flip!
+    setOpenKey(open === key ? null : key)
+  }
+  useEffect(() => {
+    if (open === null) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || escBelongsElsewhere(e)) return
+      e.preventDefault()
+      e.stopPropagation()
+      setOpenKey(null)
+      root.current?.querySelector<HTMLElement>(`article[data-flip="${CSS.escape(open)}"] [data-card]`)?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [open])
+  // Once it has unfolded, the open card comes into its column's view, as little as it takes.
+  useEffect(() => {
+    if (open === null) return
+    const t = setTimeout(() => {
+      root.current?.querySelector(`article[data-flip="${CSS.escape(open)}"]`)
+        ?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    }, CLOSE_MS)
+    return () => clearTimeout(t)
+  }, [open])
 
   const name = (lane: Lane) => laneName(lane, board, doneWindowDays)
   const today = new Date(board.generatedAt)
@@ -115,7 +159,7 @@ export function BoardView({
   }
 
   return (
-    <div className={`board size-${cardSize}${board.day ? ' past-day' : ''}`} ref={root}>
+    <div className={`board size-${cardSize}${board.day ? ' past-day' : ''}`} ref={root} onClick={onCardClick}>
       {LANES.map((lane) => {
         const groups = GROUPS.filter((g) => board.cells[g.kind][lane].length > 0)
         const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)
@@ -171,8 +215,18 @@ export function BoardView({
                           // The column's first card is one the layout guard watches.
                           const anchor = g === 0 && i === 0 ? `card-${lane}` : undefined
                           return card.parent
-                            ? <ParentCard key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} anchor={anchor} />
-                            : <Card key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} anchor={anchor} />
+                            ? (
+                              <ParentCard
+                                key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} anchor={anchor}
+                                expanded={open === card.key} loadDescription={loadDescription}
+                              />
+                            )
+                            : (
+                              <Card
+                                key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} anchor={anchor}
+                                expanded={open === card.key} loadDescription={loadDescription}
+                              />
+                            )
                         })}
                       </div>
                     </Collapse>

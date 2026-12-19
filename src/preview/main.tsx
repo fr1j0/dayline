@@ -4,7 +4,6 @@ import { BoardView } from '../ui/board/BoardView'
 import { Brand, Header } from '../ui/Header'
 import { CommandBar } from '../ui/CommandBar'
 import { useViewShortcuts } from '../ui/useViewShortcuts'
-import { ExpandedPeek } from '../ui/ExpandedPeek'
 import { Greeting } from '../ui/Greeting'
 import { helloFor, pickHello, type Hello } from '../rules/greeting'
 import { preloadScriptFont } from '../ui/fonts'
@@ -318,10 +317,9 @@ function Preview() {
               board={shown} onOpen={(url) => console.info('open', url)} foldedGroups={folded} onFoldedGroupsChange={setFolded}
               filtersActive={tokens.filters.length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [] })}
               cardSize={cardSize} layoutKey={`${filter}|${tokens.filters.join(',')}|${applied}`}
-              refreshId={refreshed ? `${updated}+${refreshed}` : updated}
+              refreshId={refreshed ? `${updated}+${refreshed}` : updated} loadDescription={sampleDescription}
             />
           )}
-        <ExpandedPeek key={view} area={contentRef} board={shown} projects={projects} onOpen={(url) => console.info('open', url)} />
       </div>
       <AppFooter
         refresh={refresh} notice={notice} cardSize={cardSize}
