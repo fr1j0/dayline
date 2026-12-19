@@ -24,7 +24,7 @@ import { useScrollFade } from '../ui/useScrollFade'
 import { useDaySlide } from '../ui/useDaySlide'
 import type { Board, RowKind, TimeMode } from '../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
-import { nextTheme, useEffectiveTheme, type ThemeSetting } from '../ui/theme'
+import { useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import type { ReadyNotice } from '../state/viewState'
 import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
@@ -201,7 +201,7 @@ function CollapsedPreview({ board: shown, notice, refresh, fetching, onExpand }:
 function Preview() {
   const params = new URLSearchParams(location.search)
   const asked = params.get('theme')
-  const [theme, setTheme] = useState<ThemeSetting>(asked === 'dark' || asked === 'light' ? asked : 'system')
+  const theme: ThemeSetting = asked === 'dark' || asked === 'light' ? asked : 'system'
   // ?standup=cards: Standup opens on one card at a time.
   const [standupView, setStandupView] = useState<'prompter' | 'cards'>(params.get('standup') === 'cards' ? 'cards' : 'prompter')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
@@ -274,7 +274,7 @@ function Preview() {
     <main className="app">
       <Header
         mode={mode} today={today} projects={projects} filterProjectId={filter}
-        doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
+        doneWindowDays={7}
         onOpenSettings={() => {}} notice={notice} onSignIn={() => {}}
         browse={browse} greeting={greeting}
         bar={(

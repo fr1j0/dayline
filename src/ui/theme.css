@@ -204,7 +204,7 @@ button { font: inherit; color: inherit; }
 .day.wknd.past i { background: color-mix(in srgb, var(--wkd) 55%, transparent); }
 .day.wknd.future i { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wkd) 60%, transparent); }
 .day.wknd.today i { background: var(--wkd); }
-.week > .day:not(.wknd) + .day.wknd, .week > .day.wknd + .day:not(.wknd) { margin-left: 8px; }
+.week > .day:not(.wknd) + .day.wknd, .week > .day.wknd + .day:not(.wknd) { margin-left: 4px; }
 .day.today span { color: var(--tx); font-weight: 600; }
 .day:not(:disabled):not([aria-disabled=true]):not([aria-pressed=true]):hover { background: var(--hover); }
 .day[aria-pressed=true] span { color: var(--day-ink); font-weight: 600; }

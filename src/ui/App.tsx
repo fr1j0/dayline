@@ -24,7 +24,7 @@ import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
 import { SkeletonBoard } from './Skeleton'
 import { TableView } from './table/TableView'
-import { nextTheme, useEffectiveTheme } from './theme'
+import { useEffectiveTheme } from './theme'
 import { useDaySlide } from './useDaySlide'
 import { useScrollFade } from './useScrollFade'
 import { useWindowMotion, useCrossfade } from './useWindowMotion'
@@ -321,7 +321,6 @@ export default function App() {
     onMakeDefault: (id: string | null) => update({ defaultViewId: id }),
     onMove: (id: string, dir: -1 | 1) => update({ savedViews: moveView(views, id, dir) }),
   }
-  const onCycleTheme = useCallback(() => update({ theme: nextTheme(settings.theme) }), [settings.theme, update])
   const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
   const onStandupView = useCallback((standupView: Settings['standupView']) => update({ standupView }), [update])
   const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
@@ -401,7 +400,7 @@ export default function App() {
       <main className="app">
         <Header
           mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId}
-          doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
+          doneWindowDays={settings.doneWindowDays}
           onOpenSettings={openSettings} notice={state.notice} onSignIn={signInAgain}
           controls={controls('ib')} browse={browseProps} greeting={greeting}
           bar={(
