@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import type { SavedView, ViewTokens } from '../rules/filters'
 import { CommandBar, fuzzyMatch, type CommandBarProps } from './CommandBar'
@@ -334,6 +334,27 @@ describe('CommandBar', () => {
     fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
     expect(screen.getByRole('listbox')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('opening the view\'s panel by hover keeps what is typed in the bar', () => {
+    vi.useFakeTimers()
+    try {
+      render(<Harness appliedViewId="v1" start={{ view: 'board', project: 'P_app', filters: ['needsMe'] }} />)
+      fireEvent.change(box(), { target: { value: 'rel' } })
+      fireEvent.mouseEnter(screen.getByRole('button', { name: 'Release prep, saved view' }))
+      act(() => { vi.advanceTimersByTime(300) })
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(box()).toHaveValue('rel')
+    } finally { vi.useRealTimers() }
+  })
+
+  it('does not open the view\'s panel while naming a new view, so the name being typed stays', async () => {
+    render(<Harness appliedViewId="v1" onSaveView={() => {}} suggestedName="Morning" start={{ view: 'board', project: 'P_app', filters: ['needsMe'] }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a view' }))
+    const name = await screen.findByRole('textbox', { name: 'Name for the saved view' })
+    fireEvent.click(screen.getByRole('button', { name: 'Release prep, saved view' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(name).toHaveValue('Morning')
   })
 
   it('deleting the applied view from its panel closes it and puts focus in the input', () => {

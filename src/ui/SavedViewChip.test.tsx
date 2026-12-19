@@ -202,6 +202,92 @@ describe('SavedViewChip', () => {
     rect.mockRestore()
   })
 
+  it('keeps a hover-opened panel open when the chip is then clicked, pinned against the pointer leaving', () => {
+    setup()
+    fireEvent.mouseEnter(chip())
+    wait(OPEN_DELAY)
+    fireEvent.click(chip())
+    expect(panel()).not.toBeNull()
+    fireEvent.mouseLeave(chip())
+    wait(CLOSE_DELAY * 2)
+    expect(panel()).not.toBeNull()
+    fireEvent.click(chip())
+    expect(panel()).toBeNull()
+  })
+
+  it('keeps the panel\'s height cap across re-renders when the window is too short for it', () => {
+    const tall = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) { return this.classList.contains('svc-pop') ? (parseFloat(this.style.maxHeight) || 2000) : 0 },
+    })
+    try {
+      setup()
+      const p = open()
+      expect(p.style.maxHeight).not.toBe('')
+      fireEvent.click(within(p).getByRole('button', { name: 'More for Bugs this week' }))
+      expect(p.style.maxHeight).not.toBe('')
+      fireEvent.click(within(p).getByRole('button', { name: 'More for Bugs this week' }))
+      expect(p.style.maxHeight).not.toBe('')
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', tall)
+    }
+  })
+
+  it('opened from the keyboard, moves focus into the panel; Tab out of both closes it', () => {
+    setup()
+    chip().focus()
+    fireEvent.keyDown(chip(), { key: 'Enter' })
+    expect(panel()!.contains(document.activeElement)).toBe(true)
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    act(() => outside.focus())
+    expect(panel()).toBeNull()
+    outside.remove()
+  })
+
+  it('keeps focus in the panel after a view\'s menu action, so the next Esc closes the panel, not the window', () => {
+    const h = setup()
+    chip().focus()
+    fireEvent.keyDown(chip(), { key: 'Enter' })
+    const p = panel()!
+    fireEvent.click(within(p).getByRole('button', { name: 'More for My reviews' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }))
+    expect(h.onMove).toHaveBeenCalledWith('v2', 1)
+    expect(document.activeElement).toBe(within(p).getByRole('button', { name: 'More for My reviews' }))
+    // Renamed with Enter: focus goes back to the view's ···.
+    fireEvent.click(within(p).getByRole('button', { name: 'More for My reviews' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
+    const box = screen.getByRole('textbox', { name: 'Rename My reviews' })
+    fireEvent.change(box, { target: { value: 'Reviews' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(document.activeElement).toBe(within(p).getByRole('button', { name: 'More for My reviews' }))
+    // A filter taken off: the panel keeps focus.
+    fireEvent.click(within(p).getByRole('button', { name: 'Remove Needs me' }))
+    expect(p.contains(document.activeElement)).toBe(true)
+  })
+
+  it('puts focus back on the chip after Save changes, Revert or Switch to', () => {
+    setup({ tokens: { ...same, filters: ['needsMe', 'bugs'] } })
+    for (const name of ['Save changes', 'Revert', /^My reviews/]) {
+      chip().focus()
+      fireEvent.keyDown(chip(), { key: 'Enter' })
+      const b = within(panel()!).getByRole('button', { name })
+      b.focus()
+      fireEvent.click(b)
+      expect(panel()).toBeNull()
+      expect(chip()).toHaveFocus()
+    }
+  })
+
+  it('does not open while the bar is naming a view', () => {
+    setup({ disabled: true })
+    fireEvent.mouseEnter(chip())
+    wait(OPEN_DELAY * 2)
+    fireEvent.click(chip())
+    expect(panel()).toBeNull()
+  })
+
   it('disables Move up on the first view of all', () => {
     setup({ view: views[1], tokens: { view: 'table', project: null, filters: ['review'] } })
     fireEvent.click(within(open('My reviews')).getByRole('button', { name: 'More for Acme App, Needs me' }))

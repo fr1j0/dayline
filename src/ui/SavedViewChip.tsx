@@ -37,6 +37,8 @@ export interface SavedViewChipProps extends ViewActions {
   closeSignal?: number
   /** Where the panel is drawn: outside the tokens, which clip what overflows them. Absent, next to the chip. */
   host?: HTMLElement | null
+  /** The panel does not open: the bar is naming a view. */
+  disabled?: boolean
 }
 
 /** One view's menu in the panel: Make default, Rename, Move up and down, Delete. Arrows move, Esc closes. */
@@ -62,7 +64,7 @@ function ViewMenu({ view, isDefault, first, last, onClose, actions }: {
   }, [])
   // The first item takes focus when the menu opens, never again on a re-render.
   useEffect(() => { root.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus() }, [])
-  const run = (fn: () => void) => () => { onClose(false); fn() }
+  const run = (fn: () => void, refocus = false) => () => { onClose(refocus); fn() }
   const onKey = (e: KeyboardEvent) => {
     const items = [...(root.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)') ?? [])]
     const at = items.indexOf(document.activeElement as HTMLButtonElement)
@@ -72,17 +74,18 @@ function ViewMenu({ view, isDefault, first, last, onClose, actions }: {
       items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
     } else if (e.key === 'Tab') onClose(false)
   }
-  const item = (label: string, fn: () => void, disabled = false, danger = false) => (
-    <button type="button" role="menuitem" className={danger ? 'menu-item danger' : 'menu-item'} disabled={disabled} onClick={run(fn)}>
+  // Default and the moves keep the row: focus goes back to its ···. Rename focuses its box; Delete leaves it to the panel.
+  const item = (label: string, fn: () => void, disabled = false, danger = false, refocus = false) => (
+    <button type="button" role="menuitem" className={danger ? 'menu-item danger' : 'menu-item'} disabled={disabled} onClick={run(fn, refocus)}>
       <span className="grow">{label}</span>
     </button>
   )
   return (
     <div className={up ? 'menu svc-menu up' : 'menu svc-menu'} role="menu" aria-label={`${view.name} actions`} ref={root} onKeyDown={onKey}>
-      {item(isDefault ? 'Remove default' : 'Make default', actions.makeDefault)}
+      {item(isDefault ? 'Remove default' : 'Make default', actions.makeDefault, false, false, true)}
       {item('Rename', actions.rename)}
-      {item('Move up', () => actions.move(-1), first)}
-      {item('Move down', () => actions.move(1), last)}
+      {item('Move up', () => actions.move(-1), first, false, true)}
+      {item('Move down', () => actions.move(1), last, false, true)}
       {item('Delete', actions.remove, false, true)}
     </div>
   )
@@ -102,6 +105,10 @@ export function SavedViewChip(props: SavedViewChipProps) {
   const chip = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   const pinned = useRef(false)
+  // Focus is somewhere in the panel: when the control holding it goes away, the panel takes it, not the page.
+  const focusIn = useRef(false)
+  // After this render: focus this view's ···, or the panel's first control when opened from the keyboard.
+  const focusNext = useRef<{ more: string } | 'first' | null>(null)
   const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const panelId = useId()
@@ -110,7 +117,7 @@ export function SavedViewChip(props: SavedViewChipProps) {
   const setShown = useCallback((next: boolean) => {
     clearTimeout(openTimer.current)
     clearTimeout(closeTimer.current)
-    if (!next) { pinned.current = false; setMenuFor(null); setRenaming(null) }
+    if (!next) { pinned.current = false; focusIn.current = false; setMenuFor(null); setRenaming(null) }
     setOpen((was) => {
       if (was !== next) onOpenChange?.(next)
       return next
@@ -136,21 +143,55 @@ export function SavedViewChip(props: SavedViewChipProps) {
     return () => document.removeEventListener('mousedown', onDown)
   }, [open, setShown])
 
-  // Under the chip, or over it without room below, kept inside the window.
+  // Focus going anywhere but the chip and the panel (Tab out of both) closes it.
+  useEffect(() => {
+    if (!open) return
+    const onFocus = (e: FocusEvent) => {
+      const t = e.target as Node
+      const inPanel = !!pop.current?.contains(t)
+      focusIn.current = inPanel
+      if (!inPanel && !chip.current?.contains(t)) setShown(false)
+    }
+    document.addEventListener('focusin', onFocus)
+    return () => document.removeEventListener('focusin', onFocus)
+  }, [open, setShown])
+
+  // Focus that the panel should hold after this render: a view's ···, its first control, or itself when the control
+  // that had it went away (a filter taken off, a view deleted), so Esc still reaches it and not the window.
+  useLayoutEffect(() => {
+    const el = pop.current
+    if (!open || !el) return
+    const want = focusNext.current
+    focusNext.current = null
+    if (want === 'first') el.querySelector<HTMLElement>('button, input')?.focus()
+    else if (want) el.querySelector<HTMLElement>(`[data-more="${CSS.escape(want.more)}"]`)?.focus()
+    if (focusIn.current && (document.activeElement === null || document.activeElement === document.body)) el.focus()
+  })
+
+  // Under the chip, or over it without room below, kept inside the window; re-placed when the window resizes.
+  const [, setResized] = useState(0)
+  useEffect(() => {
+    if (!open) return
+    const onResize = () => setResized((n) => n + 1)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [open])
   useLayoutEffect(() => {
     const el = pop.current
     const anchor = chip.current?.parentElement
     if (!open || !el || !anchor) return
+    // Measured at its full height: a cap left from the last render would make it look as if it fits.
+    el.style.maxHeight = ''
     const at = placePopover(
       anchor.getBoundingClientRect(), { width: el.offsetWidth, height: el.offsetHeight },
-      { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, { gap: 8 },
+      { width: window.innerWidth, height: window.innerHeight }, { gap: 8 },
     )
     Object.assign(el.style, { left: `${at.left}px`, top: `${at.top}px`, maxHeight: at.maxHeight === null ? '' : `${at.maxHeight}px` })
   })
 
   const enter = () => {
     clearTimeout(closeTimer.current)
-    if (!open) openTimer.current = setTimeout(() => setShown(true), OPEN_DELAY)
+    if (!open && !props.disabled) openTimer.current = setTimeout(() => setShown(true), OPEN_DELAY)
   }
   const leave = () => {
     clearTimeout(openTimer.current)
@@ -158,9 +199,13 @@ export function SavedViewChip(props: SavedViewChipProps) {
       closeTimer.current = setTimeout(() => setShown(false), CLOSE_DELAY)
     }
   }
-  const toggle = () => {
+  // A click on a panel the pointer opened pins it; one on a pinned panel closes it.
+  const toggle = (fromKey: boolean) => {
+    if (props.disabled) return
+    if (open && !pinned.current) { pinned.current = true; return }
     if (open) { setShown(false); return }
     pinned.current = true
+    if (fromKey) focusNext.current = 'first'
     setShown(true)
   }
   const closeToChip = () => { setShown(false); chip.current?.focus() }
@@ -174,6 +219,7 @@ export function SavedViewChip(props: SavedViewChipProps) {
   const endRename = (save: boolean) => {
     const id = renaming
     if (save && id && draft.trim()) props.onRename(id, draft.trim())
+    if (id) focusNext.current = { more: id }
     setRenaming(null)
   }
 
@@ -191,7 +237,7 @@ export function SavedViewChip(props: SavedViewChipProps) {
   const more = (v: SavedView, i: number) => (
     <>
       <button
-        type="button" className="svc-more" aria-label={`More for ${v.name}`} aria-haspopup="menu"
+        type="button" className="svc-more" aria-label={`More for ${v.name}`} aria-haspopup="menu" data-more={v.id}
         aria-expanded={menuFor === v.id} onClick={() => setMenuFor(menuFor === v.id ? null : v.id)}
       >
         <Icon name="kebab-horizontal" size={14} />
@@ -201,7 +247,10 @@ export function SavedViewChip(props: SavedViewChipProps) {
           view={v} isDefault={v.id === defaultViewId} first={i === 0} last={i === views.length - 1}
           onClose={(refocus) => {
             setMenuFor(null)
-            if (refocus) pop.current?.querySelector<HTMLButtonElement>(`[aria-label="More for ${CSS.escape(v.name)}"]`)?.focus()
+            if (refocus) {
+              focusNext.current = { more: v.id }
+              pop.current?.querySelector<HTMLElement>(`[data-more="${CSS.escape(v.id)}"]`)?.focus()
+            }
           }}
           actions={{
             makeDefault: () => props.onMakeDefault(v.id === defaultViewId ? null : v.id),
@@ -217,7 +266,7 @@ export function SavedViewChip(props: SavedViewChipProps) {
 
   const panel: ReactNode = open && (
     <div
-      className="menu svc-pop" role="dialog" id={panelId} aria-label={view.name} ref={pop} data-cmdbar=""
+      className="menu svc-pop" role="dialog" id={panelId} aria-label={view.name} ref={pop} data-cmdbar="" tabIndex={-1}
       onMouseEnter={enter} onMouseLeave={leave}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && menuFor === null && renaming === null) { e.preventDefault(); e.stopPropagation(); closeToChip() }
@@ -244,13 +293,13 @@ export function SavedViewChip(props: SavedViewChipProps) {
       </div>
       {diff.edited && (
         <div className="svc-acts">
-          <button type="button" className="svc-act main" onClick={() => { props.onUpdate(view.id); setShown(false) }}>
+          <button type="button" className="svc-act main" onClick={() => { props.onUpdate(view.id); closeToChip() }}>
             <Icon name="check" size={12} />Save changes
           </button>
           <button type="button" className="svc-act" data-act="new" onClick={() => { setShown(false); props.onSaveAsNew() }}>
             <Icon name="plus" size={12} />Save as new view
           </button>
-          <button type="button" className="svc-act" onClick={() => { props.onApply(view.id); setShown(false) }}>Revert</button>
+          <button type="button" className="svc-act" onClick={() => { props.onApply(view.id); closeToChip() }}>Revert</button>
         </div>
       )}
       {others.length > 0 && (
@@ -263,7 +312,7 @@ export function SavedViewChip(props: SavedViewChipProps) {
                 {renaming === v.id
                   ? renameBox(v)
                   : (
-                    <button type="button" className="svc-go" onClick={() => { props.onApply(v.id); setShown(false) }}>
+                    <button type="button" className="svc-go" onClick={() => { props.onApply(v.id); closeToChip() }}>
                       <Icon name="star" size={14} />
                       <span className="grow">{v.name}</span>
                       {v.id === defaultViewId && <span className="svc-def">Default</span>}
@@ -284,9 +333,9 @@ export function SavedViewChip(props: SavedViewChipProps) {
       <button
         ref={chip} type="button" className="svc" aria-label={`${view.name}, saved view`} aria-haspopup="dialog"
         aria-expanded={open} aria-controls={open ? panelId : undefined}
-        onMouseEnter={enter} onMouseLeave={leave} onClick={toggle}
+        onMouseEnter={enter} onMouseLeave={leave} onClick={() => toggle(false)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(true) }
           else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); closeToChip() }
         }}
       >

@@ -290,6 +290,7 @@ kbd {
 .svc:focus-visible { outline: none; box-shadow: var(--focus); }
 /* Its panel, under the chip: the view's filters (wrapping, never scrolling sideways), then the views to switch to. */
 .menu.svc-pop { position: fixed; z-index: 30; width: 300px; padding: 0 0 4px; }
+.menu.svc-pop:focus { outline: none; }
 .svc-h { display: flex; align-items: baseline; gap: 8px; padding: 12px 12px 8px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fa); }
 .svc-h .grow { flex: 1; min-width: 0; }
 .svc-ed { font-weight: 500; color: var(--ac); }

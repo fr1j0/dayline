@@ -353,7 +353,7 @@ export function CommandBar(props: CommandBarProps) {
             <SavedViewChip
               view={applied} views={views} tokens={tokens} projects={projects} defaultViewId={props.defaultViewId ?? null}
               onTokens={onTokens} onSaveAsNew={startNaming} host={host} closeSignal={panelClose}
-              onOpenChange={(shown) => { if (shown) close() }}
+              onOpenChange={(shown) => { if (shown) setOpen(false) }} disabled={naming}
               onApply={(id) => { props.onApplyView(id); if (id === null) focusInput() }}
               onUpdate={(id) => props.viewActions?.onUpdate(id)} onRename={(id, name) => props.viewActions?.onRename(id, name)}
               onDelete={(id) => props.viewActions?.onDelete(id)} onMakeDefault={(id) => props.viewActions?.onMakeDefault(id)}
