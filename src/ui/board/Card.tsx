@@ -31,7 +31,8 @@ export const LANE_TONE: Record<Lane, 'next' | 'doing' | 'done'> = { next: 'next'
 /** The card's project status, as a pill in the lane's colour, only when it says more than the column does. */
 export function StatusPill({ card }: { card: CardModel }) {
   const shown = extraStatus(card.lane, cardValues(card)?.status?.option)
-  return shown ? <span className={`spill ${LANE_TONE[card.lane]}`}>{shown}</span> : null
+  // Coloured by what the status means, not by the column: an open PR's "Backlog" stays Backlog's colour.
+  return shown ? <span className={`spill ${LANE_TONE[card.statusLane ?? card.lane]}`}>{shown}</span> : null
 }
 
 const SHOWN_PEOPLE = 3

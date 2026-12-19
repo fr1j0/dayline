@@ -76,13 +76,19 @@ export interface ParentSummary {
   done: number; progress: number; next: number; total: number; bugCount: number
   unfetched: number                               // sub-issues GitHub has that were not fetched
   /** `targetDate` comes from the same project values as the child's lane. */
-  children: { item: WorkItem; lane: Lane; mine: boolean; checksFailing: boolean; targetDate: string | null }[]
+  children: {
+    item: WorkItem; lane: Lane; mine: boolean; checksFailing: boolean; targetDate: string | null
+    /** The lane its project status means on its own (statusLane): its status chip's colour. */
+    statusLane?: Lane | null
+  }[]
 }
 export interface Card {
   key: string; item: WorkItem; row: RowKind; lane: Lane; isBug: boolean
   project: { id: string; title: string; colorIndex: number } | null   // null = "No project"
   alsoIn: number; signal: Signal | null; parent: ParentSummary | null
   requestedBy?: string | null                     // review cards: who asked for the review
+  /** The lane the card's project status means on its own (statusLane): its status chip's colour, never the lane's. */
+  statusLane?: Lane | null
   /** Set while browsing a past day: 'now' shows work as it is today, not as it was then. */
   dim?: 'now'
 }

@@ -408,3 +408,15 @@ describe('buildBoard: reviews outside the window', () => {
     expect(ids(b.cells.reviews.done)).toEqual(['stale'])
   })
 })
+
+describe('buildBoard: the status colour stands still', () => {
+  it("colours a card's status by its value, not by the lane the card sits in", () => {
+    const pr = prItem({ projectValues: [vals({ status: status('Backlog') })] })
+    const issue = mk({ id: 'b', projectValues: [vals({ status: status('Backlog') })] })
+    const cards = all(build({ items: [pr, issue] }))
+    const of = (id: string) => cards.find((c) => c.item.id === id)!
+    // The PR is in progress (an open PR always is), the issue is next: both Backlog chips are next's colour.
+    expect([of(pr.id).lane, of(pr.id).statusLane]).toEqual(['progress', 'next'])
+    expect([of('b').lane, of('b').statusLane]).toEqual(['next', 'next'])
+  })
+})

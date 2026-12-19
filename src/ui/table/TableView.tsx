@@ -51,6 +51,8 @@ const dateOnly = (ymd: string) => {
 /** One table row's facts, for a card or for a parent's sub-issue. */
 interface RowData {
   key: string; item: WorkItem; lane: Lane; values: ProjectValues | null; project: string | null
+  /** The lane its status means on its own: the status chip's colour, the same in every group. */
+  statusLane: Lane | null
   isBug: boolean; review: boolean; from: string | null
   /** Who asked for the review, for the avatar beside "From …". */
   requester: Person | null
@@ -60,7 +62,8 @@ interface RowData {
 
 function cardRow(card: Card): RowData {
   return {
-    key: card.key, item: card.item, lane: card.lane, values: cardValues(card), project: card.project?.title ?? null,
+    key: card.key, item: card.item, lane: card.lane, statusLane: card.statusLane ?? null, values: cardValues(card),
+    project: card.project?.title ?? null,
     isBug: card.isBug, review: card.row === 'reviews', from: card.signal?.kind === 'from' ? card.signal.text : null,
     requester: card.row === 'reviews' ? card.item.people[0] ?? null : null, dim: card.dim,
   }
@@ -71,7 +74,7 @@ function childRow(card: Card, child: ParentSummary['children'][number], titles: 
   const { item } = child
   const values = item.projectValues.find((v) => v.projectId === card.project?.id) ?? chooseValues(item, null).values
   return {
-    key: `${card.key}/${item.id}`, item, lane: child.lane, values,
+    key: `${card.key}/${item.id}`, item, lane: child.lane, statusLane: child.statusLane ?? null, values,
     project: values ? titles.get(values.projectId) ?? null : null,
     isBug: false, review: false, from: null, requester: null, dim: card.dim,
   }
@@ -160,7 +163,8 @@ function StatusCell({ row }: { row: RowData }) {
   if (row.review) return <span className="pl r">{REVIEW_STATUS[row.lane]}</span>
   const option = row.values?.status?.option
   if (!option) return <span className="fa">No status</span>
-  const tone = /review/i.test(option) ? 'r' : row.lane === 'progress' ? 'p' : ''
+  // By its value, never by the group it sits in: the same status reads the same everywhere.
+  const tone = /review/i.test(option) ? 'r' : row.statusLane === 'progress' ? 'p' : ''
   return <span className={tone ? `pl ${tone}` : 'pl'}>{option}</span>
 }
 

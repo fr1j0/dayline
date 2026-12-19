@@ -7,7 +7,7 @@ import { isBug } from './bugs'
 import { overdueChild, placeParent, summarizeParent } from './parents'
 import { chooseValues } from './projectChoice'
 import { pickSignal } from './signal'
-import { laneFor } from './statusMap'
+import { laneFor, statusLane } from './statusMap'
 import { inDoneWindow, localDate, timeMode } from './time'
 
 export interface BoardInput {
@@ -131,7 +131,7 @@ export function buildBoard(input: BoardInput): Board {
     const own = pickSignal({ item, lane, values, meta: values ? metas.get(values.projectId) ?? null : null, parent, today })
     workCards.push({
       key: item.id, item, row: bug ? 'bugs' : 'work', lane, isBug: bug,
-      project: projectTag(values, metas), alsoIn, parent,
+      project: projectTag(values, metas), alsoIn, parent, statusLane: statusLane(values, mappings),
       signal: parent ? parentSignal(parent, own, today) : own,
     })
   }
