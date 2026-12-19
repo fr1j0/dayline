@@ -12,7 +12,7 @@ import {
   filterBoard, knownFilters, moveView, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import { Icon } from '../ui/Icon'
-import { AppFooter, pausedLabel, refreshLineState, type RefreshControl } from '../ui/Footer'
+import { AppFooter, pausedLabel, pausedUntil, refreshLineState, type RefreshControl } from '../ui/Footer'
 import { useRefresh } from '../ui/useRefresh'
 import type { RefreshOutcome } from '../state/useMyWork'
 import { knownSize } from '../rules/cardSize'
@@ -146,13 +146,13 @@ function useBrowse(): BrowseProps {
 }
 
 /** Refresh without GitHub: a fetch that takes 1.2s and lands, or fails with ?refresh=fail. Paused while rate-limited. */
-function usePreviewRefresh(paused: string | null = null): RefreshControl {
+function usePreviewRefresh(paused: string | null = null, until: string | null = null): RefreshControl {
   const fail = new URLSearchParams(location.search).get('refresh') === 'fail'
   const fake = useCallback(
     () => new Promise<RefreshOutcome>((resolve) => setTimeout(() => resolve(fail ? 'failed' : 'ok'), 1200)), [fail],
   )
   const { phase, failures, refused, run } = useRefresh(fake, paused !== null)
-  return { phase, failures, refused, run, paused }
+  return { phase, failures, refused, run, paused, until }
 }
 
 /** The preview's stand-in for a description fetch: invented text after a short wait, none for some cards. */
@@ -210,7 +210,7 @@ function Preview() {
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
       : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() } : null
-  const refresh = usePreviewRefresh(pausedLabel(notice))
+  const refresh = usePreviewRefresh(pausedLabel(notice), pausedUntil(notice))
   // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh: with new counts
   // ('more'), with a new card first in Next ('top'), or with a new failing item first in In progress ('needs').
   React.useEffect(() => {

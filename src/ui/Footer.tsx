@@ -32,8 +32,15 @@ export interface RefreshControl {
   /** Bumped by each refresh asked for while paused: the button shakes once and announces the pause. */
   refused: number
   run(): void
-  /** While GitHub rate-limits: what the button says instead, and it does nothing. */
+  /** While GitHub rate-limits: the button's name and tooltip, the whole sentence; it does nothing. */
   paused: string | null
+  /** While GitHub rate-limits: the time it lifts ("14:05"). The button then shows GitHub's mark and says so. */
+  until?: string | null
+}
+
+/** When GitHub's rate limit lifts, as a clock time; null when there is none. */
+export function pausedUntil(notice: ReadyNotice | null): string | null {
+  return notice?.kind === 'rate_limited' ? clockTime(notice.until) : null
 }
 
 /** Nothing is fetched while GitHub rate-limits, a manual refresh included; the button says until when. */
@@ -71,7 +78,7 @@ export function RefreshLine({ state }: { state: RefreshLineState }) {
  * moves. Under reduced motion only the colour changes; labels swap at once.
  */
 export function RefreshButton({ control }: { control: RefreshControl }) {
-  const { phase, failures, refused, run, paused } = control
+  const { phase, failures, refused, run, paused, until = null } = control
   const button = useRef<HTMLButtonElement>(null)
   const arc = useRef<HTMLSpanElement>(null)
   const check = useRef<HTMLSpanElement>(null)
@@ -81,7 +88,8 @@ export function RefreshButton({ control }: { control: RefreshControl }) {
   const done = phase === 'done'
 
   // The label: the old one leaves up 4px as the new one rises 4px into place.
-  const label = LABEL[phase]
+  // Rate-limited, the button is GitHub's status: its mark and when the limit lifts, in place of Refresh.
+  const label = until ? `Rate limited until ${until}` : LABEL[phase]
   const [leaving, setLeaving] = useState<string | null>(null)
   const shown = useRef(label)
   useLayoutEffect(() => {
@@ -136,15 +144,16 @@ export function RefreshButton({ control }: { control: RefreshControl }) {
   return (
     <>
       <button
-        ref={button} type="button" data-anchor="refresh" className={done ? 'ft-refresh done' : 'ft-refresh'}
+        ref={button} type="button" data-anchor="refresh"
+        className={until ? 'ft-refresh paused' : done ? 'ft-refresh done' : 'ft-refresh'}
         aria-busy={busy || undefined} aria-disabled={paused ? true : undefined} aria-label={paused ?? undefined}
         title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
       >
         <span className="rf-icon" aria-hidden="true">
-          <span className="rf-arc" ref={arc}><Icon name="refresh" size={12} /></span>
+          <span className="rf-arc" ref={arc}><Icon name={until ? 'mark-github' : 'refresh'} size={12} /></span>
           <span className="rf-check" ref={check}><Icon name="check" size={12} /></span>
         </span>
-        <StableText values={LABELS}>
+        <StableText values={until ? [...LABELS, label] : LABELS}>
           <span className="rf-l">
             {leaving && <span className="rf-out" ref={out} aria-hidden="true">{leaving}</span>}
             <span className="rf-in" ref={into} key={label}>{label}</span>
@@ -159,10 +168,8 @@ export function RefreshButton({ control }: { control: RefreshControl }) {
 
 export interface AppFooterProps {
   refresh: RefreshControl
-  /** Offline, its note shows beside Refresh, unless the header's banner already says it. */
+  /** GitHub's state: offline or a failed board shows beside Refresh; a rate limit, on Refresh itself. */
   notice: ReadyNotice | null
-  /** The header's banner is showing the notice: offline is said once, there. */
-  noticeInBanner?: boolean
   cardSize: CardSize
   onCardSize(size: CardSize): void
   /** The week so far, for Standup beside Refresh. */
@@ -177,11 +184,11 @@ export interface AppFooterProps {
 }
 
 /**
- * The expanded view's one quiet line: Refresh, Standup (and the offline note) on the left; the card size control
- * and the keys worth knowing on the right. ⌘− and ⌘= step the size. Its top line carries the refresh streak.
+ * The expanded view's one quiet line: Refresh, which is GitHub's status too, alone on the left with its notes;
+ * Standup, the card size control and the version on the right. ⌘− and ⌘= step the size. Its top line carries the refresh streak.
  */
 export function AppFooter({
-  refresh, notice, noticeInBanner = false, cardSize, onCardSize, week, fetching = false, standupView = 'prompter',
+  refresh, notice, cardSize, onCardSize, week, fetching = false, standupView = 'prompter',
   onStandupView = () => {}, onOpen = () => {},
 }: AppFooterProps) {
   const latest = useRef({ cardSize, onCardSize })
@@ -199,13 +206,19 @@ export function AppFooter({
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
-  const offline = notice?.kind === 'offline' && !noticeInBanner
   return (
     <footer className="app-ft">
       <RefreshLine state={refreshLineState(refresh.phase, fetching)} />
+      {/* Refresh has the bottom-left corner to itself: it doubles as GitHub's status and grows when rate-limited, into
+          empty room. Standup has nothing to do with it and opens the right group. */}
       <RefreshButton control={refresh} />
+      {/* GitHub's state, said here so nothing above the board moves: offline, or the whole board turned down. The
+          rate limit needs no note: Refresh itself says it. */}
+      {notice?.kind === 'offline' && <span className="ft-note">{noticeText(notice)}</span>}
+      {notice?.kind === 'board_failed' && (
+        <span className="ft-note" title={noticeText(notice)}>Couldn't load everyone's work. Yours is up to date.</span>
+      )}
       {week && <Standup week={week} notice={notice} view={standupView} onView={onStandupView} onOpen={onOpen} />}
-      {offline && <span className="ft-note">{noticeText(notice)}</span>}
       <div className="ft-size" data-anchor="size" role="group" aria-label="Card size">
         {CARD_SIZES.map((size) => (
           <button

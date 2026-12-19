@@ -50,6 +50,11 @@ const ALLOWED = {
     anchors: /^(heading|card)-/, axes: ['y'],
     reason: 'A notice banner appeared or went, announced (role=status): it may move the board down or back up; never sideways.',
   },
+  rateLimit: {
+    anchors: /^refresh$/, axes: ['w'],
+    reason: 'GitHub rate-limited: Refresh says so in its own place ("Rate limited until …"), alone in the footer\'s '
+      + 'left corner, so only it grows, into empty room; nothing beside it moves.',
+  },
   // Only for data-refresh steps.
   arrived: {
     anchors: /^card-next$/, axes: ['y'],
@@ -156,13 +161,12 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    name: 'Notices: offline, then rate-limited, in the banner and the footer',
+    name: 'Notices: offline, then rate-limited, in the footer only: nothing above the board moves',
     view: 'expanded',
     steps: [
-      { name: 'offline', act: harness("notice('offline')"), until: shows('.ft-note'), allow: [ALLOWED.banner] },
-      // The banner is already there; only its words change, so nothing may move.
-      { name: 'rate-limited', act: harness("notice('rate')"), until: shows('[data-anchor=refresh][aria-disabled=true]') },
-      { name: 'cleared', act: harness('notice(null)'), until: gone('.notice'), allow: [ALLOWED.banner] },
+      { name: 'offline', act: harness("notice('offline')"), until: shows('.ft-note') },
+      { name: 'rate-limited', act: harness("notice('rate')"), until: shows('[data-anchor=refresh][aria-disabled=true]'), allow: [ALLOWED.rateLimit] },
+      { name: 'cleared', act: harness('notice(null)'), until: gone('[data-anchor=refresh][aria-disabled=true]'), allow: [ALLOWED.rateLimit] },
     ],
   },
   {
