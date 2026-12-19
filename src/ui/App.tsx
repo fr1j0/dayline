@@ -362,7 +362,7 @@ export default function App() {
     if (view === 'settings') {
       return (
         <SettingsView
-          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings}
+          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings} onQuit={quit}
         />
       )
     }
@@ -402,7 +402,7 @@ export default function App() {
         <Header
           mode={state.board.mode} projects={projects} filterProjectId={settings.filterProjectId}
           doneWindowDays={settings.doneWindowDays} theme={settings.theme} onCycleTheme={onCycleTheme}
-          onOpenSettings={openSettings} onQuit={quit} notice={state.notice} onSignIn={signInAgain}
+          onOpenSettings={openSettings} notice={state.notice} onSignIn={signInAgain}
           controls={controls('ib')} browse={browseProps} greeting={greeting}
           bar={(
             <CommandBar

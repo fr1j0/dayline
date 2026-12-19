@@ -116,7 +116,7 @@ function SettingsPreview() {
   return (
     <SettingsView
       settings={settings} projects={settingsProjects} onChange={setSettings} onSignOut={async () => console.info('sign out')}
-      onClose={() => console.info('back to board')}
+      onClose={() => console.info('back to board')} onQuit={() => console.info('quit')}
     />
   )
 }
@@ -269,7 +269,7 @@ function Preview() {
       <Header
         mode={board.mode} today={today} projects={projects} filterProjectId={filter}
         doneWindowDays={7} theme={theme} onCycleTheme={() => setTheme(nextTheme(theme))}
-        onOpenSettings={() => {}} onQuit={() => console.info('quit')} notice={notice} onSignIn={() => {}}
+        onOpenSettings={() => {}} notice={notice} onSignIn={() => {}}
         browse={browse} greeting={greeting}
         bar={(
           <CommandBar

@@ -5,7 +5,6 @@ import { clockTime, rateLimitText } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
 import { Icon, type OcticonName } from './Icon'
-import { MenuButton } from './MenuButton'
 import type { ThemeSetting } from './theme'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -206,26 +205,6 @@ function TimeBar({ mode, browse, about }: { mode: TimeMode; browse: BrowseProps;
   )
 }
 
-/** The gear: Settings and Quit. */
-function SettingsMenu({ onOpenSettings, onQuit }: { onOpenSettings(): void; onQuit?(): void }) {
-  return (
-    <MenuButton label="Settings menu" title="Settings" face={<Icon name="gear" />}>
-      {(close) => (
-        <>
-          <button type="button" className="menu-item" onClick={() => { close(); onOpenSettings() }}>
-            <span className="grow">Settings</span>
-          </button>
-          {onQuit && (
-            <button type="button" className="menu-item" onClick={() => { close(); onQuit() }}>
-              <span className="grow">Quit Dayline</span>{' '}<kbd>⌘Q</kbd>
-            </button>
-          )}
-        </>
-      )}
-    </MenuButton>
-  )
-}
-
 export interface HeaderProps {
   mode: TimeMode
   today?: Date
@@ -237,8 +216,6 @@ export interface HeaderProps {
   theme: ThemeSetting
   onCycleTheme(): void
   onOpenSettings(): void
-  /** Quit Dayline, offered in the settings menu. */
-  onQuit?(): void
   notice: ReadyNotice | null
   onSignIn(): void
   /** "<hello> <name>"; without it the header greets with a hello of its own and no name. */
@@ -286,7 +263,10 @@ export function Header(props: HeaderProps) {
             >
               <Icon name={THEME_MODE[props.theme].icon} />
             </button>
-            <SettingsMenu onOpenSettings={props.onOpenSettings} onQuit={props.onQuit} />
+            {/* The gear opens Settings in one click; Quit lives at Settings' end and on the menu-bar icon's right click. */}
+            <button type="button" className="ib" onClick={props.onOpenSettings} aria-label="Settings" title="Settings">
+              <Icon name="gear" />
+            </button>
             {props.controls && <span className="wc-rule" aria-hidden="true" />}
             {props.controls}
           </div>

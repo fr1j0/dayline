@@ -476,7 +476,7 @@ const CHECKS: Check[] = [
   {
     // The table's Columns icon sits in the command bar, after the Board | Table switch, near the right edge: its
     // menu must open leftward, not off the edge. Nothing takes a row under the bar: the header ends with it.
-    name: 'Menus at 820×520: Columns in the command bar, Settings at the right, Standup over the whole frame, the suggestions',
+    name: 'Menus at 820×520: Columns in the command bar, Standup over the whole frame, the suggestions',
     view: 'expanded',
     params: 'frame=window&view=table',
     run: async (page) => {
@@ -487,7 +487,6 @@ const CHECKS: Check[] = [
       if (await page.$eval('.hd .cmd-wrap', (el) => el.nextElementSibling !== null)) return ['something follows the command bar in the header']
       return [
         ...await opensInside(page, 'the Columns menu', () => columns.click(), '.cols-menu', 232),
-        ...await opensInside(page, 'the settings menu', (p) => p.click('[aria-label="Settings menu"]'), '.hd-row .menu'),
         ...await coversFrame(page, 'Standup', (p) => p.click('[data-anchor=standup]'), '.su'),
         ...await opensInside(page, 'the command bar suggestions', (p) => p.click('.cmd input'), '.cmd-pop'),
       ]

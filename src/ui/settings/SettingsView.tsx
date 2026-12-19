@@ -105,9 +105,11 @@ export interface SettingsViewProps {
   onChange(s: Settings): void
   onSignOut(): Promise<void>
   onClose(): void
+  /** Quit Dayline: Settings' last row, as the gear opens Settings directly. */
+  onQuit(): void
 }
 
-export function SettingsView({ settings, projects, onChange, onSignOut, onClose }: SettingsViewProps) {
+export function SettingsView({ settings, projects, onChange, onSignOut, onClose, onQuit }: SettingsViewProps) {
   useEffect(() => {
     // Esc goes back to the board, and is marked handled: the app's own Esc (close the window) skips a handled one.
     // Without the mark it would close the window too, as the board's re-render lands between the two listeners.
@@ -217,6 +219,10 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose 
               <button type="button" className="bt" onClick={signOut}><Icon name="sign-out" />Sign out</button>
             </div>
             {signOutError && <p className="st-err" role="alert"><Icon name="alert" />Could not sign out. Try again.</p>}
+            <div className="st-row">
+              <span className="st-hint">Closes Dayline and takes it off the menu bar.</span>
+              <button type="button" className="bt" onClick={onQuit}>Quit Dayline <kbd>⌘Q</kbd></button>
+            </div>
           </section>
         </div>
       </div>

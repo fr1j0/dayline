@@ -23,8 +23,9 @@ function setup(settings: Settings = DEFAULT_SETTINGS) {
   const onChange = vi.fn()
   const onSignOut = vi.fn(async () => {})
   const onClose = vi.fn()
-  render(<SettingsView settings={settings} projects={projects} onChange={onChange} onSignOut={onSignOut} onClose={onClose} />)
-  return { onChange, onSignOut, onClose, last: (): Settings => onChange.mock.calls[onChange.mock.calls.length - 1][0] }
+  const onQuit = vi.fn()
+  render(<SettingsView settings={settings} projects={projects} onChange={onChange} onSignOut={onSignOut} onClose={onClose} onQuit={onQuit} />)
+  return { onChange, onSignOut, onClose, onQuit, last: (): Settings => onChange.mock.calls[onChange.mock.calls.length - 1][0] }
 }
 
 /** The lane checked in a status option's segmented control. */
@@ -152,7 +153,7 @@ describe('SettingsView', () => {
   })
 
   it('has no legends: every section heading is a heading inside its card', () => {
-    const { container } = render(<SettingsView settings={DEFAULT_SETTINGS} projects={projects} onChange={() => {}} onSignOut={async () => {}} onClose={() => {}} />)
+    const { container } = render(<SettingsView settings={DEFAULT_SETTINGS} projects={projects} onChange={() => {}} onSignOut={async () => {}} onClose={() => {}} onQuit={() => {}} />)
     expect(container.querySelector('fieldset, legend')).toBeNull()
     const secs = [...container.querySelectorAll('.st-sec')]
     expect(secs.map((s) => s.firstElementChild!.tagName)).toEqual(secs.map(() => 'H2'))
@@ -169,7 +170,7 @@ describe('SettingsView', () => {
       ]),
       meta('P_y', 'Empty board', [{ id: 'F4', name: 'Status', options: [] }]),
     ]
-    render(<SettingsView settings={DEFAULT_SETTINGS} projects={withEmpty} onChange={() => {}} onSignOut={async () => {}} onClose={() => {}} />)
+    render(<SettingsView settings={DEFAULT_SETTINGS} projects={withEmpty} onChange={() => {}} onSignOut={async () => {}} onClose={() => {}} onQuit={() => {}} />)
     const ops = screen.getByRole('group', { name: 'Acme Ops' })
     expect(ops.querySelector('.st-field')).toBeNull()
     expect(ops).not.toHaveTextContent('AC status')
@@ -207,9 +208,15 @@ describe('SettingsView', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('ends with Quit Dayline, its key beside it', () => {
+    const { onQuit } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
+    expect(onQuit).toHaveBeenCalledTimes(1)
+  })
+
   it('says when no project has a status field yet', () => {
     const onChange = vi.fn()
-    render(<SettingsView settings={DEFAULT_SETTINGS} projects={[]} onChange={onChange} onSignOut={async () => {}} onClose={() => {}} />)
+    render(<SettingsView settings={DEFAULT_SETTINGS} projects={[]} onChange={onChange} onSignOut={async () => {}} onClose={() => {}} onQuit={() => {}} />)
     expect(screen.getByText(/No projects yet/)).toBeInTheDocument()
   })
 })
