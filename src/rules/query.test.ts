@@ -63,5 +63,8 @@ describe('looksLikeQualifier', () => {
     expect(looksLikeQualifier('-status:')).toBe(true)
     expect(looksLikeQualifier('fix login')).toBe(false)
     expect(looksLikeQualifier('"a:b"')).toBe(false)
+    // "Size: Medium" is the bar's own card size, typed with a space: not a qualifier.
+    expect(looksLikeQualifier('size: m')).toBe(false)
+    expect(looksLikeQualifier('size:')).toBe(true)
   })
 })

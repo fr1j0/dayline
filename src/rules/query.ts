@@ -49,8 +49,15 @@ function colonAt(text: string): number {
   return -1
 }
 
-/** A field name and a colon, outside quotes: the text is a qualifier, not title words. */
-export const looksLikeQualifier = (text: string) => colonAt(text.trim()) > (text.trim().startsWith('-') ? 1 : 0)
+/**
+ * A field name and a colon outside quotes, the value right after it (or nothing yet): the text is a qualifier, not
+ * title words. "size: m", with a space, is the bar's own "Size: Medium".
+ */
+export function looksLikeQualifier(text: string): boolean {
+  const t = text.trim()
+  const at = colonAt(t)
+  return at > (t.startsWith('-') ? 1 : 0) && !/\s/.test(text.slice(text.indexOf(t) + at + 1, text.indexOf(t) + at + 2))
+}
 
 const unquote = (v: string) => (v.length >= 2 && v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1) : v.replace(/"/g, ''))
 

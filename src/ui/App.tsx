@@ -127,7 +127,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
   const {
-    state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, browse, goTo, name, yourDay, week,
+    state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, viewer, browse, goTo, name, yourDay, week,
     fetching,
   } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
@@ -168,6 +168,10 @@ export default function App() {
 
   // The menu-bar icon shows a dot while something needs the user.
   const needsYou = state.kind === 'ready' && state.board.needsYou > 0
+  // GitHub filters in the command bar: values to suggest come from the cards shown; fields from the projects.
+  const boardCards = useMemo(() => (state.kind === 'ready'
+    ? Object.values(state.board.cells).flatMap((row) => Object.values(row).flat()) : []), [state])
+  const queryContext = useMemo(() => ({ projects, viewer, today: new Date() }), [projects, viewer])
   useEffect(() => {
     invoke('tray_set_attention', { on: needsYou }).catch(() => console.warn('Could not update the menu-bar icon'))
   }, [needsYou])
@@ -412,6 +416,7 @@ export default function App() {
               appliedViewId={settings.appliedViewId} onApplyView={onApplyView} items={goTo} onOpen={open}
               onSaveView={onSaveView} suggestedName={suggestName(tokens, projects)} toolsSlot={setToolsSlot}
               defaultViewId={settings.defaultViewId} viewActions={viewActions}
+              cards={boardCards} queryContext={queryContext}
               day={browsedDay && browse.bounds && browsedDay < browse.bounds.today ? {
                 day: browsedDay, loading: browse.loading, failed: browse.failed, onRetry: browse.retry,
                 onBack: () => selectDay(null),

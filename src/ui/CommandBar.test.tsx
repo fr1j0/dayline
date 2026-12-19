@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
+import type { Card } from '../domain/types'
 import type { SavedView, ViewTokens } from '../rules/filters'
+import type { QueryContext } from '../rules/queryMatch'
 import { CommandBar, fuzzyMatch, type CommandBarProps } from './CommandBar'
 import { Icon } from './Icon'
 
@@ -88,7 +90,8 @@ describe('CommandBar', () => {
   it('groups suggestions as View, Projects, Filters and Views, with the matched letters bold', () => {
     render(<Harness />)
     fireEvent.change(box(), { target: { value: 're' } })
-    expect(groupNames()).toEqual(['Projects', 'Filters', 'Views', 'Go to'])
+    // Filter fields (repo:, reason:) and title search come after the bar's own groups.
+    expect(groupNames()).toEqual(['Projects', 'Filters', 'Views', 'Go to', 'Fields', 'Search'])
     const relay = options().find((o) => o.textContent === 'Acme Relay')!
     expect(relay.querySelector('mark')?.textContent).toBe('Re')
     expect(options().map((o) => o.textContent)).toContain('Review requested')
@@ -226,7 +229,7 @@ describe('CommandBar', () => {
     fireEvent.click(within(go).getAllByRole('option')[0])
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/41')
     fireEvent.change(box(), { target: { value: 'notes' } })
-    expect(options().map((o) => o.textContent)).toEqual(['#41 Release notes draftacme/app'])
+    expect(options().map((o) => o.textContent)).toEqual(['#41 Release notes draftacme/app', 'Titles containing “notes”'])
   })
 
   it('applies a saved view from the Views group', () => {
@@ -237,10 +240,12 @@ describe('CommandBar', () => {
     expect(onApplyView).toHaveBeenCalledWith('v1')
   })
 
-  it('says so when nothing matches', () => {
+  it('says so when nothing matches; from two letters, titles can still be searched', () => {
     render(<Harness />)
-    fireEvent.change(box(), { target: { value: 'zzzz' } })
+    fireEvent.change(box(), { target: { value: 'x' } })
     expect(screen.getByRole('listbox')).toHaveTextContent('No matches. Try a project, a filter or #123.')
+    fireEvent.change(box(), { target: { value: 'zzzz' } })
+    expect(options().map((o) => o.textContent)).toEqual(['Titles containing “zzzz”'])
   })
 
   it('keeps Esc to itself: the first closes the list, the second leaves the bar', () => {
@@ -393,9 +398,10 @@ describe('CommandBar', () => {
     const spy = vi.fn()
     render(<Harness spy={spy} start={{ view: 'board', project: null, filters: [], size: 'medium' }} />)
     fireEvent.change(box(), { target: { value: 'size' } })
-    expect(groupNames()).toEqual(['View'])
-    expect(options().map((o) => o.textContent)).toEqual(['Size: Small', 'Size: Medium', 'Size: Large'])
-    expect(options().map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
+    expect(groupNames()).toEqual(['View', 'Fields', 'Search'])
+    const sizes = within(screen.getByRole('group', { name: 'View' })).getAllByRole('option')
+    expect(sizes.map((o) => o.textContent)).toEqual(['Size: Small', 'Size: Medium', 'Size: Large'])
+    expect(sizes.map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
     fireEvent.click(options()[2])
     expect(spy).toHaveBeenLastCalledWith({ view: 'board', project: null, filters: [], size: 'large' })
     expect(within(screen.getByRole('group', { name: 'Current view' })).queryByText(/Large/)).toBeNull()
@@ -466,5 +472,125 @@ describe('CommandBar: the day chip', () => {
     expect(chip()).toHaveClass('bad')
     fireEvent.click(within(chip()!).getByRole('button', { name: "Couldn't load Tuesday. Try again" }))
     expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CommandBar: GitHub filters', () => {
+  const card = (id: string, labels: string[]): Card => ({
+    key: id, row: 'work', lane: 'next', isBug: false, project: null, alsoIn: 0, signal: null, parent: null,
+    item: {
+      id, kind: 'issue', number: 1, repo: 'acme/app', title: 't', url: '', state: 'open', closedReason: null, closedAt: null,
+      updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels, reasons: [], parentId: null, subIssues: [], subIssuesTotal: 0,
+      pulls: [], people: [], projectValues: [],
+    },
+  })
+  const queryContext: QueryContext = {
+    projects: [{
+      id: 'P_app', number: 1, title: 'Acme App', owner: 'acme', url: '', colorIndex: 0, statusFields: [], iteration: null,
+      size: null, estimateFieldName: null, targetDateFieldName: null, priority: { fieldName: 'Priority', options: ['P0', 'P1'] },
+    }],
+    viewer: 'jo-park', today: new Date(2026, 11, 16, 10),
+  }
+  const cards = [card('a', ['bug', 'backend'])]
+  const bar = (over: Parameters<typeof Harness>[0] = {}) => render(<Harness cards={cards} queryContext={queryContext} {...over} />)
+  const toks = () => screen.getByRole('group', { name: 'Current view' })
+
+  it('turns field:value into a chip on Enter, and empties the input', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    fireEvent.change(box(), { target: { value: 'label:bugs-only' } })
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:bugs-only'] }))
+    expect(box()).toHaveValue('')
+    expect(within(toks()).getByRole('button', { name: 'Remove label:bugs-only' })).toBeInTheDocument()
+  })
+
+  it('offers only fields and values while a qualifier is typed, and Enter on a value makes the chip', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    fireEvent.change(box(), { target: { value: 'label:b' } })
+    expect(groupNames()).toEqual(['Label'])
+    expect(options().map((o) => o.textContent)).toEqual(['label:bug', 'label:backend'])
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:bug'] }))
+  })
+
+  it('Enter on a field name fills it in and keeps the list open, making no chip', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    fireEvent.change(box(), { target: { value: 'prio' } })
+    expect(options()[0]).toHaveTextContent('priority:')
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(box()).toHaveValue('priority:')
+    expect(spy).not.toHaveBeenCalled()
+    expect(options().map((o) => o.textContent)).toEqual(['priority:P0', 'priority:P1'])
+  })
+
+  it('keeps plain words for what they did, with title search last', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    fireEvent.change(box(), { target: { value: 'export' } })
+    expect(options()[0]).toHaveTextContent('#412 Export button stays disabled')
+    expect(groupNames().slice(-1)).toEqual(['Search'])
+    const search = options()[options().length - 1]
+    expect(search).toHaveTextContent('Titles containing “export”')
+    fireEvent.click(search)
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['export'] }))
+  })
+
+  it('splits a pasted GitHub filter into chips, in order', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    fireEvent.paste(box(), { clipboardData: { getData: () => 'label:bug -status:Done milestone:v2' } })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:bug', '-status:Done', 'milestone:v2'] }))
+    expect(box()).toHaveValue('')
+  })
+
+  it('leaves a pasted plain phrase in the input', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    const paste = new Event('paste', { bubbles: true, cancelable: true })
+    Object.assign(paste, { clipboardData: { getData: () => 'release notes' } })
+    box().dispatchEvent(paste)
+    expect(paste.defaultPrevented).toBe(false)
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('keeps a filter it cannot apply as a warning chip that says why, on focus too', () => {
+    bar({ start: { view: 'board', project: null, filters: [], query: ['label:bug', 'milestone:v2'] } })
+    const ok = within(toks()).getByText('label:bug').closest('.tok')!
+    const off = within(toks()).getByText('milestone:v2').closest('.tok') as HTMLElement
+    expect(ok).not.toHaveClass('q-off')
+    expect(off).toHaveClass('q', 'q-off')
+    expect(off).toHaveAccessibleDescription("isn't applied: Dayline doesn't read milestones")
+    fireEvent.focus(off)
+    const pop = document.querySelector('.cmd-pop')!
+    expect(pop).toHaveTextContent("milestone:v2 isn't applied: Dayline doesn't read milestones")
+    expect(pop.querySelector('.sg-f')).toHaveTextContent('EnterEditDeleteRemoveEscClose')
+  })
+
+  it('Enter on a chip puts it back in the input to edit; Delete removes it', () => {
+    const spy = vi.fn()
+    bar({ spy, start: { view: 'board', project: null, filters: [], query: ['label:bug', 'is:pr'] } })
+    const chip = within(toks()).getByText('label:bug').closest('.tok') as HTMLElement
+    fireEvent.keyDown(chip, { key: 'Enter' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['is:pr'] }))
+    expect(box()).toHaveValue('label:bug')
+    const pr = within(toks()).getByText('is:pr').closest('.tok') as HTMLElement
+    fireEvent.keyDown(pr, { key: 'Delete' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: [] }))
+  })
+
+  it('takes the last chip off with Backspace in an empty input', () => {
+    const spy = vi.fn()
+    bar({ spy, start: { view: 'board', project: null, filters: ['bugs'], query: ['label:bug'] } })
+    fireEvent.keyDown(box(), { key: 'Backspace' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ filters: ['bugs'], query: [] }))
+  })
+
+  it('beside an applied view, shows only the qualifiers added to it', () => {
+    const withQuery: SavedView[] = [{ ...views[0], query: ['label:bug'] }, views[1]]
+    bar({ views: withQuery, appliedViewId: 'v1', start: { view: 'board', project: 'P_app', filters: ['needsMe'], query: ['label:bug', 'is:pr'] } })
+    expect([...toks().children].map((c) => c.textContent)).toEqual(['Release prep', 'is:pr'])
   })
 })

@@ -289,6 +289,8 @@ function Preview() {
               setApplied(id)
             }}
             suggestedName={suggestName(tokens, projects)} toolsSlot={setSlot} defaultViewId={defaultId}
+            cards={Object.values(shown.cells).flatMap((row) => Object.values(row).flat())}
+            queryContext={{ projects: filterProjects, viewer: 'jo-park', today }}
             day={browse.day && browse.day < browse.bounds.today
               ? { day: browse.day, loading: browse.loading, onBack: () => browse.onSelect(null) } : undefined}
             viewActions={{
