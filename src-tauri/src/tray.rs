@@ -9,10 +9,13 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::image::Image;
+use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, Runtime, WebviewWindow, WindowEvent};
 
 const TRAY_ID: &str = "dayline";
+/// The right-click menu's one item.
+const QUIT_ID: &str = "quit";
 pub const DROPDOWN: &str = "dropdown";
 /// Sent to the dropdown each time it is shown; the page picks a new hello on it.
 pub const DROPDOWN_SHOWN: &str = "dropdown-shown";
@@ -411,9 +414,20 @@ pub fn toggle<R: Runtime>(app: &AppHandle<R>, clicked: Option<Rect>) {
 pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     app.manage(Dropdown::default());
 
+    // A right click on the icon gives the usual menu-bar app menu: Quit. A left click still opens the dropdown.
+    let quit = MenuItem::with_id(app, QUIT_ID, "Quit Dayline", true, Some("CmdOrCtrl+Q"))?;
+    let menu = Menu::with_items(app, &[&quit])?;
+
     TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(icon(false))
         .tooltip("Dayline")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| {
+            if event.id() == QUIT_ID {
+                app.exit(0);
+            }
+        })
         .on_tray_icon_event(|tray, event| {
             // The dropdown toggles on press, as macOS status menus do; the blur guard is timed from the press too.
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Down, rect, .. } = event {

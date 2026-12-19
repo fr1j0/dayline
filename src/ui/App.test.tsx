@@ -50,7 +50,6 @@ const key = (k: string, init: KeyboardEventInit = {}, target: Element = document
 const calls = (cmd: string) => invokeMock.mock.calls.filter(([c]) => c === cmd)
 /** Expanded, Settings sits in the gear's menu. */
 const openSettings = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
 }
 
@@ -388,21 +387,13 @@ describe('the expanded dropdown', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sign out. Try again.'))
   })
 
-  it('quits from the settings menu; the footer offers no quit', () => {
+  it('quits from the bottom of settings; neither the header nor the footer offers a quit', () => {
     render(<App />)
     expect(screen.getByRole('contentinfo')).not.toHaveTextContent('Quit')
-    expect(within(screen.getByRole('contentinfo')).queryByRole('button', { name: /Quit/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
+    expect(screen.queryByRole('button', { name: /Quit/ })).toBeNull()
+    openSettings()
     fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
     expect(calls('app_quit')).toHaveLength(1)
-  })
-
-  it('leaves the open settings menu to Esc, without closing the dropdown', () => {
-    render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
-    key('Escape', {}, document.activeElement!)
-    expect(hideMock).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Settings menu' })).toHaveAttribute('aria-expanded', 'false')
   })
 })
 

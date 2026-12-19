@@ -81,7 +81,7 @@ describe('Header', () => {
     expect(parts).toEqual(['brand', 'brand-rule', 'h1', 'hdate', 'vh', 'week', 'wc'])
     const controls = row.querySelector('.wc')!
     expect(within(controls as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
-      .toEqual(['Theme: System', 'Settings menu', 'Collapse'])
+      .toEqual(['Theme: System', 'Settings', 'Collapse'])
     // The command bar sits under it, full width, and ends the header: saved views live in the bar, no row of their own.
     expect(row.nextElementSibling).toHaveClass('cmd-wrap')
     expect(row.nextElementSibling?.nextElementSibling).toBeNull()
@@ -110,67 +110,14 @@ describe('Header', () => {
     expect(container.querySelectorAll('button.ib')).toHaveLength(2)
   })
 
-  it('opens settings and quits from the settings menu', () => {
+  it('opens settings straight from the gear: one click, no menu, and no quit in the header', () => {
     const onOpenSettings = vi.fn()
-    const onQuit = vi.fn()
-    render(<Header {...props({ onOpenSettings, onQuit })} />)
-    const gear = screen.getByRole('button', { name: 'Settings menu' })
-    expect(gear).toHaveAttribute('aria-expanded', 'false')
+    render(<Header {...props({ onOpenSettings })} />)
+    const gear = screen.getByRole('button', { name: 'Settings' })
+    expect(gear).not.toHaveAttribute('aria-haspopup')
     fireEvent.click(gear)
-    expect(gear).toHaveAttribute('aria-expanded', 'true')
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Settings' }))
-    // Settings and Quit only: the keys have their own button.
-    expect(screen.queryByRole('list', { name: 'Keyboard shortcuts' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Quit Dayline ⌘Q' }))
-    expect(onQuit).toHaveBeenCalledTimes(1)
-    fireEvent.click(gear)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     expect(onOpenSettings).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('list', { name: 'Keyboard shortcuts' })).toBeNull()
-  })
-
-  it('closes the settings menu with Esc, back on the gear, without letting Esc go further', () => {
-    render(<Header {...props()} />)
-    const gear = screen.getByRole('button', { name: 'Settings menu' })
-    fireEvent.click(gear)
-    const esc = fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-    expect(esc).toBe(false)
-    expect(gear).toHaveAttribute('aria-expanded', 'false')
-    expect(document.activeElement).toBe(gear)
-  })
-
-  it('closes the settings menu when focus leaves it and the gear', () => {
-    render(<><Header {...props()} /><button type="button">Elsewhere</button></>)
-    const gear = screen.getByRole('button', { name: 'Settings menu' })
-    fireEvent.click(gear)
-    const settings = screen.getByRole('button', { name: 'Settings' })
-    // Moving within the menu, or back to the gear, keeps it open.
-    fireEvent.blur(settings, { relatedTarget: gear })
-    expect(gear).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.blur(settings, { relatedTarget: screen.getByRole('button', { name: 'Elsewhere' }) })
-    expect(gear).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('keeps the settings menu open on a blur with nowhere to go, as a click on a button gives in WebKit', () => {
-    render(<Header {...props()} />)
-    const gear = screen.getByRole('button', { name: 'Settings menu' })
-    fireEvent.click(gear)
-    fireEvent.blur(screen.getByRole('button', { name: 'Settings' }), { relatedTarget: null })
-    expect(gear).toHaveAttribute('aria-expanded', 'true')
-  })
-
-  it('runs an item clicked while another item has focus', () => {
-    const onQuit = vi.fn()
-    render(<Header {...props({ onQuit })} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings menu' }))
-    const settings = screen.getByRole('button', { name: 'Settings' })
-    expect(document.activeElement).toBe(settings)
-    const quit = screen.getByRole('button', { name: 'Quit Dayline ⌘Q' })
-    // WebKit does not focus a clicked button: the focused item blurs to nowhere, then the click lands.
-    fireEvent.mouseDown(quit)
-    fireEvent.blur(settings, { relatedTarget: null })
-    fireEvent.click(quit)
-    expect(onQuit).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: /Quit/ })).toBeNull()
   })
 
   it('marks past, today and future days for the week bar', () => {
