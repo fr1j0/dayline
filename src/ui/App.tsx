@@ -12,7 +12,7 @@ import type { Settings } from '../state/settings'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
-import { AppFooter, pausedLabel, refreshLineState, type RefreshControl } from './Footer'
+import { AppFooter, pausedLabel, pausedUntil, refreshLineState, type RefreshControl } from './Footer'
 import { useRefresh } from './useRefresh'
 import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { useViewShortcuts } from './useViewShortcuts'
@@ -138,10 +138,11 @@ export default function App() {
   const dayBoard = state.kind === 'ready' ? yourDay ?? state.board : null
   // Refresh, from the expanded footer or ⌘R: a full refresh.
   const paused = state.kind === 'ready' ? pausedLabel(state.notice) : null
+  const until = state.kind === 'ready' ? pausedUntil(state.notice) : null
   const { phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh } = useRefresh(refreshNow, paused !== null)
   const refreshControl = useMemo<RefreshControl>(
-    () => ({ phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh, paused }),
-    [refreshPhase, refreshFailures, refreshRefused, runRefresh, paused],
+    () => ({ phase: refreshPhase, failures: refreshFailures, refused: refreshRefused, run: runRefresh, paused, until }),
+    [refreshPhase, refreshFailures, refreshRefused, runRefresh, paused, until],
   )
   useEffectiveTheme(settings.theme)
   const [view, setView] = useState<'board' | 'settings'>('board')
@@ -439,7 +440,7 @@ export default function App() {
           />
         </div>
         <AppFooter
-          refresh={refreshControl} notice={state.notice} noticeInBanner cardSize={settings.cardSize}
+          refresh={refreshControl} notice={state.notice} cardSize={settings.cardSize}
           onCardSize={onCardSize} week={week} fetching={fetching} standupView={settings.standupView}
           onStandupView={onStandupView} onOpen={open}
         />

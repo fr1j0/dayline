@@ -263,9 +263,11 @@ export function Header(props: HeaderProps) {
         day={browse.day} today={browse.bounds.today} loading={browse.loading} failed={browse.failed}
         onRetry={browse.onRetry} onBack={() => browse.onSelect(null)}
       />
-      {notice && (
-        <div className={notice.kind === 'offline' || notice.kind === 'rate_limited' || notice.kind === 'board_failed' ? 'notice' : 'notice bad'} role="status">
-          <Icon name={notice.kind === 'offline' ? 'cloud-offline' : notice.kind === 'rate_limited' ? 'clock' : 'alert'} />
+      {/* Only what you must act on sits above the board; GitHub's state (offline, rate limit, a failed board) is said
+          in the footer, so the board never moves for it. */}
+      {(notice?.kind === 'auth' || notice?.kind === 'scope') && (
+        <div className="notice bad" role="status">
+          <Icon name="alert" />
           <span className="msg">{noticeText(notice)}</span>
           {notice.kind === 'auth' && <button type="button" className="bt" onClick={props.onSignIn}>Sign in</button>}
         </div>

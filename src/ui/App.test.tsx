@@ -551,15 +551,21 @@ describe('the expanded frame', () => {
     expect(within(app.querySelector('.app-ft') as HTMLElement).getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
   })
 
-  it('puts the offline note once, in the fixed area above the content, not in the footer too', () => {
+  it('says offline once, beside Refresh, pushing nothing down', () => {
     settings = EXPANDED
     state = { kind: 'ready', board, notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' } }
     const { container } = render(<App />)
-    const note = container.querySelector('main.app > .notice')!
-    expect(note).toHaveTextContent('Offline')
-    expect(note.compareDocumentPosition(container.querySelector('.content')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(container.querySelector('main.app > .notice')).toBeNull()
     expect(screen.getAllByText(/^Offline/)).toHaveLength(1)
-    expect(container.querySelector('.app-ft')).not.toHaveTextContent('Offline')
+    expect(container.querySelector('.app-ft .ft-note')).toHaveTextContent('Offline, showing data from 10:20')
+  })
+
+  it('shows the rate limit on Refresh itself, and nowhere above the board', () => {
+    settings = EXPANDED
+    state = { kind: 'ready', board, notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } }
+    const { container } = render(<App />)
+    expect(container.querySelector('main.app > .notice')).toBeNull()
+    expect(container.querySelector('.app-ft [data-anchor=refresh]')).toHaveTextContent('Rate limited until 14:05')
   })
 
   it('runs a full refresh from the footer button, and says up to date once it lands', async () => {

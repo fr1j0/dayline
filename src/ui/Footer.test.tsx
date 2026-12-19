@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { AppFooter, pausedLabel, RefreshButton, type AppFooterProps, type RefreshControl } from './Footer'
+import octicons from '@primer/octicons'
+import { AppFooter, pausedLabel, pausedUntil, RefreshButton, type AppFooterProps, type RefreshControl } from './Footer'
 
 const control = (over: Partial<RefreshControl> = {}): RefreshControl => ({ phase: 'idle', failures: 0, refused: 0, run: () => {}, paused: null, ...over })
 const props = (over: Partial<AppFooterProps> = {}): AppFooterProps => ({
@@ -51,11 +52,25 @@ describe('AppFooter', () => {
     expect(line({ refresh: control({ phase: 'done' }), fetching: false })).toBe('rf-line done')
   })
 
-  it('says offline once: not in the footer when the header banner already does', () => {
-    const { container } = render(<AppFooter {...props({
-      notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' }, noticeInBanner: true,
-    })} />)
-    expect(container).not.toHaveTextContent('Offline')
+  it("says a failed board beside Refresh, short, with the whole reason on hover", () => {
+    const { container } = render(<AppFooter {...props({ notice: { kind: 'board_failed' } })} />)
+    const note = container.querySelector('.ft-note')!
+    expect(note).toHaveTextContent("Couldn't load everyone's work. Yours is up to date.")
+    expect(note).toHaveAttribute('title', "Couldn't load everyone's work: GitHub turned down a large request. Yours is up to date.")
+  })
+
+  it('gives Refresh the bottom-left corner alone: Standup sits on the right, before the card size', () => {
+    const week = { items: [], loading: false, failed: false, start: '2026-12-14', load: () => {} } as unknown as AppFooterProps['week']
+    const { container } = render(<AppFooter {...props({ week })} />)
+    const anchors = [...container.querySelectorAll('footer.app-ft [data-anchor]')].map((e) => e.getAttribute('data-anchor'))
+    expect(anchors.slice(0, 3)).toEqual(['refresh', 'standup', 'size'])
+    // The right group starts at Standup: it takes the free room before it, so Refresh grows into empty space.
+    expect(container.querySelector('footer.app-ft > .wk')!.nextElementSibling).toHaveClass('ft-size')
+  })
+
+  it('leaves the rate limit to the Refresh button: no note beside it', () => {
+    const { container } = render(<AppFooter {...props({ notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } })} />)
+    expect(container.querySelector('.ft-note')).toBeNull()
   })
 })
 
@@ -103,6 +118,22 @@ describe('RefreshButton', () => {
     expect(button).toHaveAttribute('title', paused)
     fireEvent.click(button)
     expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it("reads as GitHub's status while paused: the GitHub mark and \"Rate limited until\", not Refresh", () => {
+    const paused = 'Refresh paused until 14:05: GitHub rate limit reached'
+    render(<RefreshButton control={control({ paused, until: '14:05' })} />)
+    const button = screen.getByRole('button', { name: paused })
+    expect(button.querySelector('.rf-in')).toHaveTextContent('Rate limited until 14:05')
+    const mark = /d="([^"]+)"/.exec(octicons['mark-github'].heights[16]!.path)![1]
+    expect(button.querySelector('.rf-arc path')!.getAttribute('d')).toBe(mark)
+    expect(button).toHaveClass('paused')
+  })
+
+  it('names the time the pause ends', () => {
+    expect(pausedUntil({ kind: 'rate_limited', until: '2026-12-16T07:05:00Z' })).toBe('14:05')
+    expect(pausedUntil(null)).toBeNull()
+    expect(pausedUntil({ kind: 'offline', since: '2026-12-16T03:20:00Z' })).toBeNull()
   })
 
   it('answers a refused refresh (⌘R or a click while paused) by announcing the pause politely', () => {

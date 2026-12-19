@@ -124,17 +124,18 @@ describe('Header', () => {
     expect(onSignIn).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the rate limit in the notice style, with no Sign in', () => {
-    const { container } = render(<Header {...props({ notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } })} />)
-    const notice = container.querySelector('.notice') as HTMLElement
-    expect(notice).toHaveTextContent('GitHub rate limit reached. Retrying at 14:05.')
-    expect(notice).toHaveAttribute('role', 'status')
-    expect(within(notice).queryByRole('button')).toBeNull()
+  it.each([
+    { kind: 'offline', since: '2026-12-16T03:42:00Z' },
+    { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' },
+    { kind: 'board_failed' },
+  ] as const)('pushes nothing down for a status notice ($kind): the footer says it', (notice) => {
+    const { container } = render(<Header {...props({ notice })} />)
+    expect(container.querySelector('.notice')).toBeNull()
   })
 
-  it('has no Sign in button on the offline notice', () => {
-    render(<Header {...props({ notice: { kind: 'offline', since: '2026-12-16T03:42:00Z' } })} />)
-    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+  it('keeps a notice you must act on at the top: the missing project scope', () => {
+    const { container } = render(<Header {...props({ notice: { kind: 'scope', missing: ['read:project'] } })} />)
+    expect(container.querySelector('.notice.bad')).toHaveTextContent("Your token can't read projects.")
   })
 
   it('ignores J and K while focus is in the command bar', () => {

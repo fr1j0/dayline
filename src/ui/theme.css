@@ -1044,6 +1044,8 @@ html, body, * { scrollbar-width: none; }
 }
 .ft-refresh:hover { background: var(--hover); color: var(--tx); }
 .ft-refresh.done, .ft-refresh.done:hover { color: var(--ok); }
+/* Rate-limited, it is GitHub's status, not a button to press: no hover, no press. */
+.ft-refresh.paused, .ft-refresh.paused:hover { background: none; color: var(--mt); }
 .ft-refresh:focus-visible { outline: none; box-shadow: var(--focus); }
 /* The icon's slot holds the arc and the check in one cell; they crossfade in place. */
 .rf-icon { display: inline-grid; transition: color var(--t-med) var(--ease); }
@@ -1229,6 +1231,8 @@ html, body, * { scrollbar-width: none; }
 .su .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); }
 .su .bt.primary:hover { background: var(--ac); }
 .su .bt[aria-disabled=true] { background: var(--btn); border-color: var(--btnb); color: var(--fa); }
+.app-ft > .wk { margin-left: auto; }
+.app-ft > .wk + .ft-size { margin-left: 8px; }
 .ft-size { display: inline-flex; margin-left: auto; padding: 2px; gap: 2px; border-radius: var(--r-chip); background: var(--pill); }
 .ft-size button {
   min-width: 22px; height: 20px; padding: 0 4px; border: 0; border-radius: var(--r-ctl); background: none; font-size: 11px;
