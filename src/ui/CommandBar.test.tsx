@@ -589,6 +589,25 @@ describe('CommandBar: GitHub filters', () => {
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:docs'] }))
   })
 
+  it('a chip clicked, changed and entered is replaced, even after an earlier edit was cancelled', () => {
+    const spy = vi.fn()
+    bar({ spy, start: { view: 'board', project: null, filters: [], query: ['label:bug', 'is:pr', '-status:Done'] } })
+    fireEvent.click(within(toks()).getByText('is:pr'))
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    fireEvent.click(within(toks()).getByText('is:pr'))
+    fireEvent.change(box(), { target: { value: 'is:issue' } })
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:bug', 'is:issue', '-status:Done'] }))
+  })
+
+  it('-has: typed and entered stays negated', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    fireEvent.change(box(), { target: { value: '-has:label' } })
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['-has:label'] }))
+  })
+
   it('Esc while editing a chip keeps the chip as it was', () => {
     const spy = vi.fn()
     bar({ spy, start: { view: 'board', project: null, filters: [], query: ['label:bug'] } })

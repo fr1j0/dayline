@@ -49,6 +49,11 @@ describe('querySuggestions: field names', () => {
     expect(querySuggestions('assignee:', withMe, ctx).list.map((x) => x.insert)).toEqual(['assignee:@me', 'assignee:ria-ng', 'assignee:tom-ek'])
   })
 
+  it('keeps the minus on -has: and -no: suggestions', () => {
+    expect(querySuggestions('-has:label', cards, ctx).list[0].insert).toBe('-has:label')
+    expect(querySuggestions('-no:lab', cards, ctx).list[0].insert).toBe('-no:label')
+  })
+
   it('offers no status field Dayline holds no values for', () => {
     const more = { ...ctx, projects: [{ ...meta, statusFields: [...meta.statusFields, { id: 'f3', name: 'Delivery Status', options: [] }] }] }
     expect(querySuggestions('deliv', cards, more).list).toEqual([])

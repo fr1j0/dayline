@@ -159,7 +159,12 @@ export function querySuggestions(input: string, cards: Card[], ctx: QueryContext
       .map((f, i) => ({ f, i, m: fuzzyMatch(f.name, partial) }))
       .filter((x) => good(x.m, partial))
       .sort((a, b) => a.m!.score - b.m!.score || a.i - b.i)
-      .map(({ f, m }) => ({ insert: `${name}:${f.name}`, label: `${name}:${f.name}`, hits: [...Array(name.length + 1).keys(), ...shift(m!.hits, name.length + 1)], icon: iconOf(f), score: m!.score }))
+      // The minus stays: "-has:label" is the opposite of "has:label".
+      .map(({ f, m }) => ({
+        insert: `${minus}${name}:${f.name}`, label: `${minus}${name}:${f.name}`,
+        hits: [...Array(minus.length + name.length + 1).keys(), ...shift(m!.hits, minus.length + name.length + 1)],
+        icon: iconOf(f), score: m!.score, exact: f.name === partial.trim().toLowerCase(),
+      }))
     return { group: 'Fields', list: list.slice(0, QUERY_PER_GROUP) }
   }
   const field = fields.find((f) => f.name === name)
