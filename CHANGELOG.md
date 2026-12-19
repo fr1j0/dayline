@@ -1,5 +1,30 @@
 # dayline
 
+## 0.4.0
+
+### Minor Changes
+
+- 54f471a: A past day no longer pushes the board down with a banner: it shows as the first chip in the command bar ("Tue 15 Dec"), its × back to today, with Try again in it when the day could not be loaded. In progress says "as of now" on a past day, on the board and in the table.
+- eb761ba: In the expanded view, a click on a board card opens the same detail popover as the collapsed view. In the table, a click on a row opens its details right under it: the description, pull requests, sub-issues (each opens in the table) and where it lives, with Open on GitHub. Rows no longer open GitHub on a click.
+- ddd1892: The gear opens Settings in one click. Quit Dayline moves to the end of Settings and to a right click on the menu-bar icon; ⌘Q still quits.
+- c413f71: Refresh is GitHub's status too: while GitHub rate-limits, it shows the GitHub mark and "Rate limited until 15:02" in place of a refresh that can't run, and the banner above the board is gone. Offline and a failed board are said beside it, so nothing above the board moves for GitHub's state; only a token problem you must fix still shows at the top. Refresh has the footer's left corner to itself; Standup moves to the right, before the card size.
+- b38ab74: Refresh is now Sync, and follows every fetch, not only the ones you ask for: while the line above the footer streaks, it says "Syncing…", disabled, with no icon. Only a sync you asked for ends with "Up to date". ⌘R is listed as Sync.
+- 4f8e135: Keyboard shortcuts move to a question mark in the footer, after the card size, and open with the ? key. The command bar loses its "A" key cap, so the input is wider. The list is clearer ("Next or previous card (↑ ↓ too)", "Previous or next day (← → too)", "Close or go back, then hide") and lists ? itself. Settings spells Esc as everywhere else, the size buttons say ⌘− and ⌘= step the size, and controls with a key tell assistive tech about it (aria-keyshortcuts).
+- 39026d8: Settings > Appearance can start the week on Sunday and show the weekend in the week bar, in coral; today always has a place in the bar, a Saturday or Sunday too. "This week", "Due this week" and Standup follow the same week. The header's theme button is gone: the theme is set in Settings.
+
+### Patch Changes
+
+- 046ba91: A board group heading shows its whole focus ring: the first one is no longer cut at the top of the column, and the card below no longer covers its bottom.
+- 13adf14: Opening a card's detail popover no longer draws a focus ring on its Open on GitHub button.
+- d760597: The window opens and closes at once, as a standard Mac menu-bar app does, instead of fading in (which flickered).
+- d63398b: Focus rings are whole on the footer's S/M/L size, the Board/Table switch and the choices in Settings: a focused option is drawn above the one beside it. A focused Next, In progress or Done choice in Settings now shows its ring at all.
+- 9684830: Settings no longer list a project's status fields that have no options to map.
+- df7a163: Esc in Settings goes back to the board again, instead of also closing the window.
+- ef371c9: Settings no longer repeats the Dayline name and icon above its title: the header is the way back, "Settings" and Esc, and the sections start higher.
+- 725fb3f: A status chip keeps one colour for one value: "Backlog" is always Backlog's colour, even on an open pull request or a parent that sits in In progress. In the table, on board cards and in the detail popover, the colour follows what the status means (your mapping in Settings, else its name), not the lane the item sits in.
+- c5b6ae6: Sync fits what it says: no empty room after "Sync" when you hover it, and none while it says "Syncing…". Its width eases to each new label (Sync, Syncing…, Up to date, the rate-limit message) instead of keeping the widest.
+- dcb01fe: Syncs less often when nothing needs it: opening the window again within 3 minutes of the last sync shows what is there without asking GitHub, and while the window is hidden the timer syncs every 10 minutes instead of 5. Fewer requests, so the GitHub rate limit is much harder to hit.
+
 ## 0.3.1
 
 ### Patch Changes
