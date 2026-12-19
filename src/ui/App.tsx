@@ -24,7 +24,6 @@ import { SignIn } from './signin/SignIn'
 import { SkeletonBoard } from './Skeleton'
 import { TableView } from './table/TableView'
 import { useEffectiveTheme } from './theme'
-import { useDaySlide } from './useDaySlide'
 import { useScrollFade } from './useScrollFade'
 import { useWindowMotion, useCrossfade } from './useWindowMotion'
 import { useResizeMemory } from './useResizeMemory'
@@ -262,9 +261,8 @@ export default function App() {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [signedOut, showingDays, browsedDay, selectDay, stepDay])
-  // A day change slides the content a little that way.
+  // A day change shows the new day at once, with no slide: moving the board read as a glitch (decided 2026-12-19).
   const content = useRef<HTMLDivElement>(null)
-  useDaySlide(content, browsedDay, browse.bounds?.today ?? '')
   // Board and Table crossfade into each other rather than snap.
   useCrossfade(content, settings.view)
   const browseProps = browse.bounds

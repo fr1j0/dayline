@@ -20,7 +20,6 @@ import { SettingsView } from '../ui/settings/SettingsView'
 import { TableView } from '../ui/table/TableView'
 import { WindowControls } from '../ui/WindowControls'
 import { useScrollFade } from '../ui/useScrollFade'
-import { useDaySlide } from '../ui/useDaySlide'
 import type { Board, RowKind, TimeMode } from '../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import { useEffectiveTheme, type ThemeSetting } from '../ui/theme'
@@ -252,8 +251,6 @@ function Preview() {
   const [hidden, setHidden] = useState<string[]>(['updated'])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const browse = useBrowse()
-  const contentRef = React.useRef<HTMLDivElement>(null)
-  useDaySlide(contentRef, browse.day, bounds.today)
   const data = refreshed ? refreshedBoard(refreshed) : boardFor(browse.day)
   const shown = filterBoard(data, tokens.filters, { mode: board.mode, today, projects: filterProjects, viewer: 'jo-park' }, tokens.query)
   useEffectiveTheme(theme)
@@ -308,7 +305,7 @@ function Preview() {
           />
         )}
       />
-      <div className="content" ref={contentRef}>
+      <div className="content">
         {view === 'table'
           ? (
             <TableView
