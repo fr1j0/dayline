@@ -1,5 +1,11 @@
 # dayline
 
+## 0.3.1
+
+### Patch Changes
+
+- d393401: Settings now look like the rest of Dayline: the app's switches and segmented controls, lanes in their colours, and every section heading inside its card.
+
 ## 0.3.0
 
 ### Minor Changes
