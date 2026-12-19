@@ -37,10 +37,8 @@
   --r-window: 16px; --r-col: 14px; --r-card: 10px; --r-chip: 8px; --r-ctl: 6px; --r-xs: 4px; --r-key: 5px; --r-pill: 999px;
   /* Motion: the only durations and curves in the file; motion.ts holds the same numbers (a test checks they
      match). Fast for hover and press, med for folds, popovers and tokens, slow for layout. */
-  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-open: 180ms; --t-glow: 900ms; --t-shimmer: 1600ms;
+  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-glow: 900ms; --t-shimmer: 1600ms;
   --ease: cubic-bezier(.2,.8,.2,1);
-  /* The window's own curve: gentler, still no overshoot. */
-  --ease-window: cubic-bezier(.22,1,.36,1);
   /* How long a fold takes: Collapse.tsx's FOLD_MS is MOTION.med. */
   --fold-ms: var(--t-med);
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;

@@ -364,7 +364,7 @@ fn place_window<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
 }
 
 /// Shows the dropdown. Only a show of a hidden dropdown is announced: reopening the app or the
-/// sign-in show can reach an already open dropdown, and that must not replay the open motion.
+/// sign-in show can reach an already open dropdown, and that must not count as a new show.
 fn show_dropdown<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
     let was_visible = window.is_visible().unwrap_or(false);
     place_window(app, window);

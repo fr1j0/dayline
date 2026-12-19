@@ -157,7 +157,7 @@ export default function App() {
   // The size the user drags the expanded dropdown to is kept for the next time it expands.
   const saveSize = useCallback((expandedSize: WindowSize) => setSettings({ ...settings, expandedSize }), [settings, setSettings])
   useResizeMemory(expanded, settings.expandedSize, saveSize)
-  // It grows from the menu bar on each show, and crossfades between Your day and the full app.
+  // It crossfades between Your day and the full app; showing and hiding have no motion.
   useWindowMotion(root, expanded)
 
   // The collapsed dropdown's Done is the week so far: the fetch reaches back to Monday when it does not already.

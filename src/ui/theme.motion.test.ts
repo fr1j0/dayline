@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EASE, EASE_WINDOW, MOTION } from './motion'
+import { EASE, MOTION } from './motion'
 
 // Vitest leaves CSS imports empty, so the file is read from disk.
 const css = readFileSync(join(__dirname, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -20,16 +20,13 @@ describe('motion tokens', () => {
     expect(MOTION.slow).toBe(280)
   })
 
-  it('has one ease-out curve and a gentle window curve with no overshoot', () => {
+  it('has one ease-out curve, with no overshoot', () => {
     const norm = (s: string) => s.replace(/\s+/g, '')
     expect(norm(/--ease:\s*([^;]+);/.exec(root)![1])).toBe(norm(EASE))
-    expect(norm(/--ease-window:\s*([^;]+);/.exec(root)![1])).toBe(norm(EASE_WINDOW))
     // No overshoot: both control points' y stay within 0..1.
-    for (const curve of [EASE, EASE_WINDOW]) {
-      const [, y1, , y2] = /\(([^)]+)\)/.exec(curve)![1].split(',').map(Number)
-      expect(y1).toBeLessThanOrEqual(1)
-      expect(y2).toBeLessThanOrEqual(1)
-    }
+    const [, y1, , y2] = /\(([^)]+)\)/.exec(EASE)![1].split(',').map(Number)
+    expect(y1).toBeLessThanOrEqual(1)
+    expect(y2).toBeLessThanOrEqual(1)
   })
 
   it('writes no literal duration or curve outside the tokens', () => {
