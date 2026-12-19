@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import type { Lane, MineSettings, ProjectMeta, StatusMappings, WeekStart } from '../../domain/types'
 import { guessLane } from '../../rules/statusMap'
 import type { Settings } from '../../state/settings'
-import { Brand } from '../Header'
 import { Icon, type OcticonName } from '../Icon'
 import { useScrollFade } from '../useScrollFade'
 
@@ -141,7 +140,6 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose,
     <main className="settings">
       {/* The header stays put; only the sections scroll. */}
       <div className="st-head">
-        <Brand />
         <div className="st-col st-title">
           <button type="button" className="st-back" aria-label="Back to board" onClick={onClose}><Icon name="arrow-left" /></button>
           <h1 className="h1">Settings</h1>
