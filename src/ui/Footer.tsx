@@ -48,20 +48,8 @@ export function pausedLabel(notice: ReadyNotice | null): string | null {
   return notice?.kind === 'rate_limited' ? `Refresh paused until ${clockTime(notice.until)}: GitHub rate limit reached` : null
 }
 
-const LABEL: Record<Exclude<RefreshPhase, 'busy'>, string> = { idle: 'Refresh', done: 'Up to date' }
-
-/**
- * What Refresh says while a fetch runs, one picked at random for each fetch: light and polite, for everyone, not
- * only developers. Each is about as short as "Rate limited until 15:02", the widest label, so none widens the button.
- * Screen readers hear "Refreshing…".
- */
-export const REFRESH_MESSAGES = [
-  'Herding cats…', 'Asking nicely…', 'Making coffee first…', 'Doing the rounds…', 'Shaking the tree…',
-  'Rounding up your tasks…', 'Checking under the sofa…', 'Knocking on doors…', 'Tidying your desk…',
-  'Counting to ten…', 'Saying hi to the octocat…', 'Asking GitHub politely…',
-]
-const LABELS = [...Object.values(LABEL), ...REFRESH_MESSAGES]
-const pickMessage = () => REFRESH_MESSAGES[Math.floor(Math.random() * REFRESH_MESSAGES.length)]
+const LABEL: Record<RefreshPhase, string> = { idle: 'Refresh', busy: 'Refreshing…', done: 'Up to date' }
+const LABELS = Object.values(LABEL)
 const SLIDE = { duration: MOTION.med, easing: EASE }
 
 /** The refresh line's state: a streak while a fetch runs, the success ink once a refresh lands, else nothing. */
@@ -101,15 +89,11 @@ export function RefreshButton({ control, fetching = false }: {
   const into = useRef<HTMLSpanElement>(null)
   const out = useRef<HTMLSpanElement>(null)
   const busy = phase === 'busy' || fetching
-  // One message per fetch: picked when the fetch starts, held until it ends.
-  const message = useRef<string | null>(null)
-  if (!busy) message.current = null
-  else message.current ??= pickMessage()
   const done = phase === 'done'
 
   // The label: the old one leaves up 4px as the new one rises 4px into place.
   // Rate-limited, the button is GitHub's status: its mark and when the limit lifts, in place of Refresh.
-  const label = until ? `Rate limited until ${until}` : busy ? message.current! : LABEL[phase === 'done' ? 'done' : 'idle']
+  const label = until ? `Rate limited until ${until}` : LABEL[busy ? 'busy' : phase]
   const [leaving, setLeaving] = useState<string | null>(null)
   const shown = useRef(label)
   useLayoutEffect(() => {
@@ -166,10 +150,10 @@ export function RefreshButton({ control, fetching = false }: {
       <button
         ref={button} type="button" data-anchor="refresh"
         className={until ? 'ft-refresh paused' : busy ? 'ft-refresh busy' : done ? 'ft-refresh done' : 'ft-refresh'}
-        aria-busy={busy || undefined} aria-disabled={paused || busy ? true : undefined} aria-label={paused ?? (busy ? 'Refreshing…' : undefined)}
+        aria-busy={busy || undefined} aria-disabled={paused || busy ? true : undefined} aria-label={paused ?? undefined}
         title={paused ?? 'Refresh (⌘R)'} onClick={() => { if (!busy) run() }}
       >
-        {/* Fetching, the button is disabled and shows only its message: the beam above says the rest. */}
+        {/* Fetching, the button is disabled and only says "Refreshing…": the beam above says the rest. */}
         {!busy && (
           <span className="rf-icon" aria-hidden="true">
             <span className="rf-arc" ref={arc}><Icon name={until ? 'mark-github' : 'refresh'} size={12} /></span>
