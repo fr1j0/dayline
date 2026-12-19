@@ -1,5 +1,11 @@
 # dayline
 
+## 0.6.1
+
+### Patch Changes
+
+- 886742c: Weekend days in the week bar no longer use a red-coral colour, which read like an error. They now use the working days' blues with a hatched bar, set a little apart.
+
 ## 0.6.0
 
 ### Minor Changes
