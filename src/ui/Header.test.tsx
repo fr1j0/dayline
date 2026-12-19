@@ -211,9 +211,13 @@ describe('Header: browsing days', () => {
     expect(days().map((d) => d.classList.contains('wknd'))).toEqual([true, false, false, false, false, false, true])
   })
 
-  it('draws weekend days in their own colour, set a little apart from the working days', () => {
-    expect(css).toMatch(/--wkd:\s*#[0-9A-Fa-f]{6}/)
-    expect(css).toMatch(/\.day\.wknd span\s*\{[^}]*color:\s*var\(--wkd\)/)
+  it("draws weekend days in the week bar's blues with a hatched bar, never in a status colour", () => {
+    // Red reads as an error: no weekend colour of its own.
+    expect(css).not.toMatch(/--wkd/)
+    expect(css).toMatch(/\.day\.wknd i\s*\{[^}]*repeating-linear-gradient\(135deg,\s*var\(--wk-ink\)/)
+    expect(css).toMatch(/\.day\.wknd\.past i\s*\{[^}]*--wk-ink:\s*var\(--day-past\)/)
+    expect(css).toMatch(/\.day\.wknd\.today i\s*\{[^}]*--wk-ink:\s*var\(--ac\)/)
+    expect(css).toMatch(/\.day\.wknd\.future i\s*\{[^}]*--wk-ink:\s*var\(--day-future-ring\)/)
   })
 
   it('glides one day marker, by transform, to the day shown', () => {
