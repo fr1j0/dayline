@@ -801,7 +801,10 @@ kbd {
   --rd-tint: color-mix(in srgb, var(--acbg) 55%, var(--panel));
   --rd-line: color-mix(in srgb, var(--tx) 12%, transparent);
 }
-.tbl tr.row.open td, .tbl tr.row.open:hover td { background: var(--rd-tint); border-bottom-color: transparent; }
+/* The open row is the block's heading: a deeper tint than its details. Its pills sit on the panel colour, since the
+   in-progress pill's own fill is that tint. */
+.tbl tr.row.open td, .tbl tr.row.open:hover td { background: var(--acbg); border-bottom-color: transparent; }
+.tbl tr.row.open .pl { background: var(--panel); }
 .tbl tr.row.open .ct .tl { overflow: visible; white-space: normal; }
 .tbl tr.row.open .c-t .cell { padding-top: 4px; padding-bottom: 4px; }
 .tbl tr.rd td { padding: 0; background: var(--rd-tint); white-space: normal; color: var(--tx); }
