@@ -551,6 +551,17 @@ describe('details in the expanded view', () => {
   })
 })
 
+describe('GitHub filters in the command bar', () => {
+  it('keeps a typed qualifier in settings, so it is there at the next launch', () => {
+    settings = EXPANDED
+    render(<App />)
+    const box = screen.getByRole('combobox', { name: 'Filter or jump to' })
+    fireEvent.change(box, { target: { value: 'label:needs-design' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(setSettingsMock).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:needs-design'] }))
+  })
+})
+
 describe('the expanded frame', () => {
   it('stacks a fixed header, the content area and the footer; the board sits in the content area', () => {
     settings = EXPANDED

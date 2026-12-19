@@ -1,4 +1,6 @@
-import type { Board, Card, Lane, RowKind, TimeMode, WeekStart } from '../domain/types'
+import type { Board, Card, Lane, ProjectMeta, RowKind, TimeMode, WeekStart } from '../domain/types'
+import { parseQualifier } from './query'
+import { matchQualifier, qualifierProblem, type QueryContext } from './queryMatch'
 import { knownSize, type CardSize } from './cardSize'
 import { cardTargetDate } from './signal'
 import { addDays, dayNumber, localDate, weekdayOf, weekOf } from './time'
@@ -22,7 +24,11 @@ export const FILTER_LABEL: Record<FilterKey, string> = {
  * What the expanded view shows: board or table, one project or all (null), the active quick filters, and
  * the card size. The size is not a token in the bar; absent, it is medium (views saved before sizes).
  */
-export interface ViewTokens { view: 'board' | 'table'; project: string | null; filters: FilterKey[]; size?: CardSize }
+export interface ViewTokens {
+  view: 'board' | 'table'; project: string | null; filters: FilterKey[]; size?: CardSize
+  /** GitHub filter qualifiers, as the chips show them (`label:bug`); absent means none. */
+  query?: string[]
+}
 /** A named set of tokens. The list's order is the chips' order. */
 export interface SavedView extends ViewTokens { id: string; name: string }
 
@@ -36,6 +42,9 @@ export interface FilterContext {
   /** The board's time mode: Due this week follows the sprint when there is one. */
   mode: TimeMode
   today: Date
+  /** For GitHub qualifiers: the board's projects (their field names and iterations), and who "@me" is. */
+  projects?: ProjectMeta[]
+  viewer?: string
 }
 
 /** A review asked of me now (Next), the same rule as the menu-bar dot; re-reviews and submitted ones are not. */
@@ -92,24 +101,33 @@ const LANES: Lane[] = ['next', 'progress', 'done']
  * The board with only the cards every filter keeps (AND). The menu-bar count stays as it was: the tray
  * dot ignores filters.
  */
-export function filterBoard(board: Board, filters: readonly FilterKey[], ctx: FilterContext): Board {
-  if (filters.length === 0) return board
-  const keep = (card: Card) => filters.every((f) => matchesFilter(card, f, ctx))
+export function filterBoard(board: Board, filters: readonly FilterKey[], ctx: FilterContext, query: readonly string[] = []): Board {
+  const qctx: QueryContext = { projects: ctx.projects ?? [], viewer: ctx.viewer ?? '', today: ctx.today }
+  // A qualifier no project on the board can evaluate stays a chip but filters nothing.
+  const qualifiers = query.map(parseQualifier).filter((q) => qualifierProblem(q, qctx) === null)
+  if (filters.length === 0 && qualifiers.length === 0) return board
+  const keep = (card: Card) => filters.every((f) => matchesFilter(card, f, ctx)) && qualifiers.every((q) => matchQualifier(card, q, qctx))
   const cells = Object.fromEntries(ROWS.map((row) => [
     row, Object.fromEntries(LANES.map((lane) => [lane, board.cells[row][lane].filter(keep)])),
   ])) as Board['cells']
   return { ...board, cells }
 }
 
-/** Same view, project, filters and card size; filter order does not matter. */
+const queryOf = (t: ViewTokens) => t.query ?? []
+
+/** Same view, project, filters, qualifiers and card size; the order of filters and qualifiers does not matter. */
 export function sameTokens(a: ViewTokens, b: ViewTokens): boolean {
   return a.view === b.view && a.project === b.project && knownSize(a.size) === knownSize(b.size)
     && a.filters.length === b.filters.length
     && a.filters.every((f) => b.filters.includes(f))
+    && queryOf(a).length === queryOf(b).length && queryOf(a).every((q) => queryOf(b).includes(q))
 }
 
 /** What the tokens changed from an applied view: the bar shows the view as one chip, and beside it only these. */
-export interface ViewDiff { edited: boolean; project: boolean; added: FilterKey[]; removed: FilterKey[] }
+export interface ViewDiff {
+  edited: boolean; project: boolean; added: FilterKey[]; removed: FilterKey[]
+  queryAdded: string[]; queryRemoved: string[]
+}
 
 /** How `tokens` differ from `view`: another project, the filters added and taken off (in the filters' own order). */
 export function viewDiff(view: ViewTokens, tokens: ViewTokens): ViewDiff {
@@ -118,6 +136,8 @@ export function viewDiff(view: ViewTokens, tokens: ViewTokens): ViewDiff {
     project: view.project !== tokens.project,
     added: FILTER_KEYS.filter((f) => tokens.filters.includes(f) && !view.filters.includes(f)),
     removed: FILTER_KEYS.filter((f) => view.filters.includes(f) && !tokens.filters.includes(f)),
+    queryAdded: queryOf(tokens).filter((q) => !queryOf(view).includes(q)),
+    queryRemoved: queryOf(view).filter((q) => !queryOf(tokens).includes(q)),
   }
 }
 
@@ -127,6 +147,8 @@ export function suggestName(tokens: ViewTokens, projects: { id: string; title: s
   const project = projects.find((p) => p.id === tokens.project)
   if (project) parts.push(project.title)
   parts.push(...tokens.filters.map((f) => FILTER_LABEL[f]))
+  // The first qualifier reads well enough as a name; the rest would make it a sentence.
+  if (queryOf(tokens).length > 0) parts.push(queryOf(tokens)[0])
   if (tokens.view === 'table') parts.push('Table')
   return parts.length > 0 ? parts.join(', ') : 'All projects'
 }
@@ -146,6 +168,14 @@ export function knownFilters(value: unknown): FilterKey[] {
   return value.filter((f, i): f is FilterKey => FILTER_KEYS.includes(f as FilterKey) && value.indexOf(f) === i)
 }
 
+/** Qualifiers from a stored value: trimmed, non-empty strings, once each, in their stored order. */
+export function knownQuery(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const out: string[] = []
+  for (const q of value) if (typeof q === 'string' && q.trim() !== '' && !out.includes(q.trim())) out.push(q.trim())
+  return out
+}
+
 /**
  * Saved views from storage: each must have an id and a name; a bad view or project becomes its default,
  * unknown filters and unknown keys are dropped, and a repeated id keeps the first.
@@ -163,6 +193,8 @@ export function validViews(value: unknown): SavedView[] {
       id: v.id, name, view: v.view === 'table' ? 'table' : 'board',
       project: typeof v.project === 'string' ? v.project : null, filters: knownFilters(v.filters),
       size: knownSize(v.size),
+      // Only views that have qualifiers carry the key, so views saved before them read back as they were.
+      ...(knownQuery(v.query).length > 0 ? { query: knownQuery(v.query) } : {}),
     })
   }
   return out
@@ -185,7 +217,7 @@ export function moveViewTo(views: SavedView[], id: string, to: number): SavedVie
 }
 
 const tokensOf = (v: ViewTokens): ViewTokens =>
-  ({ view: v.view, project: v.project, filters: [...v.filters], size: knownSize(v.size) })
+  ({ view: v.view, project: v.project, filters: [...v.filters], size: knownSize(v.size), ...(queryOf(v).length > 0 ? { query: [...queryOf(v)] } : {}) })
 
 /** At launch: the default view when one is set and still saved, else the last-used tokens and applied view. */
 export function openingTokens(

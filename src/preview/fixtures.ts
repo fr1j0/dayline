@@ -10,11 +10,22 @@ export const today = new Date(2026, 11, 16, 9, 30)
 function meta(id: string, title: string, colorIndex: number): ProjectMeta {
   return {
     id, number: colorIndex + 1, title, owner: 'acme', url: `https://github.com/orgs/acme/projects/${colorIndex + 1}`,
-    colorIndex, statusFields: [], iteration: null, size: null, estimateFieldName: null, targetDateFieldName: null,
-    priority: null,
+    colorIndex,
+    // Field names and sprints for the command bar's filter suggestions (status:, sprint:@current, due-date:).
+    statusFields: [{ id: `${id}-st`, name: 'Status', options: ['Backlog', 'Ready', 'In progress', 'In review', 'Done'] }],
+    // No sprints here: the header and week bar read these as boards without sprints (filterProjects adds them).
+    iteration: null,
+    size: { fieldName: 'Size', kind: 'tshirt' }, estimateFieldName: null, targetDateFieldName: 'Target date',
+    priority: { fieldName: 'Priority', options: ['Urgent', 'High', 'Medium', 'Low'] },
   }
 }
 export const projects = [meta('P_app', 'Acme App', 0), meta('P_ds', 'Design system', 1), meta('P_plat', 'Platform', 2)]
+/** The same projects with a Sprint field, only for the command bar's filters: sprint:@current and its values. */
+export const filterProjects: ProjectMeta[] = projects.map((p) => ({ ...p, iteration: { fieldName: 'Sprint', iterations: [
+  { id: 'it-13', title: 'Sprint 13', startDate: '2026-11-23', durationDays: 14 },
+  { id: 'it-14', title: 'Sprint 14', startDate: '2026-12-07', durationDays: 14 },
+  { id: 'it-15', title: 'Sprint 15', startDate: '2026-12-21', durationDays: 14 },
+] } }))
 const tag = (i: number) => ({ id: projects[i].id, title: projects[i].title, colorIndex: i })
 
 // Placeholder avatars: the login's initials on a flat colour, drawn as SVG data URIs. Never real photos.
@@ -45,7 +56,7 @@ function pv(
 ): ProjectValues[] {
   return [{
     projectId: projects[project].id, updatedAt: '2026-12-15T10:00:00Z',
-    status: status ? { fieldName: 'Status', option: status } : null, iterationId: null, size, estimate: null,
+    status: status ? { fieldName: 'Status', option: status } : null, iterationId: status && status !== 'Backlog' ? 'it-14' : null, size, estimate: null,
     targetDate, priority,
   }]
 }

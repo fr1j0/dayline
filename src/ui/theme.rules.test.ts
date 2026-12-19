@@ -539,6 +539,17 @@ describe('theme.css Refresh button', () => {
     expect(at(rule)).toBeGreaterThan(at(`.st-seg .seg.${lane}:has(input:checked)`))
   })
 
+  it('shows a filter Dayline can\'t apply as a warning: a dashed amber edge and its alert icon, never struck through', () => {
+    expect(bodyOf('.tok.q-off')).toMatch(/1px dashed var\(--due\)/)
+    expect(bodyOf('.tok.q-off > .ic')).toMatch(/color:\s*var\(--due\)/)
+    expect(bodyOf('.tok.q:focus-visible')).toMatch(/box-shadow:\s*var\(--focus\)/)
+    // The chip row clips its chips (they pop in and slide), so it keeps 4px around them for the 4px focus ring.
+    expect(bodyOf('.toks')).toMatch(/padding:\s*4px/)
+    expect(bodyOf('.toks')).toMatch(/margin:\s*-4px/)
+    expect(bodyOf('.sg-why')).toMatch(/gap:\s*8px/)
+    expect(rules.filter(([sel]) => sel.includes('.tok')).map(([, b]) => b).join(';')).not.toMatch(/line-through/)
+  })
+
   it('marks an open card with a 1px accent edge, its details under a hairline, the description at most three lines', () => {
     expect(bodyOf('.cd.open:hover')).toMatch(/box-shadow:[^;]*0 0 0 1px var\(--ac\)/)
     expect(bodyOf('.cd.open')).toMatch(/box-shadow:[^;]*0 0 0 1px var\(--ac\)/)

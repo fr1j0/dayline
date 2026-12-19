@@ -127,7 +127,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
   const {
-    state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, browse, goTo, name, yourDay, week,
+    state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, viewer, browse, goTo, name, yourDay, week,
     fetching,
   } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
@@ -168,6 +168,10 @@ export default function App() {
 
   // The menu-bar icon shows a dot while something needs the user.
   const needsYou = state.kind === 'ready' && state.board.needsYou > 0
+  // GitHub filters in the command bar: values to suggest come from the cards shown; fields from the projects.
+  const boardCards = useMemo(() => (state.kind === 'ready'
+    ? Object.values(state.board.cells).flatMap((row) => Object.values(row).flat()) : []), [state])
+  const queryContext = useMemo(() => ({ projects, viewer, today: new Date() }), [projects, viewer])
   useEffect(() => {
     invoke('tray_set_attention', { on: needsYou }).catch(() => console.warn('Could not update the menu-bar icon'))
   }, [needsYou])
@@ -281,9 +285,11 @@ export default function App() {
   // The command bar's tokens live in settings, so the last-used ones are there at the next launch.
   const tokens: ViewTokens = {
     view: settings.view, project: settings.filterProjectId, filters: settings.filters, size: settings.cardSize,
+    // Only tokens with qualifiers carry the key, so a view saved without any stores what it always did.
+    ...(settings.query.length > 0 ? { query: settings.query } : {}),
   }
   const onTokens = useCallback((t: ViewTokens) => update({
-    view: t.view, filterProjectId: t.project, filters: t.filters, cardSize: knownSize(t.size),
+    view: t.view, filterProjectId: t.project, filters: t.filters, cardSize: knownSize(t.size), query: t.query ?? [],
   }), [update])
   const onCardSize = useCallback((cardSize: CardSize) => update({ cardSize }), [update])
   // Saved views as shown and applied: a project the fetch no longer has is left out (the stored view keeps
@@ -295,19 +301,19 @@ export default function App() {
   const onApplyView = useCallback((id: string | null) => {
     const v = shownViews.find((x) => x.id === id)
     update(v
-      ? { view: v.view, filterProjectId: v.project, filters: [...v.filters], cardSize: knownSize(v.size), appliedViewId: v.id }
-      // Taking a view's token off takes off what it narrowed (filters and project); Board/Table and card size stay.
-      : { appliedViewId: null, filters: [], filterProjectId: null })
+      ? { view: v.view, filterProjectId: v.project, filters: [...v.filters], query: [...(v.query ?? [])], cardSize: knownSize(v.size), appliedViewId: v.id }
+      // Taking a view's token off takes off what it narrowed (filters, qualifiers and project); Board/Table and card size stay.
+      : { appliedViewId: null, filters: [], query: [], filterProjectId: null })
   }, [shownViews, update])
   // ⌥1 to ⌥9 apply the saved views in order.
   useViewShortcuts(shownViews, onApplyView)
   const views = settings.savedViews
-  const onClearFilters = useCallback(() => update({ filters: [] }), [update])
+  const onClearFilters = useCallback(() => update({ filters: [], query: [] }), [update])
   const onSaveView = useCallback((name: string) => {
     const id = `v-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
     update({ savedViews: [...views, { id, name, ...tokens }], appliedViewId: id })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [views, settings.view, settings.filterProjectId, settings.filters, settings.cardSize, update])
+  }, [views, settings.view, settings.filterProjectId, settings.filters, settings.query, settings.cardSize, update])
   const editView = (id: string, patch: (v: SavedView) => SavedView) =>
     update({ savedViews: views.map((v) => (v.id === id ? patch(v) : v)) })
   const viewActions = {
@@ -410,6 +416,7 @@ export default function App() {
               appliedViewId={settings.appliedViewId} onApplyView={onApplyView} items={goTo} onOpen={open}
               onSaveView={onSaveView} suggestedName={suggestName(tokens, projects)} toolsSlot={setToolsSlot}
               defaultViewId={settings.defaultViewId} viewActions={viewActions}
+              cards={boardCards} queryContext={queryContext}
               day={browsedDay && browse.bounds && browsedDay < browse.bounds.today ? {
                 day: browsedDay, loading: browse.loading, failed: browse.failed, onRetry: browse.retry,
                 onBack: () => selectDay(null),
@@ -432,8 +439,8 @@ export default function App() {
               <BoardView
                 board={state.board} onOpen={open} doneWindowDays={settings.doneWindowDays}
                 foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
-                filtersActive={settings.filters.length > 0} onClearFilters={onClearFilters} cardSize={settings.cardSize}
-                layoutKey={`${settings.filterProjectId}|${settings.filters.join(',')}|${settings.appliedViewId}`}
+                filtersActive={settings.filters.length > 0 || settings.query.length > 0} onClearFilters={onClearFilters} cardSize={settings.cardSize}
+                layoutKey={`${settings.filterProjectId}|${settings.filters.join(',')}|${settings.query.join(' ')}|${settings.appliedViewId}`}
                 refreshId={lastUpdated} loadDescription={loadDescription}
               />
             )}

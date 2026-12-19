@@ -555,6 +555,29 @@ const CHECKS: Check[] = [
     },
   },
   {
+    // Many GitHub filter chips in the smallest window: the bar keeps one line and the input its room, the chips clip
+    // inside their own row, and nothing under the bar moves for them. One chip can't apply (milestone:v2).
+    name: 'Filters at 820×520: six GitHub filter chips keep the command bar one line, the input usable',
+    view: 'expanded',
+    params: `frame=window&filters=&q=${encodeURIComponent('label:bug -status:Done sprint:@current milestone:v2 priority:High,Urgent repo:acme/app')}`,
+    run: async (page) => {
+      await atMinimumWindow(page)
+      return page.evaluate(() => {
+        const problems: string[] = []
+        const chips = [...document.querySelectorAll('.cmd .tok.q')]
+        if (chips.length !== 6) problems.push(`${chips.length} filter chips, not 6`)
+        if (document.querySelectorAll('.cmd .tok.q-off').length !== 1) problems.push('milestone:v2 is not the one chip shown as not applied')
+        const bar = document.querySelector('.cmd')!.getBoundingClientRect()
+        const input = document.querySelector('.cmd-in')!.getBoundingClientRect()
+        const toks = document.querySelector('.cmd .toks')!.getBoundingClientRect()
+        if (bar.height > 48) problems.push(`the command bar is ${bar.height.toFixed(0)}px tall: it wrapped`)
+        if (input.width < 120) problems.push(`the input is ${input.width.toFixed(0)}px wide`)
+        if (toks.right > input.left + 0.5) problems.push('the chips run under the input')
+        return problems
+      })
+    },
+  },
+  {
     // A card opens in place on the board: the lowest card in Next, in the smallest window, unfolds its details and
     // comes into its column's view, whole, nothing over it; a table row's details unfold under it the same way.
     name: "Menus at 820×520: a card's details on the board, and a row's details in the table",

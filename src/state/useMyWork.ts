@@ -138,7 +138,9 @@ export function useMyWork(): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
   /** A refresh the user asked for (the button, ⌘R): in full, and how it went. */
   refreshNow(): Promise<RefreshOutcome>
-  signOut(): Promise<void>; projects: ProjectMeta[]; browse: Browse; goTo: GoToItem[]
+  signOut(): Promise<void>; projects: ProjectMeta[]
+  /** The signed-in login: "@me" in GitHub filters. Empty before the first fetch. */
+  viewer: string; browse: Browse; goTo: GoToItem[]
   /** The name the greeting uses; null before the first fetch. */
   name: string | null
   /**
@@ -472,7 +474,9 @@ export function useMyWork(): {
         doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(), day, whole,
       })
       : todayBoard
-    const filtered = filterBoard(shown, settings.filters, { mode: shown.mode, today: new Date() })
+    const filtered = filterBoard(shown, settings.filters, {
+      mode: shown.mode, today: new Date(), projects: snapshot.projects, viewer: snapshot.viewer,
+    }, settings.query)
     return { ...filtered, needsYou }
   }, [snapshot, settings, weekRule, todayBoard, day, needsYou])
 
@@ -533,7 +537,7 @@ export function useMyWork(): {
 
   return {
     state, refresh, refreshNow, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
-    projects: snapshot?.projects ?? [], browse, goTo,
+    projects: snapshot?.projects ?? [], viewer: snapshot?.viewer ?? '', browse, goTo,
     name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay, week, fetching: loading,
   }
 }

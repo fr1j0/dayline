@@ -4,6 +4,10 @@ import {
   FILTER_KEYS, FILTER_LABEL, viewDiff, type FilterKey, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import type { GoToItem } from '../state/useMyWork'
+import type { Card } from '../domain/types'
+import { looksLikeQualifier, parseQualifier, splitQuery } from '../rules/query'
+import { qualifierProblem, type QueryContext } from '../rules/queryMatch'
+import { querySuggestions } from '../rules/querySuggest'
 import { chipDate, weekdayName } from './Header'
 import { Icon, type OcticonName } from './Icon'
 import { SavedViewChip, type ViewActions } from './SavedViewChip'
@@ -23,34 +27,9 @@ const PER_GROUP = 6
 
 export interface BarProject { id: string; title: string; colorIndex: number }
 
-/**
- * Where `query` matches `text`, as character positions: a run of letters when the text contains the
- * query (a word start preferred), else (from three letters) the letters in order; null when it does not match. `score` is
- * lower for better matches: 0 at a word start, 1 inside a word, 2 scattered.
- */
-export function fuzzyMatch(text: string, query: string): { hits: number[]; score: number } | null {
-  const q = query.trim().toLowerCase()
-  if (!q) return { hits: [], score: 0 }
-  const t = text.toLowerCase()
-  const run = (at: number) => Array.from({ length: q.length }, (_, i) => at + i)
-  for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + 1)) {
-    if (at === 0 || /[\s\-_/:,(]/.test(t[at - 1])) return { hits: run(at), score: 0 }
-  }
-  const inside = t.indexOf(q)
-  if (inside >= 0) return { hits: run(inside), score: 1 }
-  // One or two letters scattered through a name match nearly everything; they need a run.
-  if (q.replace(/ /g, '').length < 3) return null
-  const hits: number[] = []
-  let from = 0
-  for (const ch of q) {
-    if (ch === ' ') continue
-    const at = t.indexOf(ch, from)
-    if (at < 0) return null
-    hits.push(at)
-    from = at + 1
-  }
-  return { hits, score: 2 }
-}
+import { fuzzyMatch } from '../rules/fuzzy'
+
+export { fuzzyMatch }
 
 /** The text with its matched characters in bold. */
 export function Highlight({ text, hits }: { text: string; hits: number[] }) {
@@ -69,12 +48,19 @@ export function Highlight({ text, hits }: { text: string; hits: number[] }) {
   return <>{parts}</>
 }
 
-type GroupName = 'View' | 'Projects' | 'Filters' | 'Views' | 'Go to'
+/** The bar's own groups, then a field's name ("Label", "Sprint") while a qualifier is typed. */
+type GroupName = string
 interface Suggestion {
   key: string; group: GroupName; label: string; hits: number[]; score: number
   icon?: OcticonName; mark?: number | null; hint?: string; checked?: boolean
+  /** Fills the input instead of applying: the list stays open (a field name, "label:"). */
+  stay?: boolean
+  /** A filter value that is exactly what was typed. */
+  exact?: boolean
   run(): void
 }
+
+const NO_CARDS: Card[] = []
 
 export const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
@@ -116,6 +102,10 @@ export interface CommandBarProps {
   toolsSlot?: (el: HTMLElement | null) => void
   /** A past day shown: the first chip, its × back to today. Absent on today. */
   day?: DayChip
+  /** The board's cards, for the values a filter field suggests (the labels on the board, say). */
+  cards?: Card[]
+  /** The projects, "@me" and today, for GitHub filters: what they suggest and whether they can apply. */
+  queryContext?: QueryContext
 }
 
 /**
@@ -132,7 +122,8 @@ export function CommandBar(props: CommandBarProps) {
   const root = useRef<HTMLDivElement>(null)
   const highlight = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLDivElement>(null)
-  usePopoverPlacement(pop, open && !naming)
+  const [whyOpen, setWhyOpen] = useState(false)
+  usePopoverPlacement(pop, (open || whyOpen) && !naming)
   const listId = useId()
   const optionId = (i: number) => `${listId}-o${i}`
   // aria-labelledby is a space-separated id list, so a group name like "Go to" is slugged.
@@ -144,6 +135,17 @@ export function CommandBar(props: CommandBarProps) {
   const diff = applied ? viewDiff(applied, tokens) : null
   const shownProject = diff && !diff.project ? null : project
   const shownFilters = diff ? diff.added : tokens.filters
+  const shownQuery = diff ? diff.queryAdded : tokens.query ?? []
+  const qctx = useMemo<QueryContext>(
+    () => props.queryContext ?? { projects: [], viewer: '', today: new Date() }, [props.queryContext],
+  )
+  /** Why a qualifier chip can't apply, in words, or null. */
+  const problemOf = (text: string) => qualifierProblem(parseQualifier(text), qctx)
+  // The qualifier chip with focus: one that can't apply says why in the list's place.
+  const [chipFocus, setChipFocus] = useState<string | null>(null)
+  // The qualifier chip being edited in the input: it stays until the edit is committed, which takes its place.
+  const [editing, setEditing] = useState<string | null>(null)
+  const why = chipFocus !== null ? problemOf(chipFocus) : null
   const [host, setHost] = useState<HTMLElement | null>(null)
   useEffect(() => { setHost(root.current) }, [])
   // The bar's suggestions and the view's panel never show together: the suggestions opening closes the panel.
@@ -157,18 +159,44 @@ export function CommandBar(props: CommandBarProps) {
     if (gone && (document.activeElement === null || document.activeElement === document.body)) input.current?.focus()
   }, [applied])
   // Tokens pop in and shrink away; the ones that stay slide over.
-  useFlip(root, `${props.day?.day ?? ''}|${applied?.id ?? ''}|${project?.id ?? ''}|${tokens.filters.join(',')}`, {
+  useFlip(root, `${props.day?.day ?? ''}|${applied?.id ?? ''}|${project?.id ?? ''}|${tokens.filters.join(',')}|${(tokens.query ?? []).join(' ')}`, {
     moveMs: MOTION.med, enterFrom: { opacity: 0, transform: 'scale(.9)' }, leaveTo: { opacity: 0, transform: 'scale(.9)' },
   })
 
   const set = (patch: Partial<ViewTokens>) => onTokens({ ...tokens, ...patch })
   const toggleFilter = (f: FilterKey) =>
     set({ filters: tokens.filters.includes(f) ? tokens.filters.filter((x) => x !== f) : [...tokens.filters, f] })
-  const close = () => { setOpen(false); setQuery('') }
+  /** Adds qualifier chips, each once, after the ones there; or, for a chip being edited, in its place. */
+  const addQuery = (texts: string[]) => {
+    const now = tokens.query ?? []
+    const at = editing !== null ? now.indexOf(editing) : -1
+    const rest = at >= 0 ? now.filter((_, i) => i !== at) : now
+    const add = texts.map((t) => parseQualifier(t).text).filter((t, i, all) => t !== '' && !rest.includes(t) && all.indexOf(t) === i)
+    setEditing(null)
+    const next = at >= 0 ? [...rest.slice(0, at), ...add, ...rest.slice(at)] : [...rest, ...add]
+    if (next.length !== now.length || next.some((q, i) => q !== now[i])) set({ query: next })
+  }
+  const removeQuery = (text: string) => set({ query: (tokens.query ?? []).filter((q) => q !== text) })
+  // Closing drops what is typed; a chip being edited stays as it was.
+  const close = () => { setOpen(false); setQuery(''); setEditing(null) }
   const focusInput = () => input.current?.focus()
 
   const suggestions = useMemo(() => {
     const out: Suggestion[] = []
+    const typed = query.trim()
+    const cards = props.cards ?? NO_CARDS
+    const fromQuery = querySuggestions(query, cards, qctx)
+    const queryOptions = fromQuery.list.map((q): Suggestion => {
+      const stay = q.insert.endsWith(':')
+      return {
+        key: `q:${q.insert}`, group: fromQuery.group, label: q.label, hits: q.hits, score: q.score, exact: q.exact, icon: q.icon, hint: q.hint, stay,
+        run: () => { if (stay) { setQuery(q.insert); setActive(0) } else addQuery([q.insert]) },
+      }
+    })
+    // A qualifier being typed ("label:b") gets its field's values and nothing else.
+    if (looksLikeQualifier(typed)) {
+      return queryOptions.length > 0 ? [{ name: fromQuery.group, list: queryOptions }] : []
+    }
     const add = (s: Omit<Suggestion, 'hits' | 'score'>, text = s.label) => {
       const m = fuzzyMatch(text, query)
       if (m) out.push({ ...s, hits: m.hits, score: m.score })
@@ -205,14 +233,24 @@ export function CommandBar(props: CommandBarProps) {
         if (hit) out.push({ key: `go:${item.url}`, group: 'Go to', label, icon: 'link-external', hint: item.repo, ...hit, run: () => props.onOpen(item.url) })
       }
     }
-    const groups: GroupName[] = ['View', 'Projects', 'Filters', 'Views', 'Go to']
+    out.push(...queryOptions)
+    // Plain words, last: a title search chip, as plain words are on GitHub.
+    if (typed.length >= 2) {
+      const label = `Titles containing “${typed}”`
+      const start = label.indexOf('“') + 1
+      out.push({
+        key: 'search:title', group: 'Search', label, icon: 'search', score: 0, hits: Array.from({ length: typed.length }, (_, i) => start + i),
+        run: () => addQuery([/\s/.test(typed) ? `"${typed.replace(/"/g, '')}"` : typed]),
+      })
+    }
+    const groups: GroupName[] = ['View', 'Projects', 'Filters', 'Views', 'Go to', 'Fields', 'Search']
     return groups.map((g) => ({
       name: g,
       list: out.filter((s) => s.group === g).map((s, i) => ({ s, i })).sort((a, b) => a.s.score - b.s.score || a.i - b.i)
         .slice(0, PER_GROUP).map((x) => x.s),
     })).filter((g) => g.list.length > 0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, tokens, projects, views, appliedViewId, props.items])
+  }, [query, tokens, projects, views, appliedViewId, props.items, props.cards, qctx])
   const flat = suggestions.flatMap((g) => g.list)
   const current = Math.min(active, Math.max(flat.length - 1, 0))
 
@@ -220,8 +258,60 @@ export function CommandBar(props: CommandBarProps) {
   const apply = (s: Suggestion | undefined) => {
     if (!s) return
     s.run()
-    close()
+    if (!s.stay) close()
     focusInput()
+  }
+  /** What is typed, as chips: each qualifier its own, as written. */
+  const commitTyped = () => {
+    addQuery(splitQuery(query))
+    close()
+  }
+  /** Enter on a qualifier being typed: the highlighted suggestion when it is what was meant, else the text as typed. */
+  const enterQualifier = () => {
+    const typed = query.trim()
+    const parts = splitQuery(typed)
+    if (parts.length > 1) { commitTyped(); return }
+    const s = open ? flat[current] : undefined
+    const complete = parseQualifier(typed).error === null
+    // A field name fills in; an exact value, or one that matched at least inside a word, is taken; scattered letters
+    // never replace a qualifier typed in full ("updated:>@today-7d" is not ">=").
+    if (s && (s.stay || s.exact || !complete || s.score < 2)) apply(s)
+    else commitTyped()
+  }
+  const editChip = (text: string) => {
+    setEditing(text)
+    setQuery(text)
+    setChipFocus(null)
+    setWhyOpen(false)
+    input.current?.focus()
+    setActive(0)
+    setOpen(true)
+  }
+  const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    if (naming) return
+    const parts = splitQuery(e.clipboardData.getData('text'))
+    // A GitHub filter pasted becomes chips; plain words stay text to search or jump with.
+    if (!parts.some(looksLikeQualifier)) return
+    e.preventDefault()
+    addQuery(parts)
+    close()
+  }
+  const onChipKey = (text: string) => (e: KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget) return
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      editChip(text)
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      removeQuery(text)
+      setChipFocus(null)
+      setWhyOpen(false)
+      focusInput()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      setWhyOpen(false)
+    }
   }
 
   /** The removable tokens, in reading order; Backspace takes the last. */
@@ -229,6 +319,7 @@ export function CommandBar(props: CommandBarProps) {
     ...(applied ? [{ key: 'saved', remove: () => props.onApplyView(null) }] : []),
     ...(shownProject ? [{ key: 'project', remove: () => set({ project: null }) }] : []),
     ...shownFilters.map((f) => ({ key: f, remove: () => toggleFilter(f) })),
+    ...shownQuery.map((q) => ({ key: `q:${q}`, remove: () => removeQuery(q) })),
   ]
 
   // ⌘K and / open the bar; ⌘1 and ⌘2 switch Board and Table.
@@ -323,7 +414,12 @@ export function CommandBar(props: CommandBarProps) {
       if (!open) { show(); return }
       if (flat.length === 0) return
       setActive((current + (e.key === 'ArrowDown' ? 1 : flat.length - 1)) % flat.length)
+    } else if (e.key === 'Tab' && open && query.trim() !== '' && flat[current]) {
+      // Tab takes the highlighted suggestion, as in a shell; with nothing typed it moves focus on as usual.
+      e.preventDefault()
+      apply(flat[current])
     } else if (e.key === 'Enter') {
+      if (looksLikeQualifier(query.trim())) { e.preventDefault(); enterQualifier(); return }
       if (!open) return
       e.preventDefault()
       apply(flat[current])
@@ -401,7 +497,27 @@ export function CommandBar(props: CommandBarProps) {
           {shownFilters.map((f) => (
             <span key={f} className="tok" data-flip={f}><Icon name={FILTER_ICON[f]} size={12} />{FILTER_LABEL[f]}{tokenX(FILTER_LABEL[f], () => toggleFilter(f))}</span>
           ))}
+          {shownQuery.map((q, i) => {
+            const problem = problemOf(q)
+            return (
+              <span
+                key={q} className={problem ? 'tok q q-off' : 'tok q'} data-flip={`q:${q}`} tabIndex={0}
+                aria-describedby={problem ? `${listId}-why${i}` : undefined}
+                onFocus={(e) => { if (e.target === e.currentTarget) { setChipFocus(q); setOpen(false); setWhyOpen(problem !== null) } }}
+                onBlur={(e) => { if (e.target === e.currentTarget) { setChipFocus(null); setWhyOpen(false) } }}
+                onKeyDown={onChipKey(q)}
+                onClick={(e) => { if (!(e.target as Element).closest('.tok-x')) editChip(q) }}
+              >
+                <Icon name={problem ? 'alert' : 'filter'} size={12} /><span className="q-t">{q}</span>{tokenX(q, () => removeQuery(q))}
+              </span>
+            )
+          })}
         </span>
+        {/* What a chip that can't apply says, for screen readers; outside the chips so their text stays theirs. */}
+        {shownQuery.map((q, i) => {
+          const problem = problemOf(q)
+          return problem ? <span key={q} id={`${listId}-why${i}`} hidden>{`isn't applied: ${problem}`}</span> : null
+        })}
         <input
           ref={input} className="cmd-in" data-anchor="command" value={query} spellCheck={false} autoComplete="off"
           placeholder={naming ? 'Name this view' : 'Filter or jump to…'}
@@ -410,7 +526,22 @@ export function CommandBar(props: CommandBarProps) {
           aria-expanded={naming ? undefined : open} aria-controls={naming ? undefined : listId}
           aria-autocomplete={naming ? undefined : 'list'}
           aria-activedescendant={!naming && open && flat.length > 0 ? optionId(current) : undefined}
-          onChange={(e) => { setQuery(e.target.value); if (!naming) show() }}
+          onChange={(e) => {
+            const v = e.target.value
+            // A space after a complete qualifier, outside quotes, makes it a chip, as on GitHub.
+            if (!naming && /\s$/.test(v) && (v.match(/"/g)?.length ?? 0) % 2 === 0) {
+              const parts = splitQuery(v)
+              if (parts.length > 0 && parts.every((p) => looksLikeQualifier(p) && parseQualifier(p).error === null)) {
+                addQuery(parts)
+                setQuery('')
+                show()
+                return
+              }
+            }
+            setQuery(v)
+            if (!naming) show()
+          }}
+          onPaste={onPaste}
           onKeyDown={onKeyDown}
           onBlur={(e) => {
             if (naming && !root.current?.contains(e.relatedTarget as Node | null)) stopNaming()
@@ -440,6 +571,14 @@ export function CommandBar(props: CommandBarProps) {
         )}
         {!naming && <kbd className="cmd-k" aria-hidden="true">⌘K</kbd>}
       </div>
+      {whyOpen && why && chipFocus && !open && !naming && (
+        <div className="cmd-pop" ref={pop}>
+          <div className="sg-why"><Icon name="alert" /><span><b>{chipFocus}</b> isn't applied: {why}.</span></div>
+          <div className="sg-f" aria-hidden="true">
+            <span><kbd>Enter</kbd>Edit</span><span><kbd>Delete</kbd>Remove</span><span><kbd>Esc</kbd>Close</span>
+          </div>
+        </div>
+      )}
       {open && !naming && (
         <div className="cmd-pop" ref={pop}>
           <div className="cmd-list" role="listbox" id={listId} aria-label="Suggestions">

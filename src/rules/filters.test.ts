@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ProjectValues, RowKind, Signal, TimeMode, WorkItem } from '../domain/types'
 import {
-  BUILT_IN_DEFAULT, dueWeekStart, FILTER_KEYS, filterBoard, knownFilters, matchesFilter, moveView, moveViewTo, openingTokens,
+  BUILT_IN_DEFAULT, dueWeekStart, FILTER_KEYS, filterBoard, knownFilters, knownQuery, matchesFilter, moveView, moveViewTo, openingTokens,
   sameTokens, suggestName, validViews, viewDiff, wantsWholeBoard, withKnownProject, type FilterContext, type SavedView,
 } from './filters'
 
@@ -153,6 +153,14 @@ describe('filterBoard', () => {
     expect(keys(filterBoard(board, ['openPull', 'bugs'], ctx))).toEqual([])
   })
 
+  it('applies GitHub qualifiers with the quick filters, skipping one no project can evaluate', () => {
+    const labelled: Board = { ...board, cells: { ...board.cells, work: lanes([card({ key: 'w' }, { labels: ['bug'] })], [card({ key: 'p' }, { pulls: [openPull] })]) } }
+    expect(keys(filterBoard(labelled, [], ctx, ['label:bug', 'milestone:v2']))).toEqual(['w'])
+    expect(keys(filterBoard(labelled, ['openPull'], ctx, ['-label:bug']))).toEqual(['p'])
+    expect(filterBoard(labelled, [], ctx, [])).toBe(labelled)
+    expect(filterBoard(labelled, [], ctx, ['milestone:v2'])).toBe(labelled)
+  })
+
   it('returns the same board with no filters, and never touches the menu-bar count', () => {
     expect(filterBoard(board, [], ctx)).toBe(board)
     expect(filterBoard(board, ['bugs'], ctx).needsYou).toBe(4)
@@ -167,6 +175,14 @@ describe('view tokens', () => {
     expect(sameTokens(BUILT_IN_DEFAULT, { ...BUILT_IN_DEFAULT, project: 'P_a' })).toBe(false)
   })
 
+  it('counts the qualifiers, in any order, with none meaning empty', () => {
+    expect(sameTokens({ ...BUILT_IN_DEFAULT, query: ['label:bug', 'is:pr'] }, { ...BUILT_IN_DEFAULT, query: ['is:pr', 'label:bug'] })).toBe(true)
+    expect(sameTokens({ ...BUILT_IN_DEFAULT, query: ['label:bug'] }, BUILT_IN_DEFAULT)).toBe(false)
+    expect(sameTokens({ ...BUILT_IN_DEFAULT, query: [] }, BUILT_IN_DEFAULT)).toBe(true)
+    const diff = viewDiff({ ...BUILT_IN_DEFAULT, query: ['label:bug', 'is:pr'] }, { ...BUILT_IN_DEFAULT, query: ['is:pr', 'repo:acme/app'] })
+    expect(diff).toMatchObject({ edited: true, queryAdded: ['repo:acme/app'], queryRemoved: ['label:bug'] })
+  })
+
   it('counts the card size, with no size meaning medium', () => {
     expect(sameTokens({ ...BUILT_IN_DEFAULT, size: 'small' }, { ...BUILT_IN_DEFAULT, size: 'large' })).toBe(false)
     expect(sameTokens({ ...BUILT_IN_DEFAULT, size: 'small' }, BUILT_IN_DEFAULT)).toBe(false)
@@ -179,11 +195,23 @@ describe('view tokens', () => {
     expect(suggestName({ view: 'table', project: null, filters: ['bugs'] }, projects)).toBe('Bugs only, Table')
     expect(suggestName(BUILT_IN_DEFAULT, projects)).toBe('Mine')
     expect(suggestName({ view: 'board', project: null, filters: [] }, projects)).toBe('All projects')
+    expect(suggestName({ view: 'board', project: null, filters: [], query: ['label:bug', 'is:pr'] }, projects)).toBe('label:bug')
+    expect(suggestName({ view: 'board', project: 'P_a', filters: ['mine'], query: ['label:bug'] }, projects)).toBe('Acme App, Mine, label:bug')
   })
 
   it('keeps only known filter names, once each', () => {
     expect(knownFilters(['bugs', 'nope', 3, 'bugs', 'review'])).toEqual(['bugs', 'review'])
     expect(knownFilters('bugs')).toEqual([])
+  })
+
+  it('keeps qualifiers as trimmed, non-empty strings, once each', () => {
+    expect(knownQuery(['label:bug', 3, '  is:pr ', '', 'label:bug'])).toEqual(['label:bug', 'is:pr'])
+    expect(knownQuery('label:bug')).toEqual([])
+  })
+
+  it('saved views keep their qualifiers; a view without any loads as before', () => {
+    expect(validViews([{ id: 'v', name: 'Q', view: 'board', project: null, filters: [], query: ['label:bug', 4] }])[0].query).toEqual(['label:bug'])
+    expect(validViews([{ id: 'v', name: 'Q', view: 'board', project: null, filters: [] }])[0]).not.toHaveProperty('query')
   })
 })
 
@@ -247,22 +275,22 @@ describe('saved views', () => {
 
 describe('viewDiff', () => {
   const view = { view: 'board' as const, project: 'P', filters: ['needsMe' as const] }
-  const none = { edited: false, project: false, added: [], removed: [] }
+  const none = { edited: false, project: false, added: [], removed: [], queryAdded: [], queryRemoved: [] }
 
   it('finds nothing when the tokens are the view', () => {
     expect(viewDiff(view, { ...view })).toEqual(none)
   })
   it('lists a filter added to the view', () => {
-    expect(viewDiff(view, { ...view, filters: ['needsMe', 'bugs'] })).toEqual({ edited: true, project: false, added: ['bugs'], removed: [] })
+    expect(viewDiff(view, { ...view, filters: ['needsMe', 'bugs'] })).toEqual({ edited: true, project: false, added: ['bugs'], removed: [], queryAdded: [], queryRemoved: [] })
   })
   it('lists a filter taken off the view', () => {
-    expect(viewDiff(view, { ...view, filters: [] })).toEqual({ edited: true, project: false, added: [], removed: ['needsMe'] })
+    expect(viewDiff(view, { ...view, filters: [] })).toEqual({ edited: true, project: false, added: [], removed: ['needsMe'], queryAdded: [], queryRemoved: [] })
   })
   it('notes another project', () => {
-    expect(viewDiff(view, { ...view, project: 'Q' })).toEqual({ edited: true, project: true, added: [], removed: [] })
+    expect(viewDiff(view, { ...view, project: 'Q' })).toEqual({ edited: true, project: true, added: [], removed: [], queryAdded: [], queryRemoved: [] })
   })
   it('counts Board or Table as an edit, with no chip to show for it', () => {
-    expect(viewDiff(view, { ...view, view: 'table' })).toEqual({ edited: true, project: false, added: [], removed: [] })
+    expect(viewDiff(view, { ...view, view: 'table' })).toEqual({ edited: true, project: false, added: [], removed: [], queryAdded: [], queryRemoved: [] })
   })
   it('ignores filter order, and lists added filters in the filters\' own order', () => {
     const two = { ...view, filters: ['review' as const, 'bugs' as const] }

@@ -27,7 +27,8 @@ import { useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import type { ReadyNotice } from '../state/viewState'
 import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
-import { board, boardFor, projects, refreshedBoard, today, weekData } from './fixtures'
+import { splitQuery } from '../rules/query'
+import { board, boardFor, filterProjects, projects, refreshedBoard, today, weekData } from './fixtures'
 import '../ui/theme.css'
 
 // The dropdown on a stand-in for the desktop: the wall, the menu bar with the icon near its right end, and a
@@ -230,6 +231,8 @@ function Preview() {
     view: params.get('view') === 'table' ? 'table' : 'board', project: params.get('project'),
     // Mine, as the app opens; ?filters= with nothing after it shows the bar without it.
     filters: params.has('filters') ? knownFilters(params.get('filters')!.split(',')) : ['mine'], size: knownSize(params.get('size')),
+    // ?q= takes GitHub filter text, split into chips as a paste would be.
+    query: splitQuery(params.get('q') ?? ''),
   }))
   const { view, project: filter } = tokens
   const cardSize = knownSize(tokens.size)
@@ -238,7 +241,7 @@ function Preview() {
   const [defaultId, setDefaultId] = useState<string | null>(params.get('default'))
   const applyView = (id: string | null) => {
     const v = views.find((x) => x.id === id)
-    if (v) setTokens({ view: v.view, project: v.project, filters: [...v.filters], size: knownSize(v.size) })
+    if (v) setTokens({ view: v.view, project: v.project, filters: [...v.filters], size: knownSize(v.size), query: [...(v.query ?? [])] })
     setApplied(v ? v.id : null)
   }
   useViewShortcuts(views, applyView)
@@ -252,7 +255,7 @@ function Preview() {
   const contentRef = React.useRef<HTMLDivElement>(null)
   useDaySlide(contentRef, browse.day, bounds.today)
   const data = refreshed ? refreshedBoard(refreshed) : boardFor(browse.day)
-  const shown = filterBoard(data, tokens.filters, { mode: board.mode, today })
+  const shown = filterBoard(data, tokens.filters, { mode: board.mode, today, projects: filterProjects, viewer: 'jo-park' }, tokens.query)
   useEffectiveTheme(theme)
   const ui = params.get('ui') ?? navigator.language
   const forced = params.get('hello')
@@ -286,6 +289,8 @@ function Preview() {
               setApplied(id)
             }}
             suggestedName={suggestName(tokens, projects)} toolsSlot={setSlot} defaultViewId={defaultId}
+            cards={Object.values(shown.cells).flatMap((row) => Object.values(row).flat())}
+            queryContext={{ projects: filterProjects, viewer: 'jo-park', today }}
             day={browse.day && browse.day < browse.bounds.today
               ? { day: browse.day, loading: browse.loading, onBack: () => browse.onSelect(null) } : undefined}
             viewActions={{
@@ -315,7 +320,7 @@ function Preview() {
           : (
             <BoardView
               board={shown} onOpen={(url) => console.info('open', url)} foldedGroups={folded} onFoldedGroupsChange={setFolded}
-              filtersActive={tokens.filters.length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [] })}
+              filtersActive={tokens.filters.length > 0 || (tokens.query ?? []).length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [], query: [] })}
               cardSize={cardSize} layoutKey={`${filter}|${tokens.filters.join(',')}|${applied}`}
               refreshId={refreshed ? `${updated}+${refreshed}` : updated} loadDescription={sampleDescription}
             />
