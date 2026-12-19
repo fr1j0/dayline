@@ -1,7 +1,7 @@
 import { load } from '@tauri-apps/plugin-store'
 import type { MineSettings, RowKind, StatusMappings, WeekStart } from '../domain/types'
 import { knownSize, type CardSize } from '../rules/cardSize'
-import { knownFilters, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
+import { knownFilters, knownQuery, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
 import { knownExpandedSize, type WindowSize } from '../rules/windowSize'
 
 export interface Settings {
@@ -17,6 +17,8 @@ export interface Settings {
   filterProjectId: string | null
   /** The active quick filters; with `view` and `filterProjectId`, the command bar's tokens. */
   filters: FilterKey[]
+  /** The GitHub filter qualifiers in the command bar, as their chips show them. */
+  query: string[]
   /** Named token sets, in chip order. */
   savedViews: SavedView[]
   /** The saved view Dayline opens with; null opens on the last-used tokens. */
@@ -56,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   standupView: 'prompter',
   filterProjectId: null,
   filters: ['mine'],
+  query: [],
   savedViews: [],
   defaultViewId: null,
   appliedViewId: null,
@@ -119,6 +122,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     showWeekends: stored.showWeekends === true,
     filterProjectId: idOrNull(stored.filterProjectId),
     filters: withMine(knownFilters(stored.filters)),
+    query: knownQuery(stored.query),
     savedViews,
     defaultViewId: known(stored.defaultViewId),
     appliedViewId: known(stored.appliedViewId),
@@ -134,10 +138,10 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
 
 /** At launch the default view, if any, sets the tokens; otherwise the last-used ones stay. */
 export function withOpeningView(s: Settings): Settings {
-  const last = { view: s.view, project: s.filterProjectId, filters: s.filters, size: s.cardSize }
+  const last = { view: s.view, project: s.filterProjectId, filters: s.filters, size: s.cardSize, query: s.query }
   const { tokens, applied } = openingTokens(last, s.savedViews, s.defaultViewId, s.appliedViewId)
   return {
-    ...s, view: tokens.view, filterProjectId: tokens.project, filters: tokens.filters, cardSize: knownSize(tokens.size),
+    ...s, view: tokens.view, filterProjectId: tokens.project, filters: tokens.filters, query: tokens.query ?? [], cardSize: knownSize(tokens.size),
     appliedViewId: applied,
   }
 }

@@ -151,6 +151,15 @@ describe('loadSettings', () => {
     s = await loadSettings()
     expect([s.view, s.filterProjectId, s.filters, s.appliedViewId]).toEqual(['table', 'P_b', ['needsMe'], null])
   })
+  it('keeps the qualifiers as strings, and opens with the default view\'s', async () => {
+    data.set('settings', { version: 3, query: ['label:bug', 3] })
+    expect((await loadSettings()).query).toEqual(['label:bug'])
+    data.set('settings', { version: 3 })
+    expect((await loadSettings()).query).toEqual([])
+    const savedViews = [{ id: 'v1', name: 'Bugs', view: 'board', project: null, filters: [], query: ['is:pr'] }]
+    data.set('settings', { version: 3, query: ['label:bug'], savedViews, defaultViewId: 'v1' })
+    expect((await loadSettings()).query).toEqual(['is:pr'])
+  })
   it('round-trips through saveSettings', async () => {
     await saveSettings({ ...DEFAULT_SETTINGS, view: 'table' })
     expect((await loadSettings()).view).toBe('table')

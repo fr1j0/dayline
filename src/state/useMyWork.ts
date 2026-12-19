@@ -472,7 +472,9 @@ export function useMyWork(): {
         doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(), day, whole,
       })
       : todayBoard
-    const filtered = filterBoard(shown, settings.filters, { mode: shown.mode, today: new Date() })
+    const filtered = filterBoard(shown, settings.filters, {
+      mode: shown.mode, today: new Date(), projects: snapshot.projects, viewer: snapshot.viewer,
+    }, settings.query)
     return { ...filtered, needsYou }
   }, [snapshot, settings, weekRule, todayBoard, day, needsYou])
 
