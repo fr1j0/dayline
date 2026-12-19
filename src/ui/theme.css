@@ -49,7 +49,7 @@
   /* A future day's hollow bar, its 1px ring: 1.6:1 on the header, weaker than the past tint (theme.contrast.test.ts). */
   --day-future-ring: #B8C0CD;
   /* Weekend days, in a coral close to the app's red: have a look, but don't you dare work hard. */
-  --wkd: #B34A2A;
+  --wkd: #C2342C;
   /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
   --key: #E2E7EF; --keyb: #B4BCC9;
   /* The same caps on a popover's surface. */
