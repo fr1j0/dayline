@@ -58,7 +58,7 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
   sendNotification: (...a: unknown[]) => sendMock(...a),
 }))
 
-import { useMyWork } from './useMyWork'
+import { REFRESH_MS, useMyWork } from './useMyWork'
 import { DEFAULT_SETTINGS } from './settings'
 import { GithubError, RateLimitError } from '../data/graphql'
 
@@ -154,6 +154,36 @@ describe('useMyWork', () => {
     expect(fetchMineMock.mock.calls[1][1]).toMatchObject({ created: true })
   })
 
+  it('syncs every 5 minutes while the window is open, every 10 while it is hidden', async () => {
+    const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    const intervals = vi.spyOn(globalThis, 'setInterval')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+      await loaded()
+      expect(fetchMineMock).toHaveBeenCalledTimes(1)
+      const tick = intervals.mock.calls.find(([, ms]) => ms === REFRESH_MS)![0] as () => void
+      // Hidden: the 5-minute tick passes, the 10-minute one syncs.
+      vi.setSystemTime(new Date(2026, 11, 16, 10, 5))
+      act(() => tick())
+      await new Promise((r) => setTimeout(r, 20))
+      expect(fetchMineMock).toHaveBeenCalledTimes(1)
+      vi.setSystemTime(new Date(2026, 11, 16, 10, 10))
+      act(() => tick())
+      await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
+      await act(async () => {})
+      // Open: every tick syncs.
+      focused.mockReturnValue(true)
+      vi.setSystemTime(new Date(2026, 11, 16, 10, 15))
+      act(() => tick())
+      await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
+    } finally {
+      vi.useRealTimers()
+      intervals.mockRestore()
+      focused.mockRestore()
+    }
+  })
+
   it('does not refetch for a settings change that leaves the query alone', async () => {
     const { result: hook } = renderHook(() => useMyWork())
     await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
@@ -162,16 +192,16 @@ describe('useMyWork', () => {
     expect(fetchMineMock).toHaveBeenCalledTimes(1)
   })
 
-  it('refreshes each time the dropdown opens, unless the last fetch finished under a minute ago', async () => {
+  it('refreshes each time the dropdown opens, unless the last fetch finished under three minutes ago', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
       const hook = await loaded()
-      vi.setSystemTime(new Date(2026, 11, 16, 10, 0, 59))
+      vi.setSystemTime(new Date(2026, 11, 16, 10, 2, 59))
       act(() => { window.dispatchEvent(new Event('focus')) })
       await new Promise((r) => setTimeout(r, 20))
       expect(fetchMineMock).toHaveBeenCalledTimes(1)
-      vi.setSystemTime(new Date(2026, 11, 16, 10, 1, 1))
+      vi.setSystemTime(new Date(2026, 11, 16, 10, 3, 1))
       act(() => { window.dispatchEvent(new Event('focus')) })
       await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
       await waitFor(() => expect(hook.current.state.kind).toBe('ready'))

@@ -463,7 +463,7 @@ kbd {
 .col.done { background: var(--lane-done); }
 .ch { display: flex; gap: 8px; align-items: baseline; padding: 8px 8px 0; }
 .col > .ch { flex: none; padding: 8px 16px 4px; }
-.col-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 8px; }
+.col-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 8px; }
 .cn { font-weight: 600; font-size: 14px; line-height: 20px; margin: 0; }
 .next > .ch .cn { color: var(--lane-next-ink); }
 .doing > .ch .cn { color: var(--lane-doing-ink); }
@@ -506,7 +506,7 @@ kbd {
   font-size: 11px; font-weight: 600; line-height: 16px; text-align: center;
 }
 .cgh .gf { grid-column: 3; grid-row: 1; color: var(--fa); }
-.cgh:focus-visible { outline: none; box-shadow: var(--focus); }
+.cgh:focus-visible { position: relative; z-index: 1; outline: none; box-shadow: var(--focus); }
 /* Folded, the heading becomes a tile on the card surface. One sheet peeks 3px out under it, inset 6px each side,
    with a 1px edge: drawn as two offset shadows, so it rides the tile's own radius. It is a depth cue, decorative
    (not a control boundary), and so not held to the 1.5:1 non-text minimum; the tile's own edge carries that. */
@@ -1047,11 +1047,14 @@ html, body, * { scrollbar-width: none; }
 .ft-refresh.done, .ft-refresh.done:hover { color: var(--ok); }
 /* Rate-limited, it is GitHub's status, not a button to press: no hover, no press. */
 .ft-refresh.paused, .ft-refresh.paused:hover { background: none; color: var(--mt); }
+/* Fetching: disabled, its icon gone, only the message; no hover, no press. */
+.ft-refresh.busy, .ft-refresh.busy:hover { background: none; color: var(--mt); }
+/* The icon (12px) and its gap (4px) go; the end padding takes their room, so the button keeps its width. */
+.ft-refresh.busy { padding-right: 24px; }
 .ft-refresh:focus-visible { outline: none; box-shadow: var(--focus); }
 /* The icon's slot holds the arc and the check in one cell; they crossfade in place. */
 .rf-icon { display: inline-grid; transition: color var(--t-med) var(--ease); }
 .rf-icon > * { grid-area: 1 / 1; display: inline-flex; }
-.ft-refresh[aria-busy=true] .rf-icon { color: var(--ac); }
 .rf-check { visibility: hidden; }
 .ft-refresh.done .rf-check { visibility: visible; }
 .ft-refresh.done .rf-arc { visibility: hidden; }

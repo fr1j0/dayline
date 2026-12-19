@@ -336,7 +336,7 @@ describe('theme.css at any window size', () => {
     expect(board).toMatch(/justify-content:\s*center/)
     // The column's list pads its cards by 8px a side, so a 476px column holds a 460px card.
     expect(bodyOf('.app')).toMatch(/--col-max:\s*476px/)
-    expect(bodyOf('.col-list')).toMatch(/padding:\s*2px 8px 8px/)
+    expect(bodyOf('.col-list')).toMatch(/padding:\s*\d+px 8px 8px/)
   })
 
   it('lets the date give way first on a narrow header: it truncates, then hides', () => {
@@ -515,12 +515,21 @@ describe('theme.css saved view menu', () => {
 })
 
 describe('theme.css Refresh button', () => {
-  it('presses to .96 over --t-fast, takes the accent ink on its icon while busy, and lands in the success ink', () => {
+  it('draws a group heading\'s whole focus ring: room for it above the first one, and above the card below', () => {
+    // --focus reaches 4px out: the column's scroll area keeps 4px at the top, so the first heading's ring is whole.
+    expect(bodyOf('.col-list')).toMatch(/padding:\s*4px 8px 8px/)
+    // A focused heading paints over the card after it, so the card doesn't hide the ring's bottom.
+    expect(bodyOf('.cgh:focus-visible')).toMatch(/position:\s*relative/)
+    expect(bodyOf('.cgh:focus-visible')).toMatch(/z-index:\s*1/)
+  })
+
+  it('presses to .96 over --t-fast, drops its icon but keeps its width while busy, and lands in the success ink', () => {
     const body = bodyOf('.ft-refresh')
     expect(body).toMatch(/transition:[^;]*transform var\(--t-fast\) var\(--ease\)/)
     expect(body).toMatch(/transition:[^;]*color var\(--t-med\) var\(--ease\)/)
     expect(bodyOf('.ft-refresh:not([aria-disabled=true]):active')).toMatch(/transform:\s*scale\(\.96\)/)
-    expect(bodyOf('.ft-refresh[aria-busy=true] .rf-icon')).toMatch(/color:\s*var\(--ac\)/)
+    // Busy, the 12px icon and its 4px gap are gone: the end padding takes their 16px, so nothing beside it moves.
+    expect(bodyOf('.ft-refresh.busy')).toMatch(/padding-right:\s*24px/)
     expect(bodyOf('.ft-refresh.done')).toMatch(/color:\s*var\(--ok\)/)
     expect(bodyOf('.ft-refresh:focus-visible')).toMatch(/box-shadow:\s*var\(--focus\)/)
   })

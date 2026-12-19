@@ -16,9 +16,12 @@ import { searchSince } from '../rules/time'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 import { deriveViewState, type ViewState } from './viewState'
 
+/** The sync timer's tick. While the window is open, every tick syncs. */
 export const REFRESH_MS = 300_000
+/** While the window is hidden, the timer syncs only this often: the menu-bar dot stays current for half the cost. */
+export const HIDDEN_REFRESH_MS = 600_000
 /** A show (the window takes focus) this soon after the last fetch finished uses the board as it is. */
-export const FOCUS_FLOOR_MS = 60_000
+export const FOCUS_FLOOR_MS = 180_000
 /** A rate-limited refresh retries this long after the reset, so GitHub has reset by then. */
 const RESET_MARGIN_MS = 1000
 const CACHE_FILE = 'cache.json'
@@ -371,12 +374,17 @@ export function useMyWork(): {
   useEffect(() => { refresh() }, [refresh])
 
   // Refresh on a timer and each time the dropdown opens (it takes focus), once the initial load is done. A show
-  // within a minute of the last fetch uses the board as it is.
+  // within three minutes of the last fetch uses the board as it is. Hidden, the timer skips every other tick: a
+  // tick syncs only when the last fetch finished over half a hidden period's worth past the tick before.
   useEffect(() => {
     if (!initialised) return
-    const timer = setInterval(refresh, REFRESH_MS)
+    const since = () => (lastFinished.current === null ? Infinity : Date.now() - lastFinished.current)
+    const timer = setInterval(() => {
+      if (!document.hasFocus() && since() < HIDDEN_REFRESH_MS - REFRESH_MS / 2) return
+      refresh()
+    }, REFRESH_MS)
     const onFocus = () => {
-      if (lastFinished.current !== null && Date.now() - lastFinished.current < FOCUS_FLOOR_MS) return
+      if (since() < FOCUS_FLOOR_MS) return
       refresh()
     }
     window.addEventListener('focus', onFocus)
