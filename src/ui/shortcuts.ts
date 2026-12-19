@@ -6,7 +6,7 @@ export interface Shortcut {
   /** What it does, as the shortcuts list says it. */
   what: string
   /** Where the handler lives. */
-  handledIn: 'CommandBar' | 'BoardView' | 'App' | 'Footer' | 'ViewChips' | 'Standup'
+  handledIn: 'CommandBar' | 'BoardView' | 'App' | 'Footer' | 'Standup'
 }
 
 export const SHORTCUTS: Shortcut[] = [
@@ -16,7 +16,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ['E'], what: 'Expand or collapse', handledIn: 'App' },
   { keys: ['⌘1', '⌘2'], what: 'Board or table', handledIn: 'CommandBar' },
   { keys: ['⌘−', '⌘='], what: 'Card size', handledIn: 'Footer' },
-  { keys: ['⌥1–9'], what: 'Apply a saved view', handledIn: 'ViewChips' },
+  { keys: ['⌥1–9'], what: 'Apply a saved view', handledIn: 'App' },
   { keys: ['⌘R'], what: 'Refresh', handledIn: 'App' },
   { keys: ['⌘⇧S'], what: 'Standup: your week, to read out', handledIn: 'Standup' },
   { keys: ['Esc'], what: 'Back to today, then close', handledIn: 'App' },

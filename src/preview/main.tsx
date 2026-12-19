@@ -3,12 +3,12 @@ import ReactDOM from 'react-dom/client'
 import { BoardView } from '../ui/board/BoardView'
 import { Brand, Header } from '../ui/Header'
 import { CommandBar } from '../ui/CommandBar'
-import { ViewChips } from '../ui/ViewChips'
+import { useViewShortcuts } from '../ui/useViewShortcuts'
 import { Greeting } from '../ui/Greeting'
 import { helloFor, pickHello, type Hello } from '../rules/greeting'
 import { preloadScriptFont } from '../ui/fonts'
 import {
-  filterBoard, knownFilters, moveView, moveViewTo, suggestName, type SavedView, type ViewTokens,
+  filterBoard, knownFilters, moveView, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import { Icon } from '../ui/Icon'
 import { AppFooter, pausedLabel, refreshLineState, type RefreshControl } from '../ui/Footer'
@@ -235,6 +235,8 @@ function Preview() {
     if (v) setTokens({ view: v.view, project: v.project, filters: [...v.filters], size: knownSize(v.size) })
     setApplied(v ? v.id : null)
   }
+  useViewShortcuts(views, applyView)
+
   // The dropdown's view, switchable in place: the collapsed one's "Open the board" opens the expanded one.
   const [dropdown, setDropdown] = useState(params.get('dropdown'))
   const [pinned, setPinned] = useState(false)
@@ -277,16 +279,14 @@ function Preview() {
               setViews([...views, { id, name, ...tokens }])
               setApplied(id)
             }}
-            suggestedName={suggestName(tokens, projects)} toolsSlot={setSlot}
-          />
-        )}
-        chips={(
-          <ViewChips
-            views={views} tokens={tokens} appliedViewId={applied} defaultViewId={defaultId} onApply={applyView}
-            onUpdate={(id) => setViews(views.map((v) => (v.id === id ? { ...v, ...tokens } : v)))}
-            onRename={(id, name) => setViews(views.map((v) => (v.id === id ? { ...v, name } : v)))}
-            onDelete={(id) => setViews(views.filter((v) => v.id !== id))} onMakeDefault={setDefaultId}
-            onMove={(id, dir) => setViews(moveView(views, id, dir))} onMoveTo={(id, i) => setViews(moveViewTo(views, id, i))}
+            suggestedName={suggestName(tokens, projects)} toolsSlot={setSlot} defaultViewId={defaultId}
+            viewActions={{
+              onUpdate: (id) => setViews(views.map((v) => (v.id === id ? { ...v, ...tokens } : v))),
+              onRename: (id, name) => setViews(views.map((v) => (v.id === id ? { ...v, name } : v))),
+              onDelete: (id) => { setViews(views.filter((v) => v.id !== id)); if (id === applied) setApplied(null) },
+              onMakeDefault: setDefaultId,
+              onMove: (id, dir) => setViews(moveView(views, id, dir)),
+            }}
           />
         )}
         controls={dropdown === 'expanded' && (

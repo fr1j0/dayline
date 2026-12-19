@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board, Card, Lane, ProjectValues, RowKind, Signal, TimeMode, WorkItem } from '../domain/types'
 import {
   BUILT_IN_DEFAULT, dueWeekMonday, FILTER_KEYS, filterBoard, knownFilters, matchesFilter, moveView, moveViewTo, openingTokens,
-  sameTokens, suggestName, validViews, wantsWholeBoard, withKnownProject, type FilterContext, type SavedView,
+  sameTokens, suggestName, validViews, viewDiff, wantsWholeBoard, withKnownProject, type FilterContext, type SavedView,
 } from './filters'
 
 // Wednesday 16 December 2026, local (the tests run at +07:00).
@@ -236,5 +236,31 @@ describe('saved views', () => {
     expect(openingTokens(last, views, null, 'a')).toEqual({ tokens: last, applied: 'a' })
     // A default that no longer exists falls back to the last-used tokens, and a stale applied view is dropped.
     expect(openingTokens(last, views, 'gone', 'gone')).toEqual({ tokens: last, applied: null })
+  })
+})
+
+describe('viewDiff', () => {
+  const view = { view: 'board' as const, project: 'P', filters: ['needsMe' as const] }
+  const none = { edited: false, project: false, added: [], removed: [] }
+
+  it('finds nothing when the tokens are the view', () => {
+    expect(viewDiff(view, { ...view })).toEqual(none)
+  })
+  it('lists a filter added to the view', () => {
+    expect(viewDiff(view, { ...view, filters: ['needsMe', 'bugs'] })).toEqual({ edited: true, project: false, added: ['bugs'], removed: [] })
+  })
+  it('lists a filter taken off the view', () => {
+    expect(viewDiff(view, { ...view, filters: [] })).toEqual({ edited: true, project: false, added: [], removed: ['needsMe'] })
+  })
+  it('notes another project', () => {
+    expect(viewDiff(view, { ...view, project: 'Q' })).toEqual({ edited: true, project: true, added: [], removed: [] })
+  })
+  it('counts Board or Table as an edit, with no chip to show for it', () => {
+    expect(viewDiff(view, { ...view, view: 'table' })).toEqual({ edited: true, project: false, added: [], removed: [] })
+  })
+  it('ignores filter order, and lists added filters in the filters\' own order', () => {
+    const two = { ...view, filters: ['review' as const, 'bugs' as const] }
+    expect(viewDiff(two, { ...two, filters: ['bugs', 'review'] })).toEqual(none)
+    expect(viewDiff(view, { ...view, filters: ['needsMe', 'dueThisWeek', 'review'] }).added).toEqual(['review', 'dueThisWeek'])
   })
 })

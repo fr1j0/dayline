@@ -445,7 +445,8 @@ describe('the command bar', () => {
     const v = { id: 'v1', name: 'Release prep', view: 'board' as const, project: null, filters: ['needsMe' as const] }
     settings = { ...EXPANDED, savedViews: [v], appliedViewId: 'v1', filters: ['bugs'] }
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes to Release prep' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Release prep, saved view' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save changes' }))
     expect(setSettingsMock.mock.lastCall![0].savedViews).toEqual([{ ...v, filters: ['bugs'], size: 'medium' }])
   })
 
@@ -463,6 +464,8 @@ describe('the command bar', () => {
     const v = { id: 'v1', name: 'Release prep', view: 'board' as const, project: null, filters: [] }
     settings = { ...EXPANDED, savedViews: [v], appliedViewId: 'v1' }
     const { rerender } = render(<App />)
+    // The applied view's own menu, at the top of its panel.
+    fireEvent.click(screen.getByRole('button', { name: 'Release prep, saved view' }))
     fireEvent.click(screen.getByRole('button', { name: 'More for Release prep' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Make default' }))
     expect(setSettingsMock.mock.lastCall![0].defaultViewId).toBe('v1')
@@ -482,9 +485,10 @@ describe('the command bar', () => {
     const old = { id: 'v2', name: 'Old', view: 'board' as const, project: null, filters: [] }
     settings = { ...EXPANDED, cardSize: 'small', savedViews: [big, old] }
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: /^Big/ }))
+    // ⌥1 and ⌥2 apply the first and second views.
+    fireEvent.keyDown(document.body, { key: '¡', code: 'Digit1', altKey: true })
     expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ cardSize: 'large', appliedViewId: 'v1' })
-    fireEvent.click(screen.getByRole('button', { name: /^Old/ }))
+    fireEvent.keyDown(document.body, { key: '™', code: 'Digit2', altKey: true })
     expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ cardSize: 'medium', appliedViewId: 'v2' })
   })
 
@@ -492,8 +496,10 @@ describe('the command bar', () => {
     const v = { id: 'v1', name: 'Release prep', view: 'board' as const, project: null, filters: ['mine' as const], size: 'medium' as const }
     settings = { ...EXPANDED, savedViews: [v], appliedViewId: 'v1', cardSize: 'large' }
     render(<App />)
-    expect(screen.getByText('edited')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes to Release prep' }))
+    expect(screen.getByRole('button', { name: 'Release prep, saved view' }).querySelector('.svc-dot')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Release prep, saved view' }))
+    expect(within(screen.getByRole('dialog')).getByText('Edited')).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save changes' }))
     expect(setSettingsMock.mock.lastCall![0].savedViews).toEqual([{ ...v, size: 'large' }])
   })
 })

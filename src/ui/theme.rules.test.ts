@@ -279,11 +279,6 @@ describe('theme.css medium meta', () => {
   })
 })
 
-describe('theme.css chips row', () => {
-  it('takes no room without saved views', () => {
-    expect(bodyOf('.hd-bar:empty')).toMatch(/display:\s*none/)
-  })
-})
 
 describe('theme.css consistency', () => {
   it('draws one focus ring: every focus state is var(--focus), or none where a parent draws it', () => {
@@ -299,6 +294,16 @@ describe('theme.css consistency', () => {
       if (shadow) expect(shadow, sel).toMatch(/^(var\(--focus\)|none)$/)
       expect(body, sel).not.toMatch(/border-color/)
     }
+  })
+
+  it('cuts a long saved view name in its chip, and wraps the panel\'s filters without scrolling sideways', () => {
+    expect(bodyOf('.svc')).toMatch(/max-width:\s*200px/)
+    expect(bodyOf('.svc-n')).toMatch(/text-overflow:\s*ellipsis/)
+    expect(bodyOf('.svc-fs')).toMatch(/flex-wrap:\s*wrap/)
+    expect(bodyOf('.svc-fs')).not.toMatch(/overflow/)
+    // The divider is a line of its own colour, visible on the panel in both themes, never a faded one.
+    expect(bodyOf('.svc-sep')).toMatch(/background:\s*var\(--btnb\)/)
+    expect(bodyOf('.svc-sep')).not.toMatch(/opacity/)
   })
 
   it('sets every count, time and number in tabular figures', () => {
@@ -489,10 +494,11 @@ describe('theme.css week bar days', () => {
 })
 
 describe('theme.css saved view menu', () => {
-  // .menu (260px) comes later in the file: at equal specificity it would win, so the chip menu's 200px needs both classes.
-  it('sizes the chip menu at 200px, more specific than the shared .menu width', () => {
-    expect(bodyOf('.menu.vc-menu')).toMatch(/width:\s*200px/)
-    expect(bodyOf('.vc-menu')).not.toMatch(/width/)
+  // .menu (260px) comes later in the file: at equal specificity it would win, so the panel and its view menus need both classes.
+  it('sizes the panel at 300px and a view\'s menu at 200px, more specific than the shared .menu width', () => {
+    expect(bodyOf('.menu.svc-pop')).toMatch(/width:\s*300px/)
+    expect(bodyOf('.menu.svc-menu')).toMatch(/width:\s*200px/)
+    expect(bodyOf('.svc-menu')).not.toMatch(/width/)
   })
 })
 

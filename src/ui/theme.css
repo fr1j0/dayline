@@ -218,9 +218,6 @@ button { font: inherit; color: inherit; }
 .ib:hover, .ib[aria-expanded=true] { background: var(--hover); color: var(--tx); }
 .ib[aria-pressed=true] { background: var(--acbg); color: var(--ac); }
 .ib:focus-visible { outline: none; box-shadow: var(--focus); }
-.hd-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-/* No saved views: no row, so no empty gap. */
-.hd-bar:empty { display: none; }
 .tools { display: flex; gap: 8px; align-items: center; }
 .slot { display: contents; }
 /* The keys worth knowing, in the settings menu. */
@@ -280,6 +277,56 @@ kbd {
 }
 .tok .tok-x .ic { color: inherit; }
 .tok-x:hover { background: var(--hover); color: var(--tx); }
+/* The applied saved view: one chip, its name cut short past 200px, a dot when its filters moved on. */
+.svc-wrap { gap: 0; padding: 0 4px 0 0; }
+.svc {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 200px; height: 26px; padding: 0 4px 0 8px; border: 0;
+  border-radius: var(--r-chip); background: none; font: inherit; color: inherit; cursor: default;
+}
+.svc-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.svc-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ac); }
+.svc-chev { flex: none; }
+.svc-wrap:has(.svc[aria-expanded=true]) { background: color-mix(in srgb, var(--ac) 18%, var(--acbg)); }
+.svc:focus-visible { outline: none; box-shadow: var(--focus); }
+/* Its panel, under the chip: the view's filters (wrapping, never scrolling sideways), then the views to switch to. */
+.menu.svc-pop { position: fixed; z-index: 30; width: 300px; padding: 0 0 4px; }
+.menu.svc-pop:focus { outline: none; }
+.svc-h { display: flex; align-items: baseline; gap: 8px; padding: 12px 12px 8px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.svc-h .grow { flex: 1; min-width: 0; }
+.svc-ed { font-weight: 500; color: var(--ac); }
+/* The panel's top row: the applied view's own ··· at its end, its menu under it. */
+.svc-top { position: relative; align-items: center; padding-right: 8px; }
+.svc-top .svc-more { margin-right: 0; visibility: visible; }
+.svc-fs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
+.tok.added { box-shadow: inset 0 0 0 1px var(--ac); }
+.svc-acts { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
+.svc-act {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-ctl);
+  background: none; font: inherit; font-size: 12px; font-weight: 500; color: var(--mt); cursor: default;
+}
+.svc-act:hover { background: var(--pop-hover); color: var(--tx); }
+.svc-act.main { background: var(--acbg); color: var(--ac); font-weight: 600; }
+.svc-sep { height: 1px; margin: 0 0 4px; background: var(--btnb); }
+.svc-list { list-style: none; margin: 0; padding: 0 4px; }
+.svc-row { position: relative; display: flex; align-items: center; border-radius: var(--r-ctl); }
+.svc-row:hover, .svc-row:focus-within { background: var(--pop-hover); }
+.svc-go {
+  display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 8px; border: 0; background: none;
+  font: inherit; font-size: 13px; text-align: left; color: var(--tx); cursor: default;
+}
+.svc-go .ic { color: var(--fa); }
+.svc-go .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svc-def { font-size: 11px; color: var(--fa); }
+.svc-go kbd { font-size: 11px; color: var(--fa); }
+.svc-more {
+  display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 4px; border: 0;
+  border-radius: var(--r-ctl); background: none; color: var(--mt); visibility: hidden; cursor: default;
+}
+.svc-row:hover .svc-more, .svc-row:focus-within .svc-more, .svc-more[aria-expanded=true] { visibility: visible; }
+.svc-more:hover { background: var(--hover); color: var(--tx); }
+.svc-go:focus-visible, .svc-more:focus-visible, .svc-act:focus-visible { outline: none; box-shadow: var(--focus); }
+.svc-name { flex: 1; min-width: 0; margin: 4px; padding: 4px 8px; border: 0; border-radius: var(--r-ctl); font: inherit; font-size: 13px; color: var(--tx); background: var(--btn); box-shadow: inset 0 0 0 1px var(--ac); outline: none; }
+.menu.svc-menu { position: fixed; width: 200px; z-index: 31; }
 .cmd-in {
   flex: 1; min-width: 120px; border: 0; outline: none; background: none; font: inherit; font-size: 14px; line-height: 20px;
   padding: 8px 4px; color: var(--tx);
@@ -334,43 +381,6 @@ kbd {
 }
 .sg-f span { display: inline-flex; align-items: center; gap: 4px; }
 
-/* Saved views: one-click chips under the bar. The default carries a star; the applied one is pressed,
-   and says "edited" with Save and Revert once the tokens move on. */
-.vchips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; margin: 0; padding: 0; min-width: 0; }
-.vchip {
-  position: relative; display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 2px 0 0;
-  border-radius: var(--r-chip); background: var(--btn); box-shadow: inset 0 0 0 1px var(--btnb); font-size: 13px; line-height: 18px;
-}
-.vchip.on { background: var(--acbg); box-shadow: none; }
-.vchip.drop { box-shadow: inset 0 0 0 2px var(--ac); }
-.vc-b {
-  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 12px; border: 0; border-radius: var(--r-chip);
-  background: none; font-weight: 500; color: var(--tx); cursor: default; white-space: nowrap;
-}
-.vchip.on .vc-b { color: var(--ac); }
-.vc-star { color: var(--due); }
-.vchip.on .vc-star { color: var(--ac); }
-.vc-n { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
-.vc-ed { font-size: 12px; color: var(--mt); padding: 0 4px; }
-.vchip.on .vc-ed { color: var(--ac); }
-.vc-act {
-  height: 22px; padding: 0 8px; border: 0; border-radius: var(--r-ctl); background: var(--btn); font-size: 12px; font-weight: 500;
-  line-height: 16px; color: var(--tx); cursor: default;
-}
-.vc-act:hover { background: var(--hover); }
-.vc-more {
-  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0;
-  border-radius: var(--r-ctl); background: none; color: var(--mt); cursor: default; visibility: hidden;
-}
-.vchip:hover .vc-more, .vchip:focus-within .vc-more, .vc-more[aria-expanded=true] { visibility: visible; }
-.vc-more:hover, .vc-more[aria-expanded=true] { background: var(--hover); color: var(--tx); }
-.vc-name {
-  width: 160px; height: 28px; padding: 0 12px; border: 0; border-radius: var(--r-chip); outline: none; background: none;
-  font: inherit; font-size: 13px; font-weight: 500; color: var(--tx);
-}
-.vc-b:focus-visible, .vc-act:focus-visible, .vc-more:focus-visible { outline: none; box-shadow: var(--focus); }
-.vchip:has(.vc-name) { box-shadow: inset 0 0 0 1px var(--ac); }
-.menu.vc-menu { width: 200px; }
 .menu-item:disabled { color: var(--fa); }
 .menu-item:disabled:hover { background: none; }
 .menu-item.danger { color: var(--bad); }

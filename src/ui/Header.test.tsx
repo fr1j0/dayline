@@ -82,14 +82,9 @@ describe('Header', () => {
     const controls = row.querySelector('.wc')!
     expect(within(controls as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
       .toEqual(['Theme: System', 'Settings menu', 'Collapse'])
-    // The command bar sits under it, full width, then the chips line.
+    // The command bar sits under it, full width, and ends the header: saved views live in the bar, no row of their own.
     expect(row.nextElementSibling).toHaveClass('cmd-wrap')
-    expect(row.nextElementSibling?.nextElementSibling).toHaveClass('hd-bar')
-  })
-
-  it('leaves the chips row empty when there are no chips, so CSS can drop it', () => {
-    const { container } = render(<Header {...props()} />)
-    expect(container.querySelector('.hd-bar')).toBeEmptyDOMElement()
+    expect(row.nextElementSibling?.nextElementSibling).toBeNull()
   })
 
   it('says what Done covers in the week bar tooltip and to screen readers, not in a line of its own', () => {

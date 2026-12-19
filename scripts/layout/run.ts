@@ -235,8 +235,9 @@ const SCENARIOS: Scenario[] = [
     view: 'expanded',
     params: 'views=1',
     steps: [{
-      name: 'applied', act: (p) => p.getByRole('button', { name: 'Bugs this week', exact: true }).click(),
-      until: shows('.vchip.on'), allow: [ALLOWED.filters, ALLOWED.filterTokens],
+      // ⌥3 applies the third saved view, Bugs this week.
+      name: 'applied', act: (p) => p.keyboard.press('Alt+Digit3'),
+      until: shows('.svc'), allow: [ALLOWED.filters, ALLOWED.filterTokens],
     }],
   },
   {
@@ -474,7 +475,7 @@ const CHECKS: Check[] = [
   headerLine(' at 820×520', 'frame=window', true),
   {
     // The table's Columns icon sits in the command bar, after the Board | Table switch, near the right edge: its
-    // menu must open leftward, not off the edge. With no saved views, nothing else takes a row under the bar.
+    // menu must open leftward, not off the edge. Nothing takes a row under the bar: the header ends with it.
     name: 'Menus at 820×520: Columns in the command bar, Settings at the right, Standup over the whole frame, the suggestions',
     view: 'expanded',
     params: 'frame=window&view=table',
@@ -483,7 +484,7 @@ const CHECKS: Check[] = [
       const columns = page.locator('.cmd').getByRole('button', { name: 'Columns' })
       const [icon, seg] = await Promise.all([columns.boundingBox(), page.locator('.cmd-seg').boundingBox()])
       if (!icon || !seg || icon.x < seg.x + seg.width) return ['the Columns icon is not in the command bar after the Board | Table switch']
-      if (await page.locator('.hd-bar').isVisible()) return ['an empty row shows under the command bar']
+      if (await page.$eval('.hd .cmd-wrap', (el) => el.nextElementSibling !== null)) return ['something follows the command bar in the header']
       return [
         ...await opensInside(page, 'the Columns menu', () => columns.click(), '.cols-menu', 232),
         ...await opensInside(page, 'the settings menu', (p) => p.click('[aria-label="Settings menu"]'), '.hd-row .menu'),
@@ -493,17 +494,33 @@ const CHECKS: Check[] = [
     },
   },
   {
-    name: "Menus at 820×520: the saved view's ⋯ menu, its chip near the right edge",
+    // The applied view's panel opens under its chip inside the smallest window, 300px wide; the last view's ··· menu
+    // inside it too, 200px wide. Its divider stands out from the panel in both themes.
+    name: "Menus at 820×520: the saved view's panel, the last view's ··· menu in it, the panel's divider",
     view: 'expanded',
-    params: 'frame=window&views=1',
+    params: 'frame=window&views=1&applied=v1&project=P_app&filters=needsMe',
     run: async (page) => {
       await atMinimumWindow(page)
-      // The chip that ends furthest right.
-      const chips = await page.$$eval('.vchip', (els) => els.map((el) => el.getBoundingClientRect().right))
-      const last = chips.indexOf(Math.max(...chips))
-      if (chips[last] < MIN_WINDOW.width * 0.75) return [`no chip ends near the right edge (furthest at ${Math.round(chips[last])}px)`]
-      const chip = page.locator('.vchip').nth(last)
-      return opensInside(page, 'the ⋯ menu', async () => { await chip.hover(); await chip.locator('.vc-more').click() }, '.vc-menu', 200)
+      const chip = page.locator('.svc')
+      const problems = await opensInside(page, 'the saved view panel', () => chip.click(), '.svc-pop', 300)
+      await chip.click()
+      await page.waitForSelector('.svc-pop')
+      await settle(page)
+      const contrast = await page.evaluate(() => {
+        const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+        const lum = (c: string) => {
+          const [r, g, b] = rgb(c).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 })
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        const a = lum(getComputedStyle(document.querySelector('.svc-sep')!).backgroundColor)
+        const b = lum(getComputedStyle(document.querySelector('.svc-pop')!).backgroundColor)
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+      })
+      if (contrast < 1.2) problems.push(`the panel's divider barely shows: ${contrast.toFixed(2)}:1 against the panel`)
+      const last = page.locator('.svc-row').last()
+      await last.hover()
+      problems.push(...await opensInside(page, "the last view's ··· menu", () => last.locator('.svc-more').click(), '.svc-menu', 200))
+      return problems
     },
   },
   {

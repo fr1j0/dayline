@@ -31,8 +31,6 @@ export const BUILT_IN_DEFAULT: ViewTokens = { view: 'board', project: null, filt
 
 /** The view shows the whole board, not only my work: Mine is not among its filters. */
 export const wantsWholeBoard = (filters: readonly FilterKey[]) => !filters.includes('mine')
-/** Saved views shown as chips under the bar; the rest are in the Views group of the suggestions. */
-export const MAX_CHIPS = 6
 
 export interface FilterContext {
   /** The board's time mode: Due this week follows the sprint when there is one. */
@@ -106,6 +104,19 @@ export function sameTokens(a: ViewTokens, b: ViewTokens): boolean {
   return a.view === b.view && a.project === b.project && knownSize(a.size) === knownSize(b.size)
     && a.filters.length === b.filters.length
     && a.filters.every((f) => b.filters.includes(f))
+}
+
+/** What the tokens changed from an applied view: the bar shows the view as one chip, and beside it only these. */
+export interface ViewDiff { edited: boolean; project: boolean; added: FilterKey[]; removed: FilterKey[] }
+
+/** How `tokens` differ from `view`: another project, the filters added and taken off (in the filters' own order). */
+export function viewDiff(view: ViewTokens, tokens: ViewTokens): ViewDiff {
+  return {
+    edited: !sameTokens(view, tokens),
+    project: view.project !== tokens.project,
+    added: FILTER_KEYS.filter((f) => tokens.filters.includes(f) && !view.filters.includes(f)),
+    removed: FILTER_KEYS.filter((f) => view.filters.includes(f) && !tokens.filters.includes(f)),
+  }
 }
 
 /** A name for the current tokens, such as "Acme App, Needs me". */
