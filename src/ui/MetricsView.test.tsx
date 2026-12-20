@@ -46,8 +46,9 @@ const week = (over: Partial<Week> = {}): Week => ({ data: DATA, loading: false, 
 const view = (over: Partial<Week> = {}, props: Partial<Parameters<typeof MetricsView>[0]> = {}) => {
   const w = week(over)
   const onClose = vi.fn()
-  const r = render(<MetricsView week={w} now={NOW} notice={null} onClose={onClose} {...props} />)
-  return { ...r, week: w, onClose }
+  const onOpen = vi.fn()
+  const r = render(<MetricsView week={w} now={NOW} notice={null} onClose={onClose} onOpen={onOpen} {...props} />)
+  return { ...r, week: w, onClose, onOpen }
 }
 const tile = (name: string) => screen.getByRole('group', { name })
 
@@ -65,29 +66,53 @@ describe('MetricsView', () => {
     }
   })
 
-  it('shows the four tiles with their sub-lines', () => {
+  it('shows the four tiles with their sub-lines, a tinted badge each, and the week drawn small', () => {
     view()
     expect(tile('Finished')).toHaveTextContent('3')
     expect(tile('Finished')).toHaveTextContent('1 pull request merged · 2 issues closed')
     expect(tile('Reviews given')).toHaveTextContent('on 2 pull requests')
     expect(tile('Open on you')).toHaveTextContent('2 pull requests · 1 issue')
-    expect(tile('Untouched for a week')).toHaveTextContent('open, no change in 7+ days')
-    for (const name of ['Finished', 'Reviews given', 'Open on you', 'Untouched for a week']) expect(tile(name).querySelector('h2 svg')).not.toBeNull()
+    expect(tile('Untouched for a week')).toHaveTextContent('1')
+    expect(tile('Untouched for a week')).toHaveTextContent('of 3 open, no change in 7+ days')
+    const tones = ['Finished', 'Reviews given', 'Open on you', 'Untouched for a week'].map((n) => tile(n).querySelector('.mt-badge')?.className)
+    expect(tones).toEqual(['mt-badge ok', 'mt-badge ac', 'mt-badge ac', 'mt-badge due'])
+    expect(tile('Finished').querySelectorAll('.mt-spark i')).toHaveLength(5)
+    expect(tile('Reviews given').querySelectorAll('.mt-spark i')).toHaveLength(5)
+    expect(tile('Open on you').querySelectorAll('.mt-share i')).toHaveLength(2)
+    expect(tile('Untouched for a week').querySelectorAll('.mt-share i')).toHaveLength(2)
   })
 
-  it('lists your open pull requests by state, leaving out rows with none, or says none are open', () => {
+  it('splits your open pull requests two ways, checks and review, leaving out what has none', () => {
     const { unmount } = view()
-    const list = screen.getByRole('region', { name: 'Your open pull requests' })
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Checks failing1', 'Checks passing1', 'Waiting for review1'])
+    const card = screen.getByRole('region', { name: 'Your open pull requests' })
+    const legend = (name: string) => within(within(card).getByRole('group', { name })).getAllByRole('listitem').map((li) => li.textContent)
+    expect(legend('Checks')).toEqual(['1 failing', '1 passing'])
+    expect(legend('Review')).toEqual(['1 approved', '1 waiting'])
     unmount()
     view({ data: { ...DATA, items: DATA.items.filter((i) => !(i.kind === 'pr' && i.state === 'open')) } })
     expect(screen.getByRole('region', { name: 'Your open pull requests' })).toHaveTextContent('None open')
   })
 
-  it('says where it went, by repository', () => {
+  it('says where it went in a table: by repository, pull requests and issues apart', () => {
     view()
-    const list = screen.getByRole('region', { name: 'Where it went' })
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['app2', 'web1'])
+    const table = within(screen.getByRole('region', { name: 'Where it went' })).getByRole('table')
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Repository', 'PRs merged', 'Issues closed', 'Total'])
+    const rows = within(table).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))
+    expect(rows).toEqual([['app', '1', '1', '2'], ['web', '0', '1', '1']])
+  })
+
+  it('lists the latest of the week, newest first, each opening on GitHub only from its own chip', () => {
+    const { onOpen } = view()
+    const card = screen.getByRole('region', { name: 'Latest this week' })
+    expect(within(card).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'app #3Item 3merged today 11:00',
+      'web #2Item 2closed today 10:00',
+      'app #8Item 8reviewed today 09:00',
+      'app #1Item 1closed yesterday 10:00',
+      'app #7Item 7reviewed yesterday 09:00',
+    ])
+    fireEvent.click(within(card).getByRole('button', { name: 'app #3 on GitHub' }))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/pull/3')
   })
 
   it('heads the page with the week, and calls a week with nothing done quiet', () => {

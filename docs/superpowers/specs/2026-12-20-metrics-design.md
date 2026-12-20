@@ -85,7 +85,7 @@ local time, up to now: the same first day and `now` Standup passes to `doneThisW
 | Tile / list | Counts |
 |---|---|
 | **Finished** | Exactly `doneThisWeek(items, weekStart, now)` from `src/rules/recap.ts`: your issues closed as completed and your pull requests merged this week, a merged pull request that closed one of those issues counted once, through the issue. Sub-line: "N pull requests merged · N issues closed". |
-| **Reviews given** | Reviews you submitted this week: every date in `submittedDates` (or `submittedAt` for caches from before it was kept) that falls this week. Sub-line: "on N pull requests". |
+| **Reviews given** | The days you reviewed each pull request this week, from `submittedDates` (or `submittedAt` for caches from before it was kept): one per pull request per day, as Standup's per-day lines count them, so three reviews of one pull request on one day count once. Sub-line: "on N pull requests". |
 | **Open on you** | Your open items: open issues assigned to you, and your open pull requests. Sub-line: "N pull requests · N issues". |
 | **Untouched for a week** | Of Open on you, those whose `updatedAt` is more than 7 days before now. Sub-line: "open, no change in 7+ days". The only tile with a status icon (Octicon `alert` in `--due`). |
 | **Finished per day** | Finished, per local day of this week, by `closedAt`. |
@@ -131,6 +131,28 @@ local time, up to now: the same first day and `now` Standup passes to `doneThisW
 - **The note** at the page's foot says where the numbers come from: "From what Dayline has loaded, since <the week's first
   day>". The week's first day, not the fetch's coverage date: `week.load()` guarantees the week is covered. (My call.)
 - **No new shortcut.** The shortcuts list's "Esc: Close or go back, then hide" already covers leaving Metrics. (My call.)
+
+## Revision: direction D (20 December)
+
+After the first build, the user asked for something more eye-catching yet useful to engineers, shared four reference
+mockups, and chose direction D from four mocked-up directions (A hero, B pulse tiles, C week strip, D the mix).
+What D changes:
+
+- **Tiles:** each carries a tinted round badge (Finished green, Reviews and Open accent, Untouched amber), and the
+  week drawn small under it: day bars for Finished and Reviews, a share bar for Open (pull requests against issues)
+  and for Untouched ("of N open").
+- **Charts:** every day's number above its bar; past days quieter, today and the chosen day in the full accent; a
+  "Peak Thu, 46" pill. Each past day is a button: clicking it, or the arrow keys, reads it out in a line above the
+  chart (today until then). No tooltips. Finished bars stack pull requests merged under issues closed.
+- **Where it went** is a table: repository, PRs merged, issues closed, total with a bar.
+- **Your open pull requests** is split two ways, each a bar and its counts: checks (failing, passing, running) and
+  review (changes requested, approved, waiting, draft).
+- **Latest this week:** your last five merges, closes and reviews, newest first. Only each row's "repo #n" chip
+  opens GitHub, as Standup's chips do; Dayline has no way yet to show a card from an earlier day.
+- Text wraps instead of being cut short; the layout suite checks 820, 960 (with long two-digit text) and 1100.
+
+Left out on purpose: previous weeks and week-over-week changes (the user kept them out to spare GitHub's rate
+limit; a later piece of work), and the references' sidebar, search, share, export and range pickers.
 
 ## Layout
 

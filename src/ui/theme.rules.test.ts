@@ -635,10 +635,14 @@ describe('the footer', () => {
 describe('the Metrics chart', () => {
   const body = (selector: string) => rules.filter(([sel]) => sel.split(',').map((x) => x.trim()).includes(selector)).map(([, b]) => b).join(';')
 
-  it('draws its bars in the accent, the weekend hatched like the week bar, values shown in place', () => {
-    expect(body('.mc-fill')).toMatch(/background:\s*var\(--ac\)/)
-    expect(body('.mc-bar.wknd .mc-fill')).toMatch(/repeating-linear-gradient\(135deg/)
-    expect(body('.mc-v')).toMatch(/visibility:\s*hidden/)
-    for (const sel of ['.mc-v.on', '.mc-bar:hover .mc-v', '.mc-bar:focus-visible .mc-v']) expect(body(sel)).toMatch(/visibility:\s*visible/)
+  it('draws past days quieter, the chosen day and today in the full accent, the weekend hatched like the week bar', () => {
+    expect(body('.mc-seg.p')).toMatch(/background:\s*color-mix\(in srgb, var\(--ac\)/)
+    for (const sel of ['.mc-slot.picked .mc-seg.p', '.mc-slot.today .mc-seg.p']) expect(body(sel)).toMatch(/background:\s*var\(--ac\)/)
+    expect(body('.mc-bar.wknd .mc-seg')).toMatch(/repeating-linear-gradient\(135deg/)
+  })
+
+  it('shows every number all the time, nothing that appears on hover', () => {
+    expect(body('.mc-v')).not.toMatch(/visibility:\s*hidden/)
+    expect(rules.some(([sel]) => /:hover/.test(sel) && /\.mc-/.test(sel))).toBe(false)
   })
 })

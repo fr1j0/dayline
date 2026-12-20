@@ -533,19 +533,29 @@ const CHECKS: Check[] = [
   // Metrics over the whole window, at the smallest window and a common one: every tile and card inside the page, none
   // over another, no text cut short, the tiles 2×2 below 960px and one row from there; a focused bar's and the back
   // button's rings whole.
-  ...([[820, 520, 2], [1100, 720, 1]] as const).map(([width, height, rows]): Check => ({
-    name: `Metrics at ${width}×${height}: tiles and cards inside, nothing overlapping or cut, ${rows === 2 ? 'tiles 2×2' : 'tiles in one row'}, focus rings whole`,
+  ...([[820, 520, 2, false], [960, 600, 1, true], [1100, 720, 1, false]] as const).map(([width, height, rows, long]): Check => ({
+    name: `Metrics at ${width}×${height}${long ? ', long two-digit text' : ''}: tiles and cards inside, nothing overlapping or cut, ${rows === 2 ? 'tiles 2×2' : 'tiles in one row'}, focus rings whole`,
     view: 'expanded',
     params: 'frame=window&view=metrics&weekends=1',
     run: async (page) => {
       await page.setViewportSize({ width, height })
       await settle(page)
+      // A busy week's wording, and a long repository name, where the preview's own week is short.
+      if (long) {
+        await page.evaluate(() => {
+          const sub = document.querySelector('.mt-tile .mt-sub')
+          if (sub) sub.textContent = '148 pull requests merged · 19 issues closed'
+          const repo = document.querySelector('.mt-table tbody td')
+          if (repo) repo.textContent = 'infrastructure-terraform-modules'
+        })
+        await settle(page)
+      }
       const problems = await page.evaluate((rows) => {
         const out: string[] = []
         const box = (el: Element) => el.getBoundingClientRect()
         const scroll = box(document.querySelector('.mt-scroll')!)
         const blocks = [...document.querySelectorAll('.mt-tile, .mt-card, .mc')]
-        if (blocks.length !== 8) out.push(`${blocks.length} tiles and cards, not 8`)
+        if (blocks.length !== 9) out.push(`${blocks.length} tiles and cards, not 9`)
         for (const b of blocks) {
           const r = box(b)
           if (r.left < scroll.left - 0.5 || r.right > scroll.right + 0.5) out.push(`${b.className} leaves the page sideways`)
@@ -560,7 +570,7 @@ const CHECKS: Check[] = [
         }
         const tops = new Set([...document.querySelectorAll('.mt-tile')].map((t) => Math.round(box(t).top)))
         if (tops.size !== rows) out.push(`the tiles sit in ${tops.size} rows, not ${rows}`)
-        for (const el of document.querySelectorAll('.mt-head > *, .mt-t, .mt-n, .mt-sub, .mt-row-l, .mt-row-n, .mt-aside, .mc-h h3, .mc-note, .mc-d, .mt-foot')) {
+        for (const el of document.querySelectorAll('.mt-head > *, .mt-t, .mt-n, .mt-sub, .mt-aside, .mt-table th, .mt-table td, .mt-legend li, .mt-chip, .mt-ev-t, .mt-ev-w, .mc-h h3, .mc-note, .mc-readout, .mc-d, .mt-foot')) {
           if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short`)
         }
         for (const v of document.querySelectorAll('.mc-v.on')) {
@@ -569,7 +579,7 @@ const CHECKS: Check[] = [
         return out
       }, rows)
       // A focus ring is a 3px shadow: it must stay inside what clips it.
-      for (const [sel, clip] of [['.mc-bar[tabindex]', '.mt-scroll'], ['.st-back', '.metrics']] as const) {
+      for (const [sel, clip] of [['.mc-bar:not(.future)', '.mt-scroll'], ['.mt-chip', '.mt-scroll'], ['.st-back', '.metrics']] as const) {
         await page.focus(sel)
         const cut = await page.evaluate(([sel, clip]) => {
           const r = document.querySelector(sel)!.getBoundingClientRect()

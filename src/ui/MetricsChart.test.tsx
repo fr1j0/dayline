@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { MetricsDay } from '../rules/metrics'
 import { MetricsChart } from './MetricsChart'
 
 // Monday 14 to Friday 18 December 2026; today is Wednesday 16.
 const week = (values: number[], over: Partial<MetricsDay>[] = []): MetricsDay[] => values.map((v, i) => ({
-  date: `2026-12-${14 + i}`, finished: v, reviews: 0, weekend: false, today: i === 2, future: i > 2, ...over[i],
+  date: `2026-12-${14 + i}`, finished: v, finishedPulls: v, finishedIssues: 0, reviews: 0, weekend: false, today: i === 2, future: i > 2, ...over[i],
 }))
 const chart = (days: MetricsDay[], hiddenWeekend = 0) => render(
   <MetricsChart title="Finished per day" days={days} value="finished" noun={() => 'finished'} hiddenWeekend={hiddenWeekend} />,
@@ -21,22 +21,42 @@ describe('MetricsChart', () => {
     expect(container).not.toHaveTextContent('Peak')
   })
 
-  it('labels only the peak and today, keeping every value in place for focus and hover', () => {
+  it('shows every day its number, the peak and today in bold', () => {
     const { container } = chart(past([2, 9, 3, 1, 0]))
     const values = [...container.querySelectorAll('.mc-v')]
     expect(values.map((v) => v.textContent)).toEqual(['2', '9', '3', '1', '0'])
     expect(values.map((v) => v.classList.contains('on'))).toEqual([false, true, true, false, false])
   })
 
-  it('names each day, and the days to come have no bar', () => {
+  it('makes each past day a button named for what it holds; the days to come have no bar', () => {
     const { container } = chart(week([2, 9, 3, 0, 0]))
-    const bars = screen.getAllByRole('img')
-    expect(bars.map((b) => b.getAttribute('aria-label'))).toEqual([
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
       'Monday 14: 2 finished', 'Tuesday 15: 9 finished', 'Wednesday 16: 3 finished',
-      'Thursday 17: still to come', 'Friday 18: still to come',
     ])
-    expect(bars.slice(0, 3).every((b) => b.tabIndex === 0)).toBe(true)
-    expect(container.querySelectorAll('.mc-fill')).toHaveLength(3)
+    expect(screen.getAllByRole('img').map((b) => b.getAttribute('aria-label'))).toEqual(['Thursday 17: still to come', 'Friday 18: still to come'])
+    expect(container.querySelectorAll('.mc-bar:not(.future)')).toHaveLength(3)
+  })
+
+  it('reads out today until another day is chosen, by click or by arrow key', () => {
+    const days = week([2, 9, 3, 0, 0], [{}, { finishedPulls: 7, finishedIssues: 2 }, { finishedPulls: 3, finishedIssues: 0 }])
+    const { container } = chart(days)
+    const readout = () => container.querySelector('.mc-readout')
+    expect(readout()).toHaveTextContent('Wed 16 · 3 finished · 3 pull requests merged · 0 issues closed')
+    expect(screen.getByRole('button', { name: 'Wednesday 16: 3 finished' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Tuesday 15: 9 finished' }))
+    expect(readout()).toHaveTextContent('Tue 15 · 9 finished · 7 pull requests merged · 2 issues closed')
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Tuesday 15: 9 finished' }), { key: 'ArrowLeft' })
+    expect(readout()).toHaveTextContent('Mon 14 · 2 finished')
+    expect(screen.getByRole('button', { name: 'Monday 14: 2 finished' })).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Monday 14: 2 finished' }), { key: 'ArrowLeft' })
+    expect(readout()).toHaveTextContent('Mon 14')
+  })
+
+  it('stacks pull requests merged under issues closed in a finished bar', () => {
+    const days = past([3, 0, 0, 0, 0]).map((d, i) => (i === 0 ? { ...d, finishedPulls: 2, finishedIssues: 1 } : d))
+    const { container } = chart(days)
+    const bar = container.querySelector('.mc-bar')!
+    expect([...bar.querySelectorAll('.mc-seg')].map((s) => s.className)).toEqual(['mc-seg p', 'mc-seg i'])
   })
 
   it('hatches weekend bars', () => {

@@ -80,7 +80,7 @@ describe('weekMetrics', () => {
     const issue = closed(1, 'It broke', '2026-12-15T11:00:00+07:00', { pulls: merged.pulls })
     const m = weekMetrics(data({ items: [issue, merged] }), WED)
     expect(m.finished.total).toBe(1)
-    expect(m.repos).toEqual([{ name: 'app', count: 1 }])
+    expect(m.repos).toEqual([{ name: 'app', count: 1, pulls: 0, issues: 1 }])
   })
 
   it("leaves other people's work out of what is open on you", () => {
@@ -167,7 +167,7 @@ describe('weekMetrics', () => {
       { ...pr(24, 'No signal', { state: 'open' }), pulls: [] },
     ]
     expect(weekMetrics(data({ items }), WED).openPulls)
-      .toEqual({ total: 5, failing: 1, passing: 1, running: 1, changesRequested: 1, waiting: 1, draft: 1 })
+      .toEqual({ total: 5, failing: 1, passing: 1, running: 1, changesRequested: 1, approved: 1, waiting: 1, draft: 1 })
   })
 
   it('names the top five repositories, then the rest as one number', () => {
@@ -178,7 +178,7 @@ describe('weekMetrics', () => {
       inRepo('acme/seven', 10, at),
     ]
     const m = weekMetrics(data({ items }), WED)
-    expect(m.repos).toEqual([
+    expect(m.repos.map(({ name, count }) => ({ name, count }))).toEqual([
       { name: 'one', count: 3 }, { name: 'two', count: 2 }, { name: 'five', count: 1 }, { name: 'four', count: 1 },
       { name: 'seven', count: 1 },
     ])
@@ -190,5 +190,57 @@ describe('weekMetrics', () => {
     expect(m.quiet).toBe(true)
     expect(m.finished.total + m.reviews.total + m.open.total + m.untouched).toBe(0)
     expect(m.days.every((d) => d.finished === 0 && d.reviews === 0)).toBe(true)
+  })
+
+  describe('what the page tells apart', () => {
+    it('splits each day into pull requests merged and issues closed', () => {
+      const items = [
+        pr(30, 'Merged Tuesday', { closedAt: '2026-12-15T09:00:00+07:00' }),
+        closed(31, 'Closed Tuesday', '2026-12-15T11:00:00+07:00'),
+        closed(32, 'Closed Tuesday too', '2026-12-15T12:00:00+07:00'),
+      ]
+      const tue = weekMetrics(data({ items }), WED).days[1]
+      expect(tue).toMatchObject({ date: '2026-12-15', finished: 3, finishedPulls: 1, finishedIssues: 2 })
+    })
+
+    it('splits each repository the same way', () => {
+      const items = [
+        pr(40, 'App PR', { closedAt: '2026-12-15T09:00:00+07:00' }),
+        closed(41, 'App issue', '2026-12-15T10:00:00+07:00'),
+        closed(42, 'Kit issue', '2026-12-15T10:00:00+07:00', { repo: 'acme/kit' }),
+      ]
+      expect(weekMetrics(data({ items }), WED).repos).toEqual([
+        { name: 'app', count: 2, pulls: 1, issues: 1 }, { name: 'kit', count: 1, pulls: 0, issues: 1 },
+      ])
+    })
+
+    it('counts open pull requests already approved apart from the ones waiting', () => {
+      const items = [
+        pr(50, 'Approved', { state: 'open', closedAt: null, pulls: [{ number: 50, url: 'u', state: 'open', isDraft: false, checks: 'pass', reviewDecision: 'approved' }] }),
+        pr(51, 'Waiting', { state: 'open', closedAt: null }),
+      ]
+      expect(weekMetrics(data({ items }), WED).openPulls).toMatchObject({ total: 2, approved: 1, waiting: 1 })
+    })
+
+    it('lists the latest of the week, newest first: merges, closes and the last review on each pull request', () => {
+      const items = [
+        pr(60, 'Merged Monday', { closedAt: '2026-12-14T09:00:00+07:00' }),
+        closed(61, 'Closed Tuesday', '2026-12-15T09:00:00+07:00'),
+        closed(62, 'Closed last week', '2026-12-11T09:00:00+07:00'),
+      ]
+      const reviews = [review(63, ['2026-12-15T10:00:00+07:00', '2026-12-16T08:00:00+07:00', '2026-12-16T08:01:00+07:00'])]
+      const latest = weekMetrics(data({ items, reviews }), WED).latest
+      expect(latest.map((e) => [e.kind, e.number, e.at])).toEqual([
+        ['reviewed', 63, '2026-12-16T08:01:00+07:00'],
+        ['closed', 61, '2026-12-15T09:00:00+07:00'],
+        ['merged', 60, '2026-12-14T09:00:00+07:00'],
+      ])
+      expect(latest[0]).toMatchObject({ repo: 'app', title: 'Review 63', url: 'https://github.com/acme/app/pull/63' })
+    })
+
+    it('keeps the latest to five', () => {
+      const items = Array.from({ length: 7 }, (_, n) => closed(70 + n, `Closed ${n}`, `2026-12-15T0${n + 1}:00:00+07:00`))
+      expect(weekMetrics(data({ items }), WED).latest.map((e) => e.number)).toEqual([76, 75, 74, 73, 72])
+    })
   })
 })

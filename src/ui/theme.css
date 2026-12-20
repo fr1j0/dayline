@@ -1759,30 +1759,54 @@ html, body, * { scrollbar-width: none; }
 .yd .ydp-pill { height: 20px; }
 .yd .ydp-desc { font-size: 10.5px; line-height: 16px; }
 .yd .ydp-kind, .yd .ydp-repo, .yd .ydp-head .ydp-pj, .yd .ydp-ago, .yd .ydp-more, .yd .ydp-extra { font-size: 10.5px; }
-/* Metrics' per-day chart, as first mocked up: wide accent bars over a quiet scale (zero, half and a round top), the
-   weekend hatched as in the week bar, each day named with its date under its bar, today in bold. Each bar's column is
-   focusable; its number sits above the bar, shown for the peak and today, and for any bar focused or hovered. */
-.mc { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 12px 16px; border-radius: var(--r-card); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.mc-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+/* Metrics' per-day chart: accent bars over a quiet scale (zero, half and a round top), every day's number above its
+   bar, the weekend hatched as in the week bar, each day named with its date under it. Past days are drawn quieter;
+   the chosen day (today until another is clicked) and today are in the full accent, the chosen one on a soft band,
+   and the line above the chart reads it out. Finished bars stack pull requests merged under issues closed. */
+.mc { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 16px; border-radius: var(--r-card); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.mc-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mc-h h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx); white-space: nowrap; }
-.mc-note { display: flex; gap: 8px; margin-left: auto; font-size: 12px; color: var(--mt); white-space: nowrap; }
-.mc-plot { position: relative; height: 120px; margin: 8px 0 24px 28px; }
+.mc-note { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 12px; color: var(--mt); white-space: nowrap; }
+.mc-peak { padding: 0 8px; border-radius: var(--r-pill); font-size: 11px; line-height: 20px; color: var(--ac); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 45%, transparent); }
+.mc-readout {
+  display: flex; align-items: center; gap: 4px; min-height: 24px; margin: 0; padding: 0 8px; border-radius: var(--r-ctl);
+  font-size: 12px; color: var(--mt); background: color-mix(in srgb, var(--ac) 7%, transparent); white-space: nowrap; overflow: hidden;
+}
+.mc-readout b { font-weight: 600; color: var(--tx); }
+.mc-readout span { display: inline-flex; align-items: center; gap: 4px; }
+.mc-key { width: 8px; height: 8px; border-radius: 2px; }
+.mc-key.p { background: var(--ac); }
+.mc-key.i { background: color-mix(in srgb, var(--ac) 60%, transparent); }
+.mc-plot { position: relative; height: 128px; margin: 24px 0 24px 28px; }
 .mc-grid { position: absolute; inset: 0; }
 .mc-gl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
 .mc-gl > span { position: absolute; left: -28px; top: -8px; width: 20px; text-align: right; font-size: 11px; line-height: 16px; color: var(--fa); font-variant-numeric: tabular-nums; }
 .mc-bars { position: absolute; inset: 0; display: flex; gap: 12px; padding: 0 4px; }
 .mc-slot { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
-.mc-bar { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-radius: var(--r-xs); outline: none; }
+.mc-slot.picked::before {
+  content: ''; position: absolute; inset: -24px -4px -24px; border-radius: var(--r-ctl);
+  background: color-mix(in srgb, var(--ac) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 30%, transparent);
+}
+.mc-bar {
+  position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0;
+  border: 0; border-radius: var(--r-xs); background: none; font: inherit; color: inherit; cursor: default; outline: none;
+}
 .mc-bar:focus-visible { box-shadow: var(--focus); }
-.mc-fill { display: block; width: 100%; max-width: 44px; height: var(--h); border-top-left-radius: var(--r-xs); border-top-right-radius: var(--r-xs); background: var(--ac); }
-.mc-bar.wknd .mc-fill { background: repeating-linear-gradient(135deg, var(--ac) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 60%, transparent); }
-.mc-v { margin-bottom: 2px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--tx); font-variant-numeric: tabular-nums; visibility: hidden; }
-.mc-v.on, .mc-bar:hover .mc-v, .mc-bar:focus-visible .mc-v { visibility: visible; }
+.mc-stack { display: flex; flex-direction: column-reverse; width: 100%; max-width: 44px; height: 100%; }
+.mc-seg { flex: none; height: var(--h); }
+.mc-stack .mc-seg:last-child { border-top-left-radius: var(--r-xs); border-top-right-radius: var(--r-xs); }
+.mc-seg.p { background: color-mix(in srgb, var(--ac) 55%, transparent); }
+.mc-seg.i { background: color-mix(in srgb, var(--ac) 35%, transparent); }
+.mc-slot.picked .mc-seg.p, .mc-slot.today .mc-seg.p { background: var(--ac); }
+.mc-slot.picked .mc-seg.i, .mc-slot.today .mc-seg.i { background: color-mix(in srgb, var(--ac) 60%, transparent); }
+.mc-bar.wknd .mc-seg { background: repeating-linear-gradient(135deg, var(--ac) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 60%, transparent); }
+.mc-v { position: absolute; bottom: calc(var(--top, 0%) + 4px); left: 0; right: 0; text-align: center; font-size: 11px; line-height: 16px; color: var(--mt); font-variant-numeric: tabular-nums; }
+.mc-v.on { font-size: 12px; font-weight: 600; color: var(--tx); }
 .mc-d { position: absolute; top: 100%; left: 0; right: 0; margin-top: 4px; text-align: center; font-size: 11px; line-height: 16px; color: var(--mt); white-space: nowrap; }
-.mc-slot.today .mc-d { color: var(--tx); font-weight: 600; }
-/* Metrics: the week counted, over the whole window as Settings is. Its title row stays put, the rest scrolls. Four
-   tiles in a 2×2 grid and the cards one column, until the window is 960px wide: then the tiles are one row and the
-   cards two columns. Status inks only on the pull-request states that are failing, passing or need you. */
+.mc-slot.today .mc-d, .mc-slot.picked .mc-d { color: var(--tx); font-weight: 600; }
+/* Metrics: the week counted, over the whole window as Settings is. Its title row stays put, the rest scrolls. The
+   tiles 2×2 and every pair of cards one column until the window is 960px wide; then the tiles are one row, the charts
+   side by side, and "Where it went" beside your open pull requests. Text wraps rather than being cut short. */
 .metrics { container: metrics / inline-size; display: flex; flex-direction: column; min-height: 100vh; }
 .dd-body .metrics { height: 100%; min-height: 0; }
 .mt-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 20px 28px 12px; }
@@ -1794,29 +1818,75 @@ html, body, * { scrollbar-width: none; }
   background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb);
 }
 .mt-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 28px 24px; }
+/* Focus scrolls a control into view with room for its ring, never flush with the edge that clips it. */
+.mt-scroll button { scroll-margin: 8px; }
 .mt-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.mt-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.mt-charts, .mt-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 @container metrics (min-width: 960px) {
   .mt-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .mt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mt-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mt-pair { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 .mt-tile { display: flex; flex-direction: column; min-width: 0; padding: 12px 16px; border-radius: var(--r-card); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.mt-t { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 400; color: var(--mt); white-space: nowrap; }
+.mt-t { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 500; color: var(--tx); }
+.mt-badge { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; }
+.mt-badge.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.mt-badge.ac { color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, transparent); }
+.mt-badge.due { color: var(--due); background: color-mix(in srgb, var(--due) 16%, transparent); }
 .mt-n { margin-top: 4px; font-size: 28px; font-weight: 600; line-height: 36px; color: var(--tx); font-variant-numeric: tabular-nums; }
-.mt-sub { font-size: 12px; color: var(--mt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-sub { margin-bottom: 12px; font-size: 12px; color: var(--mt); }
+/* The week drawn small in a tile: today in the full accent, the days to come an empty slot. */
+.mt-spark { display: flex; align-items: flex-end; gap: 4px; height: 28px; margin-top: auto; }
+.mt-spark i { flex: 1; height: max(var(--h), 2px); border-top-left-radius: 2px; border-top-right-radius: 2px; background: color-mix(in srgb, var(--ac) 50%, transparent); }
+.mt-spark i.today { background: var(--ac); }
+.mt-spark i.wknd { background: repeating-linear-gradient(135deg, var(--ac) 0 2px, transparent 2px 4px); }
+.mt-spark i.future { height: 2px; background: var(--line); }
+.mt-share { display: flex; gap: 2px; height: 8px; margin-top: auto; border-radius: var(--r-xs); overflow: hidden; }
+.mt-share i { flex-basis: 0; min-width: 0; }
+.mt-share i:first-child { background: var(--ac); }
+.mt-share i:last-child { background: color-mix(in srgb, var(--ac) 30%, transparent); }
+.mt-share.due i:first-child { background: var(--due); }
+.mt-share.due i:last-child { background: color-mix(in srgb, var(--mt) 40%, transparent); }
 .mt-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 12px 16px; border-radius: var(--r-card); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
 .mt-card-h { display: flex; align-items: baseline; gap: 8px; }
 .mt-card-h h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--tx); white-space: nowrap; }
 .mt-aside { margin-left: auto; font-size: 12px; color: var(--mt); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mt-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.mt-rows li { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; color: var(--tx); }
-.mt-row-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mt-rows li:has(.mt-meter) .mt-row-l { flex: 0 0 112px; color: var(--mt); }
-.mt-row-n { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* A repository's share: the accent bar alone, no track behind it. */
+/* Where it went: a table, its total a bar of the busiest repository's length. Long names wrap. */
+.mt-table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--tx); font-variant-numeric: tabular-nums; }
+.mt-table th { padding: 0 8px 4px 0; border-bottom: 1px solid var(--line); text-align: left; font-size: 11px; font-weight: 400; color: var(--fa); white-space: nowrap; }
+.mt-table td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.mt-table tr:last-child td { border-bottom: 0; }
+.mt-table td:nth-child(2), .mt-table td:nth-child(3) { color: var(--mt); white-space: nowrap; }
+.mt-table td:last-child { width: 40%; }
+.mt-total { display: flex; align-items: center; gap: 8px; }
+.mt-total b { flex: none; min-width: 32px; text-align: right; font-weight: 600; }
 .mt-meter { flex: 1; height: 8px; }
 .mt-meter i { display: block; height: 100%; min-width: 4px; border-top-right-radius: var(--r-xs); border-bottom-right-radius: var(--r-xs); background: var(--ac); }
-.mt-meter + .mt-row-n { margin-left: 0; min-width: 32px; text-align: right; }
+/* Your open pull requests, split two ways: checks, and review. */
+.mt-split { display: flex; flex-direction: column; gap: 4px; }
+.mt-split-t { font-size: 11px; color: var(--fa); }
+.mt-split-bar { display: flex; gap: 2px; height: 8px; border-radius: var(--r-xs); overflow: hidden; }
+.mt-split-bar i { flex-basis: 0; min-width: 4px; }
+.mt-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--mt); }
+.mt-legend li { display: flex; align-items: center; gap: 4px; }
+.mt-legend li i { width: 8px; height: 8px; border-radius: 2px; }
+.mt-split .bad { background: var(--bad); }
+.mt-split .ok { background: var(--ok); }
+.mt-split .due { background: var(--due); }
+.mt-split .mt { background: color-mix(in srgb, var(--mt) 45%, transparent); }
+.mt-split .fa { background: color-mix(in srgb, var(--fa) 30%, transparent); }
+/* Latest this week: only the "repo #n" chip leaves for GitHub; the rest of the row is plain text. */
+.mt-events { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.mt-events li { display: flex; align-items: center; gap: 8px; min-height: 36px; border-top: 1px solid var(--line); font-size: 13px; color: var(--tx); }
+.mt-events li:first-child { border-top: 0; }
+.mt-chip {
+  flex: none; height: 20px; padding: 0 8px; border: 0; border-radius: var(--r-pill); font: inherit; font-size: 11px; color: var(--mt);
+  background: color-mix(in srgb, var(--mt) 12%, transparent); cursor: default;
+}
+.mt-chip:hover { color: var(--tx); }
+.mt-chip:focus-visible { outline: none; box-shadow: var(--focus); }
+.mt-ev-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mt-ev-w { flex: none; font-size: 12px; color: var(--mt); white-space: nowrap; }
 .mt-none, .mt-more { margin: 0; font-size: 12px; color: var(--mt); }
 .mt-foot { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 12px; color: var(--fa); }
 .mt-retry {
@@ -1826,7 +1896,3 @@ html, body, * { scrollbar-width: none; }
 .mt-retry:focus-visible { outline: none; box-shadow: var(--focus); }
 .mt-bones { display: flex; flex-direction: column; gap: 12px; }
 .mt-bones .sk-line { height: 96px; border-radius: var(--r-card); }
-.metrics .s-bad { color: var(--bad); }
-.metrics .s-ok { color: var(--ok); }
-.metrics .s-due { color: var(--due); }
-.metrics .s-mt { color: var(--mt); }
