@@ -223,3 +223,58 @@ describe('weekMetrics', () => {
     })
   })
 })
+
+describe('kind of work', () => {
+  it('splits what you finished into pull requests merged, bugs fixed and tasks closed, the app\'s bug rule deciding', () => {
+    const items = [
+      pr(1, 'Merged', { closedAt: '2026-12-15T09:00:00+07:00' }),
+      closed(2, 'Typed bug', '2026-12-15T10:00:00+07:00', { issueType: 'Bug' }),
+      closed(3, 'Labelled bug', '2026-12-15T10:00:00+07:00', { labels: ['Bug'] }),
+      closed(4, 'Typed task, bug label', '2026-12-15T10:00:00+07:00', { issueType: 'Task', labels: ['bug'] }),
+      closed(5, 'Untyped', '2026-12-16T10:00:00+07:00'),
+    ]
+    const m = weekMetrics(data({ items }), WED)
+    expect(m.kinds).toEqual({ pulls: 1, bugs: 2, tasks: 2 })
+    expect(m.kinds.pulls + m.kinds.bugs + m.kinds.tasks).toBe(m.finished.total)
+  })
+})
+
+describe('you reviewed for', () => {
+  const by = (n: number, author: string, dates: string[]): ReviewItem => {
+    const r = review(n, dates)
+    return { ...r, pr: { ...r.pr, people: [{ login: author, avatarUrl: `https://example.test/${author}.png` }] } }
+  }
+
+  it('counts your reviews per pull request author, as the Reviews given tile counts them, most first and ties by login', () => {
+    const reviews = [
+      by(1, 'kim-ito', ['2026-12-14T10:00:00+07:00', '2026-12-15T10:00:00+07:00']),
+      by(2, 'kim-ito', ['2026-12-16T10:00:00+07:00']),
+      by(3, 'bo-diaz', ['2026-12-15T11:00:00+07:00']),
+      by(4, 'al-moss', ['2026-12-15T12:00:00+07:00']),
+      by(5, 'kim-ito', ['2026-12-08T10:00:00+07:00']), // last week
+    ]
+    const m = weekMetrics(data({ reviews }), WED)
+    expect(m.reviewedFor.map((p) => [p.person.login, p.reviews])).toEqual([['kim-ito', 3], ['al-moss', 1], ['bo-diaz', 1]])
+    expect(m.reviewedFor.reduce((n, p) => n + p.reviews, 0)).toBe(m.reviews.total)
+    expect(m.teammates).toBe(3)
+  })
+
+  it('leaves the Reviews given tile as it was: the same reviews, on the same pull requests', () => {
+    const reviews = [by(1, 'kim-ito', ['2026-12-15T10:00:00+07:00']), by(2, 'bo-diaz', ['2026-12-15T11:00:00+07:00'])]
+    expect(weekMetrics(data({ reviews }), WED).reviews).toEqual({ total: 2, pulls: 2 })
+  })
+
+  it('names the top five and counts the rest', () => {
+    const reviews = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((l, n) => by(n + 1, `${l}-x`, ['2026-12-15T10:00:00+07:00']))
+    const m = weekMetrics(data({ reviews }), WED)
+    expect(m.reviewedFor).toHaveLength(5)
+    expect(m.otherTeammates).toBe(2)
+    expect(m.teammates).toBe(7)
+  })
+
+  it('leaves out a review whose pull request has no author it knows', () => {
+    const m = weekMetrics(data({ reviews: [review(1, ['2026-12-15T10:00:00+07:00'])] }), WED)
+    expect(m.reviewedFor).toEqual([])
+    expect(m.teammates).toBe(0)
+  })
+})

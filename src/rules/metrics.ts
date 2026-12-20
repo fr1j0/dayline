@@ -1,4 +1,5 @@
-import type { WorkItem } from '../domain/types'
+import type { Person, WorkItem } from '../domain/types'
+import { isBug } from './bugs'
 import { doneThisWeek, recapStart, reviewDays, type RecapData } from './recap'
 import { addDays, isWeekend, localDate, weekOf } from './time'
 
@@ -26,11 +27,19 @@ export interface WeekMetrics {
   /** The top five, most first, ties by name. */
   repos: { name: string; count: number; pulls: number; issues: number }[]
   otherRepos: number
+  /** What you finished by kind: pull requests merged, bugs fixed (the app's bug rule), every other issue a task. */
+  kinds: { pulls: number; bugs: number; tasks: number }
+  /** The authors of the pull requests you reviewed, the top five, most reviews first, ties by login. */
+  reviewedFor: { person: Person; reviews: number }[]
+  otherTeammates: number
+  /** Every author you reviewed for. */
+  teammates: number
   quiet: boolean
 }
 
 const UNTOUCHED_MS = 7 * 86_400_000
 const TOP_REPOS = 5
+const TOP_PEOPLE = 5
 const shortName = (repo: string) => repo.split('/').pop() ?? repo
 
 /** Yours: an issue assigned to you, a pull request you opened. */
@@ -75,6 +84,23 @@ export function weekMetrics(data: RecapData, now: Date): WeekMetrics {
   const ranked = [...byRepo.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 
   const reviewTotal = [...reviewed.values()].reduce((n, days) => n + days.size, 0)
+
+  // A review counts as the Reviews given tile counts it: one per pull request per day.
+  const authors = new Map<string, { person: Person; reviews: number }>()
+  const counted = new Set<string>() // one review item per pull request counts once
+  for (const rv of data.reviews) {
+    const days = reviewed.get(rv.pr.id)
+    const person = rv.pr.people[0]
+    if (!days || !person || counted.has(rv.pr.id)) continue
+    counted.add(rv.pr.id)
+    const a = authors.get(person.login) ?? { person, reviews: 0 }
+    a.reviews += days.size
+    authors.set(person.login, a)
+  }
+  const people = [...authors.values()].sort((a, b) => b.reviews - a.reviews || a.person.login.localeCompare(b.person.login))
+  const issues = done.filter((i) => i.kind === 'issue')
+  const bugs = issues.filter(isBug).length
+
   return {
     weekStart, today,
     finished: { total: done.length, pulls: done.filter((i) => i.kind === 'pr').length, issues: done.filter((i) => i.kind === 'issue').length },
@@ -96,6 +122,10 @@ export function weekMetrics(data: RecapData, now: Date): WeekMetrics {
     },
     repos: ranked.slice(0, TOP_REPOS),
     otherRepos: ranked.slice(TOP_REPOS).reduce((n, r) => n + r.count, 0),
+    kinds: { pulls: done.length - issues.length, bugs, tasks: issues.length - bugs },
+    reviewedFor: people.slice(0, TOP_PEOPLE),
+    otherTeammates: people.length - Math.min(people.length, TOP_PEOPLE),
+    teammates: people.length,
     quiet: done.length === 0 && reviewTotal === 0,
   }
 }

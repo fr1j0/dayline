@@ -109,6 +109,14 @@ describe('MetricsView', () => {
     expect(screen.getByText('A quiet week so far')).toBeInTheDocument()
   })
 
+  it('keeps the note in a footer under the page, outside what scrolls, so Retry never needs a scroll', () => {
+    const { container } = view({ failed: true })
+    const foot = container.querySelector('.mt-foot')!
+    expect(foot.tagName).toBe('FOOTER')
+    expect(foot.closest('.mt-scroll')).toBeNull()
+    expect(foot.previousElementSibling?.className).toBe('mt-scroll')
+  })
+
   it('says where the numbers come from, as of when offline, and offers Retry when the earlier days failed', () => {
     const { container, unmount } = view()
     expect(container.querySelector('.mt-foot')).toHaveTextContent('From what Dayline has loaded, since Monday 14 December.')
@@ -135,5 +143,41 @@ describe('MetricsView', () => {
   it('has no tooltips', () => {
     const { container } = view()
     expect(container.querySelector('[title]')).toBeNull()
+  })
+
+  describe('the rows that fill the page', () => {
+    const author = (r: ReviewItem, login: string): ReviewItem => ({ ...r, pr: { ...r.pr, people: [{ login, avatarUrl: `https://example.test/${login}.png` }] } })
+    const WITH_AUTHORS: RecapData = {
+      ...DATA,
+      items: [...DATA.items, item(9, { state: 'closed', closedReason: 'completed', closedAt: '2026-12-16T12:00:00+07:00', issueType: 'Bug' })],
+      reviews: [
+        author(review(7, ['2026-12-14T09:00:00+07:00', '2026-12-15T09:00:00+07:00']), 'kim-ito'),
+        author(review(8, ['2026-12-16T09:00:00+07:00']), 'bo-diaz'),
+      ],
+    }
+    const region = (name: string) => screen.getByRole('region', { name })
+
+    it('splits what you finished by kind, every kind named with its count', () => {
+      view({ data: WITH_AUTHORS })
+      const kinds = within(region('Kind of work'))
+      expect(kinds.getByText('4 finished')).toBeTruthy()
+      for (const [name, n] of [['Pull requests merged', '1'], ['Bugs fixed', '1'], ['Tasks closed', '2']]) {
+        expect(kinds.getByText(name).closest('li')?.querySelector('b')?.textContent).toBe(n)
+      }
+    })
+
+    it('lists who you reviewed for, most reviews first, beside Kind of work', () => {
+      view({ data: WITH_AUTHORS })
+      const people = region('You reviewed for')
+      expect(within(people).getByText('3 reviews · 2 people')).toBeTruthy()
+      expect([...people.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['kim-ito2', 'bo-diaz1'])
+      expect(region('Kind of work').parentElement).toBe(people.parentElement)
+    })
+
+    it('says so when there is nothing to split or nobody reviewed for', () => {
+      view({ data: { ...DATA, items: [], reviews: [] } })
+      expect(within(region('Kind of work')).getByText('Nothing finished yet')).toBeTruthy()
+      expect(within(region('You reviewed for')).getByText('No reviews yet')).toBeTruthy()
+    })
   })
 })

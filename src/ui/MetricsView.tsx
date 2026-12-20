@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, type CSSProperties, type ReactNode } from 'react'
-import { weekMetrics, type MetricsDay } from '../rules/metrics'
+import { weekMetrics, type MetricsDay, type WeekMetrics } from '../rules/metrics'
 import { clockTime } from '../rules/time'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
@@ -49,6 +49,60 @@ function Share({ a, b, tone = 'ac' }: { a: number; b: number; tone?: Tone }) {
     <span className={`mt-share ${tone}`} aria-hidden="true">
       <i style={{ flexGrow: a }} /><i style={{ flexGrow: b }} />
     </span>
+  )
+}
+
+/** What you finished by kind: one split bar, each kind named under it with its count. */
+function Kinds({ m }: { m: WeekMetrics }) {
+  const kinds = [
+    { name: 'Pull requests merged', n: m.kinds.pulls, tone: 'p1' },
+    { name: 'Bugs fixed', n: m.kinds.bugs, tone: 'p0' },
+    { name: 'Tasks closed', n: m.kinds.tasks, tone: 'p3' },
+  ]
+  return (
+    <Card title="Kind of work" aside={<span className="mt-aside">{m.finished.total} finished</span>}>
+      {m.finished.total === 0
+        ? <p className="mt-none">Nothing finished yet</p>
+        : (
+          <>
+            <div className="mt-kbar" aria-hidden="true">
+              {kinds.filter((k) => k.n > 0).map((k) => <i key={k.name} className={k.tone} style={{ flexGrow: k.n }} />)}
+            </div>
+            <ul className="mt-klist">
+              {kinds.map((k) => <li key={k.name}><i className={`mt-key ${k.tone}`} aria-hidden="true" />{k.name}<b>{k.n}</b></li>)}
+            </ul>
+          </>
+        )}
+    </Card>
+  )
+}
+
+/** The people whose pull requests you reviewed, most reviews first, each with a meter against the most. */
+function ReviewedFor({ m }: { m: WeekMetrics }) {
+  const most = m.reviewedFor[0]?.reviews ?? 1
+  return (
+    <Card
+      title="You reviewed for"
+      aside={<span className="mt-aside">{count(m.reviews.total, 'review')} · {count(m.teammates, 'person', 'people')}</span>}
+    >
+      {m.reviewedFor.length === 0
+        ? <p className="mt-none">No reviews yet</p>
+        : (
+          <>
+            <ul className="mt-people">
+              {m.reviewedFor.map((p) => (
+                <li key={p.person.login}>
+                  <img className="av" src={p.person.avatarUrl} alt="" width={20} height={20} referrerPolicy="no-referrer" />
+                  <span className="mt-who">{p.person.login}</span>
+                  <span className="mt-meter" aria-hidden="true"><i style={{ width: `${(p.reviews / most) * 100}%` }} /></span>
+                  <b>{p.reviews}</b>
+                </li>
+              ))}
+            </ul>
+            {m.otherTeammates > 0 && <p className="mt-more">and {count(m.otherTeammates, 'other person', 'others')}</p>}
+          </>
+        )}
+    </Card>
   )
 }
 
@@ -193,18 +247,22 @@ export function MetricsView({ week, now, notice, onClose }: {
                     )}
                 </Card>
               </div>
+              <div className="mt-duo">
+                <Kinds m={m} />
+                <ReviewedFor m={m} />
+              </div>
             </>
           )}
-        <p className="mt-foot">
-          <Icon name="history" size={12} />
-          <span>
-            From what Dayline has loaded, since {m ? SINCE.format(dateOf(m.weekStart)) : 'the start of the week'}
-            {notice?.kind === 'offline' ? `, as of ${clockTime(notice.since)}` : ''}.
-            {week.failed && <> Couldn't load the week's earlier days.</>}
-          </span>
-          {week.failed && <button type="button" className="mt-retry" onClick={() => load()}>Retry</button>}
-        </p>
       </div>
+      {/* The page's footer, as the board's: where the numbers come from, and Retry when the earlier days failed. */}
+      <footer className="mt-foot">
+        <span>
+          From what Dayline has loaded, since {m ? SINCE.format(dateOf(m.weekStart)) : 'the start of the week'}
+          {notice?.kind === 'offline' ? `, as of ${clockTime(notice.since)}` : ''}.
+          {week.failed && <> Couldn't load the week's earlier days.</>}
+        </span>
+        {week.failed && <button type="button" className="mt-retry" onClick={() => load()}>Retry</button>}
+      </footer>
     </main>
   )
 }
