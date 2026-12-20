@@ -627,3 +627,14 @@ describe('the footer', () => {
     expect(body('.ft-div')).toMatch(/height:\s*16px/)
   })
 })
+
+describe('the Metrics chart', () => {
+  const body = (selector: string) => rules.filter(([sel]) => sel.split(',').map((x) => x.trim()).includes(selector)).map(([, b]) => b).join(';')
+
+  it('draws its bars in the accent, the weekend hatched like the week bar, values shown in place', () => {
+    expect(body('.mc-fill')).toMatch(/background:\s*var\(--ac\)/)
+    expect(body('.mc-bar.wknd .mc-fill')).toMatch(/repeating-linear-gradient\(135deg/)
+    expect(body('.mc-v')).toMatch(/opacity:\s*0/)
+    for (const sel of ['.mc-v.on', '.mc-bar:hover .mc-v', '.mc-bar:focus-visible .mc-v']) expect(body(sel)).toMatch(/opacity:\s*1/)
+  })
+})

@@ -1759,3 +1759,19 @@ html, body, * { scrollbar-width: none; }
 .yd .ydp-pill { height: 20px; }
 .yd .ydp-desc { font-size: 10.5px; line-height: 16px; }
 .yd .ydp-kind, .yd .ydp-repo, .yd .ydp-head .ydp-pj, .yd .ydp-ago, .yd .ydp-more, .yd .ydp-extra { font-size: 10.5px; }
+/* Metrics' per-day chart: thin accent bars on a baseline, the weekend hatched as in the week bar. Each bar's column is
+   focusable; its number sits above the bar, shown for the peak and today, and for any bar focused or hovered. */
+.mc { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 12px 16px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--sh-card); }
+.mc-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.mc-h h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--tx); white-space: nowrap; }
+.mc-note { display: flex; gap: 8px; margin-left: auto; font-size: 11px; color: var(--fa); white-space: nowrap; }
+.mc-plot { display: flex; gap: 8px; height: 112px; padding-top: 20px; border-bottom: 1px solid var(--line); }
+.mc-slot { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.mc-bar { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-radius: var(--r-xs); outline: none; }
+.mc-bar:focus-visible { box-shadow: var(--focus); }
+.mc-fill { display: block; width: min(18px, 60%); height: var(--h); min-height: 0; border-top-left-radius: var(--r-xs); border-top-right-radius: var(--r-xs); background: var(--ac); }
+.mc-bar.wknd .mc-fill { background: repeating-linear-gradient(135deg, var(--ac) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--ac); }
+.mc-v { margin-bottom: 2px; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--tx); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.mc-v.on, .mc-bar:hover .mc-v, .mc-bar:focus-visible .mc-v { opacity: 1; }
+.mc-d { position: absolute; top: 100%; left: 0; right: 0; margin-top: 4px; text-align: center; font-size: 11px; line-height: 14px; color: var(--fa); }
+.mc-plot { margin-bottom: 20px; }
