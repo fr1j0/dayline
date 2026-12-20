@@ -738,6 +738,30 @@ describe('browsing days', () => {
     expect(stepMock).not.toHaveBeenCalled()
   })
 
+  it('opens Metrics over the whole window from the footer; Esc brings the board back without hiding', () => {
+    settings = EXPANDED
+    const { container } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'This week' })).toBeInTheDocument()
+    expect(container.querySelector('main.metrics')).not.toBeNull()
+    for (const sel of ['.app-ft', '.cmd', '.board']) expect(container.querySelector(sel)).toBeNull()
+    hideMock.mockClear()
+    key('Escape')
+    expect(screen.queryByRole('heading', { level: 1, name: 'This week' })).not.toBeInTheDocument()
+    expect(container.querySelector('.app-ft')).not.toBeNull()
+    expect(hideMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps a past day chosen while Metrics is open', () => {
+    browse = { ...browse, day: '2026-12-15' }
+    settings = EXPANDED
+    const { container } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+    key('Escape')
+    expect(container.querySelector('.cmd .day-tok')).toHaveTextContent('Tue 15 Dec')
+    expect(selectMock).not.toHaveBeenCalledWith(null)
+  })
+
   it('chooses a day from the week bar when expanded', () => {
     settings = EXPANDED
     render(<App />)

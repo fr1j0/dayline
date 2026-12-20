@@ -202,6 +202,8 @@ export interface AppFooterProps {
   onOpen?(url: string): void
   /** A fetch is running, asked for or not: the streak along the footer's top line. */
   fetching?: boolean
+  /** Opens Metrics, your week counted, over the whole window; no button without it. */
+  onOpenMetrics?(): void
 }
 
 /**
@@ -210,7 +212,7 @@ export interface AppFooterProps {
  */
 export function AppFooter({
   refresh, notice, cardSize, onCardSize, week, fetching = false, standupView = 'prompter',
-  onStandupView = () => {}, onOpen = () => {},
+  onStandupView = () => {}, onOpen = () => {}, onOpenMetrics,
 }: AppFooterProps) {
   const latest = useRef({ cardSize, onCardSize })
   latest.current = { cardSize, onCardSize }
@@ -240,8 +242,14 @@ export function AppFooter({
       {notice?.kind === 'board_failed' && (
         <span className="ft-note">Only your work is up to date</span>
       )}
-      {/* The right side: the places you go (Standup), then the app (card size, keys, version), a divider between. */}
+      {/* The right side: the places you go (Standup, Metrics), then the app (card size, keys, version), a divider between. */}
       {week && <Standup week={week} notice={notice} view={standupView} onView={onStandupView} onOpen={onOpen} />}
+      {week && onOpenMetrics && (
+        <button type="button" data-anchor="metrics" className="ft-refresh ft-week" onClick={onOpenMetrics}>
+          <Icon name="graph" size={12} />
+          <span>Metrics</span>
+        </button>
+      )}
       {week && <span className="ft-div" aria-hidden="true" />}
       <div className="ft-size" data-anchor="size" role="group" aria-label="Card size">
         {CARD_SIZES.map((size) => (

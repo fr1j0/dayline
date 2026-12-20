@@ -83,6 +83,23 @@ describe('AppFooter', () => {
     for (const d of footer.querySelectorAll('.ft-div')) expect(d).toHaveAttribute('aria-hidden', 'true')
   })
 
+  it('puts Metrics after Standup, before the divider, styled like Standup; only when it can open', () => {
+    const week = { items: [], loading: false, failed: false, start: '2026-12-14', load: () => {} } as unknown as AppFooterProps['week']
+    const onOpenMetrics = vi.fn()
+    const { container, unmount } = render(<AppFooter {...props({ week, onOpenMetrics })} />)
+    const after = container.querySelector('footer.app-ft > .wk')!.nextElementSibling!
+    expect(after).toHaveAccessibleName('Metrics')
+    expect(after).toHaveAttribute('data-anchor', 'metrics')
+    expect(after).toHaveClass('ft-refresh', 'ft-week')
+    expect(after.nextElementSibling).toHaveClass('ft-div')
+    expect(after).not.toHaveAttribute('title')
+    fireEvent.click(after)
+    expect(onOpenMetrics).toHaveBeenCalledTimes(1)
+    unmount()
+    render(<AppFooter {...props({ week })} />)
+    expect(screen.queryByRole('button', { name: 'Metrics' })).toBeNull()
+  })
+
   it('leaves the rate limit to the Refresh button: no note beside it', () => {
     const { container } = render(<AppFooter {...props({ notice: { kind: 'rate_limited', until: '2026-12-16T07:05:00Z' } })} />)
     expect(container.querySelector('.ft-note')).toBeNull()
