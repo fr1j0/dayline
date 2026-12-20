@@ -89,9 +89,8 @@ The private key never passes through Claude. The owner runs, once:
 ## Rollout
 
 - The first version with the updater still has to be installed with `brew upgrade` once, and the first signed version
-  asks for the Keychain one last time: "Always Allow" then holds for good.
-- The first version with the updater still has to be installed with `brew upgrade` once. From then on, updates come
-  from inside the app.
+  asks for the Keychain one last time: "Always Allow" then holds for good. From then on, updates come from inside the
+  app.
 - If the secret is missing, the release still publishes as today, with a warning and no `latest.json`, the way the
   Homebrew step already behaves without its token.
 
