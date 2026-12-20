@@ -87,12 +87,12 @@ export function MetricsView({ week, now, notice, onClose }: {
           : (
             <>
               <div className="mt-tiles">
-                <Tile title="Finished" n={m.finished.total} sub={`${count(m.finished.pulls, 'pull request')} merged · ${count(m.finished.issues, 'issue')} closed`} />
-                <Tile title="Reviews given" n={m.reviews.total} sub={`on ${count(m.reviews.pulls, 'pull request')}`} />
-                <Tile title="Open on you" n={m.open.total} sub={`${count(m.open.pulls, 'pull request')} · ${count(m.open.issues, 'issue')}`} />
+                <Tile title="Finished" icon={<Icon name="check-circle" size={14} />} n={m.finished.total} sub={`${count(m.finished.pulls, 'pull request')} merged · ${count(m.finished.issues, 'issue')} closed`} />
+                <Tile title="Reviews given" icon={<Icon name="eye" size={14} />} n={m.reviews.total} sub={`on ${count(m.reviews.pulls, 'pull request')}`} />
+                <Tile title="Open on you" icon={<Icon name="issue-opened" size={14} />} n={m.open.total} sub={`${count(m.open.pulls, 'pull request')} · ${count(m.open.issues, 'issue')}`} />
                 <Tile
                   title="Untouched for a week" n={m.untouched} sub="open, no change in 7+ days"
-                  icon={<Icon name="alert" size={12} className="s-due" />}
+                  icon={<Icon name="alert" size={14} className="s-due" />}
                 />
               </div>
               <div className="mt-cards">
@@ -108,7 +108,7 @@ export function MetricsView({ week, now, notice, onClose }: {
                       <ul className="mt-rows">
                         {PULL_ROWS.filter((r) => m.openPulls[r.key] > 0).map((r) => (
                           <li key={r.key}>
-                            <Icon name={r.icon} size={12} className={r.tone} />
+                            <Icon name={r.icon} size={14} className={r.tone} />
                             <span className="mt-row-l">{r.label}</span>
                             <span className="mt-row-n">{m.openPulls[r.key]}</span>
                           </li>

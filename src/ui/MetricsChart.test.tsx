@@ -56,4 +56,18 @@ describe('MetricsChart', () => {
     expect(rows).toEqual(['Monday 142', 'Tuesday 159', 'Wednesday 163', 'Thursday 171', 'Friday 180'])
     expect(container.querySelector('[title]')).toBeNull()
   })
+
+  it('draws a quiet scale: zero, half and a round top above the peak', () => {
+    const { container, unmount } = chart(past([2, 9, 3, 1, 0]))
+    expect([...container.querySelectorAll('.mc-gl')].map((g) => g.textContent)).toEqual(['0', '5', '10'])
+    unmount()
+    const quiet = chart(past([0, 0, 0, 0, 0]))
+    expect([...quiet.container.querySelectorAll('.mc-gl')].map((g) => g.textContent)).toEqual(['0'])
+  })
+
+  it('names the days under the bars with their dates, today in bold', () => {
+    const { container } = chart(week([2, 9, 3, 0, 0]))
+    expect([...container.querySelectorAll('.mc-d')].map((d) => d.textContent)).toEqual(['Mon 14', 'Tue 15', 'Wed 16', 'Thu 17', 'Fri 18'])
+    expect(container.querySelector('.mc-slot.today .mc-d')).toHaveTextContent('Wed 16')
+  })
 })

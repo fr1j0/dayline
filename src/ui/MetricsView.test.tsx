@@ -72,7 +72,7 @@ describe('MetricsView', () => {
     expect(tile('Reviews given')).toHaveTextContent('on 2 pull requests')
     expect(tile('Open on you')).toHaveTextContent('2 pull requests · 1 issue')
     expect(tile('Untouched for a week')).toHaveTextContent('open, no change in 7+ days')
-    expect(tile('Untouched for a week').querySelector('svg')).not.toBeNull()
+    for (const name of ['Finished', 'Reviews given', 'Open on you', 'Untouched for a week']) expect(tile(name).querySelector('h2 svg')).not.toBeNull()
   })
 
   it('lists your open pull requests by state, leaving out rows with none, or says none are open', () => {

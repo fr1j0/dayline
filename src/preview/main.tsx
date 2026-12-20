@@ -17,6 +17,7 @@ import type { RefreshOutcome } from '../state/useMyWork'
 import { knownSize } from '../rules/cardSize'
 import { YourDay } from '../ui/panel/YourDay'
 import { SettingsView } from '../ui/settings/SettingsView'
+import { MetricsView } from '../ui/MetricsView'
 import { TableView } from '../ui/table/TableView'
 import { WindowControls } from '../ui/WindowControls'
 import { useScrollFade } from '../ui/useScrollFade'
@@ -193,7 +194,7 @@ function CollapsedPreview({ board: shown, notice, refresh, fetching, onExpand }:
   )
 }
 
-// Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
+// Dev-only preview with invented data: /preview.html, ?view=table|settings|metrics, ?theme=light|dark (else System),
 // ?notice=offline|scope|auth|rate|failed, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD, ?week=loading. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table; ?frame=window draws the expanded window filling the page, as the app's own
 // window does, so the page's size is the window's.
@@ -205,13 +206,17 @@ function Preview() {
   const [standupView, setStandupView] = useState<'prompter' | 'cards'>(params.get('standup') === 'cards' ? 'cards' : 'prompter')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [kind, setKind] = useState(params.get('notice'))
+  const [page, setPage] = useState<'board' | 'metrics'>(params.get('view') === 'metrics' ? 'metrics' : 'board')
   const [refreshed, setRefreshed] = useState<'more' | 'top' | 'needs' | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
   // ?week=loading: Standup waits for the week's earlier days (bones) until the harness lands them.
   const [weekLoading, setWeekLoading] = useState(params.get('week') === 'loading')
   // ?harness=1: a fetch nobody asked for (the timer, a show), for the refresh line.
   const [fetching, setFetching] = useState(false)
-  const week = React.useMemo(() => ({ data: weekData, loading: weekLoading, failed: false, load: () => {} }), [weekLoading])
+  // The week carries the week rule (?weekends, ?weekstart), as the app's own does: Metrics and Standup read it.
+  const week = React.useMemo(() => ({
+    data: { ...weekData, board: { ...weekData.board, mode } }, loading: weekLoading, failed: false, load: () => {},
+  }), [weekLoading])
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
       : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() }
@@ -271,7 +276,10 @@ function Preview() {
   }
   if (params.get('view') === 'settings') return <SettingsPreview />
 
-  const app = (
+  // Metrics over the whole window, from ?view=metrics or the footer's button; Esc or back returns to the board.
+  const app = page === 'metrics'
+    ? <MetricsView week={week} now={today} notice={notice} onClose={() => setPage('board')} />
+    : (
     <main className="app">
       <Header
         mode={mode} today={today} projects={projects} filterProjectId={filter}
@@ -329,6 +337,7 @@ function Preview() {
         refresh={refresh} notice={notice} cardSize={cardSize}
         onCardSize={(size) => setTokens({ ...tokens, size })} week={week} fetching={fetching}
         standupView={standupView} onStandupView={setStandupView} onOpen={(url) => console.info('open', url)}
+        onOpenMetrics={() => setPage('metrics')}
       />
     </main>
   )
