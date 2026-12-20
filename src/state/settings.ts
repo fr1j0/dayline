@@ -41,6 +41,8 @@ export interface Settings {
   weekStart: WeekStart
   /** The week bar shows Saturday and Sunday too; today always shows. */
   showWeekends: boolean
+  /** Dayline checks for new versions on its own; the version dismissed with Later stays hidden until a newer one. */
+  updates: { auto: boolean; skipped: string | null }
 }
 
 export const SETTINGS_FILE = 'settings.json'
@@ -69,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   expandedSize: null,
   weekStart: 'monday',
   showWeekends: false,
+  updates: { auto: true, skipped: null },
 }
 
 type StoredSettings = Partial<Record<string, unknown>> & {
@@ -93,6 +96,15 @@ const PLAIN_KEYS = [
 /** The table's PR column became two, Pull request and Checks: a hidden PR column hides both. */
 function migrateColumns(cols: string[]): string[] {
   return [...new Set(cols.flatMap((c) => (c === 'pull' ? ['prs', 'checks'] : [c])))]
+}
+
+/** Stored update choices, field by field: anything malformed is that field's default. */
+function knownUpdates(value: unknown): Settings['updates'] {
+  const v = (value ?? {}) as { auto?: unknown; skipped?: unknown }
+  return {
+    auto: typeof v.auto === 'boolean' ? v.auto : DEFAULT_SETTINGS.updates.auto,
+    skipped: typeof v.skipped === 'string' && v.skipped ? v.skipped : null,
+  }
 }
 
 const idOrNull = (value: unknown) => (typeof value === 'string' && value ? value : null)
@@ -133,6 +145,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     foldedGroups: knownGroups(stored.foldedGroups !== undefined ? stored.foldedGroups : stored.collapsedRows),
     mine: { ...DEFAULT_SETTINGS.mine, ...stored.mine },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...stored.notifications },
+    updates: knownUpdates(stored.updates),
   }
 }
 
