@@ -96,7 +96,8 @@ describe('CommandBar', () => {
     expect(relay.querySelector('mark')?.textContent).toBe('Re')
     expect(options().map((o) => o.textContent)).toContain('Review requested')
     fireEvent.change(box(), { target: { value: '' } })
-    expect(groupNames()).toEqual(['View', 'Projects', 'Filters', 'Views'])
+    // Empty, the bar's own groups first, then every field it can filter by.
+    expect(groupNames()).toEqual(['View', 'Projects', 'Filters', 'Views', 'Fields'])
   })
 
   it('says beforehand that another project replaces the one in scope, and swaps it on pick', () => {
@@ -514,6 +515,21 @@ describe('CommandBar: GitHub filters', () => {
     expect(options().map((o) => o.textContent)).toEqual(['label:bug', 'label:backend'])
     fireEvent.keyDown(box(), { key: 'Enter' })
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ query: ['label:bug'] }))
+  })
+
+  it('lists every field last when the bar opens empty, and picking one fills it in', () => {
+    const spy = vi.fn()
+    bar({ spy })
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true })
+    expect(groupNames()).toEqual(['View', 'Projects', 'Filters', 'Views', 'Fields'])
+    const fields = within(screen.getByRole('group', { name: 'Fields' })).getAllByRole('option')
+    expect(fields.length).toBeGreaterThan(6)
+    const priority = fields.find((o) => o.textContent?.startsWith('priority:'))!
+    expect(priority).toHaveTextContent('P0, P1')
+    fireEvent.click(priority)
+    expect(box()).toHaveValue('priority:')
+    expect(spy).not.toHaveBeenCalled()
+    expect(options().map((o) => o.textContent)).toEqual(['priority:P0', 'priority:P1'])
   })
 
   it('Enter on a field name fills it in and keeps the list open, making no chip', () => {

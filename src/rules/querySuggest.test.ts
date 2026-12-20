@@ -66,7 +66,20 @@ describe('querySuggestions: field names', () => {
 
   it('offers nothing for plain words', () => {
     expect(s('fix login').list).toEqual([])
-    expect(s('').list).toEqual([])
+  })
+
+  it('lists every field, uncut, when nothing is typed: each once, with a glimpse of its values', () => {
+    const r = s('')
+    expect(r.group).toBe('Fields')
+    const all = r.list.map((x) => x.insert)
+    expect(all.length).toBeGreaterThan(QUERY_PER_GROUP)
+    expect(all.slice(0, 4)).toEqual(['status:', 'iteration:', 'label:', 'assignee:'])
+    // The project's own names too, and no no:/has: pairs: those are one letter away.
+    expect(all).toEqual(expect.arrayContaining(['sprint:', 'due-date:', 'last-updated:']))
+    expect(all.every((i) => i.endsWith(':') && !/^(no|has):/.test(i))).toBe(true)
+    expect(new Set(all).size).toBe(all.length)
+    expect(r.list.find((x) => x.insert === 'priority:')).toMatchObject({ hint: 'P0, P1, P2', hits: [] })
+    expect(r.list.find((x) => x.insert === 'assignee:')?.hint).toBe('@me, ria-ng, tom-ek')
   })
 })
 
