@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, type CSSProperties, type ReactNode } from 'react'
-import { weekMetrics, type MetricsDay, type MetricsEvent } from '../rules/metrics'
-import { addDays, clockTime, dayNumber, localDate, weekdayOf } from '../rules/time'
+import { weekMetrics, type MetricsDay } from '../rules/metrics'
+import { clockTime } from '../rules/time'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { Icon, type OcticonName } from './Icon'
@@ -52,10 +52,10 @@ function Share({ a, b, tone = 'ac' }: { a: number; b: number; tone?: Tone }) {
   )
 }
 
-function Card({ title, aside, className, children }: { title: string; aside?: ReactNode; className?: string; children: ReactNode }) {
+function Card({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   const id = useId()
   return (
-    <section className={className ? `mt-card ${className}` : 'mt-card'} aria-labelledby={id}>
+    <section className="mt-card" aria-labelledby={id}>
       <div className="mt-card-h"><h3 id={id}>{title}</h3>{aside}</div>
       {children}
     </section>
@@ -80,26 +80,13 @@ function Split({ title, parts }: { title: string; parts: Part[] }) {
   )
 }
 
-const SHORT_DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-/** "today 11:00", "yesterday 22:41", "Mon 09:12". */
-function when(at: string, today: string): string {
-  const day = localDate(new Date(at))
-  const name = day === today ? 'today' : day === addDays(today, -1) ? 'yesterday' : SHORT_DAY[weekdayOf(dayNumber(day))]
-  return `${name} ${clockTime(at)}`
-}
-const EVENT_ICON: Record<MetricsEvent['kind'], { icon: OcticonName; tone: Tone }> = {
-  merged: { icon: 'git-merge', tone: 'ok' }, closed: { icon: 'issue-closed', tone: 'ac' }, reviewed: { icon: 'eye', tone: 'ac' },
-}
-
 /**
  * Your week, counted: the expanded window's second page, from the footer beside Standup. It takes the whole window,
  * as Settings does; Esc or the back arrow returns to the board. It counts the way Standup does (issues assigned to
  * you, pull requests you opened) from the week Standup reads, and asks GitHub for nothing new.
  */
-export function MetricsView({ week, now, notice, onClose, onOpen }: {
+export function MetricsView({ week, now, notice, onClose }: {
   week: Week; now: Date; notice: ReadyNotice | null; onClose(): void
-  /** Opens a link on GitHub: only an item's own "repo #n" chip leaves the app. */
-  onOpen(url: string): void
 }) {
   const { load } = week
   useEffect(() => { load() }, [load])
@@ -206,24 +193,6 @@ export function MetricsView({ week, now, notice, onClose, onOpen }: {
                     )}
                 </Card>
               </div>
-              <Card title="Latest this week" className="mt-latest">
-                {m.latest.length === 0
-                  ? <p className="mt-none">Nothing yet this week</p>
-                  : (
-                    <ul className="mt-events">
-                      {m.latest.map((e) => (
-                        <li key={`${e.kind}-${e.repo}-${e.number}`}>
-                          <span className={`mt-badge ${EVENT_ICON[e.kind].tone}`}><Icon name={EVENT_ICON[e.kind].icon} size={14} /></span>
-                          <button type="button" className="mt-chip" aria-label={`${e.repo} #${e.number} on GitHub`} onClick={() => onOpen(e.url)}>
-                            {e.repo} #{e.number}
-                          </button>
-                          <span className="mt-ev-t">{e.title}</span>
-                          <span className="mt-ev-w">{e.kind} {when(e.at, m.today)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-              </Card>
             </>
           )}
         <p className="mt-foot">

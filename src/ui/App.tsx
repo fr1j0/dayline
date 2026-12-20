@@ -371,7 +371,7 @@ export default function App() {
 
   const full = () => {
     if (view === 'metrics') {
-      return <MetricsView week={week} now={metricsAt} notice={state.kind === 'ready' ? state.notice : null} onClose={closeSettings} onOpen={open} />
+      return <MetricsView week={week} now={metricsAt} notice={state.kind === 'ready' ? state.notice : null} onClose={closeSettings} />
     }
     if (view === 'settings') {
       return (

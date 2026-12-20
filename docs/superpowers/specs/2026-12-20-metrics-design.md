@@ -147,8 +147,8 @@ What D changes:
 - **Where it went** is a table: repository, PRs merged, issues closed, total with a bar.
 - **Your open pull requests** is split two ways, each a bar and its counts: checks (failing, passing, running) and
   review (changes requested, approved, waiting, draft).
-- **Latest this week:** your last five merges, closes and reviews, newest first. Only each row's "repo #n" chip
-  opens GitHub, as Standup's chips do; Dayline has no way yet to show a card from an earlier day.
+- **No activity feed.** A "Latest this week" list was built and then removed: it was a feed, not a metric, and
+  filled space more than it measured anything.
 - Text wraps instead of being cut short; the layout suite checks 820, 960 (with long two-digit text) and 1100.
 
 Left out on purpose: previous weeks and week-over-week changes (the user kept them out to spare GitHub's rate

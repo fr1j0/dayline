@@ -1875,18 +1875,6 @@ html, body, * { scrollbar-width: none; }
 .mt-split .due { background: var(--due); }
 .mt-split .mt { background: color-mix(in srgb, var(--mt) 45%, transparent); }
 .mt-split .fa { background: color-mix(in srgb, var(--fa) 30%, transparent); }
-/* Latest this week: only the "repo #n" chip leaves for GitHub; the rest of the row is plain text. */
-.mt-events { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.mt-events li { display: flex; align-items: center; gap: 8px; min-height: 36px; border-top: 1px solid var(--line); font-size: 13px; color: var(--tx); }
-.mt-events li:first-child { border-top: 0; }
-.mt-chip {
-  flex: none; height: 20px; padding: 0 8px; border: 0; border-radius: var(--r-pill); font: inherit; font-size: 11px; color: var(--mt);
-  background: color-mix(in srgb, var(--mt) 12%, transparent); cursor: default;
-}
-.mt-chip:hover { color: var(--tx); }
-.mt-chip:focus-visible { outline: none; box-shadow: var(--focus); }
-.mt-ev-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.mt-ev-w { flex: none; font-size: 12px; color: var(--mt); white-space: nowrap; }
 .mt-none, .mt-more { margin: 0; font-size: 12px; color: var(--mt); }
 .mt-foot { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 12px; color: var(--fa); }
 .mt-retry {

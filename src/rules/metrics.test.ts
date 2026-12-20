@@ -221,26 +221,5 @@ describe('weekMetrics', () => {
       ]
       expect(weekMetrics(data({ items }), WED).openPulls).toMatchObject({ total: 2, approved: 1, waiting: 1 })
     })
-
-    it('lists the latest of the week, newest first: merges, closes and the last review on each pull request', () => {
-      const items = [
-        pr(60, 'Merged Monday', { closedAt: '2026-12-14T09:00:00+07:00' }),
-        closed(61, 'Closed Tuesday', '2026-12-15T09:00:00+07:00'),
-        closed(62, 'Closed last week', '2026-12-11T09:00:00+07:00'),
-      ]
-      const reviews = [review(63, ['2026-12-15T10:00:00+07:00', '2026-12-16T08:00:00+07:00', '2026-12-16T08:01:00+07:00'])]
-      const latest = weekMetrics(data({ items, reviews }), WED).latest
-      expect(latest.map((e) => [e.kind, e.number, e.at])).toEqual([
-        ['reviewed', 63, '2026-12-16T08:01:00+07:00'],
-        ['closed', 61, '2026-12-15T09:00:00+07:00'],
-        ['merged', 60, '2026-12-14T09:00:00+07:00'],
-      ])
-      expect(latest[0]).toMatchObject({ repo: 'app', title: 'Review 63', url: 'https://github.com/acme/app/pull/63' })
-    })
-
-    it('keeps the latest to five', () => {
-      const items = Array.from({ length: 7 }, (_, n) => closed(70 + n, `Closed ${n}`, `2026-12-15T0${n + 1}:00:00+07:00`))
-      expect(weekMetrics(data({ items }), WED).latest.map((e) => e.number)).toEqual([76, 75, 74, 73, 72])
-    })
   })
 })

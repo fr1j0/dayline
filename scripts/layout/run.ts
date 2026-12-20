@@ -555,7 +555,7 @@ const CHECKS: Check[] = [
         const box = (el: Element) => el.getBoundingClientRect()
         const scroll = box(document.querySelector('.mt-scroll')!)
         const blocks = [...document.querySelectorAll('.mt-tile, .mt-card, .mc')]
-        if (blocks.length !== 9) out.push(`${blocks.length} tiles and cards, not 9`)
+        if (blocks.length !== 8) out.push(`${blocks.length} tiles and cards, not 8`)
         for (const b of blocks) {
           const r = box(b)
           if (r.left < scroll.left - 0.5 || r.right > scroll.right + 0.5) out.push(`${b.className} leaves the page sideways`)
@@ -570,7 +570,7 @@ const CHECKS: Check[] = [
         }
         const tops = new Set([...document.querySelectorAll('.mt-tile')].map((t) => Math.round(box(t).top)))
         if (tops.size !== rows) out.push(`the tiles sit in ${tops.size} rows, not ${rows}`)
-        for (const el of document.querySelectorAll('.mt-head > *, .mt-t, .mt-n, .mt-sub, .mt-aside, .mt-table th, .mt-table td, .mt-legend li, .mt-chip, .mt-ev-t, .mt-ev-w, .mc-h h3, .mc-note, .mc-readout, .mc-d, .mt-foot')) {
+        for (const el of document.querySelectorAll('.mt-head > *, .mt-t, .mt-n, .mt-sub, .mt-aside, .mt-table th, .mt-table td, .mt-legend li, .mc-h h3, .mc-note, .mc-readout, .mc-d, .mt-foot')) {
           if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short`)
         }
         for (const v of document.querySelectorAll('.mc-v.on')) {
@@ -579,7 +579,7 @@ const CHECKS: Check[] = [
         return out
       }, rows)
       // A focus ring is a 3px shadow: it must stay inside what clips it.
-      for (const [sel, clip] of [['.mc-bar:not(.future)', '.mt-scroll'], ['.mt-chip', '.mt-scroll'], ['.st-back', '.metrics']] as const) {
+      for (const [sel, clip] of [['.mc-bar:not(.future)', '.mt-scroll'], ['.st-back', '.metrics']] as const) {
         await page.focus(sel)
         const cut = await page.evaluate(([sel, clip]) => {
           const r = document.querySelector(sel)!.getBoundingClientRect()

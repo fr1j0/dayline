@@ -8,9 +8,6 @@ export interface MetricsDay {
   weekend: boolean; today: boolean; future: boolean
 }
 
-/** Something of yours from the week: a pull request merged, an issue closed, or your last review on a pull request. */
-export interface MetricsEvent { kind: 'merged' | 'closed' | 'reviewed'; repo: string; number: number; title: string; url: string; at: string }
-
 /** Your week, counted the way Standup counts it: issues assigned to you, pull requests you opened. */
 export interface WeekMetrics {
   weekStart: string; today: string
@@ -28,15 +25,12 @@ export interface WeekMetrics {
   }
   /** The top five, most first, ties by name. */
   repos: { name: string; count: number; pulls: number; issues: number }[]
-  /** The week's latest, newest first, at most five. */
-  latest: MetricsEvent[]
   otherRepos: number
   quiet: boolean
 }
 
 const UNTOUCHED_MS = 7 * 86_400_000
 const TOP_REPOS = 5
-const LATEST = 5
 const shortName = (repo: string) => repo.split('/').pop() ?? repo
 
 /** Yours: an issue assigned to you, a pull request you opened. */
@@ -80,19 +74,6 @@ export function weekMetrics(data: RecapData, now: Date): WeekMetrics {
   }
   const ranked = [...byRepo.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 
-  // The latest: each finished item at its close, and each reviewed pull request at your last review this week.
-  const event = (kind: MetricsEvent['kind'], i: WorkItem, at: string): MetricsEvent =>
-    ({ kind, repo: shortName(i.repo), number: i.number, title: i.title, url: i.url, at })
-  const inWeek = (at: string) => localDate(new Date(at)) >= weekStart && new Date(at).getTime() <= now.getTime()
-  const latest = [
-    ...done.map((i) => event(i.kind === 'pr' ? 'merged' : 'closed', i, i.closedAt!)),
-    ...data.reviews.flatMap((r) => {
-      const last = (r.submittedDates ?? (r.submittedAt ? [r.submittedAt] : [])).filter(inWeek)
-        .sort((a, b) => new Date(a).getTime() - new Date(b).getTime()).pop()
-      return last ? [event('reviewed', r.pr, last)] : []
-    }),
-  ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, LATEST)
-
   const reviewTotal = [...reviewed.values()].reduce((n, days) => n + days.size, 0)
   return {
     weekStart, today,
@@ -115,7 +96,6 @@ export function weekMetrics(data: RecapData, now: Date): WeekMetrics {
     },
     repos: ranked.slice(0, TOP_REPOS),
     otherRepos: ranked.slice(TOP_REPOS).reduce((n, r) => n + r.count, 0),
-    latest,
     quiet: done.length === 0 && reviewTotal === 0,
   }
 }

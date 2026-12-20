@@ -278,7 +278,7 @@ function Preview() {
 
   // Metrics over the whole window, from ?view=metrics or the footer's button; Esc or back returns to the board.
   const app = page === 'metrics'
-    ? <MetricsView week={week} now={today} notice={notice} onClose={() => setPage('board')} onOpen={(url) => console.info('open', url)} />
+    ? <MetricsView week={week} now={today} notice={notice} onClose={() => setPage('board')} />
     : (
     <main className="app">
       <Header
