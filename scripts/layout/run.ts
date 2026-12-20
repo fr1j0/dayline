@@ -431,17 +431,23 @@ async function coversFrame(page: Page, what: string, open: (p: Page) => Promise<
  * A page's header, as Settings, Metrics and Standup share it: the title 20px below the frame's top, the back arrow
  * before it and the Esc key after everything else, the three on one centre line.
  */
-async function pageHeader(page: Page, what: string, title: string): Promise<string[]> {
+async function pageHeader(page: Page, what: string, title: string): Promise<{ problems: string[]; look: string }> {
   await settle(page)
   return page.evaluate(([what, title]) => {
     const problems: string[] = []
+    // How the title and the dates beside it are drawn, to compare across the pages.
+    const style = (el: Element | null | undefined) => {
+      if (!el) return 'none'
+      const c = getComputedStyle(el)
+      return `${c.fontFamily.split(',')[0]} ${c.fontSize}/${c.lineHeight} ${c.fontWeight} ${c.letterSpacing} ${c.color}`
+    }
     // Settings' preview is the page itself, with no window frame around it: the page is the frame.
     const frame = (document.querySelector('.dd-x') ?? document.documentElement).getBoundingClientRect()
     const h = document.querySelector(title)
     const row = h?.closest('.st-title, .mt-head, .su-h')
     const back = row?.querySelector('[aria-label="Back to board"]')
     const esc = [...(row?.querySelectorAll('kbd') ?? [])].find((k) => k.textContent === 'Esc')
-    if (!h || !row) return [`${what}: no title row`]
+    if (!h || !row) return { problems: [`${what}: no title row`], look: '' }
     const t = h.getBoundingClientRect()
     if (Math.abs(t.top - frame.top - 20) > 1) problems.push(`${what}: the title is ${(t.top - frame.top).toFixed(0)}px below the top, not 20`)
     if (!back) problems.push(`${what}: no back arrow`)
@@ -458,7 +464,8 @@ async function pageHeader(page: Page, what: string, title: string): Promise<stri
       if (e.left < last - 1) problems.push(`${what}: the Esc key is not last on the line`)
       if (Math.abs(mid(e) - mid(t)) > 1) problems.push(`${what}: the Esc key is off the title's line`)
     }
-    return problems
+    const dates = row.querySelector('.mt-range, .su-range')
+    return { problems, look: `title ${style(h)}${dates ? `; dates ${style(dates)}` : ''}` }
   }, [what, title] as const)
 }
 
@@ -568,7 +575,7 @@ const CHECKS: Check[] = [
   // The pages over the whole window share one header: Settings, Metrics and Standup each put the title 20px below
   // the top, the back arrow before it and Esc last, on one line, at the smallest window and a common one.
   ...([[820, 520], [1100, 720]] as const).map(([width, height]): Check => ({
-    name: `Page headers at ${width}×${height}: Settings, Metrics and Standup put the title 20px down, ← before it, Esc last, one line`,
+    name: `Page headers at ${width}×${height}: Settings, Metrics and Standup put the title 20px down, ← before it, Esc last, one line, in one heading style`,
     view: 'expanded',
     params: 'frame=window',
     run: async (page) => {
@@ -588,7 +595,16 @@ const CHECKS: Check[] = [
       await page.goto(url.toString())
       await page.waitForSelector('.settings h1')
       const settings = await pageHeader(page, 'Settings', '.settings h1')
-      return [...standup, ...metrics, ...settings]
+      const problems = [...standup.problems, ...metrics.problems, ...settings.problems]
+      // One heading style: every title as Settings draws it, the dates as Metrics draws them.
+      const title = (look: string) => look.split(';')[0]
+      for (const [what, h] of [['Standup', standup], ['Metrics', metrics]] as const) {
+        if (title(h.look) !== title(settings.look)) problems.push(`${what}'s ${title(h.look)}, not Settings' ${title(settings.look)}`)
+      }
+      const dates = (look: string) => look.split('; ')[1] ?? 'none'
+      if (dates(standup.look) !== dates(metrics.look)) problems.push(`Standup's ${dates(standup.look)}, not Metrics' ${dates(metrics.look)}`)
+      if (!/ 14px\//.test(dates(metrics.look))) problems.push(`Metrics' ${dates(metrics.look)}: the dates are not 14px`)
+      return problems
     },
   })),
   // Metrics over the whole window, at the smallest window and a common one: every tile and card inside the page, none
