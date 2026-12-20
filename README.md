@@ -103,12 +103,14 @@ Otherwise, paste a [classic token](https://github.com/settings/tokens) with the 
 
 ## Update
 
+Dayline updates itself. When a new version is out, the version at the bottom right of the board becomes **Update to …**: it shows what's new and installs the update after checking its signature, then restarts. Settings › Updates can check now or turn automatic checks off.
+
+On a version before 0.9.0, update once with Homebrew to get there:
+
 ```sh
 brew upgrade --cask dayline
 xattr -dr com.apple.quarantine /Applications/Dayline.app
 ```
-
-Then quit Dayline (<kbd>⌘</kbd> <kbd>Q</kbd>) and open it again. It doesn't update itself.
 
 ## Build it yourself
 

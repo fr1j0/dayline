@@ -20,7 +20,8 @@ cask "dayline" do
 
   caveats <<~EOS
     Dayline is not signed with an Apple Developer ID yet, so macOS blocks it.
-    To allow it, run this after each install or upgrade:
+    To allow it, run this once after installing:
       xattr -dr com.apple.quarantine "#{appdir}/Dayline.app"
+    After that, Dayline offers new versions itself and installs them.
   EOS
 end
