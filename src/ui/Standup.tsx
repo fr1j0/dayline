@@ -386,7 +386,11 @@ export function Standup({ week, notice, view, onView, onOpen }: {
       onKeyDown={onKey}
     >
       <header className="su-band su-top">
+        {/* The header Settings and Metrics have too: back first, the title with its dates, Esc last. */}
         <div className="su-w su-h">
+          <button type="button" className="st-back" aria-label="Back to board" aria-keyshortcuts="Escape" onClick={close}>
+            <Icon name="arrow-left" />
+          </button>
           <div className="su-hl">
             <h2 className="su-t" id={titleId}>Standup</h2>
             {script && <p className="su-range">{weekRange(script.monday, script.today)}</p>}
@@ -410,9 +414,7 @@ export function Standup({ week, notice, view, onView, onOpen }: {
           >
             <Icon name={copied ? 'check' : 'copy'} />
           </button>
-          <button type="button" className="ib" aria-label="Close" title="Close (Esc)" onClick={close}>
-            <Icon name="x" />
-          </button>
+          <kbd aria-hidden="true">Esc</kbd>
         </div>
       </header>
       {script && <WeekMix script={script} />}

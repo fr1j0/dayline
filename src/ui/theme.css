@@ -1127,9 +1127,10 @@ html, body, * { scrollbar-width: none; }
 .su { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); outline: none; animation: su-in var(--t-med) var(--ease); }
 /* Four bands, each across the whole window, their content in one centred column (.su-w): the header and the controls
    on the panel, each with a hairline toward the script; the summary on a tinted band; the script on the window. */
-.su-w { width: 100%; max-width: 880px; margin-inline: auto; padding-inline: 32px; }
+.su-w { width: 100%; max-width: 880px; margin-inline: auto; padding-inline: 28px; }
 .su-band { flex: none; }
-.su-top { background: var(--panel); border-bottom: 1px solid var(--line); }
+/* The header sits on the window, as Settings' and Metrics' do; the week's mix below keeps its band. */
+.su-top { background: transparent; }
 .su-sum { background: var(--head); border-bottom: 1px solid var(--line); }
 .su-body { flex: 1; min-height: 0; display: flex; }
 .su-main { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
@@ -1141,13 +1142,13 @@ html, body, * { scrollbar-width: none; }
 .su-prog i { flex: 1; height: 4px; border-radius: 2px; background: var(--track); }
 .su-prog i.done { background: var(--ac); }
 .su-prog i.now { background: linear-gradient(90deg, var(--ac) calc(var(--fill, 0) * 100%), var(--track) 0); }
-.su-h { display: flex; align-items: center; gap: 8px; padding-block: 16px; }
-.su-hl { flex: 1; min-width: 0; }
+.su-h { display: flex; align-items: center; gap: 8px; padding-block: 20px 12px; }
+.su-hl { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
 .su-t {
   margin: 0; font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 28px;
   font-weight: 800; letter-spacing: -.01em; color: var(--tx);
 }
-.su-range { margin: 0; font-size: 13px; line-height: 20px; color: var(--fa); }
+.su-range { margin: 0; font-size: 13px; line-height: 20px; color: var(--fa); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The clock: how long the standup has run, a red dot breathing beside it while motion is welcome. */
 .su-live {
   display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; margin-inline-end: 8px; border-radius: var(--r-pill);
@@ -1311,7 +1312,7 @@ html, body, * { scrollbar-width: none; }
 /* Settings: the header stays, the sections scroll. */
 .dd-body .settings { height: 100%; display: flex; flex-direction: column; padding: 0; }
 .dd-body .st-head { flex: none; padding: 20px 28px 12px; }
-.dd-body .st-scroll { flex: 1; min-height: 0; padding: 8px 28px 56px; }
+.dd-body .st-scroll { flex: 1; min-height: 0; padding: 4px 28px 56px; }
 .st-scroll { overflow-y: auto; }
 .yd {
   /* Solid, never a tint over the window's vibrancy: over a dark desktop, or with macOS in dark mode, a tint let the
@@ -1585,14 +1586,15 @@ html, body, * { scrollbar-width: none; }
 .settings { min-height: 100vh; padding: 20px 28px 56px; }
 .st-col { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 /* The app's brand, then the title row: a back icon, Settings, and the key that also goes back. */
-.st-title { flex-direction: row; align-items: center; gap: 8px; margin-top: 16px; margin-bottom: 12px; }
+/* The title row as every page has it: 20px down (the header's own padding), back, title, Esc. */
+.st-title { flex-direction: row; align-items: center; gap: 8px; }
 .settings .h1 { flex: 1; margin: 0; }
 .st-back {
   display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0;
   border-radius: var(--r-ctl); background: var(--btn); box-shadow: inset 0 0 0 1px var(--btnb); color: var(--mt); cursor: default;
 }
 .st-back:hover { background: var(--hover); color: var(--tx); }
-.st-title kbd {
+.st-title kbd, .su-h kbd {
   font: inherit; font-size: 11px; line-height: 16px; padding: 0 4px; border-radius: var(--r-key); color: var(--mt);
   background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb);
 }

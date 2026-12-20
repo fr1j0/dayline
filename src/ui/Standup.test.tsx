@@ -164,7 +164,7 @@ describe('Standup', () => {
     press(' ')
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
     // Space on a control presses that control instead.
-    screen.getByRole('button', { name: 'Close' }).focus()
+    screen.getByRole('button', { name: 'Back to board' }).focus()
     press(' ')
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
   })
@@ -309,7 +309,7 @@ describe('Standup', () => {
     expect(live()?.trim()).toBe(first?.trim())
   })
 
-  it('closes on Esc and on Close, giving the focus back to the button', () => {
+  it('closes on Esc and on the back arrow, giving the focus back to the button', () => {
     render(<Harness />)
     const button = screen.getByRole('button', { name: 'Standup' })
     open()
@@ -317,9 +317,23 @@ describe('Standup', () => {
     expect(dialog()).toBeNull()
     expect(button).toHaveFocus()
     open()
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
     expect(dialog()).toBeNull()
     expect(button).toHaveFocus()
+  })
+
+  it('heads the page as Settings and Metrics do: the back arrow first, the dates beside the title, Esc last', () => {
+    render(<Harness />)
+    open()
+    const row = dialog()!.querySelector('.su-h')!
+    const parts = [...row.children]
+    expect(parts[0]).toBe(screen.getByRole('button', { name: 'Back to board' }))
+    expect(parts[0]).toHaveAttribute('aria-keyshortcuts', 'Escape')
+    expect(parts[parts.length - 1]).toHaveTextContent(/^Esc$/)
+    expect(parts[parts.length - 1].tagName).toBe('KBD')
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    const title = row.querySelector('.su-t')!
+    expect(title.parentElement).toBe(row.querySelector('.su-range')!.parentElement)
   })
 
   it('takes Esc first wherever the focus is, so nothing else answers it', () => {
@@ -350,7 +364,7 @@ describe('Standup', () => {
     const quiet = week({ data: { items: [], reviews: [], projects, board } })
     rerender(<Harness w={quiet} />)
     expect(script().querySelector('.su-say')!.textContent).toMatch(SAID)
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
     open()
     expect(script()).toHaveTextContent('Quiet week so far: nothing closed yet.')
   })
@@ -359,7 +373,7 @@ describe('Standup', () => {
     render(<Harness w={week({ failed: true })} />)
     open()
     expect(screen.getByText("Couldn't load all of this week; the script may be short.")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
     open()
     expect(load).toHaveBeenCalledTimes(2)
   })
