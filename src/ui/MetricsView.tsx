@@ -72,7 +72,7 @@ export function MetricsView({ week, now, notice, onClose }: {
         <button type="button" className="st-back" aria-label="Back to board" aria-keyshortcuts="Escape" onClick={onClose}>
           <Icon name="arrow-left" />
         </button>
-        <h1 className="h1">This week</h1>
+        <h1 className="h1" data-anchor="metrics-title">This week</h1>
         {m && <span className="mt-range">{weekRange(m.weekStart, m.today)}</span>}
         {ready && m.quiet && <span className="mt-quiet">A quiet week so far</span>}
         <kbd aria-hidden="true">Esc</kbd>
