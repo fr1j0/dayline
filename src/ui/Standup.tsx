@@ -392,7 +392,7 @@ export function Standup({ week, notice, view, onView, onOpen }: {
             <Icon name="arrow-left" />
           </button>
           <div className="su-hl">
-            <h2 className="su-t" id={titleId}>Standup</h2>
+            <h2 className="h1 su-t" id={titleId}>Standup</h2>
             {script && <p className="su-range">{weekRange(script.monday, script.today)}</p>}
           </div>
           <span
