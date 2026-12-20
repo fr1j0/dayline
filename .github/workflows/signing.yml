@@ -44,7 +44,7 @@ jobs:
         run: npx tauri build --target aarch64-apple-darwin --bundles app
 
       - name: Signature
-        run: bash scripts/check-signature.sh src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Dayline.app "$APPLE_SIGNING_IDENTITY"
+        run: bash scripts/check-signature.sh src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Dayline.app "$DAYLINE_CERT_SHA1"
 
       # The signed app, for a dry run before merging; ditto keeps the signature intact inside the zip.
       - name: Package

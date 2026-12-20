@@ -2,7 +2,8 @@
 # Hands Dayline's signing certificate to Tauri's build, in CI: bash scripts/signing-env.sh [required].
 # Reads CERT, CERT_PASSWORD and IDENTITY (the repository's APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD and
 # APPLE_SIGNING_IDENTITY secrets) and writes Tauri's own variables to $GITHUB_ENV for the steps after it.
-# IDENTITY is the certificate's SHA-1 fingerprint, the one name for it that cannot clash.
+# IDENTITY is the certificate's SHA-1 fingerprint, for the signature check after the build (DAYLINE_CERT_SHA1). Tauri
+# itself finds the certificate by its name, read here from the certificate.
 # Without the secrets the build stays unsigned, with a warning; with "required" that is an error instead.
 set -euo pipefail
 if [ -z "${CERT:-}" ] || [ -z "${CERT_PASSWORD:-}" ] || [ -z "${IDENTITY:-}" ]; then
@@ -18,10 +19,13 @@ fi
 cert=$(mktemp -d)/dayline.pem
 printf '%s' "$CERT" | base64 --decode | /usr/bin/openssl pkcs12 -nokeys -clcerts -passin env:CERT_PASSWORD -out "$cert"
 sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$cert"
+# The common name, whichever way this openssl prints the subject ("/CN=Dayline" or "CN = Dayline").
+name=$(/usr/bin/openssl x509 -in "$cert" -noout -subject | sed -E 's/.*CN ?= ?([^,/]+).*/\1/')
 rm -f "$cert"
 {
   echo "APPLE_CERTIFICATE=$CERT"
   echo "APPLE_CERTIFICATE_PASSWORD=$CERT_PASSWORD"
-  echo "APPLE_SIGNING_IDENTITY=$IDENTITY"
+  echo "APPLE_SIGNING_IDENTITY=$name"
+  echo "DAYLINE_CERT_SHA1=$IDENTITY"
 } >> "$GITHUB_ENV"
-echo "Signing with the Dayline certificate"
+echo "Signing as \"$name\""

@@ -69,7 +69,7 @@ jobs:
         run: npx tauri build --target universal-apple-darwin --bundles app,dmg
 
       - name: Signature
-        run: bash scripts/check-signature.sh src-tauri/target/universal-apple-darwin/release/bundle/macos/Dayline.app "${APPLE_SIGNING_IDENTITY:-}"
+        run: bash scripts/check-signature.sh src-tauri/target/universal-apple-darwin/release/bundle/macos/Dayline.app "${DAYLINE_CERT_SHA1:-}"
 
       - name: Package
         run: |
