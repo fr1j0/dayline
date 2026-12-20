@@ -1,5 +1,11 @@
 # dayline
 
+## 0.8.0
+
+### Minor Changes
+
+- 92388c0: Metrics fills the page: Kind of work splits what you finished into pull requests merged, bugs fixed and tasks closed, and You reviewed for shows whose pull requests you reviewed, with a count each. Every card snaps to the four tile columns, and the note on where the numbers come from is now the page's footer, so Retry is always in view.
+
 ## 0.7.1
 
 ### Patch Changes
