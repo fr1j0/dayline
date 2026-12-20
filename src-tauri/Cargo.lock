@@ -629,7 +629,7 @@ dependencies = [
 
 [[package]]
 name = "dayline"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "keyring",
  "objc2-app-kit",
