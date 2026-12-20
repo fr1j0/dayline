@@ -1,9 +1,14 @@
 #!/bin/bash
-# Hands Dayline's signing certificate to Tauri's build, in CI: bash scripts/signing-env.sh [required].
+# Sets up Dayline's signing certificate for Tauri's build, in CI: bash scripts/signing-env.sh [required].
 # Reads CERT, CERT_PASSWORD and IDENTITY (the repository's APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD and
-# APPLE_SIGNING_IDENTITY secrets) and writes Tauri's own variables to $GITHUB_ENV for the steps after it.
-# IDENTITY is the certificate's SHA-1 fingerprint, for the signature check after the build (DAYLINE_CERT_SHA1). Tauri
-# itself finds the certificate by its name, read here from the certificate.
+# APPLE_SIGNING_IDENTITY secrets: the .p12 in base64, its password, and the certificate's SHA-1 fingerprint).
+#
+# Tauri, handed the certificate itself, keeps only certificates named the way Apple names them ("Developer ID
+# Application: …"), so a self-signed one never passes. Handed only an identity, it runs `codesign -s <identity>`
+# against the machine's keychains. So the certificate goes into a keychain on this CI machine, which is thrown away
+# after the run, and Tauri gets only the fingerprint: codesign finds a self-signed certificate by fingerprint. The
+# fingerprint also goes to the signature check after the build, as DAYLINE_CERT_SHA1.
+#
 # Without the secrets the build stays unsigned, with a warning; with "required" that is an error instead.
 set -euo pipefail
 if [ -z "${CERT:-}" ] || [ -z "${CERT_PASSWORD:-}" ] || [ -z "${IDENTITY:-}" ]; then
@@ -14,18 +19,26 @@ if [ -z "${CERT:-}" ] || [ -z "${CERT_PASSWORD:-}" ] || [ -z "${IDENTITY:-}" ]; 
   echo "::warning::The signing secrets are not set: this build is unsigned, so the Keychain asks again after each update"
   exit 0
 fi
-# Tauri signs only with an identity macOS trusts, and a self-signed certificate is not trusted until told so: trust it
-# for code signing on this CI machine, which is thrown away after the run. Users' Macs are untouched.
-cert=$(mktemp -d)/dayline.pem
-printf '%s' "$CERT" | base64 --decode | /usr/bin/openssl pkcs12 -nokeys -clcerts -passin env:CERT_PASSWORD -out "$cert"
-sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$cert"
-# The common name, whichever way this openssl prints the subject ("/CN=Dayline" or "CN = Dayline").
-name=$(/usr/bin/openssl x509 -in "$cert" -noout -subject | sed -E 's/.*CN ?= ?([^,/]+).*/\1/')
-rm -f "$cert"
+
+keychain="$RUNNER_TEMP/dayline-signing.keychain-db"
+password=$(openssl rand -hex 24)
+security create-keychain -p "$password" "$keychain"
+security set-keychain-settings -lut 21600 "$keychain"
+security unlock-keychain -p "$password" "$keychain"
+
+p12="$RUNNER_TEMP/dayline.p12"
+printf '%s' "$CERT" | base64 --decode > "$p12"
+security import "$p12" -k "$keychain" -f pkcs12 -P "$CERT_PASSWORD" -T /usr/bin/codesign
+rm -f "$p12"
+# Lets codesign use the key without a prompt that nobody is there to answer.
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+# On the search list, beside the keychains already there, so codesign finds it.
+existing=$(security list-keychains -d user | tr -d '"' | xargs)
+# shellcheck disable=SC2086
+security list-keychains -d user -s "$keychain" $existing
+
 {
-  echo "APPLE_CERTIFICATE=$CERT"
-  echo "APPLE_CERTIFICATE_PASSWORD=$CERT_PASSWORD"
-  echo "APPLE_SIGNING_IDENTITY=$name"
+  echo "APPLE_SIGNING_IDENTITY=$IDENTITY"
   echo "DAYLINE_CERT_SHA1=$IDENTITY"
 } >> "$GITHUB_ENV"
-echo "Signing as \"$name\""
+echo "Signing with the certificate $IDENTITY"
