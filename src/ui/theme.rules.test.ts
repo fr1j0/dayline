@@ -47,9 +47,13 @@ describe('theme.css spacing', () => {
 })
 
 describe('theme.css type scale', () => {
-  it('uses six sizes only: 11, 12, 13, 14, 17 and 22; the collapsed dropdown adds its compact half sizes', () => {
+  it('uses six sizes only: 11, 12, 13, 14, 17 and 22; the collapsed dropdown adds its compact half sizes, Metrics its figures', () => {
     const sizes = new Set([...css.matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1])))
-    expect([...sizes].sort((a, b) => a - b)).toEqual([10.5, 11, 11.5, 12, 13, 14, 17, 22])
+    expect([...sizes].sort((a, b) => a - b)).toEqual([10.5, 11, 11.5, 12, 13, 14, 17, 22, 28])
+  })
+
+  it("keeps the 28px display size to Metrics' headline figures", () => {
+    expect(rules.filter(([, b]) => /font-size:\s*28px/.test(b)).map(([sel]) => sel)).toEqual(['.mt-n'])
   })
 
   it('keeps the half sizes (10.5, 11.5) to the collapsed dropdown, a miniature at its own density', () => {
@@ -625,5 +629,20 @@ describe('the footer', () => {
   it('draws its dividers as 16px hairlines', () => {
     expect(body('.ft-div')).toMatch(/width:\s*1px/)
     expect(body('.ft-div')).toMatch(/height:\s*16px/)
+  })
+})
+
+describe('the Metrics chart', () => {
+  const body = (selector: string) => rules.filter(([sel]) => sel.split(',').map((x) => x.trim()).includes(selector)).map(([, b]) => b).join(';')
+
+  it('draws past days quieter, the chosen day and today in the full accent, the weekend hatched like the week bar', () => {
+    expect(body('.mc-seg.p')).toMatch(/background:\s*color-mix\(in srgb, var\(--ac\)/)
+    for (const sel of ['.mc-slot.picked .mc-seg.p', '.mc-slot.today .mc-seg.p']) expect(body(sel)).toMatch(/background:\s*var\(--ac\)/)
+    expect(body('.mc-bar.wknd .mc-seg')).toMatch(/repeating-linear-gradient\(135deg/)
+  })
+
+  it('shows every number all the time, nothing that appears on hover', () => {
+    expect(body('.mc-v')).not.toMatch(/visibility:\s*hidden/)
+    expect(rules.some(([sel]) => /:hover/.test(sel) && /\.mc-/.test(sel))).toBe(false)
   })
 })

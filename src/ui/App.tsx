@@ -18,6 +18,7 @@ import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { useViewShortcuts } from './useViewShortcuts'
 import { Brand, Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
+import { MetricsView } from './MetricsView'
 import { Icon } from './Icon'
 import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
@@ -143,7 +144,7 @@ export default function App() {
     [refreshPhase, refreshFailures, refreshRefused, runRefresh, paused, until],
   )
   useEffectiveTheme(settings.theme)
-  const [view, setView] = useState<'board' | 'settings'>('board')
+  const [view, setView] = useState<'board' | 'settings' | 'metrics'>('board')
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -203,6 +204,12 @@ export default function App() {
   const togglePinned = useCallback(() => update({ pinned: !settings.pinned }), [settings.pinned, update])
   // Settings live in the expanded view only.
   const openSettings = useCallback(() => setView('settings'), [])
+  // Metrics, like Settings, takes the whole expanded window; Esc there goes back to the board first.
+  // Counted as of the latest data: the clock moves on when it opens and whenever the week's data changes (a refresh,
+  // the window shown again), never on a plain re-render, so today and what counts as untouched hold still between.
+  const weekNow = week.data
+  const metricsAt = useMemo(() => new Date(), [weekNow, view])
+  const openMetrics = useCallback(() => setView('metrics'), [])
 
   // Esc closes the dropdown, pinned or not; in settings it goes back to the board first (SettingsView does that).
   // E expands or collapses; Cmd+Q quits.
@@ -217,7 +224,7 @@ export default function App() {
         e.preventDefault()
         if (!signedOut) runRefresh()
       } else if (e.key === 'Escape') {
-        if (!(expanded && view === 'settings')) hide()
+        if (!(expanded && (view === 'settings' || view === 'metrics'))) hide()
       } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)
         // An open Standup keeps the window as it is.
         && !inCommandBar(e.target) && !signedOut && !document.querySelector('.su')) {
@@ -231,11 +238,11 @@ export default function App() {
 
   // Browsing days, while the expanded board shows. Esc goes back to today before closing the dropdown
   // (an open greeting card takes Esc before both),
-  // so this listens first, on the window's capture phase; settings, a text field and an open header menu
+  // so this listens first, on the window's capture phase; settings, metrics, a text field and an open header menu
   // keep their own Esc. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls
   // sideways under them (the table).
   const { day: browsedDay, select: selectDay, step: stepDay } = browse
-  const showingDays = !signedOut && expanded && view !== 'settings'
+  const showingDays = !signedOut && expanded && view === 'board'
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (signedOut || e.metaKey || e.ctrlKey || e.altKey) return
@@ -363,6 +370,9 @@ export default function App() {
   }
 
   const full = () => {
+    if (view === 'metrics') {
+      return <MetricsView week={week} now={metricsAt} notice={state.kind === 'ready' ? state.notice : null} onClose={closeSettings} />
+    }
     if (view === 'settings') {
       return (
         <SettingsView
@@ -446,7 +456,7 @@ export default function App() {
         <AppFooter
           refresh={refreshControl} notice={state.notice} cardSize={settings.cardSize}
           onCardSize={onCardSize} week={week} fetching={fetching} standupView={settings.standupView}
-          onStandupView={onStandupView} onOpen={open}
+          onStandupView={onStandupView} onOpen={open} onOpenMetrics={openMetrics}
         />
       </main>
     )
