@@ -64,7 +64,8 @@ Dayline should tell you a new version is out and install it itself, safely.
   using the `TAURI_SIGNING_PRIVATE_KEY` secret. It uploads both to the versioned release, writes `latest.json` from them
   (the version, that version's changelog lines as notes, the date, and the same universal archive for `darwin-aarch64`
   and `darwin-x86_64`), and uploads it to the `updates` release, creating that release once if missing.
-- **Homebrew:** the cask gains `auto_updates true`, so `brew upgrade` leaves an app that updates itself alone.
+- **Homebrew:** the cask gains `auto_updates true` one release after the updater ships, not with it: a plain
+  `brew upgrade` skips casks marked so, and would leave everyone on a version that cannot update itself.
 - **Settings:** two stored fields, `updates.auto` (true) and `updates.skipped` (the version dismissed with Later, or
   null).
 

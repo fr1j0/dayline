@@ -127,6 +127,37 @@ describe('useUpdates', () => {
     expect(api.restart).not.toHaveBeenCalled()
   })
 
+  it('waits for the stored settings: no check before they load, none at all if they say automatic is off', async () => {
+    const api = fakeApi(fakeUpdate())
+    const { rerender, result } = renderHook(({ prefs }) => useUpdates(prefs, () => {}, api), {
+      initialProps: { prefs: null as { auto: boolean; skipped: string | null } | null },
+    })
+    await act(async () => { vi.advanceTimersByTime(CHECK_EVERY_MS) })
+    expect(api.check).not.toHaveBeenCalled()
+    rerender({ prefs: { auto: false, skipped: null } })
+    await flush()
+    expect(api.check).not.toHaveBeenCalled()
+    expect(result.current.offer).toBeNull()
+  })
+
+  it('checks once the stored settings load with automatic on, and honours the version they dismissed', async () => {
+    const api = fakeApi(fakeUpdate('0.8.2'))
+    const { rerender, result } = renderHook(({ prefs }) => useUpdates(prefs, () => {}, api), {
+      initialProps: { prefs: null as { auto: boolean; skipped: string | null } | null },
+    })
+    rerender({ prefs: { auto: true, skipped: '0.8.2' } })
+    await flush()
+    expect(api.check).toHaveBeenCalledTimes(1)
+    expect(result.current.offer).toBeNull()
+  })
+
+  it('Check now offers even a version dismissed with Later: the user asked', async () => {
+    const { result } = renderHook(() => useUpdates({ auto: false, skipped: '0.8.2' }, () => {}, fakeApi(fakeUpdate('0.8.2'))))
+    await act(async () => { result.current.checkNow() })
+    await flush()
+    expect(result.current.offer?.version).toBe('0.8.2')
+  })
+
   it('Later remembers the version and drops the offer', async () => {
     const skip = vi.fn()
     const { result } = renderHook(() => useUpdates(ON, skip, fakeApi(fakeUpdate())))

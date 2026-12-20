@@ -32,7 +32,8 @@ jobs:
 
   release:
     needs: check
-    if: needs.check.outputs.new == 'true'
+    # From main only: a manual run from another branch must never sign and publish an update everyone is offered.
+    if: needs.check.outputs.new == 'true' && github.ref == 'refs/heads/main'
     runs-on: macos-latest
     permissions:
       contents: write
@@ -119,8 +120,11 @@ jobs:
           assets=("out/Dayline_${VERSION}.dmg" "out/Dayline_${VERSION}.zip" out/SHA256SUMS)
           update="out/Dayline_${VERSION}.app.tar.gz"
           if [ -f "$update" ]; then assets+=("$update" "$update.sig"); fi
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Dayline $VERSION" --prerelease \
-            --notes-file out/notes.md "${assets[@]}"
+          # A re-run after a later line failed finds the release already made, and goes on to the manifest.
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Dayline $VERSION" --prerelease \
+              --notes-file out/notes.md "${assets[@]}"
+          fi
           # Dayline's updater reads latest.json from the fixed `updates` release, made once and then overwritten.
           if [ -f "$update" ]; then
             node scripts/render-latest.mjs "$VERSION" "$update.sig" out/changelog.md "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > out/latest.json

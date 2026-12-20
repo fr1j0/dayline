@@ -10,9 +10,6 @@ cask "dayline" do
 
   depends_on macos: :ventura
 
-  # Dayline updates itself from inside the app, so `brew upgrade` leaves it alone.
-  auto_updates true
-
   app "Dayline.app"
 
   zap trash: [

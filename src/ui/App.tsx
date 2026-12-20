@@ -129,7 +129,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 export default function App() {
   const {
     state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, viewer, browse, goTo, name, yourDay, week,
-    fetching,
+    fetching, settingsLoaded,
   } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
   const hello = useHello()
@@ -197,7 +197,7 @@ export default function App() {
   const skipUpdate = useCallback(
     (skipped: string) => setSettings({ ...settings, updates: { ...settings.updates, skipped } }), [settings, setSettings],
   )
-  const updates = useUpdates(settings.updates, skipUpdate)
+  const updates = useUpdates(settingsLoaded ? settings.updates : null, skipUpdate)
   const toggleExpanded = useCallback(() => {
     if (expanded) setView('board')
     update({ expanded: !expanded })

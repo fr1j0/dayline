@@ -58,11 +58,12 @@ export const pluginApi: UpdaterApi = {
 
 /**
  * New versions: checked at launch and every 6 hours when automatic, and on Check now; one check at a time. A failed
- * check is quiet. Install downloads with progress, installs and restarts Dayline; Cancel goes back to the offer, and a
+ * check is quiet. `prefs` is null until the stored settings load, and nothing is checked on its own before then, so a
+ * stored "automatic off" or dismissed version holds from launch. Check now offers even a dismissed version. Install downloads with progress, installs and restarts Dayline; Cancel goes back to the offer, and a
  * download that ends after it installs nothing (the plugin cannot stop one). Later hides that version.
  */
 export function useUpdates(
-  prefs: Settings['updates'], onSkip: (version: string) => void, api: UpdaterApi = pluginApi,
+  prefs: Settings['updates'] | null, onSkip: (version: string) => void, api: UpdaterApi = pluginApi,
 ): UpdatesControl {
   const [offer, setOffer] = useState<UpdateOffer | null>(null)
   const [phase, setPhase] = useState<UpdatePhase>('idle')
@@ -71,29 +72,31 @@ export function useUpdates(
   const found = useRef<FoundUpdate | null>(null)
   const checking = useRef(false)
   const generation = useRef(0)
-  const latest = useRef({ api, skipped: prefs.skipped })
-  latest.current = { api, skipped: prefs.skipped }
+  const latest = useRef({ api, skipped: prefs?.skipped ?? null })
+  latest.current = { api, skipped: prefs?.skipped ?? null }
 
-  const checkNow = useCallback(() => {
+  const check = useCallback((asked: boolean) => {
     if (checking.current) return
     checking.current = true
     setLast('checking')
     latest.current.api.check().then(
       (f) => {
         found.current = f
-        setOffer(offerFrom(f, latest.current.skipped))
+        setOffer(offerFrom(f, asked ? null : latest.current.skipped))
         setLast(f ? 'available' : 'latest')
       },
       () => setLast('failed'),
     ).finally(() => { checking.current = false })
   }, [])
 
+  const checkNow = useCallback(() => check(true), [check])
+  const auto = prefs?.auto ?? false
   useEffect(() => {
-    if (!prefs.auto) return
-    checkNow()
-    const timer = setInterval(checkNow, CHECK_EVERY_MS)
+    if (!auto) return
+    check(false)
+    const timer = setInterval(() => check(false), CHECK_EVERY_MS)
     return () => clearInterval(timer)
-  }, [prefs.auto, checkNow])
+  }, [auto, check])
 
   const install = useCallback(() => {
     const update = found.current
