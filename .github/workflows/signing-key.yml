@@ -1,0 +1,40 @@
+name: Update key
+
+# On a pull request that changes how updates are signed or checked: signs a throwaway file with the repository's
+# updater key and password, and checks the key is the one whose public half Dayline trusts. A wrong password or key
+# then shows here, not as a failed release after merging. Publishes nothing; prints no secret.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/signing-key.yml
+      - scripts/check-update-key.mjs
+      - src-tauri/tauri.conf.json
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    # The secrets reach pull requests from this repository only.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Sign and check
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY is not set"
+            exit 1
+          fi
+          echo "a throwaway file to sign" > "$RUNNER_TEMP/probe"
+          npx tauri signer sign "$RUNNER_TEMP/probe" > /dev/null
+          node scripts/check-update-key.mjs "$RUNNER_TEMP/probe.sig"
