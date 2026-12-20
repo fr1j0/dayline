@@ -1,4 +1,6 @@
 import alert from '@primer/octicons/build/svg/alert-16.svg?raw'
+import graph from '@primer/octicons/build/svg/graph-16.svg?raw'
+import gitPullRequestDraft from '@primer/octicons/build/svg/git-pull-request-draft-16.svg?raw'
 import chevronLeft from '@primer/octicons/build/svg/chevron-left-16.svg?raw'
 import commentDiscussion from '@primer/octicons/build/svg/comment-discussion-16.svg?raw'
 import dash from '@primer/octicons/build/svg/dash-16.svg?raw'
@@ -86,6 +88,7 @@ const SOURCES = {
   moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, refresh, search, 'sign-out': signOut, sliders, sun, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, 'person-fill': personFill, star,
   'star-fill': starFill, x, 'arrow-up': arrowUp, dash, pause, play, plus, 'chevron-left': chevronLeft, 'comment-discussion': commentDiscussion, lock, stack, typography, undo, filter, iterations, tag,
+  graph, 'git-pull-request-draft': gitPullRequestDraft,
 }
 
 export type OcticonName = keyof typeof SOURCES

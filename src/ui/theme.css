@@ -1775,3 +1775,52 @@ html, body, * { scrollbar-width: none; }
 .mc-v.on, .mc-bar:hover .mc-v, .mc-bar:focus-visible .mc-v { visibility: visible; }
 .mc-d { position: absolute; top: 100%; left: 0; right: 0; margin-top: 4px; text-align: center; font-size: 11px; line-height: 14px; color: var(--fa); }
 .mc-plot { margin-bottom: 20px; }
+/* Metrics: the week counted, over the whole window as Settings is. Its title row stays put, the rest scrolls. Four
+   tiles in a 2×2 grid and the cards one column, until the window is 960px wide: then the tiles are one row and the
+   cards two columns. Status inks only on the pull-request states that are failing, passing or need you. */
+.metrics { container: metrics / inline-size; display: flex; flex-direction: column; min-height: 100vh; }
+.dd-body .metrics { height: 100%; min-height: 0; }
+.mt-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 20px 28px 12px; }
+.mt-head .h1 { margin: 0; }
+.mt-range { color: var(--mt); white-space: nowrap; }
+.mt-quiet { color: var(--fa); white-space: nowrap; }
+.mt-head kbd {
+  margin-left: auto; font: inherit; font-size: 11px; line-height: 16px; padding: 0 4px; border-radius: var(--r-key); color: var(--mt);
+  background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb);
+}
+.mt-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 28px 24px; }
+.mt-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mt-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@container metrics (min-width: 960px) {
+  .mt-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.mt-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 16px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--sh-card); }
+.mt-t { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; font-weight: 600; color: var(--mt); white-space: nowrap; }
+.mt-n { font-size: 22px; font-weight: 700; line-height: 28px; color: var(--tx); font-variant-numeric: tabular-nums; }
+.mt-sub { font-size: 12px; color: var(--mt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 16px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--sh-card); }
+.mt-card-h { display: flex; align-items: baseline; gap: 8px; }
+.mt-card-h h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--tx); white-space: nowrap; }
+.mt-aside { margin-left: auto; font-size: 11px; color: var(--fa); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mt-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.mt-rows li { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px; color: var(--tx); }
+.mt-row-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-rows li:has(.mt-meter) .mt-row-l { flex: 0 0 120px; }
+.mt-row-n { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mt-meter { flex: 1; height: 8px; border-radius: var(--r-xs); background: var(--track); overflow: hidden; }
+.mt-meter i { display: block; height: 100%; border-radius: var(--r-xs); background: var(--ac); }
+.mt-meter + .mt-row-n { margin-left: 0; min-width: 24px; text-align: right; }
+.mt-none, .mt-more { margin: 0; font-size: 12px; color: var(--mt); }
+.mt-foot { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 12px; color: var(--fa); }
+.mt-retry {
+  padding: 0 8px; height: 24px; border: 0; border-radius: var(--r-ctl); background: var(--btn); box-shadow: inset 0 0 0 1px var(--btnb);
+  font: inherit; font-size: 12px; color: var(--tx); cursor: default;
+}
+.mt-retry:focus-visible { outline: none; box-shadow: var(--focus); }
+.mt-bones { display: flex; flex-direction: column; gap: 12px; }
+.mt-bones .sk-line { height: 96px; border-radius: var(--r-card); }
+.metrics .s-bad { color: var(--bad); }
+.metrics .s-ok { color: var(--ok); }
+.metrics .s-due { color: var(--due); }
+.metrics .s-mt { color: var(--mt); }
