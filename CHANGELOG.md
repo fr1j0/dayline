@@ -1,5 +1,15 @@
 # dayline
 
+## 0.7.0
+
+### Minor Changes
+
+- 347e651: Metrics: your week, counted. A page from the footer, next to Standup: what you finished, the reviews you gave, what is open on you and what has sat for a week. Each day reads out when you choose it, finished work splits into pull requests and issues, a table shows where it went by repository, your open pull requests split by checks and by review. It counts the way Standup does, from the week Dayline already loads.
+
+### Patch Changes
+
+- c5482ce: The footer reads as two groups: Sync and GitHub's messages on the left, Standup then the app's own controls on the right, set apart by thin dividers. Every control is one height, the version is quieter, and the offline and failed-board notes are shorter, so they fit whole even in the smallest window, with no tooltip.
+
 ## 0.6.1
 
 ### Patch Changes
