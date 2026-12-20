@@ -1,0 +1,56 @@
+name: Signing
+
+# On a pull request that changes how releases are signed: builds Dayline for Apple silicon with the release's
+# certificate and checks its signature, so a release never finds a broken signature first. Publishes nothing.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/signing.yml
+      - scripts/signing-env.sh
+      - scripts/check-signature.sh
+      - src-tauri/tauri.conf.json
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    # The signing secrets reach pull requests from this repository only.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+
+      - name: Signing
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: bash scripts/signing-env.sh required
+
+      - name: Build
+        run: npx tauri build --target aarch64-apple-darwin --bundles app
+
+      - name: Signature
+        run: bash scripts/check-signature.sh src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Dayline.app "$APPLE_SIGNING_IDENTITY"
+
+      # The signed app, for a dry run before merging; ditto keeps the signature intact inside the zip.
+      - name: Package
+        run: ditto -c -k --keepParent src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Dayline.app Dayline-signed.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dayline-signed
+          path: Dayline-signed.zip
+          retention-days: 3

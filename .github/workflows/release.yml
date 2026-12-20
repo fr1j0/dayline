@@ -2,7 +2,8 @@ name: Release
 
 # On main, when package.json's version has no release yet (the first push, or a merged Version Packages pull
 # request), builds Dayline for Apple silicon and Intel and publishes it as a GitHub release, tagged v<version>.
-# Builds are unsigned until a Developer ID is set up: they are marked pre-release and say how to open them.
+# Builds are signed with Dayline's own certificate, not an Apple Developer ID, so they are marked pre-release and say
+# how to open them.
 on:
   push:
     branches: [main]
@@ -56,8 +57,19 @@ jobs:
       - name: Tests
         run: npm test
 
+      # One certificate for every release, so the Keychain keeps "Always Allow" for the token across updates.
+      - name: Signing
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: bash scripts/signing-env.sh
+
       - name: Build
         run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+
+      - name: Signature
+        run: bash scripts/check-signature.sh src-tauri/target/universal-apple-darwin/release/bundle/macos/Dayline.app "${APPLE_SIGNING_IDENTITY:-}"
 
       - name: Package
         run: |
