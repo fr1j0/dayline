@@ -33,7 +33,8 @@ describe('AppFooter', () => {
 
   it('shows the offline note beside Refresh when no banner says it', () => {
     const { container } = render(<AppFooter {...props({ notice: { kind: 'offline', since: '2026-12-16T03:20:00Z' } })} />)
-    expect(container).toHaveTextContent('Offline, showing data from 10:20')
+    // Short, so it fits whole beside Sync even in the smallest window.
+    expect(container.querySelector('.ft-note')).toHaveTextContent(/^Offline · data from 10:20$/)
   })
 
   it('draws a line along its top edge: a streak while any fetch runs, the success ink once one lands', () => {
@@ -55,7 +56,7 @@ describe('AppFooter', () => {
   it("says a failed board beside Refresh, short, with the whole reason on hover", () => {
     const { container } = render(<AppFooter {...props({ notice: { kind: 'board_failed' } })} />)
     const note = container.querySelector('.ft-note')!
-    expect(note).toHaveTextContent("Couldn't load everyone's work. Yours is up to date.")
+    expect(note).toHaveTextContent(/^Only your work is up to date$/)
     expect(note).toHaveAttribute('title', "Couldn't load everyone's work: GitHub turned down a large request. Yours is up to date.")
   })
 
@@ -65,7 +66,21 @@ describe('AppFooter', () => {
     const anchors = [...container.querySelectorAll('footer.app-ft [data-anchor]')].map((e) => e.getAttribute('data-anchor'))
     expect(anchors.slice(0, 3)).toEqual(['refresh', 'standup', 'size'])
     // The right group starts at Standup: it takes the free room before it, so Refresh grows into empty space.
-    expect(container.querySelector('footer.app-ft > .wk')!.nextElementSibling).toHaveClass('ft-size')
+    expect(container.querySelector('footer.app-ft > .wk')!.nextElementSibling).toHaveClass('ft-div')
+    expect(container.querySelector('footer.app-ft > .wk')!.nextElementSibling!.nextElementSibling).toHaveClass('ft-size')
+  })
+
+  it('divides the right side into places and the app: Standup, a divider, the card size, a divider, ? and the version', () => {
+    const week = { items: [], loading: false, failed: false, start: '2026-12-14', load: () => {} } as unknown as AppFooterProps['week']
+    const { container } = render(<AppFooter {...props({ week })} />)
+    const footer = container.querySelector('footer.app-ft')!
+    const wk = footer.querySelector(':scope > .wk')!
+    const right = [] as Element[]
+    for (let el = wk.nextElementSibling; el; el = el.nextElementSibling) right.push(el)
+    const kind = (el: Element) => el.classList.contains('ft-div') ? 'divider' : el.classList.contains('ft-size') ? 'size'
+      : el.classList.contains('ft-ver') ? 'version' : el.classList.contains('filter') ? 'help' : el.className
+    expect(right.map(kind)).toEqual(['divider', 'size', 'divider', 'help', 'version'])
+    for (const d of footer.querySelectorAll('.ft-div')) expect(d).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('leaves the rate limit to the Refresh button: no note beside it', () => {

@@ -236,11 +236,14 @@ export function AppFooter({
       <RefreshButton control={refresh} fetching={fetching} />
       {/* GitHub's state, said here so nothing above the board moves: offline, or the whole board turned down. The
           rate limit needs no note: Refresh itself says it. */}
-      {notice?.kind === 'offline' && <span className="ft-note">{noticeText(notice)}</span>}
+      {/* Short, so they fit whole beside Sync even in the smallest window. */}
+      {notice?.kind === 'offline' && <span className="ft-note">Offline · data from {clockTime(notice.since)}</span>}
       {notice?.kind === 'board_failed' && (
-        <span className="ft-note" title={noticeText(notice)}>Couldn't load everyone's work. Yours is up to date.</span>
+        <span className="ft-note" title={noticeText(notice)}>Only your work is up to date</span>
       )}
+      {/* The right side: the places you go (Standup), then the app (card size, keys, version), a divider between. */}
       {week && <Standup week={week} notice={notice} view={standupView} onView={onStandupView} onOpen={onOpen} />}
+      {week && <span className="ft-div" aria-hidden="true" />}
       <div className="ft-size" data-anchor="size" role="group" aria-label="Card size">
         {CARD_SIZES.map((size) => (
           <button
@@ -252,6 +255,7 @@ export function AppFooter({
           </button>
         ))}
       </div>
+      <span className="ft-div" aria-hidden="true" />
       <ShortcutsMenu />
       <span className="ft-ver" data-anchor="version">v{__APP_VERSION__}</span>
     </footer>

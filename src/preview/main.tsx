@@ -194,7 +194,7 @@ function CollapsedPreview({ board: shown, notice, refresh, fetching, onExpand }:
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings, ?theme=light|dark (else System),
-// ?notice=offline|scope|auth|rate, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD, ?week=loading. ?dropdown=collapsed|expanded shows the dropdown in its scene;
+// ?notice=offline|scope|auth|rate|failed, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD, ?week=loading. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table; ?frame=window draws the expanded window filling the page, as the app's own
 // window does, so the page's size is the window's.
 function Preview() {
@@ -214,7 +214,8 @@ function Preview() {
   const week = React.useMemo(() => ({ data: weekData, loading: weekLoading, failed: false, load: () => {} }), [weekLoading])
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
-      : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() } : null
+      : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() }
+        : kind === 'failed' ? { kind: 'board_failed' } : null
   const refresh = usePreviewRefresh(pausedLabel(notice), pausedUntil(notice))
   // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh: with new counts
   // ('more'), with a new card first in Next ('top'), or with a new failing item first in In progress ('needs').
