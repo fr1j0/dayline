@@ -427,6 +427,41 @@ async function coversFrame(page: Page, what: string, open: (p: Page) => Promise<
   return off ? [`${what} is drawn at ${sheet.map(Math.round).join(', ')}, not over the frame at ${frame.map(Math.round).join(', ')}`] : []
 }
 
+/**
+ * A page's header, as Settings, Metrics and Standup share it: the title 20px below the frame's top, the back arrow
+ * before it and the Esc key after everything else, the three on one centre line.
+ */
+async function pageHeader(page: Page, what: string, title: string): Promise<string[]> {
+  await settle(page)
+  return page.evaluate(([what, title]) => {
+    const problems: string[] = []
+    // Settings' preview is the page itself, with no window frame around it: the page is the frame.
+    const frame = (document.querySelector('.dd-x') ?? document.documentElement).getBoundingClientRect()
+    const h = document.querySelector(title)
+    const row = h?.closest('.st-title, .mt-head, .su-h')
+    const back = row?.querySelector('[aria-label="Back to board"]')
+    const esc = [...(row?.querySelectorAll('kbd') ?? [])].find((k) => k.textContent === 'Esc')
+    if (!h || !row) return [`${what}: no title row`]
+    const t = h.getBoundingClientRect()
+    if (Math.abs(t.top - frame.top - 20) > 1) problems.push(`${what}: the title is ${(t.top - frame.top).toFixed(0)}px below the top, not 20`)
+    if (!back) problems.push(`${what}: no back arrow`)
+    if (!esc) problems.push(`${what}: no Esc key`)
+    const mid = (r: DOMRect) => r.top + r.height / 2
+    if (back) {
+      const b = back.getBoundingClientRect()
+      if (b.right > t.left) problems.push(`${what}: the back arrow is not before the title`)
+      if (Math.abs(mid(b) - mid(t)) > 1) problems.push(`${what}: the back arrow is off the title's line`)
+    }
+    if (esc) {
+      const e = esc.getBoundingClientRect()
+      const last = Math.max(...[...row.querySelectorAll('*')].filter((el) => !esc.contains(el) && el !== esc).map((el) => el.getBoundingClientRect().right))
+      if (e.left < last - 1) problems.push(`${what}: the Esc key is not last on the line`)
+      if (Math.abs(mid(e) - mid(t)) > 1) problems.push(`${what}: the Esc key is off the title's line`)
+    }
+    return problems
+  }, [what, title] as const)
+}
+
 /** The preview at the smallest window, its page the window (?frame=window), settled. */
 async function atMinimumWindow(page: Page) {
   await page.setViewportSize(MIN_WINDOW)
@@ -530,6 +565,32 @@ const CHECKS: Check[] = [
       })
     },
   },
+  // The pages over the whole window share one header: Settings, Metrics and Standup each put the title 20px below
+  // the top, the back arrow before it and Esc last, on one line, at the smallest window and a common one.
+  ...([[820, 520], [1100, 720]] as const).map(([width, height]): Check => ({
+    name: `Page headers at ${width}×${height}: Settings, Metrics and Standup put the title 20px down, ← before it, Esc last, one line`,
+    view: 'expanded',
+    params: 'frame=window',
+    run: async (page) => {
+      await page.setViewportSize({ width, height })
+      await settle(page)
+      await page.click('[data-anchor=standup]')
+      await page.waitForSelector('.su .su-t')
+      const standup = await pageHeader(page, 'Standup', '.su-t')
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('.su', { state: 'detached' })
+      await page.click('[data-anchor=metrics]')
+      await page.waitForSelector('.metrics h1')
+      const metrics = await pageHeader(page, 'Metrics', '.metrics h1')
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('.metrics', { state: 'detached' })
+      const url = new URL(page.url()); url.searchParams.set('view', 'settings')
+      await page.goto(url.toString())
+      await page.waitForSelector('.settings h1')
+      const settings = await pageHeader(page, 'Settings', '.settings h1')
+      return [...standup, ...metrics, ...settings]
+    },
+  })),
   // Metrics over the whole window, at the smallest window and a common one: every tile and card inside the page, none
   // over another, no text cut short, the tiles 2×2 below 960px and one row from there; a focused bar's and the back
   // button's rings whole.
