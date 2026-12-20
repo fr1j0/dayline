@@ -128,9 +128,17 @@ describe('weekMetrics', () => {
     expect(m.finished.total).toBe(1)
 
     const sat = weekMetrics(data({ items: [closed(15, 'Saturday', '2026-12-19T10:00:00+07:00')] }), SUN)
-    expect(sat.days).toHaveLength(5)
+    expect(sat.days).toHaveLength(6)
     expect(sat.finished.total).toBe(1)
     expect(sat.hiddenWeekend).toEqual({ finished: 1, reviews: 0 })
+  })
+
+  it('keeps today on a weekend, as the week bar does, with only the other weekend day hidden', () => {
+    const items = [closed(15, 'Saturday', '2026-12-19T10:00:00+07:00'), closed(16, 'Sunday', '2026-12-20T09:00:00+07:00')]
+    const m = weekMetrics(data({ items }), SUN)
+    expect(m.days.map((d) => d.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-20'])
+    expect(m.days[5]).toMatchObject({ today: true, weekend: true, finished: 1 })
+    expect(m.hiddenWeekend).toEqual({ finished: 1, reviews: 0 })
   })
 
   it('starts a Sunday week on Sunday, its weekend shown', () => {

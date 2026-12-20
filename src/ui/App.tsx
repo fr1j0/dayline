@@ -205,9 +205,11 @@ export default function App() {
   // Settings live in the expanded view only.
   const openSettings = useCallback(() => setView('settings'), [])
   // Metrics, like Settings, takes the whole expanded window; Esc there goes back to the board first.
-  // Counted as of the moment it opens, so a re-render never shifts today or what counts as untouched.
-  const [metricsAt, setMetricsAt] = useState(() => new Date())
-  const openMetrics = useCallback(() => { setMetricsAt(new Date()); setView('metrics') }, [])
+  // Counted as of the latest data: the clock moves on when it opens and whenever the week's data changes (a refresh,
+  // the window shown again), never on a plain re-render, so today and what counts as untouched hold still between.
+  const weekNow = week.data
+  const metricsAt = useMemo(() => new Date(), [weekNow, view])
+  const openMetrics = useCallback(() => setView('metrics'), [])
 
   // Esc closes the dropdown, pinned or not; in settings it goes back to the board first (SettingsView does that).
   // E expands or collapses; Cmd+Q quits.

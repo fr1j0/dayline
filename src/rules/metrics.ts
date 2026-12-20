@@ -44,8 +44,9 @@ export function weekMetrics(data: RecapData, now: Date): WeekMetrics {
   const all = Array.from({ length: 7 }, (_, n) => addDays(weekStart, n)).map((date) => ({
     date, ...perDay(date), weekend: isWeekend(date), today: date === today, future: date > today,
   }))
-  const days = week.weekends ? all : all.filter((d) => !d.weekend)
-  const hidden = week.weekends ? [] : all.filter((d) => d.weekend)
+  // As the week bar: the weekend shows when asked, and today always, even on a Saturday or Sunday.
+  const days = all.filter((d) => week.weekends || !d.weekend || d.today)
+  const hidden = all.filter((d) => !days.includes(d))
 
   const open = data.items.filter((i) => i.state === 'open' && yours(i))
   const pulls = open.filter((i) => i.kind === 'pr')

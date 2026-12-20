@@ -752,6 +752,25 @@ describe('browsing days', () => {
     expect(hideMock).not.toHaveBeenCalled()
   })
 
+  it('counts Metrics as of the latest data, not the moment it opened', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 14, 8, 0))
+      settings = EXPANDED
+      const { rerender } = render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+      const finished = () => screen.getByRole('group', { name: 'Finished' }).querySelector('.mt-n')
+      expect(finished()).toHaveTextContent('0')
+      // Two days on, a refresh brings the week's work in while the page is still open.
+      vi.setSystemTime(today)
+      weekItems = weekData.items
+      rerender(<App />)
+      expect(finished()).toHaveTextContent('7')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps a past day chosen while Metrics is open', () => {
     browse = { ...browse, day: '2026-12-15' }
     settings = EXPANDED
