@@ -1306,6 +1306,22 @@ html, body, * { scrollbar-width: none; }
 .ft-size button:focus-visible { outline: none; box-shadow: var(--focus); }
 /* The app's version, last on the line, after the size control. */
 .ft-ver { margin-left: 4px; font-variant-numeric: tabular-nums; color: var(--fa); }
+/* While a new version is offered, the version label becomes this pill: the footer button, in the accent ink. */
+.ft-up, .ft-up:hover { color: var(--ac); }
+.ft-up span { font-variant-numeric: tabular-nums; }
+/* The update panel, opened from the pill. */
+.menu:has(.menu-update) { width: 288px; }
+.menu-update .up-have { margin: 0; padding: 0 8px; font-size: 12px; line-height: 16px; color: var(--mt); }
+.menu-update .up-body { padding: 8px; }
+.menu-update .up-h { margin: 0 0 4px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--tx); }
+.menu-update .up-notes { margin: 0; padding: 0 0 0 16px; font-size: 12px; line-height: 16px; color: var(--mt); }
+.menu-update .up-notes li + li { margin-top: 4px; }
+.menu-update .up-bar { height: 4px; border-radius: 2px; background: var(--sep); overflow: hidden; }
+.menu-update .up-bar span { display: block; height: 100%; background: var(--ac); transition: width var(--t-med) var(--ease); }
+.menu-update .up-size { margin: 8px 0 0; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--tx); }
+.menu-update .up-note { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--mt); }
+.menu-update .up-err { display: flex; gap: 4px; align-items: flex-start; margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--bad); }
+.menu-update .up-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 /* The footer sits on the window background, so its size track carries its own fill and edge. */
 .ft-size { background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); }
 /* Settings: the header stays, the sections scroll. */

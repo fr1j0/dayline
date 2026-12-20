@@ -8,7 +8,38 @@ const props = (over: Partial<AppFooterProps> = {}): AppFooterProps => ({
   refresh: control(), notice: null, cardSize: 'medium', onCardSize: () => {},
   ...over,
 })
+const withOffer = () => ({
+  offer: { version: '0.8.2', current: '0.8.1', notes: ['Faster sync.'] },
+  phase: 'idle' as const, progress: { done: 0, total: null }, last: 'available' as const,
+  checkNow: vi.fn(), install: vi.fn(), cancel: vi.fn(), later: vi.fn(),
+})
 const refreshButton = () => screen.getByRole('button', { name: /^Sync|^Up to date|paused/ })
+
+describe('AppFooter, with an update', () => {
+  it('shows the version as now when there is no update', () => {
+    const { container } = render(<AppFooter {...props({ updates: { ...withOffer(), offer: null } })} />)
+    expect(container.querySelector('.ft-ver')).toHaveTextContent(`v${__APP_VERSION__}`)
+    expect(screen.queryByRole('button', { name: /^Update to/ })).toBeNull()
+  })
+
+  it('turns the version into Update to 0.8.2, with no tooltip, and opens the panel', () => {
+    const { container } = render(<AppFooter {...props({ updates: withOffer() })} />)
+    expect(container.querySelector('.ft-ver')).toBeNull()
+    const pill = screen.getByRole('button', { name: 'Update to 0.8.2' })
+    expect(pill).not.toHaveAttribute('title')
+    expect(pill.querySelector('svg')).not.toBeNull()
+    fireEvent.click(pill)
+    expect(screen.getByRole('heading', { name: 'Dayline 0.8.2' })).toBeInTheDocument()
+  })
+
+  it('Esc closes the panel and is marked handled', () => {
+    render(<AppFooter {...props({ updates: withOffer() })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Update to 0.8.2' }))
+    // fireEvent returns false when the event was marked handled.
+    expect(fireEvent.keyDown(screen.getByRole('heading', { name: 'Dayline 0.8.2' }), { key: 'Escape' })).toBe(false)
+    expect(screen.queryByRole('heading', { name: 'Dayline 0.8.2' })).toBeNull()
+  })
+})
 
 describe('AppFooter', () => {
   it('is one line: Refresh on the left, the size control and the version on the right; no update time or key hints', () => {

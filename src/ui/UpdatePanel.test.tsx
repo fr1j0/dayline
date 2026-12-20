@@ -1,0 +1,68 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import type { UpdatesControl } from '../state/useUpdates'
+import { megabytes, UpdatePanel } from './UpdatePanel'
+
+export const updates = (over: Partial<UpdatesControl> = {}): UpdatesControl => ({
+  offer: { version: '0.8.2', current: '0.8.1', notes: ['Faster sync.', 'Quieter footer.'] },
+  phase: 'idle', progress: { done: 0, total: null }, last: 'available',
+  checkNow: vi.fn(), install: vi.fn(), cancel: vi.fn(), later: vi.fn(),
+  ...over,
+})
+
+describe('megabytes', () => {
+  it('reads in MB with one decimal', () => {
+    expect(megabytes(4_300_000)).toBe('4.1')
+    expect(megabytes(10_276_045)).toBe('9.8')
+  })
+})
+
+describe('UpdatePanel', () => {
+  it('offers the version: what you have, what is new, Later and Install and restart', () => {
+    const u = updates()
+    render(<UpdatePanel updates={u} onClose={() => {}} />)
+    expect(screen.getByRole('heading', { name: 'Dayline 0.8.2' })).toBeInTheDocument()
+    expect(screen.getByText('you have 0.8.1')).toBeInTheDocument()
+    expect(screen.getByText("What's new")).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Faster sync.', 'Quieter footer.'])
+    fireEvent.click(screen.getByRole('button', { name: 'Install and restart' }))
+    expect(u.install).toHaveBeenCalled()
+  })
+
+  it('has no What\'s new heading without notes', () => {
+    render(<UpdatePanel updates={updates({ offer: { version: '0.8.2', current: '0.8.1', notes: [] } })} onClose={() => {}} />)
+    expect(screen.queryByText("What's new")).toBeNull()
+  })
+
+  it('Later dismisses the version and closes the panel', () => {
+    const u = updates()
+    const close = vi.fn()
+    render(<UpdatePanel updates={u} onClose={close} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
+    expect(u.later).toHaveBeenCalled()
+    expect(close).toHaveBeenCalled()
+  })
+
+  it('downloading: how much, that Dayline restarts on its own, and Cancel', () => {
+    const u = updates({ phase: 'downloading', progress: { done: 4_300_000, total: 10_276_045 } })
+    render(<UpdatePanel updates={u} onClose={() => {}} />)
+    expect(screen.getByText('4.1 of 9.8 MB')).toBeInTheDocument()
+    expect(screen.getByText("Dayline restarts on its own when it's done. Your board and settings stay as they are.")).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(u.cancel).toHaveBeenCalled()
+  })
+
+  it('downloading with no known size says only how much so far', () => {
+    render(<UpdatePanel updates={updates({ phase: 'downloading', progress: { done: 4_300_000, total: null } })} onClose={() => {}} />)
+    expect(screen.getByText('4.1 MB')).toBeInTheDocument()
+  })
+
+  it('failed: says Dayline is unchanged, and Try again installs again', () => {
+    const u = updates({ phase: 'failed' })
+    render(<UpdatePanel updates={u} onClose={() => {}} />)
+    expect(screen.getByText("The update couldn't be installed. Dayline is unchanged.")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(u.install).toHaveBeenCalled()
+  })
+})

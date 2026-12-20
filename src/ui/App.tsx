@@ -18,6 +18,7 @@ import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { useViewShortcuts } from './useViewShortcuts'
 import { Brand, Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
+import { useUpdates } from '../state/useUpdates'
 import { MetricsView } from './MetricsView'
 import { Icon } from './Icon'
 import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
@@ -192,6 +193,11 @@ export default function App() {
   }, [signedOut])
 
   const update = useCallback((patch: Partial<Settings>) => setSettings({ ...settings, ...patch }), [settings, setSettings])
+  // New versions of Dayline: Later keeps the version it dismissed, so the pill stays away until a newer one.
+  const skipUpdate = useCallback(
+    (skipped: string) => setSettings({ ...settings, updates: { ...settings.updates, skipped } }), [settings, setSettings],
+  )
+  const updates = useUpdates(settings.updates, skipUpdate)
   const toggleExpanded = useCallback(() => {
     if (expanded) setView('board')
     update({ expanded: !expanded })
@@ -457,6 +463,7 @@ export default function App() {
           refresh={refreshControl} notice={state.notice} cardSize={settings.cardSize}
           onCardSize={onCardSize} week={week} fetching={fetching} standupView={settings.standupView}
           onStandupView={onStandupView} onOpen={open} onOpenMetrics={openMetrics}
+          updates={updates}
         />
       </main>
     )
