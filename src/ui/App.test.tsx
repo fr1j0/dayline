@@ -583,7 +583,7 @@ describe('the expanded frame', () => {
     const { container } = render(<App />)
     expect(container.querySelector('main.app > .notice')).toBeNull()
     expect(screen.getAllByText(/^Offline/)).toHaveLength(1)
-    expect(container.querySelector('.app-ft .ft-note')).toHaveTextContent('Offline, showing data from 10:20')
+    expect(container.querySelector('.app-ft .ft-note')).toHaveTextContent('Offline · data from 10:20')
   })
 
   it('shows the rate limit on Refresh itself, and nowhere above the board', () => {

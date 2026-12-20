@@ -1289,8 +1289,13 @@ html, body, * { scrollbar-width: none; }
 .su .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); }
 .su .bt.primary:hover { background: var(--ac); }
 .su .bt[aria-disabled=true] { background: var(--btn); border-color: var(--btnb); color: var(--fa); }
+/* The right side starts at the places (Standup), which take the free room before them; a divider sets the app's own
+   controls (card size, keys, version) apart. */
 .app-ft > .wk { margin-left: auto; }
-.app-ft > .wk + .ft-size { margin-left: 8px; }
+.app-ft > .wk ~ .ft-size { margin-left: 0; }
+.ft-div { flex: none; width: 1px; height: 16px; margin: 0 2px; background: color-mix(in srgb, var(--sep), var(--mt) 25%); }
+/* Every control on the line is 24px tall: the ? as well. */
+.app-ft .ib { width: 24px; height: 24px; }
 .ft-size { display: inline-flex; margin-left: auto; padding: 2px; gap: 2px; border-radius: var(--r-chip); background: var(--pill); }
 .ft-size button {
   min-width: 22px; height: 20px; padding: 0 4px; border: 0; border-radius: var(--r-ctl); background: none; font-size: 11px;
@@ -1300,7 +1305,7 @@ html, body, * { scrollbar-width: none; }
 .ft-size button[aria-pressed=true] { background: var(--btn); color: var(--tx); box-shadow: 0 0 0 1px var(--btnb); }
 .ft-size button:focus-visible { outline: none; box-shadow: var(--focus); }
 /* The app's version, last on the line, after the size control. */
-.ft-ver { margin-left: 8px; font-variant-numeric: tabular-nums; }
+.ft-ver { margin-left: 4px; font-variant-numeric: tabular-nums; color: var(--fa); }
 /* The footer sits on the window background, so its size track carries its own fill and edge. */
 .ft-size { background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); }
 /* Settings: the header stays, the sections scroll. */

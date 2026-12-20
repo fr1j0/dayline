@@ -530,6 +530,36 @@ const CHECKS: Check[] = [
       })
     },
   },
+  // The footer at the smallest window, with each long thing Sync can say beside it: every control whole, inside the
+  // line, none over another; the note whole, never cut short.
+  ...(['offline', 'rate', 'failed'] as const).map((notice): Check => ({
+    name: `Footer at 820×520, ${notice}: every control and the note whole, nothing overlapping`,
+    view: 'expanded',
+    params: `frame=window&notice=${notice}`,
+    run: async (page) => {
+      await atMinimumWindow(page)
+      return page.evaluate(() => {
+        const footer = document.querySelector('.app-ft')!
+        const line = footer.getBoundingClientRect()
+        const parts = [...footer.querySelectorAll(':scope > :not(.rf-line):not(.vh)')]
+          .map((el) => ({ el, r: el.getBoundingClientRect(), name: (el.getAttribute('data-anchor') ?? el.className) || el.tagName }))
+          .filter((p) => p.r.width > 0)
+        const problems: string[] = []
+        for (const p of parts) {
+          if (p.r.left < line.left - 0.5 || p.r.right > line.right + 0.5) problems.push(`${p.name} leaves the footer`)
+          if (p.r.top < line.top - 0.5 || p.r.bottom > line.bottom + 0.5) problems.push(`${p.name} is taller than the footer`)
+          if (p.el.scrollWidth > p.el.clientWidth + 0.5) problems.push(`${p.name} is cut short: "${p.el.textContent}"`)
+        }
+        for (let i = 1; i < parts.length; i += 1) {
+          if (parts[i].r.left < parts[i - 1].r.right - 0.5) problems.push(`${parts[i].name} overlaps ${parts[i - 1].name}`)
+        }
+        const sync = footer.querySelector('[data-anchor=refresh]')!
+        const said = sync.textContent + (footer.querySelector('.ft-note')?.textContent ?? '')
+        if (!/Offline|Rate limited|Only your work/.test(said)) problems.push(`the footer does not say the notice: "${said}"`)
+        return problems
+      })
+    },
+  })),
   {
     // The table's Columns icon sits in the command bar, after the Board | Table switch, near the right edge: its
     // menu must open leftward, not off the edge. Nothing takes a row under the bar: the header ends with it.

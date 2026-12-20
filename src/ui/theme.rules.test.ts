@@ -612,3 +612,18 @@ describe('theme.css refresh line', () => {
     expect(bodyOf('.rf-line.done')).toMatch(/background:\s*var\(--ok\)/)
   })
 })
+
+describe('the footer', () => {
+  const body = (selector: string) => rules.filter(([sel]) => sel.split(',').map((x) => x.trim()).includes(selector)).map(([, b]) => b).join(';')
+
+  it('keeps every control one height (24px), the ? included, and the version quiet', () => {
+    expect(body('.app-ft .ib')).toMatch(/width:\s*24px/)
+    expect(body('.app-ft .ib')).toMatch(/height:\s*24px/)
+    expect(body('.ft-ver')).toMatch(/color:\s*var\(--fa\)/)
+  })
+
+  it('draws its dividers as 16px hairlines', () => {
+    expect(body('.ft-div')).toMatch(/width:\s*1px/)
+    expect(body('.ft-div')).toMatch(/height:\s*16px/)
+  })
+})
