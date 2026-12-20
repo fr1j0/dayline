@@ -1771,7 +1771,7 @@ html, body, * { scrollbar-width: none; }
 .mc-bar:focus-visible { box-shadow: var(--focus); }
 .mc-fill { display: block; width: min(18px, 60%); height: var(--h); min-height: 0; border-top-left-radius: var(--r-xs); border-top-right-radius: var(--r-xs); background: var(--ac); }
 .mc-bar.wknd .mc-fill { background: repeating-linear-gradient(135deg, var(--ac) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--ac); }
-.mc-v { margin-bottom: 2px; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--tx); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
-.mc-v.on, .mc-bar:hover .mc-v, .mc-bar:focus-visible .mc-v { opacity: 1; }
+.mc-v { margin-bottom: 2px; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--tx); font-variant-numeric: tabular-nums; visibility: hidden; }
+.mc-v.on, .mc-bar:hover .mc-v, .mc-bar:focus-visible .mc-v { visibility: visible; }
 .mc-d { position: absolute; top: 100%; left: 0; right: 0; margin-top: 4px; text-align: center; font-size: 11px; line-height: 14px; color: var(--fa); }
 .mc-plot { margin-bottom: 20px; }
