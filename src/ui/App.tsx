@@ -18,6 +18,7 @@ import { Greeting, greetingCardOpen, useHello } from './Greeting'
 import { useViewShortcuts } from './useViewShortcuts'
 import { Brand, Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
+import { useUpdates } from '../state/useUpdates'
 import { MetricsView } from './MetricsView'
 import { Icon } from './Icon'
 import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
@@ -128,7 +129,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 export default function App() {
   const {
     state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, viewer, browse, goTo, name, yourDay, week,
-    fetching,
+    fetching, settingsLoaded,
   } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
   const hello = useHello()
@@ -192,6 +193,11 @@ export default function App() {
   }, [signedOut])
 
   const update = useCallback((patch: Partial<Settings>) => setSettings({ ...settings, ...patch }), [settings, setSettings])
+  // New versions of Dayline: Later keeps the version it dismissed, so the pill stays away until a newer one.
+  const skipUpdate = useCallback(
+    (skipped: string) => setSettings({ ...settings, updates: { ...settings.updates, skipped } }), [settings, setSettings],
+  )
+  const updates = useUpdates(settingsLoaded ? settings.updates : null, skipUpdate)
   const toggleExpanded = useCallback(() => {
     if (expanded) setView('board')
     update({ expanded: !expanded })
@@ -376,7 +382,7 @@ export default function App() {
     if (view === 'settings') {
       return (
         <SettingsView
-          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings} onQuit={quit}
+          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings} onQuit={quit} updates={updates}
         />
       )
     }
@@ -457,6 +463,7 @@ export default function App() {
           refresh={refreshControl} notice={state.notice} cardSize={settings.cardSize}
           onCardSize={onCardSize} week={week} fetching={fetching} standupView={settings.standupView}
           onStandupView={onStandupView} onOpen={open} onOpenMetrics={openMetrics}
+          updates={updates}
         />
       </main>
     )

@@ -4,7 +4,9 @@ import { clockTime } from '../rules/time'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { isTyping } from './CommandBar'
-import { ShortcutsMenu } from './MenuButton'
+import { MenuButton, ShortcutsMenu } from './MenuButton'
+import type { UpdatesControl } from '../state/useUpdates'
+import { UpdatePanel } from './UpdatePanel'
 import { Icon } from './Icon'
 import { canAnimate, EASE, MOTION, reducedMotion } from './motion'
 import { Standup, type StandupView } from './Standup'
@@ -204,6 +206,8 @@ export interface AppFooterProps {
   fetching?: boolean
   /** Opens Metrics, your week counted, over the whole window; no button without it. */
   onOpenMetrics?(): void
+  /** New versions: while one is offered, the version label becomes an Update pill that opens the update panel. */
+  updates?: UpdatesControl
 }
 
 /**
@@ -212,7 +216,7 @@ export interface AppFooterProps {
  */
 export function AppFooter({
   refresh, notice, cardSize, onCardSize, week, fetching = false, standupView = 'prompter',
-  onStandupView = () => {}, onOpen = () => {}, onOpenMetrics,
+  onStandupView = () => {}, onOpen = () => {}, onOpenMetrics, updates,
 }: AppFooterProps) {
   const latest = useRef({ cardSize, onCardSize })
   latest.current = { cardSize, onCardSize }
@@ -264,7 +268,16 @@ export function AppFooter({
       </div>
       <span className="ft-div" aria-hidden="true" />
       <ShortcutsMenu />
-      <span className="ft-ver" data-anchor="version">v{__APP_VERSION__}</span>
+      {updates?.offer ? (
+        <MenuButton
+          label={`Update to ${updates.offer.version}`} className="ft-refresh ft-up"
+          face={<><Icon name="arrow-up" size={12} /><span>Update to {updates.offer.version}</span></>}
+        >
+          {(close) => <UpdatePanel updates={updates} onClose={close} />}
+        </MenuButton>
+      ) : (
+        <span className="ft-ver" data-anchor="version">v{__APP_VERSION__}</span>
+      )}
     </footer>
   )
 }

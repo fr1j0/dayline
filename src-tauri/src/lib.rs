@@ -52,6 +52,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
+        // New versions: fetched and signature-checked in Rust; the page asks through the updater permissions.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -77,7 +79,8 @@ pub fn run() {
             tray::dropdown_resized,
             tray::dropdown_set_pinned,
             tray::dropdown_show,
-            tray::app_quit
+            tray::app_quit,
+            tray::app_restart
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

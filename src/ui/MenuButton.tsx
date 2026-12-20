@@ -9,7 +9,7 @@ import { SHORTCUTS } from './shortcuts'
  * focus leaving it. The popover's first button takes the focus, or the popover itself when it has none.
  */
 export function MenuButton({ label, title, face, className, hotkey, children }: {
-  label: string; title: string; face: ReactNode; className?: string
+  label: string; title?: string; face: ReactNode; className?: string
   /** A key that opens it from anywhere but a text field, as aria-keyshortcuts names it (one printable key, no modifiers). */
   hotkey?: string
   children(close: () => void): ReactNode

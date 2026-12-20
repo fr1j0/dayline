@@ -1,3 +1,4 @@
+import type { UpdatesControl } from '../../state/useUpdates'
 import { useEffect, useState } from 'react'
 import type { Lane, MineSettings, ProjectMeta, StatusMappings, WeekStart } from '../../domain/types'
 import { guessLane } from '../../rules/statusMap'
@@ -100,6 +101,14 @@ function Segmented<T extends string>({ name, label, options, value, onChange }: 
   )
 }
 
+/** The last check's result, in words; nothing before the first or while one runs. */
+function checkResult(u: UpdatesControl): string {
+  if (u.last === 'latest') return "You're on the latest version"
+  if (u.last === 'failed') return "Couldn't check for updates"
+  if (u.last === 'available') return u.offer ? `${u.offer.version} is available` : ''
+  return ''
+}
+
 export interface SettingsViewProps {
   settings: Settings
   projects: ProjectMeta[]
@@ -108,9 +117,11 @@ export interface SettingsViewProps {
   onClose(): void
   /** Quit Dayline: Settings' last row, as the gear opens Settings directly. */
   onQuit(): void
+  /** New versions of Dayline: the Updates section, shown when given. */
+  updates?: UpdatesControl
 }
 
-export function SettingsView({ settings, projects, onChange, onSignOut, onClose, onQuit }: SettingsViewProps) {
+export function SettingsView({ settings, projects, onChange, onSignOut, onClose, onQuit, updates }: SettingsViewProps) {
   useEffect(() => {
     // Esc goes back to the board, and is marked handled: the app's own Esc (close the window) skips a handled one.
     // Without the mark it would close the window too, as the board's re-render lands between the two listeners.
@@ -219,6 +230,20 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose,
             </div>
             <Switch label="Show weekends" checked={settings.showWeekends} onChange={(showWeekends) => onChange({ ...settings, showWeekends })} />
           </section>
+
+          {updates && (
+            <section className="st-sec" aria-labelledby="st-updates">
+              <h2 id="st-updates">Updates</h2>
+              <Switch
+                label="Check for updates automatically" checked={settings.updates.auto}
+                onChange={(auto) => onChange({ ...settings, updates: { ...settings.updates, auto } })}
+              />
+              <div className="st-row">
+                <span className="st-hint" aria-live="polite">{checkResult(updates)}</span>
+                <button type="button" className="bt" disabled={updates.last === 'checking'} onClick={updates.checkNow}>Check now</button>
+              </div>
+            </section>
+          )}
 
           <section className="st-sec" aria-labelledby="st-account">
             <h2 id="st-account">Account</h2>

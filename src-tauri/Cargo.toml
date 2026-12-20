@@ -26,6 +26,7 @@ serde_json = "1"
 window-vibrancy = "0.8"
 tauri-plugin-notification = "2"
 tauri-plugin-global-shortcut = "2"
+tauri-plugin-updater = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Already in the tree through tao; named for NSEvent::pressedMouseButtons, to tell a paused drag from an ended one.

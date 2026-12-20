@@ -37,6 +37,17 @@ describe('DEFAULT_SETTINGS', () => {
   })
 })
 
+describe('the updates settings', () => {
+  it('checks automatically and has skipped nothing by default', () => {
+    expect(mergeSettings({}).updates).toEqual({ auto: true, skipped: null })
+  })
+
+  it('keeps stored choices, and reads a malformed field as its default', () => {
+    expect(mergeSettings({ updates: { auto: false, skipped: '0.8.2' } }).updates).toEqual({ auto: false, skipped: '0.8.2' })
+    expect(mergeSettings({ updates: { auto: 'yes', skipped: 3 } }).updates).toEqual({ auto: true, skipped: null })
+  })
+})
+
 describe('the expanded size', () => {
   it('keeps a stored size, raised to the minimum, and reads a malformed one as none', () => {
     expect(mergeSettings({ expandedSize: { w: 1280, h: 800 } }).expandedSize).toEqual({ w: 1280, h: 800 })

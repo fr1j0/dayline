@@ -32,7 +32,8 @@ jobs:
 
   release:
     needs: check
-    if: needs.check.outputs.new == 'true'
+    # From main only: a manual run from another branch must never sign and publish an update everyone is offered.
+    if: needs.check.outputs.new == 'true' && github.ref == 'refs/heads/main'
     runs-on: macos-latest
     permissions:
       contents: write
@@ -56,8 +57,19 @@ jobs:
       - name: Tests
         run: npm test
 
+      # With the updater key, Tauri also makes the signed archive Dayline installs updates from. Without it the release
+      # still builds and publishes, with no in-app update.
       - name: Build
-        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            npx tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set: this release has no in-app update"
+            npx tauri build --target universal-apple-darwin --bundles app,dmg
+          fi
 
       - name: Package
         run: |
@@ -65,14 +77,23 @@ jobs:
           mkdir -p out
           cp "$bundle/dmg/Dayline_${VERSION}_universal.dmg" "out/Dayline_${VERSION}.dmg"
           ditto -c -k --keepParent "$bundle/macos/Dayline.app" "out/Dayline_${VERSION}.zip"
+          files=("Dayline_${VERSION}.dmg" "Dayline_${VERSION}.zip")
+          # The signed update archive, when the build made one (see Build).
+          if [ -f "$bundle/macos/Dayline.app.tar.gz" ]; then
+            cp "$bundle/macos/Dayline.app.tar.gz" "out/Dayline_${VERSION}.app.tar.gz"
+            cp "$bundle/macos/Dayline.app.tar.gz.sig" "out/Dayline_${VERSION}.app.tar.gz.sig"
+            files+=("Dayline_${VERSION}.app.tar.gz")
+          fi
           # Hashed from inside out/ so each line holds the bare file name, which `shasum -c` finds on a download.
-          (cd out && shasum -a 256 "Dayline_${VERSION}.dmg" "Dayline_${VERSION}.zip" > SHA256SUMS)
+          (cd out && shasum -a 256 "${files[@]}" > SHA256SUMS)
           cat out/SHA256SUMS
 
       - name: Release notes
         run: |
           # This version's section of CHANGELOG.md, written by Changesets; the first release has none.
           notes=$(awk -v v="## $VERSION" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md 2>/dev/null || true)
+          # The same lines, alone, for the update panel's What's new.
+          printf '%s\n' "$notes" > out/changelog.md
           {
             if [ -n "$notes" ]; then echo "$notes"; else echo "First release of Dayline."; fi
             echo
@@ -96,8 +117,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Dayline $VERSION" --prerelease \
-            --notes-file out/notes.md "out/Dayline_${VERSION}.dmg" "out/Dayline_${VERSION}.zip" out/SHA256SUMS
+          assets=("out/Dayline_${VERSION}.dmg" "out/Dayline_${VERSION}.zip" out/SHA256SUMS)
+          update="out/Dayline_${VERSION}.app.tar.gz"
+          if [ -f "$update" ]; then assets+=("$update" "$update.sig"); fi
+          # A re-run after a later line failed finds the release already made, and goes on to the manifest.
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Dayline $VERSION" --prerelease \
+              --notes-file out/notes.md "${assets[@]}"
+          fi
+          # Dayline's updater reads latest.json from the fixed `updates` release, made once and then overwritten.
+          if [ -f "$update" ]; then
+            node scripts/render-latest.mjs "$VERSION" "$update.sig" out/changelog.md "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > out/latest.json
+            if ! gh release view updates >/dev/null 2>&1; then
+              gh release create updates --target "$GITHUB_SHA" --title "Update manifest" --prerelease \
+                --notes "Dayline's updater reads latest.json here; each release replaces it."
+            fi
+            gh release upload updates out/latest.json --clobber
+          fi
 
       # `brew upgrade` serves this version once the cask in the tap names it. Without the secret the release still
       # stands; docs/development.md says how to update the cask by hand.
