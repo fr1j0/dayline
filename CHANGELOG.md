@@ -1,5 +1,11 @@
 # dayline
 
+## 0.8.1
+
+### Patch Changes
+
+- 34be63a: macOS stops asking for the Keychain after every update. Dayline now keeps your GitHub token through Apple's own Keychain tool, the way GitHub's gh does. The first update asks one last time, naming "security"; choose Always Allow.
+
 ## 0.8.0
 
 ### Minor Changes
