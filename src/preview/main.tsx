@@ -11,6 +11,7 @@ import {
   filterBoard, hiddenCounts, knownFilters, moveView, suggestName, type SavedView, type ViewTokens,
 } from '../rules/filters'
 import { Icon } from '../ui/Icon'
+import type { UpdatesControl } from '../state/useUpdates'
 import { AppFooter, pausedLabel, pausedUntil, refreshLineState, type RefreshControl } from '../ui/Footer'
 import { useRefresh } from '../ui/useRefresh'
 import type { RefreshOutcome } from '../state/useMyWork'
@@ -111,12 +112,27 @@ const settingsProjects = projects.map((p, i) => ({
     : [{ id: `F_${i}`, name: 'Status', options: ['Todo', 'Doing', 'Done'] }],
 }))
 
+// A new version, from ?update=: available, downloading or failed offer 0.8.2; latest or failed-check say the last check.
+function previewUpdates(): UpdatesControl | undefined {
+  const asked = new URLSearchParams(location.search).get('update')
+  if (!asked) return undefined
+  const offered = ['available', 'downloading', 'failed'].includes(asked)
+  return {
+    offer: offered ? { version: '0.8.2', current: __APP_VERSION__, notes: ['Updates install from inside Dayline.', 'Settings has an Updates section.'] } : null,
+    phase: asked === 'downloading' ? 'downloading' : asked === 'failed' ? 'failed' : 'idle',
+    progress: { done: 4_300_000, total: 10_276_045 },
+    last: offered ? 'available' : asked === 'latest' ? 'latest' : 'failed',
+    checkNow: () => console.info('check now'), install: () => console.info('install'),
+    cancel: () => console.info('cancel'), later: () => console.info('later'),
+  }
+}
+
 function SettingsPreview() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   return (
     <SettingsView
       settings={settings} projects={settingsProjects} onChange={setSettings} onSignOut={async () => console.info('sign out')}
-      onClose={() => console.info('back to board')} onQuit={() => console.info('quit')}
+      onClose={() => console.info('back to board')} onQuit={() => console.info('quit')} updates={previewUpdates()}
     />
   )
 }
@@ -206,6 +222,7 @@ function Preview() {
   const [standupView, setStandupView] = useState<'prompter' | 'cards'>(params.get('standup') === 'cards' ? 'cards' : 'prompter')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [kind, setKind] = useState(params.get('notice'))
+  const [updates] = useState(previewUpdates)
   const [page, setPage] = useState<'board' | 'metrics'>(params.get('view') === 'metrics' ? 'metrics' : 'board')
   const [refreshed, setRefreshed] = useState<'more' | 'top' | 'needs' | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
@@ -337,7 +354,7 @@ function Preview() {
         refresh={refresh} notice={notice} cardSize={cardSize}
         onCardSize={(size) => setTokens({ ...tokens, size })} week={week} fetching={fetching}
         standupView={standupView} onStandupView={setStandupView} onOpen={(url) => console.info('open', url)}
-        onOpenMetrics={() => setPage('metrics')}
+        onOpenMetrics={() => setPage('metrics')} updates={updates}
       />
     </main>
   )

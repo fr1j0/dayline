@@ -1311,6 +1311,10 @@ html, body, * { scrollbar-width: none; }
 .ft-up span { font-variant-numeric: tabular-nums; }
 /* The update panel, opened from the pill. */
 .menu:has(.menu-update) { width: 288px; }
+/* The footer keeps its line on one row; the panel's sentences wrap. */
+.menu-update { white-space: normal; }
+.menu-update .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); }
+.menu-update .bt.primary:hover { background: var(--ac); }
 .menu-update .up-have { margin: 0; padding: 0 8px; font-size: 12px; line-height: 16px; color: var(--mt); }
 .menu-update .up-body { padding: 8px; }
 .menu-update .up-h { margin: 0 0 4px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--tx); }

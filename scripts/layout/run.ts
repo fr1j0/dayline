@@ -715,6 +715,67 @@ const CHECKS: Check[] = [
       })
     },
   })),
+  // A new version: the version label becomes the Update pill, whole inside the footer with room for its focus ring, on
+  // the footer's centre line, beside the longest thing Sync can say; its panel opens inside the window in each state.
+  ...(['available', 'downloading', 'failed'] as const).map((state): Check => ({
+    name: `Update at 820×520, ${state}: the pill whole on the footer's line, its ring unclipped, the panel inside the window`,
+    view: 'expanded',
+    params: `frame=window&notice=rate&update=${state}`,
+    run: async (page) => {
+      await atMinimumWindow(page)
+      const problems = await page.evaluate(() => {
+        const footer = document.querySelector('.app-ft')!.getBoundingClientRect()
+        const pill = document.querySelector('.ft-up')
+        if (!pill) return ['no Update pill in the footer']
+        const r = pill.getBoundingClientRect()
+        const out: string[] = []
+        const RING = 4
+        if (r.top - RING < footer.top - 0.5 || r.bottom + RING > footer.bottom + 0.5) out.push('the pill\'s focus ring would be cut by the footer')
+        if (r.right + RING > innerWidth + 0.5) out.push('the pill\'s focus ring would leave the window')
+        if (Math.abs((r.top + r.bottom) / 2 - (footer.top + footer.bottom) / 2) > 1) out.push('the pill is off the footer\'s centre line')
+        if (pill.scrollWidth > pill.clientWidth + 0.5) out.push(`the pill is cut short: "${pill.textContent}"`)
+        const sync = document.querySelector('[data-anchor=refresh]')!.getBoundingClientRect()
+        const parts = [...document.querySelectorAll('.app-ft > :not(.rf-line):not(.vh)')].map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0)
+        for (let i = 1; i < parts.length; i += 1) if (parts[i].left < parts[i - 1].right - 0.5) out.push('two footer controls overlap')
+        if (sync.right > r.left) out.push('Sync runs into the pill')
+        return out
+      })
+      // Every line in the panel wraps inside it: nothing runs past its edge.
+      await page.click('.ft-up')
+      await page.waitForSelector('.menu-update')
+      await settle(page)
+      problems.push(...await page.evaluate(() => {
+        const panel = document.querySelector('.menu:has(.menu-update)')!.getBoundingClientRect()
+        return [...document.querySelectorAll('.menu-update p, .menu-update li, .menu-update button, .menu-update h2, .menu-update h3')]
+          .filter((el) => el.getBoundingClientRect().right > panel.right + 0.5 || el.scrollWidth > el.clientWidth + 0.5)
+          .map((el) => `"${el.textContent}" runs past the update panel`)
+      }))
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('.menu-update', { state: 'detached' })
+      problems.push(...await opensInside(page, `the update panel (${state})`, (p) => p.click('.ft-up'), '.menu:has(.menu-update)', 288))
+      return problems
+    },
+  })),
+  {
+    name: 'Settings › Updates: the section shows, its switch, result and Check now whole',
+    view: 'expanded',
+    params: 'frame=window&update=latest',
+    run: async (page) => {
+      const url = new URL(page.url()); url.searchParams.set('view', 'settings')
+      await page.goto(url.toString())
+      await page.waitForSelector('.settings h1')
+      return page.evaluate(() => {
+      const sec = document.querySelector('[aria-labelledby=st-updates]')
+      if (!sec) return ['no Updates section in Settings']
+      const problems: string[] = []
+      for (const el of sec.querySelectorAll('.st-row, .st-hint, button, .st-l')) {
+        if (el.scrollWidth > el.clientWidth + 0.5) problems.push(`"${el.textContent}" is cut short`)
+      }
+      if (!/latest version/.test(sec.textContent ?? '')) problems.push('the last check\'s result is not shown')
+      return problems
+      })
+    },
+  },
   {
     // The table's Columns icon sits in the command bar, after the Board | Table switch, near the right edge: its
     // menu must open leftward, not off the edge. Nothing takes a row under the bar: the header ends with it.
