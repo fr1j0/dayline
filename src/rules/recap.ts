@@ -269,7 +269,7 @@ function clauses(items: WorkItem[], seed: number, salt: string, colours: Colours
 }
 
 /** The review dates of the week, per PR. */
-function reviewDays(reviews: ReviewItem[], monday: string, now: Date): Map<string, Set<string>> {
+export function reviewDays(reviews: ReviewItem[], monday: string, now: Date): Map<string, Set<string>> {
   const prs = new Map<string, Set<string>>()
   for (const r of reviews) {
     for (const d of r.submittedDates ?? (r.submittedAt ? [r.submittedAt] : [])) {

@@ -1,0 +1,85 @@
+import type { WorkItem } from '../domain/types'
+import { doneThisWeek, recapStart, reviewDays, type RecapData } from './recap'
+import { addDays, isWeekend, localDate, weekOf } from './time'
+
+/** One day of the week the week bar shows, with what was finished and reviewed on it. */
+export interface MetricsDay { date: string; finished: number; reviews: number; weekend: boolean; today: boolean; future: boolean }
+
+/** Your week, counted the way Standup counts it: issues assigned to you, pull requests you opened. */
+export interface WeekMetrics {
+  weekStart: string; today: string
+  finished: { total: number; pulls: number; issues: number }
+  reviews: { total: number; pulls: number }
+  open: { total: number; pulls: number; issues: number }
+  untouched: number
+  /** The days the week bar shows, its first day first. */
+  days: MetricsDay[]
+  /** Counted in the tiles, not drawn: the weekend is hidden. */
+  hiddenWeekend: { finished: number; reviews: number }
+  openPulls: { total: number; failing: number; passing: number; running: number; changesRequested: number; waiting: number; draft: number }
+  /** The top five, most first, ties by name. */
+  repos: { name: string; count: number }[]
+  otherRepos: number
+  quiet: boolean
+}
+
+const UNTOUCHED_MS = 7 * 86_400_000
+const TOP_REPOS = 5
+
+/** Yours: an issue assigned to you, a pull request you opened. */
+const yours = (i: WorkItem) => (i.kind === 'issue' ? i.reasons.includes('assigned') : i.reasons.includes('created'))
+
+export function weekMetrics(data: RecapData, now: Date): WeekMetrics {
+  const week = weekOf(data.board.mode)
+  const weekStart = recapStart(now, week.start)
+  const today = localDate(now)
+
+  const done = doneThisWeek(data.items, weekStart, now)
+  const reviewed = reviewDays(data.reviews, weekStart, now)
+  const perDay = (date: string) => ({
+    finished: done.filter((i) => localDate(new Date(i.closedAt!)) === date).length,
+    reviews: [...reviewed.values()].filter((days) => days.has(date)).length,
+  })
+
+  const all = Array.from({ length: 7 }, (_, n) => addDays(weekStart, n)).map((date) => ({
+    date, ...perDay(date), weekend: isWeekend(date), today: date === today, future: date > today,
+  }))
+  const days = week.weekends ? all : all.filter((d) => !d.weekend)
+  const hidden = week.weekends ? [] : all.filter((d) => d.weekend)
+
+  const open = data.items.filter((i) => i.state === 'open' && yours(i))
+  const pulls = open.filter((i) => i.kind === 'pr')
+  const signal = (test: (p: WorkItem['pulls'][number]) => boolean) => pulls.filter((i) => i.pulls[0] && test(i.pulls[0])).length
+
+  const byRepo = new Map<string, number>()
+  for (const i of done) {
+    const name = i.repo.split('/').pop() ?? i.repo
+    byRepo.set(name, (byRepo.get(name) ?? 0) + 1)
+  }
+  const ranked = [...byRepo].map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+
+  const reviewTotal = [...reviewed.values()].reduce((n, days) => n + days.size, 0)
+  return {
+    weekStart, today,
+    finished: { total: done.length, pulls: done.filter((i) => i.kind === 'pr').length, issues: done.filter((i) => i.kind === 'issue').length },
+    reviews: { total: reviewTotal, pulls: reviewed.size },
+    open: { total: open.length, pulls: pulls.length, issues: open.length - pulls.length },
+    untouched: open.filter((i) => now.getTime() - new Date(i.updatedAt).getTime() > UNTOUCHED_MS).length,
+    days,
+    hiddenWeekend: { finished: hidden.reduce((n, d) => n + d.finished, 0), reviews: hidden.reduce((n, d) => n + d.reviews, 0) },
+    openPulls: {
+      total: pulls.length,
+      failing: signal((p) => p.checks === 'fail'),
+      passing: signal((p) => p.checks === 'pass'),
+      running: signal((p) => p.checks === 'pending'),
+      changesRequested: signal((p) => p.reviewDecision === 'changes_requested'),
+      // Standup's rule: out of draft, neither approved nor sent back.
+      waiting: signal((p) => !p.isDraft && p.reviewDecision !== 'approved' && p.reviewDecision !== 'changes_requested'),
+      draft: signal((p) => p.isDraft),
+    },
+    repos: ranked.slice(0, TOP_REPOS),
+    otherRepos: ranked.slice(TOP_REPOS).reduce((n, r) => n + r.count, 0),
+    quiet: done.length === 0 && reviewTotal === 0,
+  }
+}
