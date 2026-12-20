@@ -11,8 +11,8 @@ Dayline should tell you a new version is out and install it itself, safely.
 - One click installs it and restarts Dayline; the board, settings, token and cache stay as they are.
 - A download is installed only if its signature checks out against the public key built into the app.
 - No quarantine step: the app downloads the update itself, so macOS does not mark it.
-- No Keychain prompt after an update: every release is signed with the same certificate, so the Keychain's "Always
-  Allow" for the GitHub token still holds for the new version.
+- No Keychain prompt after an update: already true since 0.8.1 (#67), which keeps the token through Apple's
+  `security` tool, so nothing here touches the Keychain or how the app is signed.
 
 ## Non-goals
 
@@ -64,11 +64,6 @@ Dayline should tell you a new version is out and install it itself, safely.
   using the `TAURI_SIGNING_PRIVATE_KEY` secret. It uploads both to the versioned release, writes `latest.json` from them
   (the version, that version's changelog lines as notes, the date, and the same universal archive for `darwin-aarch64`
   and `darwin-x86_64`), and uploads it to the `updates` release, creating that release once if missing.
-- **A stable signature:** today the app is only ad-hoc signed, so each build's signature is a fingerprint of that build,
-  and the Keychain asks for the token again after every update. The release workflow signs with a self-signed
-  code-signing certificate instead, through Tauri's own signing (`APPLE_CERTIFICATE`,
-  `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`), with no notarisation. The Keychain then sees every version
-  as the same app. Without the secrets the build falls back to ad-hoc signing, as today, with a warning.
 - **Homebrew:** the cask gains `auto_updates true`, so `brew upgrade` leaves an app that updates itself alone.
 - **Settings:** two stored fields, `updates.auto` (true) and `updates.skipped` (the version dismissed with Later, or
   null).
@@ -80,17 +75,12 @@ The private key never passes through Claude. The owner runs, once:
 1. `npx tauri signer generate -w ~/.tauri/dayline.key`, choosing a password.
 2. `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/dayline.key` and
    `gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, in fr1j0/dayline.
-3. Creates a self-signed code-signing certificate named "Dayline" (Keychain Access › Certificate Assistant › Create a
-   Certificate, type Code Signing), exports it with its key as a `.p12` with a password, and sets
-   `APPLE_CERTIFICATE` (the `.p12` in base64), `APPLE_CERTIFICATE_PASSWORD` and `APPLE_SIGNING_IDENTITY` ("Dayline")
-   the same way.
-4. Gives Claude the public key (`~/.tauri/dayline.key.pub`), which goes into `tauri.conf.json`. Public by design.
+3. Gives Claude the public key (`~/.tauri/dayline.key.pub`), which goes into `tauri.conf.json`. Public by design.
 
 ## Rollout
 
-- The first version with the updater still has to be installed with `brew upgrade` once, and the first signed version
-  asks for the Keychain one last time: "Always Allow" then holds for good. From then on, updates come from inside the
-  app.
+- The first version with the updater still has to be installed with `brew upgrade` once. From then on, updates come
+  from inside the app.
 - If the secret is missing, the release still publishes as today, with a warning and no `latest.json`, the way the
   Homebrew step already behaves without its token.
 
