@@ -53,11 +53,11 @@ describe('AppFooter', () => {
     expect(line({ refresh: control({ phase: 'done' }), fetching: false })).toBe('rf-line done')
   })
 
-  it("says a failed board beside Refresh, short, with the whole reason on hover", () => {
+  it("says a failed board beside Refresh, short, with no tooltip", () => {
     const { container } = render(<AppFooter {...props({ notice: { kind: 'board_failed' } })} />)
     const note = container.querySelector('.ft-note')!
     expect(note).toHaveTextContent(/^Only your work is up to date$/)
-    expect(note).toHaveAttribute('title', "Couldn't load everyone's work: GitHub turned down a large request. Yours is up to date.")
+    expect(note).not.toHaveAttribute('title')
   })
 
   it('gives Refresh the bottom-left corner alone: Standup sits on the right, before the card size', () => {

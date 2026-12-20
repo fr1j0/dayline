@@ -4,7 +4,6 @@ import { clockTime } from '../rules/time'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { isTyping } from './CommandBar'
-import { noticeText } from './Header'
 import { ShortcutsMenu } from './MenuButton'
 import { Icon } from './Icon'
 import { canAnimate, EASE, MOTION, reducedMotion } from './motion'
@@ -239,7 +238,7 @@ export function AppFooter({
       {/* Short, so they fit whole beside Sync even in the smallest window. */}
       {notice?.kind === 'offline' && <span className="ft-note">Offline · data from {clockTime(notice.since)}</span>}
       {notice?.kind === 'board_failed' && (
-        <span className="ft-note" title={noticeText(notice)}>Only your work is up to date</span>
+        <span className="ft-note">Only your work is up to date</span>
       )}
       {/* The right side: the places you go (Standup), then the app (card size, keys, version), a divider between. */}
       {week && <Standup week={week} notice={notice} view={standupView} onView={onStandupView} onOpen={onOpen} />}
