@@ -608,10 +608,10 @@ const CHECKS: Check[] = [
     },
   })),
   // Metrics over the whole window, at the smallest window and a common one: every tile and card inside the page, none
-  // over another, no text cut short, the tiles 2×2 below 960px and one row from there; a focused bar's and the back
-  // button's rings whole.
+  // over another, no text cut short, the tiles 2×2 below 960px and one row from there, and from there every card's edges
+  // on the tile columns' edges, cards side by side the same height; a focused bar's and the back button's rings whole.
   ...([[820, 520, 2, false], [960, 600, 1, true], [1100, 720, 1, false]] as const).map(([width, height, rows, long]): Check => ({
-    name: `Metrics at ${width}×${height}${long ? ', long two-digit text' : ''}: tiles and cards inside, nothing overlapping or cut, ${rows === 2 ? 'tiles 2×2' : 'tiles in one row'}, focus rings whole`,
+    name: `Metrics at ${width}×${height}${long ? ', long two-digit text' : ''}: tiles and cards inside, nothing overlapping or cut, ${rows === 2 ? 'tiles 2×2' : 'tiles in one row, cards on the tile columns'}, focus rings whole`,
     view: 'expanded',
     params: 'frame=window&view=metrics&weekends=1',
     run: async (page) => {
@@ -632,7 +632,7 @@ const CHECKS: Check[] = [
         const box = (el: Element) => el.getBoundingClientRect()
         const scroll = box(document.querySelector('.mt-scroll')!)
         const blocks = [...document.querySelectorAll('.mt-tile, .mt-card, .mc')]
-        if (blocks.length !== 8) out.push(`${blocks.length} tiles and cards, not 8`)
+        if (blocks.length !== 10) out.push(`${blocks.length} tiles and cards, not 10`)
         for (const b of blocks) {
           const r = box(b)
           if (r.left < scroll.left - 0.5 || r.right > scroll.right + 0.5) out.push(`${b.className} leaves the page sideways`)
@@ -647,7 +647,24 @@ const CHECKS: Check[] = [
         }
         const tops = new Set([...document.querySelectorAll('.mt-tile')].map((t) => Math.round(box(t).top)))
         if (tops.size !== rows) out.push(`the tiles sit in ${tops.size} rows, not ${rows}`)
-        for (const el of document.querySelectorAll('.mt-head > *, .mt-t, .mt-n, .mt-sub, .mt-aside, .mt-table th, .mt-table td, .mt-legend li, .mc-h h3, .mc-note, .mc-readout, .mc-d, .mt-foot')) {
+        if (rows === 1) {
+          // Each card spans whole tile columns: its left on a tile's left, its right on a tile's right.
+          const tiles = [...document.querySelectorAll('.mt-tile')].map(box)
+          const on = (x: number, edges: number[]) => edges.some((e) => Math.abs(e - x) < 0.5)
+          const cards = [...document.querySelectorAll('.mt-card, .mc')]
+          for (const c of cards) {
+            const r = box(c)
+            const name = c.querySelector('h3')?.textContent ?? c.className
+            if (!on(r.left, tiles.map((t) => t.left)) || !on(r.right, tiles.map((t) => t.right))) {
+              out.push(`"${name}" (${Math.round(r.left)}–${Math.round(r.right)}) is off the tile columns`)
+            }
+            for (const d of cards) {
+              const q = box(d)
+              if (d !== c && Math.abs(q.top - r.top) < 0.5 && Math.abs(q.height - r.height) > 0.5) out.push(`"${name}" and its neighbour differ in height`)
+            }
+          }
+        }
+        for (const el of document.querySelectorAll('.mt-head > *, .mt-klist li, .mt-t, .mt-n, .mt-sub, .mt-aside, .mt-table th, .mt-table td, .mt-legend li, .mc-h h3, .mc-note, .mc-readout, .mc-d, .mt-foot')) {
           if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short`)
         }
         for (const v of document.querySelectorAll('.mc-v.on')) {
