@@ -12,6 +12,7 @@ const COMMANDS: &[&str] = &[
     "dropdown_set_pinned",
     "dropdown_show",
     "app_quit",
+    "app_restart",
 ];
 
 fn main() {

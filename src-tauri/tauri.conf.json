@@ -45,5 +45,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/fr1j0/dayline/releases/download/updates/latest.json"
+      ]
+    }
   }
 }

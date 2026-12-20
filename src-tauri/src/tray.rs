@@ -572,6 +572,12 @@ pub fn app_quit<R: Runtime>(app: AppHandle<R>) {
     app.exit(0);
 }
 
+/// Restarts Dayline, once an update is installed: the new version opens in its place.
+#[tauri::command]
+pub fn app_restart<R: Runtime>(app: AppHandle<R>) {
+    app.restart();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
