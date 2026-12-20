@@ -1,5 +1,11 @@
 # dayline
 
+## 0.9.1
+
+### Patch Changes
+
+- dc5bd85: The install notes say Dayline updates itself: the quarantine command is needed once after installing, not after every update.
+
 ## 0.9.0
 
 ### Minor Changes
