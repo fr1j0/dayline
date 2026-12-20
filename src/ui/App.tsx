@@ -382,7 +382,7 @@ export default function App() {
     if (view === 'settings') {
       return (
         <SettingsView
-          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings} onQuit={quit}
+          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings} onQuit={quit} updates={updates}
         />
       )
     }

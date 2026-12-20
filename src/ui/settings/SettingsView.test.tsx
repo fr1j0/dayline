@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ProjectMeta } from '../../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../../state/settings'
+import type { UpdatesControl } from '../../state/useUpdates'
 import { SettingsView } from './SettingsView'
 
 // Invented projects.
@@ -251,5 +252,61 @@ describe('SettingsView', () => {
     const onChange = vi.fn()
     render(<SettingsView settings={DEFAULT_SETTINGS} projects={[]} onChange={onChange} onSignOut={async () => {}} onClose={() => {}} onQuit={() => {}} />)
     expect(screen.getByText(/No projects yet/)).toBeInTheDocument()
+  })
+})
+
+describe('Settings › Updates', () => {
+  const control = (over: Partial<UpdatesControl> = {}): UpdatesControl => ({
+    offer: null, phase: 'idle', progress: { done: 0, total: null }, last: 'never',
+    checkNow: vi.fn(), install: vi.fn(), cancel: vi.fn(), later: vi.fn(), ...over,
+  })
+  const show = (updates: UpdatesControl, onChange = vi.fn()) => {
+    render(
+      <SettingsView
+        settings={DEFAULT_SETTINGS} projects={[]} onChange={onChange} onSignOut={async () => {}} onClose={() => {}}
+        onQuit={() => {}} updates={updates}
+      />,
+    )
+    return onChange
+  }
+
+  it('comes before Account, with the automatic switch on by default', () => {
+    show(control())
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(headings.indexOf('Updates')).toBe(headings.indexOf('Account') - 1)
+    expect(screen.getByRole('switch', { name: 'Check for updates automatically' })).toBeChecked()
+  })
+
+  it('the switch turns automatic checks off', () => {
+    const onChange = show(control())
+    fireEvent.click(screen.getByRole('switch', { name: 'Check for updates automatically' }))
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, updates: { auto: false, skipped: null } })
+  })
+
+  it('Check now checks', () => {
+    const c = control()
+    show(c)
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }))
+    expect(c.checkNow).toHaveBeenCalled()
+  })
+
+  it('Check now is unavailable while checking', () => {
+    show(control({ last: 'checking' }))
+    expect(screen.getByRole('button', { name: 'Check now' })).toBeDisabled()
+  })
+
+  it('says the result of the last check', () => {
+    for (const [last, text] of [
+      ['latest', "You're on the latest version"],
+      ['failed', "Couldn't check for updates"],
+    ] as const) {
+      const { unmount: u } = render(
+        <SettingsView settings={DEFAULT_SETTINGS} projects={[]} onChange={() => {}} onSignOut={async () => {}} onClose={() => {}} onQuit={() => {}} updates={control({ last })} />,
+      )
+      expect(screen.getByText(text)).toBeInTheDocument()
+      u()
+    }
+    show(control({ last: 'available', offer: { version: '0.8.2', current: '0.8.1', notes: [] } }))
+    expect(screen.getByText('0.8.2 is available')).toBeInTheDocument()
   })
 })
