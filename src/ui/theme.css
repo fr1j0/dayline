@@ -1144,11 +1144,10 @@ html, body, * { scrollbar-width: none; }
 .su-prog i.now { background: linear-gradient(90deg, var(--ac) calc(var(--fill, 0) * 100%), var(--track) 0); }
 .su-h { display: flex; align-items: center; gap: 8px; padding-block: 20px 12px; }
 .su-hl { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
-.su-t {
-  margin: 0; font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 28px;
-  font-weight: 800; letter-spacing: -.01em; color: var(--tx);
-}
-.su-range { margin: 0; font-size: 13px; line-height: 20px; color: var(--fa); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The page title, as every page draws it (.h1); the teleprompter's own type stays below. */
+.su-t { margin: 0; color: var(--tx); }
+/* A page's dates beside its title, as Metrics draws them. */
+.su-range { margin: 0; font-size: 14px; line-height: 20px; color: var(--mt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The clock: how long the standup has run, a red dot breathing beside it while motion is welcome. */
 .su-live {
   display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; margin-inline-end: 8px; border-radius: var(--r-pill);
@@ -1813,7 +1812,7 @@ html, body, * { scrollbar-width: none; }
 .dd-body .metrics { height: 100%; min-height: 0; }
 .mt-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 20px 28px 12px; }
 .mt-head .h1 { margin: 0; }
-.mt-range { color: var(--mt); white-space: nowrap; }
+.mt-range { font-size: 14px; line-height: 20px; color: var(--mt); white-space: nowrap; }
 .mt-quiet { color: var(--fa); white-space: nowrap; }
 .mt-head kbd {
   margin-left: auto; font: inherit; font-size: 11px; line-height: 16px; padding: 0 4px; border-radius: var(--r-key); color: var(--mt);
