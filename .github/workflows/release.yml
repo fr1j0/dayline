@@ -102,8 +102,8 @@ jobs:
             echo "With Homebrew: \`brew tap fr1j0/dayline && brew trust fr1j0/dayline && brew install --cask dayline\`."
             echo "Or download \`Dayline_${VERSION}.dmg\` and drag Dayline to Applications."
             echo
-            echo "This build is not signed with an Apple Developer ID yet, so macOS blocks it until you run"
-            echo '`xattr -dr com.apple.quarantine /Applications/Dayline.app`.'
+            echo "This build is not signed with an Apple Developer ID yet, so macOS blocks a new install until you run"
+            echo '`xattr -dr com.apple.quarantine /Applications/Dayline.app` once. Dayline 0.9.0 and later update themselves.'
           } > out/notes.md
           cat out/notes.md
 
