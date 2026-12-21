@@ -9,6 +9,7 @@ import { knownSize, type CardSize } from '../rules/cardSize'
 import { clockTime } from '../rules/time'
 import { expandedRequest, type WindowSize } from '../rules/windowSize'
 import type { Settings } from '../state/settings'
+import { useMetricsHistory } from '../state/useMetricsHistory'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar } from './CommandBar'
@@ -129,7 +130,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 export default function App() {
   const {
     state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, viewer, browse, goTo, name, yourDay, week,
-    fetching, settingsLoaded,
+    fetching, settingsLoaded, weekRule,
   } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
   const hello = useHello()
@@ -210,11 +211,15 @@ export default function App() {
   const togglePinned = useCallback(() => update({ pinned: !settings.pinned }), [settings.pinned, update])
   // Settings live in the expanded view only.
   const openSettings = useCallback(() => setView('settings'), [])
+  // Metrics' last five weeks: read from GitHub only when the page opens, kept in memory for a while after.
+  const history = useMetricsHistory(viewer, weekRule)
   // Metrics, like Settings, takes the whole expanded window; Esc there goes back to the board first.
-  // Counted as of the latest data: the clock moves on when it opens and whenever the week's data changes (a refresh,
-  // the window shown again), never on a plain re-render, so today and what counts as untouched hold still between.
+  // Counted as of the latest data: the clock moves on when it opens and whenever the week's data or the history
+  // changes (a refresh, the window shown again, a new week), never on a plain re-render, so today and what counts as
+  // untouched hold still between.
   const weekNow = week.data
-  const metricsAt = useMemo(() => new Date(), [weekNow, view])
+  const historyNow = history.data
+  const metricsAt = useMemo(() => new Date(), [weekNow, historyNow, view])
   const openMetrics = useCallback(() => setView('metrics'), [])
 
   // Esc closes the dropdown, pinned or not; in settings it goes back to the board first (SettingsView does that).
@@ -340,6 +345,11 @@ export default function App() {
     onMove: (id: string, dir: -1 | 1) => update({ savedViews: moveView(views, id, dir) }),
   }
   const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
+  const onCycleView = useCallback((cycleView: Settings['cycleView']) => update({ cycleView }), [update])
+  const onOpenSort = useCallback((openSort: Settings['openSort']) => update({ openSort }), [update])
+  const onReviewSort = useCallback((reviewSort: Settings['reviewSort']) => update({ reviewSort }), [update])
+  const onReviewFilter = useCallback((reviewFilter: string[]) => update({ reviewFilter }), [update])
+  const onScope = useCallback((metricsScope: string[]) => update({ metricsScope }), [update])
   const onStandupView = useCallback((standupView: Settings['standupView']) => update({ standupView }), [update])
   const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
 
@@ -377,7 +387,14 @@ export default function App() {
 
   const full = () => {
     if (view === 'metrics') {
-      return <MetricsView week={week} now={metricsAt} notice={state.kind === 'ready' ? state.notice : null} onClose={closeSettings} />
+      return (
+        <MetricsView
+          week={week} history={history} now={metricsAt} notice={state.kind === 'ready' ? state.notice : null}
+          cycleView={settings.cycleView} onCycleView={onCycleView}
+          openSort={settings.openSort} onOpenSort={onOpenSort} reviewSort={settings.reviewSort} onReviewSort={onReviewSort}
+          reviewFilter={settings.reviewFilter} onReviewFilter={onReviewFilter} scope={settings.metricsScope} onScope={onScope} onOpen={open} onClose={closeSettings}
+        />
+      )
     }
     if (view === 'settings') {
       return (

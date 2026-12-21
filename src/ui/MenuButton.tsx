@@ -6,10 +6,11 @@ import { SHORTCUTS } from './shortcuts'
 
 /**
  * A button and its popover (the settings gear, the shortcuts cap): opened by the button, closed by Esc (back on the button), an outside click, or
- * focus leaving it. The popover's first button takes the focus, or the popover itself when it has none.
+ * focus leaving it. The popover's first button takes the focus, or the popover itself when it has none. As a `menu` it is
+ * announced as one, and the arrow keys, Home and End move through its buttons.
  */
-export function MenuButton({ label, title, face, className, hotkey, children }: {
-  label: string; title?: string; face: ReactNode; className?: string
+export function MenuButton({ label, title, face, className, popClass = '', menu: isMenu = false, hotkey, children }: {
+  label: string; title?: string; face: ReactNode; className?: string; popClass?: string; menu?: boolean
   /** A key that opens it from anywhere but a text field, as aria-keyshortcuts names it (one printable key, no modifiers). */
   hotkey?: string
   children(close: () => void): ReactNode
@@ -41,7 +42,13 @@ export function MenuButton({ label, title, face, className, hotkey, children }: 
   }, [hotkey])
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { e.preventDefault(); close(true) }
+    if (e.key === 'Escape') { e.preventDefault(); close(true); return }
+    if (!isMenu || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+    e.preventDefault()
+    const buttons = [...menu.current!.querySelectorAll('button')]
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length
+    buttons[to]?.focus()
   }
 
   return (
@@ -56,12 +63,12 @@ export function MenuButton({ label, title, face, className, hotkey, children }: 
     >
       <button
         ref={trigger} type="button" className={className ?? 'ib'} aria-label={label} title={title}
-        aria-expanded={open} aria-keyshortcuts={hotkey} onClick={() => setOpen(!open)}
+        aria-haspopup={isMenu ? 'menu' : undefined} aria-expanded={open} aria-keyshortcuts={hotkey} onClick={() => setOpen(!open)}
       >
         {face}
       </button>
       {open && (
-        <div className="menu" ref={menu} tabIndex={-1} onKeyDown={onKey}>
+        <div className={`menu ${popClass}`.trim()} role={isMenu ? 'menu' : undefined} aria-label={isMenu ? label : undefined} ref={menu} tabIndex={-1} onKeyDown={onKey}>
           {children(() => setOpen(false))}
         </div>
       )}

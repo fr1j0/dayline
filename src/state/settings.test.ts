@@ -37,6 +37,63 @@ describe('DEFAULT_SETTINGS', () => {
   })
 })
 
+describe("the sorts of Metrics' two tables", () => {
+  it('are none by default, in a file from before them, and for malformed ones', () => {
+    const none = { openSort: null, reviewSort: null }
+    expect(DEFAULT_SETTINGS).toMatchObject(none)
+    expect(mergeSettings({ version: 3, theme: 'dark' })).toMatchObject({ ...none, theme: 'dark' })
+    for (const sort of [null, 'number', 3, [], {}, { column: 'number' }, { column: 'colour', dir: 'asc' }, { column: 'for', dir: 'desc' }, { column: 'number', dir: 'up' }, { column: 'toString', dir: 'asc' }]) {
+      expect(mergeSettings({ openSort: sort, reviewSort: sort })).toMatchObject(none)
+    }
+    // A column of the other table is none of this one's.
+    expect(mergeSettings({ openSort: { column: 'author', dir: 'asc' }, reviewSort: { column: 'size', dir: 'asc' } })).toMatchObject(none)
+  })
+
+  it('come back as they were saved, each its own, none included', async () => {
+    for (const saved of [{ openSort: { column: 'size', dir: 'desc' }, reviewSort: null }, { openSort: null, reviewSort: { column: 'turnaround', dir: 'asc' } }] as const) {
+      await saveSettings({ ...DEFAULT_SETTINGS, ...saved })
+      expect(await loadSettings()).toMatchObject(saved)
+    }
+  })
+})
+
+describe("the choice of Metrics' review requests", () => {
+  it('is all by default, in a file from before it, and for a malformed one', () => {
+    expect(DEFAULT_SETTINGS.reviewFilter).toEqual([])
+    for (const reviewFilter of [undefined, null, 'me', 3, {}, [null, 7, '', 'you', 'acme/', '/web', 'a/b/c', 'acme/two words']]) expect(mergeSettings({ version: 3, reviewFilter }).reviewFilter).toEqual([])
+  })
+
+  it('keeps what can be read, each once, and comes back as it was saved', async () => {
+    expect(mergeSettings({ reviewFilter: ['me', 4, 'acme/platform', 'me', 'team'] }).reviewFilter).toEqual(['me', 'acme/platform', 'team'])
+    await saveSettings({ ...DEFAULT_SETTINGS, reviewFilter: ['acme/platform', 'me'] })
+    expect((await loadSettings()).reviewFilter).toEqual(['acme/platform', 'me'])
+  })
+})
+
+describe('the repositories Metrics counts', () => {
+  it('are all by default, in a file from before them, and for a malformed one', () => {
+    expect(DEFAULT_SETTINGS.metricsScope).toEqual([])
+    for (const metricsScope of [undefined, null, 'acme/*', 3, {}, [null, 7, '', 'acme', '*/app', 'acme/', '/app', 'a/b/c', 'acme/two words', 'acme/ap*']]) expect(mergeSettings({ version: 3, metricsScope }).metricsScope).toEqual([])
+  })
+
+  it('keep what can be read, each once, and come back as they were saved', async () => {
+    expect(mergeSettings({ metricsScope: ['acme/*', 4, 'jo-park/notes.md', 'acme/*'] }).metricsScope).toEqual(['acme/*', 'jo-park/notes.md'])
+    expect(mergeSettings({ metricsScope: ['Acme/app', 'acme/APP', 'jo-park/*', 'jo-park/notes'] }).metricsScope).toEqual(['Acme/app', 'jo-park/*'])
+    await saveSettings({ ...DEFAULT_SETTINGS, metricsScope: ['jo-park/notes', 'acme/*'] })
+    expect((await loadSettings()).metricsScope).toEqual(['jo-park/notes', 'acme/*'])
+  })
+})
+
+describe('the cycle-time view', () => {
+  it('is the grid by default and in a file from before it, or a malformed one; a stored map stays', async () => {
+    expect(DEFAULT_SETTINGS.cycleView).toBe('grid')
+    expect(mergeSettings({ version: 3, theme: 'dark' })).toMatchObject({ cycleView: 'grid', theme: 'dark' })
+    expect(mergeSettings({ cycleView: 'globe' }).cycleView).toBe('grid')
+    await saveSettings({ ...DEFAULT_SETTINGS, cycleView: 'map' })
+    expect((await loadSettings()).cycleView).toBe('map')
+  })
+})
+
 describe('the updates settings', () => {
   it('checks automatically and has skipped nothing by default', () => {
     expect(mergeSettings({}).updates).toEqual({ auto: true, skipped: null })

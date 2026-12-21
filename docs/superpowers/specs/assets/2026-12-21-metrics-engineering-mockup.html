@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html data-theme="dark"><head><meta charset="utf-8">
+<style>
+:root{--bg:#0B0E15;--panel:#1A202D;--line:#2C3445;--head:#232A39;--tx:#F3F5F9;--mt:#B7BFCF;--fa:#8E97A9;--ac:#8CCBFF;--ok:#6FDDA6;--bad:#FF9BA4;--due:#EDC163;--mrg:#C4B2FF;--track:#3A4357;--key:#2A3244;--keyb:#4A556B;--btn:#232A39;--btnb:#3A4357}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.5 'Instrument Sans',system-ui,sans-serif;padding:20px 24px 0}
+.mono{font-family:Menlo,'SF Mono',monospace;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.back{width:32px;height:32px;border-radius:6px;background:var(--btn);box-shadow:inset 0 0 0 1px var(--btnb);display:grid;place-items:center;color:var(--mt)}
+h1{margin:0;font:800 22px 'Plus Jakarta Sans','Instrument Sans',sans-serif;letter-spacing:-.01em}
+.sub{color:var(--mt);font-size:14px}
+.seg{margin-left:auto;display:flex;background:var(--btn);box-shadow:inset 0 0 0 1px var(--btnb);border-radius:6px;padding:2px}
+.seg span{padding:3px 10px;border-radius:4px;color:var(--mt);font-size:12px}.seg .on{background:var(--track);color:var(--tx)}
+kbd{font:500 11px system-ui;color:var(--mt);background:var(--key);box-shadow:inset 0 0 0 1px var(--keyb);border-radius:5px;padding:2px 6px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.panel{background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);border-radius:10px;min-width:0}
+.span2{grid-column:span 2}.span4{grid-column:span 4}
+.strip{grid-column:span 4;display:grid;grid-template-columns:repeat(4,1fr)}
+.cell{padding:12px 16px;border-left:1px solid var(--line)}.cell:first-child{border-left:0}
+.lbl{display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--mt)}
+.lbl b{color:var(--tx);font-weight:600}
+.lbl .def{margin-left:auto;color:var(--fa);font-size:11px}
+.big{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.big .n{font-family:inherit;font-size:26px;font-weight:600;letter-spacing:-.02em}
+.delta{font-size:12px;padding:1px 6px;border-radius:4px}
+.delta.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.delta.due{color:var(--due);background:color-mix(in srgb,var(--due) 13%,transparent)}
+.ctx{margin-top:2px;font-size:12px;color:var(--fa)}
+.ctx span{color:var(--mt)}
+.spark{margin-top:8px;display:block}
+.ph{display:flex;align-items:baseline;gap:8px;padding:12px 16px 0}
+.ph h3{margin:0;font-size:13px;font-weight:600}
+.ph .aside{margin-left:auto;font-size:12px;color:var(--fa)}
+.legend{display:flex;gap:14px;padding:6px 16px 0;font-size:11px;color:var(--mt)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
+svg text{font:11px Menlo,'SF Mono',monospace;fill:var(--fa)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-weight:500;color:var(--fa);text-align:left;padding:8px 16px 6px;font-size:11.5px;border-bottom:1px solid var(--line)}
+td{padding:7px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+.pill{font-size:11.5px;padding:1px 7px;border-radius:999px}
+.p-ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.p-bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,transparent)}
+.p-due{color:var(--due);background:color-mix(in srgb,var(--due) 13%,transparent)}
+.p-mt{color:var(--mt);background:var(--head)}
+.add{color:var(--ok)}.del{color:var(--bad)}
+.num{color:var(--fa)}
+.ttl{color:var(--tx)}
+.dim{color:var(--fa)}
+footer{margin-top:14px;padding:10px 0 14px;border-top:1px solid var(--line);color:var(--fa);font-size:12px;display:flex;gap:16px}
+</style></head><body>
+<header>
+  <div class="back">←</div>
+  <h1>This week</h1><span class="sub">Mon 14 – Wed 16 Dec · compared with your previous 4 weeks</span>
+  <div class="seg"><span class="on">Week</span><span>Sprint</span><span>4 weeks</span></div>
+  <kbd>Esc</kbd>
+</header>
+
+<div class="grid">
+  <!-- Instrument strip: four numbers, each with its baseline and a definition. -->
+  <div class="panel strip">
+    <div class="cell">
+      <div class="lbl"><b>Throughput</b><span class="def">items done</span></div>
+      <div class="big"><span class="n mono">7</span><span class="delta ok mono">+40%</span></div>
+      <div class="ctx">usual <span class="mono">5</span> · <span class="mono">2</span> PRs merged · <span class="mono">5</span> issues closed</div>
+      <svg class="spark" width="100%" height="28" viewBox="0 0 240 28" preserveAspectRatio="none" id="sp1"></svg>
+    </div>
+    <div class="cell">
+      <div class="lbl"><b>PR cycle time</b><span class="def">opened → merged</span></div>
+      <div class="big"><span class="n mono">1d 4h</span><span class="delta ok mono">−43%</span></div>
+      <div class="ctx">median · usual <span class="mono">2d 1h</span> · p90 <span class="mono">3d 2h</span></div>
+      <svg class="spark" width="100%" height="28" viewBox="0 0 240 28" preserveAspectRatio="none" id="sp2"></svg>
+    </div>
+    <div class="cell">
+      <div class="lbl"><b>Review time</b><span class="def">asked → reviewed</span></div>
+      <div class="big"><span class="n mono">3h 10m</span><span class="delta ok mono">−44%</span></div>
+      <div class="ctx">median · usual <span class="mono">5h 40m</span> · <span class="mono">4</span> reviews on <span class="mono">3</span> PRs</div>
+      <svg class="spark" width="100%" height="28" viewBox="0 0 240 28" preserveAspectRatio="none" id="sp3"></svg>
+    </div>
+    <div class="cell">
+      <div class="lbl"><b>Work in progress</b><span class="def">open, on you</span></div>
+      <div class="big"><span class="n mono">4</span><span class="delta due mono">1 stale</span></div>
+      <div class="ctx">oldest <span class="mono">12d</span> · usual <span class="mono">3</span> open</div>
+      <svg class="spark" width="100%" height="28" viewBox="0 0 240 28" preserveAspectRatio="none" id="sp4"></svg>
+    </div>
+  </div>
+
+  <!-- Cycle time distribution -->
+  <div class="panel span2">
+    <div class="ph"><h3>Cycle time per merged PR</h3><span class="aside">last 5 weeks · log scale</span></div>
+    <div class="legend"><span><i style="background:var(--ac)"></i>this week</span><span><i style="background:#5A6580"></i>earlier</span><span><i style="background:none;border-top:1px dashed var(--mt);height:0;width:12px;border-radius:0"></i>median · p90</span></div>
+    <svg id="ct" width="100%" height="190" viewBox="0 0 540 190"></svg>
+  </div>
+
+  <!-- WIP aging -->
+  <div class="panel span2">
+    <div class="ph"><h3>Open work by age</h3><span class="aside">since last activity · 4 items</span></div>
+    <div class="legend"><span><i style="background:var(--ac)"></i>pull requests</span><span><i style="background:var(--mrg)"></i>issues</span><span><i style="background:var(--due)"></i>stale, 7d+</span></div>
+    <svg id="age" width="100%" height="190" viewBox="0 0 540 190"></svg>
+  </div>
+
+  <!-- Open PRs -->
+  <div class="panel span4">
+    <div class="ph"><h3>Your open pull requests</h3><span class="aside">sorted by time waiting</span></div>
+    <table>
+      <thead><tr><th>Pull request</th><th>Repository</th><th class="r">Age</th><th class="r">Size</th><th>Checks</th><th>Review</th><th>Waiting on</th><th class="r">For</th></tr></thead>
+      <tbody>
+        <tr><td><span class="num mono">#418</span> <span class="ttl">Retry board fetch on 502</span></td><td class="dim mono">acme/api</td><td class="r mono">2d 3h</td><td class="r mono"><span class="add">+142</span> <span class="del">−38</span></td><td><span class="pill p-ok">passing</span></td><td><span class="pill p-mt">requested</span></td><td>sam-lee</td><td class="r mono">1d 6h</td></tr>
+        <tr><td><span class="num mono">#421</span> <span class="ttl">Cache project metadata between refreshes</span></td><td class="dim mono">acme/app</td><td class="r mono">5h</td><td class="r mono"><span class="add">+61</span> <span class="del">−12</span></td><td><span class="pill p-bad">1 failing</span></td><td><span class="pill p-mt">none yet</span></td><td>you</td><td class="r mono">2h</td></tr>
+        <tr><td><span class="num mono">#409</span> <span class="ttl">Split settings into sections</span></td><td class="dim mono">acme/ui</td><td class="r mono">4d 1h</td><td class="r mono"><span class="add">+388</span> <span class="del">−240</span></td><td><span class="pill p-ok">passing</span></td><td><span class="pill p-due">changes asked</span></td><td>you</td><td class="r mono">20h</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Throughput trend + review load -->
+  <div class="panel span2">
+    <div class="ph"><h3>Finished per week</h3><span class="aside">PRs merged and issues closed</span></div>
+    <div class="legend"><span><i style="background:var(--ac)"></i>PRs merged</span><span><i style="background:var(--mrg)"></i>issues closed</span><span><i style="background:none;border-top:1px dashed var(--mt);height:0;width:12px;border-radius:0"></i>usual, 5</span></div>
+    <svg id="tp" width="100%" height="160" viewBox="0 0 540 160"></svg>
+  </div>
+  <div class="panel span2">
+    <div class="ph"><h3>Review requests to you</h3><span class="aside">this week · time to your first review</span></div>
+    <table>
+      <thead><tr><th>Pull request</th><th>Author</th><th class="r">Asked</th><th class="r">You reviewed</th><th class="r">Turnaround</th></tr></thead>
+      <tbody>
+        <tr><td><span class="num mono">#362</span> <span class="ttl">Pricing page copy</span></td><td>sam-lee</td><td class="r mono dim">Mon 09:40</td><td class="r mono dim">Mon 11:05</td><td class="r mono">1h 25m</td></tr>
+        <tr><td><span class="num mono">#366</span> <span class="ttl">Invoice export</span></td><td>ria-ng</td><td class="r mono dim">Tue 10:12</td><td class="r mono dim">Tue 13:22</td><td class="r mono">3h 10m</td></tr>
+        <tr><td><span class="num mono">#371</span> <span class="ttl">Drop legacy auth</span></td><td>tom-ek</td><td class="r mono dim">Tue 16:30</td><td class="r mono dim">Wed 09:15</td><td class="r mono" style="color:var(--due)">16h 45m</td></tr>
+        <tr><td><span class="num mono">#374</span> <span class="ttl">Webhook retries</span></td><td>sam-lee</td><td class="r mono dim">Wed 14:02</td><td class="r mono dim">—</td><td class="r"><span class="pill p-mt">waiting 2h</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<footer><span>From GitHub, refreshed 09:42.</span><span>Medians over merged PRs and submitted reviews; "usual" is the median of your previous 4 weeks.</span></footer>
+
+<script>
+const NS='http://www.w3.org/2000/svg'
+const el=(svg,tag,a,txt)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()
+// Sparklines: 5 weeks, the last this week.
+function spark(id,vals,goodLow){const s=document.getElementById(id),max=Math.max(...vals),w=240/vals.length
+  vals.forEach((v,i)=>{const h=Math.max(2,v/max*24),last=i===vals.length-1
+    el(s,'rect',{x:i*w+3,y:28-h,width:w-6,height:h,rx:2,fill:last?css('--ac'):'#3E475B'})})}
+spark('sp1',[4,6,5,5,7]);spark('sp2',[50,46,52,49,28]);spark('sp3',[6.5,5.2,5.9,5.6,3.2]);spark('sp4',[3,2,4,3,4])
+// Cycle time dot plot, log scale 1h..8d
+{const s=document.getElementById('ct'),L=44,R=524,T=20,B=156
+ const x=h=>L+(Math.log(h)-Math.log(1))/(Math.log(192)-Math.log(1))*(R-L)
+ const ticks=[[1,'1h'],[4,'4h'],[12,'12h'],[24,'1d'],[48,'2d'],[96,'4d'],[192,'8d']]
+ ticks.forEach(([h,t])=>{el(s,'line',{x1:x(h),x2:x(h),y1:T,y2:B,stroke:css('--line')});el(s,'text',{x:x(h),y:B+16,'text-anchor':'middle'},t)})
+ const weeks=['W47','W48','W49','W50','W51']
+ const data=[[30,52,70,22,96],[18,44,60,130],[26,49,40,75,110,20],[33,58,47,150],[6,28,40]]
+ weeks.forEach((w,i)=>{const y=T+12+i*26;el(s,'text',{x:L-8,y:y+4,'text-anchor':'end'},i===4?'now':w)
+   data[i].forEach((h,j)=>el(s,'circle',{cx:x(h),cy:y+(j%2?3:-3),r:4.5,fill:i===4?css('--ac'):'#5A6580',stroke:css('--panel'),'stroke-width':2}))})
+ ;[[49,'median 2d','end',-4],[120,'p90 5d','start',4]].forEach(([h,t,a,d])=>{el(s,'line',{x1:x(h),x2:x(h),y1:T-4,y2:B,stroke:css('--mt'),'stroke-dasharray':'3 3'});el(s,'text',{x:x(h)+d,y:T-2,'text-anchor':a,style:'fill:'+css('--mt')},t)})}
+// WIP aging histogram
+{const s=document.getElementById('age'),L=40,R=524,T=20,B=150
+ const buckets=[['<1d',1,0],['1–3d',1,0],['3–7d',0,1],['7–14d',0,1],['14d+',0,0]],max=3,bw=(R-L)/buckets.length
+ for(let g=0;g<=max;g++){const y=B-g/max*(B-T);el(s,'line',{x1:L,x2:R,y1:y,y2:y,stroke:css('--line')});el(s,'text',{x:L-8,y:y+4,'text-anchor':'end'},g)}
+ buckets.forEach(([t,pr,is],i)=>{const cx=L+i*bw+bw/2,stale=i>=3;let y=B
+   ;[[pr,stale?css('--due'):css('--ac')],[is,stale?css('--due'):css('--mrg')]].forEach(([n,c])=>{if(!n)return;const h=n/max*(B-T);el(s,'rect',{x:cx-22,y:y-h+1,width:44,height:h-2,rx:3,fill:c});y-=h})
+   el(s,'text',{x:cx,y:B+16,'text-anchor':'middle',style:stale?'fill:'+css('--due'):''},t)})
+ el(s,'line',{x1:L+3*bw,x2:L+3*bw,y1:T-8,y2:B,stroke:css('--due'),'stroke-dasharray':'3 3'})
+ el(s,'text',{x:L+3*bw+4,y:T-2,style:'fill:'+css('--due')},'stale')}
+// Throughput per week, stacked
+{const s=document.getElementById('tp'),L=40,R=524,T=14,B=124
+ const wk=[['W47',2,2],['W48',3,3],['W49',1,4],['W50',2,3],['now',2,5]],max=8,bw=(R-L)/wk.length
+ for(let g=0;g<=max;g+=2){const y=B-g/max*(B-T);el(s,'line',{x1:L,x2:R,y1:y,y2:y,stroke:css('--line')});el(s,'text',{x:L-8,y:y+4,'text-anchor':'end'},g)}
+ const med=5,ym=B-med/max*(B-T);el(s,'line',{x1:L,x2:R,y1:ym,y2:ym,stroke:css('--mt'),'stroke-dasharray':'3 3'})
+ wk.forEach(([t,pr,is],i)=>{const cx=L+i*bw+bw/2,now=i===wk.length-1;let y=B
+   ;[[pr,css('--ac')],[is,css('--mrg')]].forEach(([n,c])=>{const h=n/max*(B-T);el(s,'rect',{x:cx-20,y:y-h+1,width:40,height:h-2,rx:3,fill:c,opacity:now?1:.55});y-=h})
+   el(s,'text',{x:cx,y:y-5,'text-anchor':'middle',style:now?'fill:'+css('--tx'):''},pr+is)
+   el(s,'text',{x:cx,y:B+16,'text-anchor':'middle',style:now?'fill:'+css('--tx'):''},t)})}
+</script>
+</body></html>

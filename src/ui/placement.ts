@@ -49,7 +49,8 @@ export function placePopover(
  * Places an open popover with `placePopover`, against its trigger: the popover's positioned parent, which wraps
  * the button (or, for a saved view's menu, the chip; for the suggestions, the command bar). It places again when
  * the window or the popover's own size changes (the week's note landing, say). Absent layout (jsdom), it leaves
- * the stylesheet's position alone.
+ * the stylesheet's position alone. A popover fixed to the window, so that nothing it opens in cuts it, has its parent
+ * element for trigger and follows it when the page scrolls.
  */
 export function usePopoverPlacement(
   pop: RefObject<HTMLElement | null>, open: boolean, options: { gap?: number; prefer?: 'below' | 'above' } = {},
@@ -59,7 +60,8 @@ export function usePopoverPlacement(
     const el = pop.current
     if (!open || !el) return
     const place = () => {
-      const parent = el.offsetParent
+      const fixed = getComputedStyle(el).position === 'fixed'
+      const parent = fixed ? el.parentElement : el.offsetParent
       if (!(parent instanceof HTMLElement)) return
       // Measured at its natural height: a cap from an earlier placement must not decide the next.
       el.style.maxHeight = ''
@@ -67,9 +69,12 @@ export function usePopoverPlacement(
         parent.getBoundingClientRect(), { width: el.offsetWidth, height: el.offsetHeight },
         { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, { gap, prefer },
       )
-      const origin = parent.getBoundingClientRect()
+      // What a fixed one is placed from is the window, but in WebKit the size container around it: ask where it lands.
+      // Unfolding from its top, its top is true even in mid-motion.
+      if (fixed) { Object.assign(el.style, { left: '0px', top: '0px' }); el.dataset.popX = 'start'; el.dataset.popY = 'below' }
+      const origin = (fixed ? el : parent).getBoundingClientRect()
       Object.assign(el.style, {
-        left: `${at.left - origin.left - parent.clientLeft}px`, top: `${at.top - origin.top - parent.clientTop}px`,
+        left: `${at.left - origin.left - (fixed ? 0 : parent.clientLeft)}px`, top: `${at.top - origin.top - (fixed ? 0 : parent.clientTop)}px`,
         right: 'auto', bottom: 'auto', maxHeight: at.maxHeight === null ? '' : `${at.maxHeight}px`,
       })
       el.dataset.popX = at.x
@@ -77,10 +82,13 @@ export function usePopoverPlacement(
     }
     place()
     window.addEventListener('resize', place)
+    const follow = (e: Event) => { if (!el.contains(e.target as Node) && getComputedStyle(el).position === 'fixed') place() }
+    window.addEventListener('scroll', follow, true)
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
     observer?.observe(el)
     return () => {
       window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', follow, true)
       observer?.disconnect()
     }
   }, [pop, open, gap, prefer])

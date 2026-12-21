@@ -428,7 +428,7 @@ async function coversFrame(page: Page, what: string, open: (p: Page) => Promise<
 }
 
 /**
- * A page's header, as Settings, Metrics and Standup share it: the title 20px below the frame's top, the back arrow
+ * A page's header, as Settings, Flow and Standup share it: the title 20px below the frame's top, the back arrow
  * before it and the Esc key after everything else, the three on one centre line.
  */
 async function pageHeader(page: Page, what: string, title: string): Promise<{ problems: string[]; look: string }> {
@@ -529,6 +529,161 @@ const headerLine = (label: string, params?: string, narrow = false): Check => ({
   },
 })
 
+/** What is wrong with the Metrics page as it stands; runs in the page. `wide`: from 960px, where it has four columns. */
+function metricsProblems(wide: boolean): string[] {
+  const out: string[] = []
+  const box = (el: Element) => el.getBoundingClientRect()
+  const scroll = box(document.querySelector('.mt-scroll')!)
+  const panels = [...document.querySelectorAll('.mt-panel')]
+  if (panels.length !== 6) out.push(`${panels.length} panels, not 6`)
+  const name = (p: Element) => p.querySelector('h3')?.textContent ?? p.className
+  const meet = (a: DOMRect, b: DOMRect, room: number) =>
+    a.left < b.right + room && b.left < a.right + room && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+  for (const p of panels) {
+    const r = box(p)
+    if (r.left < scroll.left - 0.5 || r.right > scroll.right + 0.5) out.push(`"${name(p)}" leaves the page sideways`)
+  }
+  panels.forEach((a, i) => {
+    for (const b of panels.slice(i + 1)) if (meet(box(a), box(b), -0.5)) out.push(`"${name(a)}" overlaps "${name(b)}"`)
+  })
+  const cells = [...document.querySelectorAll('.mt-strip .mt-cell')].map(box)
+  if (cells.length !== 4) out.push(`${cells.length} strip cells, not 4`)
+  const tops = [...new Set(cells.map((c) => Math.round(c.top)))]
+  if (tops.length !== (wide ? 1 : 2)) out.push(`the strip's cells sit in ${tops.length} rows, not ${wide ? 1 : 2}`)
+  for (const top of tops) {
+    const row = cells.filter((c) => Math.round(c.top) === top)
+    if (new Set(row.map((c) => Math.round(c.height))).size > 1) out.push('the strip\'s cells in one row differ in height')
+  }
+  if (wide) {
+    // Four columns of the grid: a half spans two, a wide panel all four, each on the columns' own edges.
+    const grid = document.querySelector('.mt-grid')!
+    const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat)
+    const gap = parseFloat(getComputedStyle(grid).columnGap)
+    const g = box(grid)
+    if (cols.length !== 4) out.push(`${cols.length} grid columns, not 4`)
+    const lefts = cols.map((_, k) => g.left + cols.slice(0, k).reduce((n, c) => n + c + gap, 0))
+    for (const p of panels) {
+      const r = box(p)
+      const span = p.classList.contains('mt-half') ? 2 : 4
+      const at = lefts.findIndex((l) => Math.abs(l - r.left) < 0.5)
+      const width = cols.slice(Math.max(at, 0), Math.max(at, 0) + span).reduce((n, c) => n + c, 0) + gap * (span - 1)
+      if (at < 0 || Math.abs(width - r.width) > 0.5) out.push(`"${name(p)}" (${Math.round(r.left)}–${Math.round(r.right)}) is off the four columns`)
+    }
+  }
+  // What an empty panel says stands on one line with its neighbour's.
+  const said = [...document.querySelectorAll('.mt-half .mt-none')].map(box)
+  for (const a of said) for (const b of said) if (Math.abs(a.top - b.top) > 0.5 && Math.abs(a.top - b.top) < 12) out.push('two empty panels say so on different lines')
+  for (const p of panels) {
+    const edge = box(p)
+    // No text runs past its panel or its column; a long name ends in an ellipsis instead.
+    for (const el of p.querySelectorAll('h3, .mt-aside, .mt-count, .mt-def, .mt-n, .mt-when, .mt-delta, .mt-ctx, .mt-legend > *, .st-seg, .mt-pick, .mt-none, .mt-table th, .mt-table td')) {
+      const r = box(el)
+      const ends = getComputedStyle(el).textOverflow === 'ellipsis' && getComputedStyle(el).overflowX === 'hidden'
+      if (r.width > 0 && ((el.scrollWidth > el.clientWidth + 0.5 && !ends && el.clientWidth > 0) || r.right > edge.right + 0.5)) out.push(`"${el.textContent}" runs past its panel`)
+    }
+    const head = [...p.querySelectorAll('.mt-panel-h > *')]
+    head.forEach((a, i) => { for (const b of head.slice(i + 1)) if (meet(box(a), box(b), 2)) out.push(`"${a.textContent}" touches "${b.textContent}"`) })
+    if (head.some((h) => box(h).height > 21)) out.push(`the title line of "${name(p)}" wraps`)
+    // What the charts draw stays inside the panel, and no two of their words touch.
+    for (const svg of p.querySelectorAll('.mt-svg')) {
+      for (const el of svg.querySelectorAll('text, rect, path, line')) {
+        const r = box(el)
+        if (r.left < edge.left || r.right > edge.right || r.top < edge.top || r.bottom > edge.bottom) out.push(`a ${el.tagName} (${el.textContent}) leaves "${name(p)}"`)
+      }
+      const words = [...svg.querySelectorAll('text')]
+      words.forEach((a, i) => { for (const b of words.slice(i + 1)) if (meet(box(a), box(b), 1)) out.push(`"${a.textContent}" touches "${b.textContent}" in "${name(p)}"`) })
+    }
+    // One line a row, and the rows that show, whole: the first 3 or 4, or once scrolled the last.
+    const rows = [...p.querySelectorAll('.mt-table tbody tr')].map(box)
+    if (rows.length === 0) continue
+    const view = p.querySelector('.mt-rows-in')
+    // Those that fill their panel share what is left over, less than a row, to the pixel.
+    const fill = p.querySelector('.mt-fill')
+    const most = fill ? Math.max(4, Math.floor((box(fill).height - 27.5) / 37)) : 3
+    const over = fill && rows.length >= most ? (box(fill).height - 28) / most : 37
+    if (rows.some((r) => Math.abs(r.height - over) > 1.01)) out.push(`a row of "${name(p)}" is not one line of ${over}px`)
+    if (fill && Math.abs(box(fill).bottom - edge.bottom) > 0.5) out.push(`the list of "${name(p)}" stops ${edge.bottom - box(fill).bottom}px above its panel's edge`)
+    const top = box(p.querySelector('.mt-table thead')!).bottom
+    const bottom = Math.min(edge.bottom, view ? box(view).bottom : edge.bottom)
+    const stuck = view ? box(p.querySelector('.mt-table th')!).bottom : top
+    const seen = rows.filter((r) => r.bottom > stuck + 1.5 && r.top < bottom - 1.5)
+    if (seen.length !== Math.min(most, rows.length)) out.push(`"${name(p)}" shows ${seen.length} rows, not ${Math.min(most, rows.length)}`)
+    if (rows.length >= most && Math.abs(edge.bottom - seen[seen.length - 1].bottom) > 1.5) out.push(`"${name(p)}" ends ${edge.bottom - seen[seen.length - 1].bottom}px above its panel's edge`)
+    if (seen.some((r) => r.top < stuck - 1.5 || r.bottom > bottom + 1.5)) out.push(`"${name(p)}" cuts a row`)
+    if ((view !== null) !== rows.length > most) out.push(`"${name(p)}" ${view ? 'scrolls with nothing more to show' : 'does not scroll'}`)
+  }
+  // A short repository name stays whole at every size.
+  const repo = [...document.querySelectorAll('.mt-table .mt-repo')].find((el) => el.textContent === 'acme/api')
+  if (!repo || repo.scrollWidth > repo.clientWidth) out.push('"acme/api" is missing or cut short')
+  // The header is one line, nothing in it touching. Its dates give way first, then the menu's label.
+  const [heading, dates] = ['h1', '.mt-range'].map((sel) => document.querySelector<HTMLElement>(`.mt-head ${sel}`)!)
+  if (heading.textContent !== 'Flow' || !dates.textContent!.startsWith('This week, ')) out.push(`the header says "${heading.textContent} ${dates.textContent}"`)
+  // Whole beside the menu as it opens first; a long repository's name may cut its end.
+  if (document.querySelector('.mt-head .mt-pick')?.textContent === 'All repositories' && dates.scrollWidth > dates.clientWidth) out.push(`the header's dates are cut short: ${dates.scrollWidth}px in ${dates.clientWidth}`)
+  const line = [...document.querySelectorAll('.mt-head > *')]
+  line.forEach((a, i) => { for (const b of line.slice(i + 1)) if (meet(box(a), box(b), 2)) out.push(`"${a.textContent}" touches "${b.textContent}" in the header`) })
+  for (const el of document.querySelectorAll('.mt-head > :not(.mt-range), .mt-foot > *')) {
+    if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short`)
+  }
+  return out
+}
+
+/** What is wrong with an open menu to tick things in: inside the window, under nothing, its items on one line each. */
+function menuProblems(): string[] {
+  const out: string[] = []
+  const menu = document.querySelector('.mt-picks')
+  if (!menu) return ['the menu is not open']
+  const r = menu.getBoundingClientRect()
+  if (r.left < 8 || r.top < 8 || r.right > innerWidth - 8 || r.bottom > innerHeight - 8) out.push(`the menu (${[r.left, r.top, r.right, r.bottom].map(Math.round).join(' ')}) leaves the window`)
+  for (const [x, y] of [[r.left + 8, r.top + 8], [r.right - 8, r.top + 8], [r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8]]) {
+    if (!menu.contains(document.elementFromPoint(x, y))) out.push('the menu is cut or covered')
+  }
+  if (menu.scrollWidth > menu.clientWidth) out.push('the menu scrolls sideways')
+  for (const item of menu.querySelectorAll('.menu-item')) if (item.getBoundingClientRect().height > 28.5) out.push(`"${item.textContent}" is taller than a line`)
+  return out
+}
+
+/** The window at a size, with the frames drawn that a chart needs to follow it. */
+async function resize(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await settle(page)
+}
+
+/** What is wrong with how the Metrics page fills the window; runs in the page. `fits`: nothing but the lists' rows may scroll. */
+function metricsFit(fits: boolean): string[] {
+  const out: string[] = []
+  const area = document.querySelector('.mt-scroll')!
+  const last = Math.max(...[...area.querySelectorAll('.mt-panel, .mt-bones > *, .mt-failed')].map((p) => p.getBoundingClientRect().bottom))
+  const end = last - area.getBoundingClientRect().top + area.scrollTop + parseFloat(getComputedStyle(area).paddingBottom)
+  if (area.scrollHeight > Math.max(area.clientHeight, end + 1)) out.push(`the page scrolls ${Math.round(area.scrollHeight - end)}px past its last panel`)
+  if (fits && area.scrollHeight > area.clientHeight) out.push(`the page scrolls: ${area.scrollHeight}px in ${area.clientHeight}`)
+  for (const sel of ['.mt-head', '.mt-foot']) {
+    const r = document.querySelector(sel)?.getBoundingClientRect()
+    if (r && (r.top < -0.5 || r.bottom > innerHeight + 0.5)) out.push(`${sel} leaves the window`)
+  }
+  for (const chart of document.querySelectorAll('.mt-half .mt-chart')) {
+    const [r, svg] = [chart.getBoundingClientRect(), chart.querySelector('.mt-svg')!.getBoundingClientRect()]
+    if (r.height < 90 || r.height > 270) out.push(`a chart is ${Math.round(r.height)}px tall, not 90 to 270`)
+    if (Math.abs(svg.height - r.height) > 1 || Math.abs(svg.width - r.width) > 1) out.push(`a drawing of ${svg.width}×${svg.height} in a box of ${r.width}×${r.height}`)
+  }
+  return out
+}
+
+/** Where the two tables' headers stand, and what is wrong with them: each whole in its column, its word on its column's own edge. */
+function metricsHeaders(): { at: string; problems: string[] } {
+  const problems: string[] = []
+  const at = [...document.querySelectorAll('.mt-table th')].map((th) => {
+    const [cell, button, word] = [th, th.querySelector('button')!, th.querySelector('button span')!].map((e) => e.getBoundingClientRect())
+    const css = getComputedStyle(th)
+    const [left, right] = [cell.left + parseFloat(css.paddingLeft), cell.right - parseFloat(css.paddingRight)]
+    if (button.left < left - 0.5 || button.right > right + 0.5) problems.push(`the header "${th.textContent}" does not fit its column (${Math.round(button.width)}px in ${Math.round(right - left)})`)
+    if (th.classList.contains('r') ? Math.abs(word.right - right) > 0.5 : Math.abs(word.left - left) > 0.5) problems.push(`the header "${th.textContent}" is off its column's edge`)
+    return `${cell.left} ${cell.width} ${word.left} ${word.top - cell.top} ${word.width}`
+  })
+  return { at: at.join(), problems }
+}
+
 const CHECKS: Check[] = [
   headerLine(''),
   // A tall script: Khmer's marks stand above and below the line, so its x-band is not its box's middle.
@@ -572,10 +727,10 @@ const CHECKS: Check[] = [
       })
     },
   },
-  // The pages over the whole window share one header: Settings, Metrics and Standup each put the title 20px below
+  // The pages over the whole window share one header: Settings, Flow and Standup each put the title 20px below
   // the top, the back arrow before it and Esc last, on one line, at the smallest window and a common one.
   ...([[820, 520], [1100, 720]] as const).map(([width, height]): Check => ({
-    name: `Page headers at ${width}×${height}: Settings, Metrics and Standup put the title 20px down, ← before it, Esc last, one line, in one heading style`,
+    name: `Page headers at ${width}×${height}: Settings, Flow and Standup put the title 20px down, ← before it, Esc last, one line, in one heading style`,
     view: 'expanded',
     params: 'frame=window',
     run: async (page) => {
@@ -588,7 +743,7 @@ const CHECKS: Check[] = [
       await page.waitForSelector('.su', { state: 'detached' })
       await page.click('[data-anchor=metrics]')
       await page.waitForSelector('.metrics h1')
-      const metrics = await pageHeader(page, 'Metrics', '.metrics h1')
+      const metrics = await pageHeader(page, 'Flow', '.metrics h1')
       await page.keyboard.press('Escape')
       await page.waitForSelector('.metrics', { state: 'detached' })
       const url = new URL(page.url()); url.searchParams.set('view', 'settings')
@@ -598,93 +753,276 @@ const CHECKS: Check[] = [
       const problems = [...standup.problems, ...metrics.problems, ...settings.problems]
       // One heading style: every title as Settings draws it, the dates as Metrics draws them.
       const title = (look: string) => look.split(';')[0]
-      for (const [what, h] of [['Standup', standup], ['Metrics', metrics]] as const) {
+      for (const [what, h] of [['Standup', standup], ['Flow', metrics]] as const) {
         if (title(h.look) !== title(settings.look)) problems.push(`${what}'s ${title(h.look)}, not Settings' ${title(settings.look)}`)
       }
       const dates = (look: string) => look.split('; ')[1] ?? 'none'
-      if (dates(standup.look) !== dates(metrics.look)) problems.push(`Standup's ${dates(standup.look)}, not Metrics' ${dates(metrics.look)}`)
-      if (!/ 14px\//.test(dates(metrics.look))) problems.push(`Metrics' ${dates(metrics.look)}: the dates are not 14px`)
+      if (dates(standup.look) !== dates(metrics.look)) problems.push(`Standup's ${dates(standup.look)}, not Flow's ${dates(metrics.look)}`)
+      if (!/ 14px\//.test(dates(metrics.look))) problems.push(`Flow's ${dates(metrics.look)}: the dates are not 14px`)
       return problems
     },
   })),
-  // Metrics over the whole window, at the smallest window and a common one: every tile and card inside the page, none
-  // over another, no text cut short, the tiles 2×2 below 960px and one row from there, and from there every card's edges
-  // on the tile columns' edges, cards side by side the same height; a focused bar's and the back button's rings whole.
-  ...([[820, 520, 2, false], [960, 600, 1, true], [1100, 720, 1, false]] as const).map(([width, height, rows, long]): Check => ({
-    name: `Metrics at ${width}×${height}${long ? ', long two-digit text' : ''}: tiles and cards inside, nothing overlapping or cut, ${rows === 2 ? 'tiles 2×2' : 'tiles in one row, cards on the tile columns'}, focus rings whole`,
+  // Metrics over the whole window, at the smallest window, short ones, and ones it fits without scrolling (from 960 by 880), for a usual account and a busy one with
+  // long names and lists: the six panels inside the page, none over another, the strip in one row from 960px (two rows
+  // below), and from there the spans on the four columns. Every table row one line, 3 and 4 of them showing, whole; no
+  // text run past its panel, no chart lettering touching; the cycle times as a grid and as a map in the same box; every
+  // focus ring whole.
+  ...([[820, 520], [960, 600], [1100, 720], [960, 880], [1180, 880], [1440, 900], [1280, 1000], [1280, 1400]] as const).flatMap(([width, height]) => (['usual', 'busy'] as const).map((account): Check => ({
+    name: `Flow at ${width}×${height}, ${account} account: six panels inside, ${width < 960 ? 'the strip in two rows' : 'the strip in one row, spans on the four columns'}, rows on one line and whole, lettering apart, Grid and Map in one box with one scale, headers still when sorting, focus rings whole, ${height >= 880 ? 'nothing scrolls but the lists' : 'scrolls to its last panel and no further'}`,
     view: 'expanded',
-    params: 'frame=window&view=metrics&weekends=1',
+    params: `frame=window&view=metrics&weekends=1${account === 'busy' ? '&history=busy' : ''}`,
     run: async (page) => {
-      await page.setViewportSize({ width, height })
-      await settle(page)
-      // A busy week's wording, and a long repository name, where the preview's own week is short.
-      if (long) {
-        await page.evaluate(() => {
-          const sub = document.querySelector('.mt-tile .mt-sub')
-          if (sub) sub.textContent = '148 pull requests merged · 19 issues closed'
-          const repo = document.querySelector('.mt-table tbody td')
-          if (repo) repo.textContent = 'infrastructure-terraform-modules'
+      await resize(page, width, height)
+      const fits = height >= 880
+      const problems = await page.evaluate(metricsProblems, width >= 960)
+      problems.push(...await page.evaluate(metricsFit, fits))
+      const panelRects = () => page.evaluate(() => {
+        const top = document.querySelector('.mt-grid')!.getBoundingClientRect().top
+        return [...document.querySelectorAll('.mt-panel, .mt-panel h3, .mt-panel .st-seg, .mt-shades, .mt-shades i')].map((p) => {
+          const r = p.getBoundingClientRect()
+          return `${[r.left, r.top - top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' ')} ${p.tagName === 'I' ? getComputedStyle(p).backgroundColor : ''}`
         })
-        await settle(page)
+      })
+      const grid = await panelRects()
+      if (await page.locator('.mt-heat').count() !== 40) problems.push('the grid does not have 5 × 8 cells')
+      await page.click('.mt-panel .st-seg .seg:nth-child(2)')
+      await page.waitForSelector('.mt-band')
+      await settle(page)
+      problems.push(...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `on the map: ${p}`), ...(await page.evaluate(metricsFit, fits)).map((p) => `on the map: ${p}`))
+      if ((await panelRects()).join() !== grid.join()) problems.push('switching to the map moves or resizes a panel, a title or the switch, or changes the scale')
+      // A window made taller, then shorter again, leaves everything as it was: a chart's height never feeds itself.
+      const map = await panelRects()
+      await resize(page, width, height + 300)
+      await resize(page, width, height)
+      if ((await panelRects()).join() !== map.join()) problems.push('a window made taller and shorter again does not come back to the same layout')
+      // Sorting either table by any column, either way, then not at all, moves no header.
+      const headers = await page.evaluate(metricsHeaders)
+      problems.push(...headers.problems)
+      for (const button of await page.locator('.mt-table th button').all()) {
+        for (let click = 0; click < 3; click += 1) {
+          await button.click()
+          const now = await page.evaluate(metricsHeaders)
+          problems.push(...now.problems)
+          if (now.at !== headers.at) problems.push(`sorting by "${await button.textContent()}" moves the headers`)
+        }
       }
-      const problems = await page.evaluate((rows) => {
-        const out: string[] = []
-        const box = (el: Element) => el.getBoundingClientRect()
-        const scroll = box(document.querySelector('.mt-scroll')!)
-        const blocks = [...document.querySelectorAll('.mt-tile, .mt-card, .mc')]
-        if (blocks.length !== 10) out.push(`${blocks.length} tiles and cards, not 10`)
-        for (const b of blocks) {
-          const r = box(b)
-          if (r.left < scroll.left - 0.5 || r.right > scroll.right + 0.5) out.push(`${b.className} leaves the page sideways`)
-        }
-        for (let i = 0; i < blocks.length; i += 1) {
-          for (let j = i + 1; j < blocks.length; j += 1) {
-            const [a, b] = [box(blocks[i]), box(blocks[j])]
-            if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) {
-              out.push(`${blocks[i].className} overlaps ${blocks[j].className}`)
-            }
-          }
-        }
-        const tops = new Set([...document.querySelectorAll('.mt-tile')].map((t) => Math.round(box(t).top)))
-        if (tops.size !== rows) out.push(`the tiles sit in ${tops.size} rows, not ${rows}`)
-        if (rows === 1) {
-          // Each card spans whole tile columns: its left on a tile's left, its right on a tile's right.
-          const tiles = [...document.querySelectorAll('.mt-tile')].map(box)
-          const on = (x: number, edges: number[]) => edges.some((e) => Math.abs(e - x) < 0.5)
-          const cards = [...document.querySelectorAll('.mt-card, .mc')]
-          for (const c of cards) {
-            const r = box(c)
-            const name = c.querySelector('h3')?.textContent ?? c.className
-            if (!on(r.left, tiles.map((t) => t.left)) || !on(r.right, tiles.map((t) => t.right))) {
-              out.push(`"${name}" (${Math.round(r.left)}–${Math.round(r.right)}) is off the tile columns`)
-            }
-            for (const d of cards) {
-              const q = box(d)
-              if (d !== c && Math.abs(q.top - r.top) < 0.5 && Math.abs(q.height - r.height) > 0.5) out.push(`"${name}" and its neighbour differ in height`)
-            }
-          }
-        }
-        for (const el of document.querySelectorAll('.mt-head > *, .mt-klist li, .mt-t, .mt-n, .mt-sub, .mt-aside, .mt-table th, .mt-table td, .mt-legend li, .mc-h h3, .mc-note, .mc-readout, .mc-d, .mt-foot')) {
-          if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short`)
-        }
-        for (const v of document.querySelectorAll('.mc-v.on')) {
-          if (box(v).top < box(v.closest('.mc')!).top) out.push(`the value ${v.textContent} rises out of its chart`)
-        }
-        return out
-      }, rows)
-      // A focus ring is a 3px shadow: it must stay inside what clips it.
-      for (const [sel, clip] of [['.mc-bar:not(.future)', '.mt-scroll'], ['.st-back', '.metrics']] as const) {
+      if ((await panelRects()).join() !== map.join()) problems.push('sorting moves the page')
+      // A focus ring reaches 4px out: it must stay inside what clips it. A list's rows stay whole once scrolled to the end.
+      const lists = account === 'busy' ? ['.mt-wide .mt-rows-in', '.mt-half .mt-rows-in'] : []
+      for (const [sel, ringed, clip] of [
+        ['.st-back', '.st-back', '.metrics'], ['.st-seg input:checked', '.st-seg .seg:has(:focus-visible)', '.mt-scroll'],
+        ...['.mt-open th:first-child', '.mt-open th:last-child', '.mt-reviews th:first-child', '.mt-reviews th:last-child'].map((th) => [`${th} button`, `${th} button`, th]),
+        ['.mt-panel .mt-pick', '.mt-panel .mt-pick', '.mt-scroll'], ['.mt-head .mt-pick', '.mt-head .mt-pick', '.metrics'],
+        ...lists.map((l) => [l, l, '.mt-scroll']),
+      ]) {
         await page.focus(sel)
-        const cut = await page.evaluate(([sel, clip]) => {
+        // The keyboard, so that the ring shows; it also proves the list scrolls with it.
+        await page.keyboard.press(lists.includes(sel) ? 'End' : 'Shift')
+        if (lists.includes(sel)) {
+          await page.waitForFunction((l) => { const el = document.querySelector(l)!; return el.scrollTop + el.clientHeight >= el.scrollHeight - 1 }, sel, { timeout: 5000 })
+            .catch(() => problems.push(`${sel} does not scroll to its end with the keyboard`))
+        }
+        const cut = await page.evaluate(([ringed, clip]) => {
+          const el = document.querySelector(ringed)
+          if (!el || getComputedStyle(el).boxShadow === 'none') return 'does not show'
+          const r = el.getBoundingClientRect()
+          const c = document.querySelector(clip)!.getBoundingClientRect()
+          return r.left - 4 < c.left || r.right + 4 > c.right || r.top - 4 < c.top || r.bottom + 4 > c.bottom ? `is cut by ${clip}` : null
+        }, [ringed, clip])
+        if (cut) problems.push(`the focus ring of ${sel} ${cut}`)
+      }
+      if (lists.length > 0) problems.push(...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `scrolled to the end: ${p}`))
+      // The numbers open their pull requests. By keyboard each comes into view, its ring whole: in the first and last row
+      // that show, and in the first one hidden, below and then above.
+      const opened: string[] = []
+      page.on('console', (m) => { if (m.text().startsWith('open ')) opened.push(m.text().slice(5)) })
+      for (const table of ['.mt-open', '.mt-reviews']) {
+        const links = page.locator(`${table} .rd-link`)
+        const count = await links.count()
+        const shown = await page.evaluate((t) => {
+          const list = document.querySelector(t)!.closest('.mt-rows-in')
+          if (list) list.scrollTop = 0
+          const end = list?.getBoundingClientRect().bottom ?? Infinity
+          return [...document.querySelectorAll(`${t} tbody tr`)].filter((r) => r.getBoundingClientRect().bottom <= end + 1.5).length
+        }, table)
+        for (const n of [0, shown - 1, Math.min(shown, count - 1), count - 1, 0]) {
+          await links.nth(n).focus()
+          await page.keyboard.press('Shift')
+          const cut = await page.evaluate(([t, n]) => {
+            const el = document.querySelectorAll(`${t} .rd-link`)[n as number]
+            const r = el.getBoundingClientRect()
+            const edges = [el.closest('td')!, el.closest('.mt-rows-in'), document.querySelector('.mt-scroll')!].filter((e) => e !== null).map((e) => e.getBoundingClientRect())
+            const head = el.closest('table')!.querySelector('th')!.getBoundingClientRect().bottom
+            if (getComputedStyle(el).boxShadow === 'none') return 'does not show'
+            if (r.top - 4 < head - 0.5) return 'is under the head'
+            return edges.some((c) => r.left - 4 < c.left || r.right + 4 > c.right || r.top - 4 < c.top - 0.5 || r.bottom + 4 > c.bottom + 0.5) ? 'is cut' : null
+          }, [table, n] as const)
+          if (cut) problems.push(`the focus ring of number ${n + 1} of ${count} in ${table} ${cut}`)
+        }
+        await page.keyboard.press('Enter')
+      }
+      if (opened.length !== 2 || !opened.every((u) => /\/pull\/\d+$/.test(u))) problems.push(`Enter on a number opened ${opened.join() || 'nothing'}`)
+      return problems
+    },
+  }))),
+  // Whose review requests show: three teams and a few by name, then 25 teams and 500 requests, cut short.
+  ...([[820, 520], [960, 600], [960, 880], [1180, 880]] as const).flatMap(([width, height]) => (['busy', 'teams'] as const).map((history): Check => ({
+    name: `Flow at ${width}×${height}, history ${history}: the review requests' menu is whole in the window, and choosing moves nothing`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&history=${history}`,
+    run: async (page) => {
+      await resize(page, width, height)
+      const problems = await page.evaluate(metricsProblems, width >= 960)
+      await page.click('.mt-panel .mt-pick')
+      const rects = () => page.evaluate(() => {
+        const top = document.querySelector('.mt-grid')!.getBoundingClientRect().top
+        return [...document.querySelectorAll('.mt-panel, .mt-panel h3, .mt-reviews th, .mt-picks .menu-item')].map((e) => {
+          const r = e.getBoundingClientRect()
+          return [r.left, r.top - top, r.width, r.height].map(Math.round).join(' ')
+        }).join()
+      })
+      await settle(page)
+      problems.push(...await page.evaluate(menuProblems))
+      const before = await rects()
+      // Following its button as the page scrolls or the window changes, it does not open anew.
+      await page.evaluate(() => {
+        document.addEventListener('animationstart', (e) => { if (e.animationName === 'pop-in') document.documentElement.dataset.opened = 'again' })
+        document.querySelector('.mt-scroll')!.scrollTop -= 10
+      })
+      await resize(page, width, height + 40)
+      await resize(page, width, height)
+      await page.evaluate(() => { document.querySelector('.mt-scroll')!.scrollTop += 10 })
+      await settle(page)
+      if (await page.evaluate(() => document.documentElement.dataset.opened)) problems.push('the menu opens again as the page scrolls')
+      problems.push(...await page.evaluate(menuProblems))
+      // Each on its own first, so the button carries every name; then several.
+      const items = page.locator('.mt-picks .menu-item')
+      const count = Math.min(6, await items.count())
+      for (const several of [false, true]) {
+        for (let i = 1; i < count; i += 1) {
+          await items.nth(i).click()
+          problems.push(...await page.evaluate(menuProblems), ...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `with choice ${i}: ${p}`))
+          if (await page.locator('.mt-picks .menu-item [class=grow]').count() > 6) await page.evaluate(() => { document.querySelector('.mt-picks')!.scrollTop = 0 })
+          if (await rects() !== before) problems.push(`choice ${i} moves something`)
+          if (!several) await items.nth(i).click()
+        }
+      }
+      await page.keyboard.press('Escape')
+      if (await page.locator('.mt-picks').count() > 0) problems.push('Esc leaves the menu open')
+      if (await page.locator('.metrics').count() === 0) problems.push('Esc in the menu leaves the page')
+      return problems
+    },
+  }))),
+  // Which repositories count, in the header: all, an owner, a long name, several, and one with nothing now.
+  ...([[820, 520], [1280, 1000]] as const).flatMap(([width, height]) => (['', 'acme/*', 'acme/build-pipeline-shared-templates-and-tools', 'acme/*,jo-park/recipes', 'old-club/*'] as const).map((scope): Check => ({
+    name: `Flow at ${width}×${height}, repositories "${scope}": the header on one line, its menu whole in the window, ticking moves nothing in it`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&history=busy&scope=${encodeURIComponent(scope)}`,
+    run: async (page) => {
+      await resize(page, width, height)
+      const nothing = scope === 'old-club/*' || scope.includes('tools')
+      const problems = (await page.evaluate(metricsProblems, width >= 960))
+        // A scope with nothing in it has no repository to show.
+        .filter((p) => !(nothing && p.startsWith('"acme/api" is missing')))
+      problems.push(...await page.evaluate(metricsFit, height >= 880))
+      const line = () => page.evaluate(() => [...document.querySelectorAll('.mt-head > :not(.mt-range), .mt-head .mt-pick')].map((e) => {
+        const r = e.getBoundingClientRect()
+        const out = r.left < 0 || r.right > innerWidth - 27.5 || r.height > 32.5
+        return { at: e.matches('.filter, .mt-pick') ? `${r.right} ${r.top}` : `${r.left} ${r.top}`, bad: out ? `"${e.textContent}" does not fit the header` : '' }
+      }))
+      const before = await line()
+      problems.push(...before.map((e) => e.bad).filter(Boolean))
+      await page.click('.mt-head .mt-pick')
+      await settle(page)
+      problems.push(...await page.evaluate(menuProblems))
+      const tall = () => page.evaluate(() => [...document.querySelectorAll('.mt-panel')].map((p) => Math.round(p.getBoundingClientRect().height)).join())
+      const panels = await tall()
+      const items = page.locator('.mt-picks .menu-item')
+      for (let i = 1; i < Math.min(5, await items.count()); i += 1) {
+        await items.nth(i).click()
+        const now = await line()
+        problems.push(...now.map((e) => e.bad).filter(Boolean), ...await page.evaluate(menuProblems))
+        if (now.map((e) => e.at).join() !== before.map((e) => e.at).join()) problems.push(`ticking ${i} moves the header`)
+        if (width >= 960 && await tall() !== panels) problems.push(`ticking ${i} changes a panel's height: ${panels}, then ${await tall()}`)
+      }
+      return problems
+    },
+  }))),
+  // Every line the footer can add at once: lists cut short, offline, a history that could not be read again.
+  ...([[820, 520], [960, 880], [1180, 880], [1280, 1000]] as const).map(([width, height]): Check => ({
+    name: `Flow at ${width}×${height}, the footer with every note: ${height >= 1000 ? 'nothing scrolls but the lists' : 'scrolls to its last panel and no further'}, the footer whole`,
+    view: 'expanded',
+    params: 'frame=window&view=metrics&history=stale&notice=offline',
+    run: async (page) => {
+      await resize(page, width, height)
+      const problems = [...await page.evaluate(metricsProblems, width >= 960), ...await page.evaluate(metricsFit, height >= 1000)]
+      const notes = await page.locator('.mt-foot > *').count()
+      if (notes < 5) problems.push(`the footer has ${notes} notes, not all of them`)
+      problems.push(...await page.evaluate(() => {
+        const area = document.querySelector('.mt-scroll')!
+        area.scrollTop = area.scrollHeight
+        const last = Math.max(...[...document.querySelectorAll('.mt-panel')].map((p) => p.getBoundingClientRect().bottom))
+        const [end, foot] = [area.getBoundingClientRect().bottom, document.querySelector('.mt-foot')!.getBoundingClientRect()]
+        return [...(last > end + 0.5 ? ['the last panel cannot be reached'] : []), ...(end > foot.top + 0.5 ? ['the footer covers the page'] : [])]
+      }))
+      return problems
+    },
+  })),
+  // What the repositories chosen leave out changes no panel's height, whatever the page had to show without them.
+  ...([[820, 520], [960, 600], [960, 880], [1100, 720], [1280, 1200], [1180, 880], [1280, 1000]] as const).flatMap(([width, height]) => ['', 'empty', 'nopulls', 'busy'].map((history): Check => ({
+    name: `Flow at ${width}×${height}, history ${history || 'usual'}: every panel as tall with some repositories chosen as with all`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&history=${history}`,
+    run: async (page) => {
+      await resize(page, width, height)
+      const tall = () => page.evaluate(() => [...document.querySelectorAll('.mt-panel')].map((p) => Math.round(p.getBoundingClientRect().height * 2) / 2).join())
+      const [all, url] = [await tall(), page.url()]
+      const fits = height >= 880
+      const problems = await page.evaluate(metricsFit, fits)
+      for (const scope of ['acme/*', 'acme/api', 'old-club/*']) {
+        await page.goto(`${url}&scope=${encodeURIComponent(scope)}`)
+        await page.waitForSelector('.mt-foot')
+        await settle(page)
+        const now = await tall()
+        if (now !== all) problems.push(`with "${scope}" the panels are ${now}, not ${all}`)
+        problems.push(...(await page.evaluate(metricsFit, fits)).map((p) => `with "${scope}": ${p}`))
+      }
+      return problems
+    },
+  }))),
+  // The page with nothing on it, still loading, or failed fits the window too.
+  ...(['loading', 'failed', 'empty'] as const).map((history): Check => ({
+    name: `Flow at 1180×880, history ${history}: fits the window, nothing scrolls`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&history=${history}`,
+    run: async (page) => {
+      await resize(page, 1180, 880)
+      return page.evaluate(metricsFit, true)
+    },
+  })),
+  // When the history fails to load: the back button and Try again keep 4px of room for the focus ring inside what
+  // clips them (the window and the scroll area).
+  {
+    name: 'Flow, history failed: the back button and Try again leave 4px for the focus ring',
+    view: 'expanded',
+    params: 'frame=window&view=metrics&history=failed',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      await page.waitForSelector('.mt-retry')
+      const problems: string[] = []
+      for (const [sel, clip] of [['.st-back', '.metrics'], ['.mt-retry', '.mt-scroll']] as const) {
+        await page.focus(sel)
+        const short = await page.evaluate(([sel, clip]) => {
           const r = document.querySelector(sel)!.getBoundingClientRect()
           const c = document.querySelector(clip)!.getBoundingClientRect()
-          return r.left - 3 < c.left || r.right + 3 > c.right || r.top - 3 < c.top || r.bottom + 3 > c.bottom
+          const RING = 4
+          return r.left - RING < c.left - 0.5 || r.right + RING > c.right + 0.5 || r.top - RING < c.top - 0.5 || r.bottom + RING > c.bottom + 0.5
         }, [sel, clip])
-        if (cut) problems.push(`the focus ring of ${sel} is cut by ${clip}`)
+        if (short) problems.push(`${sel} has less than 4px of room for its focus ring inside ${clip}`)
       }
       return problems
     },
-  })),
+  },
   // The footer at the smallest window, with each long thing Sync can say beside it: every control whole, inside the
   // line, none over another; the note whole, never cut short.
   ...(['offline', 'rate', 'failed'] as const).map((notice): Check => ({

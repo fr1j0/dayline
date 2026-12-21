@@ -103,3 +103,31 @@ export interface Board {
   /** Per column, the cards the filters hide (hiddenCounts); absent when not counted. */
   hidden?: Record<Lane, number>
 }
+
+/** A pull request of yours that merged, as the Metrics history keeps it. */
+export interface HistoryPull { url: string; repo: string; number: number; title: string; createdAt: string; mergedAt: string }
+/** An issue assigned to you that closed, with the pull requests that closed it. */
+export interface HistoryIssue { url: string; closedAt: string; closedReason: WorkItem['closedReason']; pullUrls: string[] }
+/**
+ * One request for your review, resolved: reviewedAt is your first counted review after it, null while unanswered.
+ * `byName`: you were asked yourself. Otherwise `teams` are your teams that were, as `org/slug`; none when GitHub names none.
+ */
+export interface ReviewRequestRecord {
+  url: string; repo: string; number: number; title: string; author: string; requestedAt: string; reviewedAt: string | null
+  byName: boolean; teams: string[]
+}
+/** A pull request of yours that is still open. */
+export interface OpenPull {
+  url: string; repo: string; number: number; title: string; createdAt: string
+  additions: number; deletions: number; isDraft: boolean; checks: ChecksState
+  reviewDecision: PullSignal['reviewDecision']; requestedReviewers: string[]
+}
+/** What the engineering Metrics view reads: the last weeks of finished work, review requests and open pull requests. */
+export interface MetricsHistory {
+  since: string; fetchedAt: string
+  merged: HistoryPull[]; closedIssues: HistoryIssue[]; requests: ReviewRequestRecord[]; openPulls: OpenPull[]
+  /** Lists cut short, by a page cap or by GitHub's own limit on a search: `requests` the ones you answered, `waiting` the ones you have not. */
+  truncated: { merged: boolean; issues: boolean; requests: boolean; waiting: boolean; open: boolean }
+  /** Your teams could not be read for the moment, so any team counts as yours: worth reading again soon. */
+  teamsLater?: boolean
+}

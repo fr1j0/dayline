@@ -13,6 +13,7 @@ import { firstName } from '../rules/greeting'
 import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
 import { recapStart, type RecapData } from '../rules/recap'
 import { searchSince } from '../rules/time'
+import { clearMetricsHistory } from './useMetricsHistory'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 import { deriveViewState, type ViewState } from './viewState'
 
@@ -141,6 +142,8 @@ export function useMyWork(): {
   signOut(): Promise<void>; projects: ProjectMeta[]
   /** The signed-in login: "@me" in GitHub filters. Empty before the first fetch. */
   viewer: string; browse: Browse; goTo: GoToItem[]
+  /** The user's week, from the settings: its first day, and whether the week bar shows the weekend. */
+  weekRule: WeekRule
   /** The name the greeting uses; null before the first fetch. */
   name: string | null
   /**
@@ -400,6 +403,7 @@ export function useMyWork(): {
     session.current += 1
     await clearSignedInData()
     clearProjectCache()
+    clearMetricsHistory()
     limitedUntil.current = null
     if (retryTimer.current) clearTimeout(retryTimer.current)
     retryTimer.current = null
@@ -540,6 +544,6 @@ export function useMyWork(): {
     state, refresh, refreshNow, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
     projects: snapshot?.projects ?? [], viewer: snapshot?.viewer ?? '', browse, goTo,
     name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay, week, fetching: loading,
-    settingsLoaded: initialised,
+    settingsLoaded: initialised, weekRule,
   }
 }

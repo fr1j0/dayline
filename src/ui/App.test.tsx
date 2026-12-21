@@ -34,12 +34,27 @@ let fetching = false
 vi.mock('./signin/SignIn', () => ({
   SignIn: ({ onSignedIn }: { onSignedIn(): void }) => <button type="button" onClick={onSignedIn}>Signed in</button>,
 }))
+const historyLoadMock = vi.fn()
+const historyHookMock = vi.fn()
+const HISTORY: import('../domain/types').MetricsHistory = {
+  since: '2026-11-16', fetchedAt: '2026-12-16T03:00:00Z', merged: [], closedIssues: [], requests: [], openPulls: [],
+  truncated: { merged: false, issues: false, requests: false, waiting: false, open: false },
+}
+vi.mock('../state/useMetricsHistory', () => ({
+  useMetricsHistory: (...a: unknown[]) => { historyHookMock(...a); return { data: HISTORY, loading: false, failed: false, load: historyLoadMock } },
+}))
+// One object until the items change, as the hook's own memo gives.
+let lastWeek: { items: typeof weekItems; reviews: never[]; projects: never[]; board: typeof board } | null = null
+const weekOnce = () => {
+  if (lastWeek?.items !== weekItems) lastWeek = { items: weekItems, reviews: [], projects: [], board }
+  return lastWeek
+}
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock,
-    signOut: signOutMock, projects, viewer: 'rowan-k', browse, goTo: [], name: 'Rowan', yourDay,
-    week: { data: { items: weekItems, reviews: [], projects: [], board }, loading: false, failed: false, load: weekLoadMock },
-    fetching,
+    signOut: signOutMock, projects, viewer: 'jo-park', browse, goTo: [], name: 'Rowan', yourDay,
+    week: { data: weekOnce(), loading: false, failed: false, load: weekLoadMock },
+    fetching, weekRule: { start: settings.weekStart, weekends: settings.showWeekends },
   }),
 }))
 
@@ -745,13 +760,13 @@ describe('browsing days', () => {
   it('opens Metrics over the whole window from the footer; Esc brings the board back without hiding', () => {
     settings = EXPANDED
     const { container } = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'This week' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Flow' })).toBeInTheDocument()
     expect(container.querySelector('main.metrics')).not.toBeNull()
     for (const sel of ['.app-ft', '.cmd', '.board']) expect(container.querySelector(sel)).toBeNull()
     hideMock.mockClear()
     key('Escape')
-    expect(screen.queryByRole('heading', { level: 1, name: 'This week' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Flow' })).not.toBeInTheDocument()
     expect(container.querySelector('.app-ft')).not.toBeNull()
     expect(hideMock).not.toHaveBeenCalled()
   })
@@ -762,16 +777,85 @@ describe('browsing days', () => {
       vi.setSystemTime(new Date(2026, 11, 14, 8, 0))
       settings = EXPANDED
       const { rerender } = render(<App />)
-      fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
-      const finished = () => screen.getByRole('group', { name: 'Finished' }).querySelector('.mt-n')
-      expect(finished()).toHaveTextContent('0')
+      fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
+      const open = () => screen.getByRole('group', { name: 'Work in progress' }).querySelector('.mt-n')
+      expect(open()).toHaveTextContent(/^0$/)
+      expect(screen.getByText(/^This week, Mon 14 Dec ·/)).toBeInTheDocument()
       // Two days on, a refresh brings the week's work in while the page is still open.
       vi.setSystemTime(today)
       weekItems = weekData.items
       rerender(<App />)
-      expect(finished()).toHaveTextContent('7')
+      expect(open()).toHaveTextContent(/^1$/)
+      expect(screen.getByText(/^This week, Mon 14 – Wed 16 Dec ·/)).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it("reads Metrics' history for the viewer and their week, and only once the page opens", () => {
+    settings = { ...EXPANDED, weekStart: 'sunday' }
+    historyLoadMock.mockClear()
+    render(<App />)
+    expect(historyHookMock).toHaveBeenLastCalledWith('jo-park', { start: 'sunday', weekends: settings.showWeekends })
+    expect(historyLoadMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
+    expect(historyLoadMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the way Metrics draws the cycle times in settings', () => {
+    settings = EXPANDED
+    HISTORY.merged = [{ url: 'https://github.com/acme/app/pull/1', repo: 'acme/app', number: 1, title: 'One', createdAt: '2026-12-15T02:00:00Z', mergedAt: '2026-12-15T03:00:00Z' }]
+    try {
+      const { rerender } = render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
+      expect(screen.getByRole('radio', { name: 'Grid' })).toBeChecked()
+      fireEvent.click(screen.getByRole('radio', { name: 'Map' }))
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, cycleView: 'map' })
+      rerender(<App />)
+      expect(screen.getByRole('radio', { name: 'Map' })).toBeChecked()
+    } finally {
+      HISTORY.merged = []
+    }
+  })
+
+  it("keeps the sort of Metrics' tables in settings, and shows it again on the way back", async () => {
+    const { openUrl } = await import('@tauri-apps/plugin-opener')
+    settings = EXPANDED
+    HISTORY.openPulls = [{
+      url: 'https://github.com/acme/app/pull/1', repo: 'acme/app', number: 1, title: 'One', createdAt: '2026-12-15T02:00:00Z',
+      additions: 1, deletions: 0, isDraft: false, checks: 'pass', reviewDecision: null, requestedReviewers: [],
+    }]
+    HISTORY.requests = [{
+      url: 'https://github.com/acme/app/pull/2', repo: 'acme/app', number: 2, title: 'Two', author: 'sam-lee', requestedAt: new Date().toISOString(), reviewedAt: null, byName: false, teams: ['acme/platform'],
+    }]
+    try {
+      const { rerender } = render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Open #1 One on GitHub' }))
+      expect(openUrl).toHaveBeenLastCalledWith('https://github.com/acme/app/pull/1')
+      fireEvent.click(screen.getByRole('button', { name: 'Size' }))
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, openSort: { column: 'size', dir: 'desc' } })
+      rerender(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Author' }))
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, openSort: { column: 'size', dir: 'desc' }, reviewSort: { column: 'author', dir: 'asc' } })
+      rerender(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Review requests to show: All requests' }))
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^platform/ }))
+      expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ reviewFilter: ['acme/platform'], reviewSort: { column: 'author', dir: 'asc' } })
+      rerender(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
+      expect(screen.getByRole('button', { name: 'Review requests to show: platform' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Repositories to count: All repositories' }))
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^acme, \d/ }))
+      expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ metricsScope: ['acme/*'], reviewFilter: ['acme/platform'] })
+      rerender(<App />)
+      expect(screen.getByRole('button', { name: 'Repositories to count: acme' })).toBeInTheDocument()
+      expect(screen.getByRole('columnheader', { name: 'Size' })).toHaveAttribute('aria-sort', 'descending')
+      expect(screen.getByRole('columnheader', { name: 'Author' })).toHaveAttribute('aria-sort', 'ascending')
+    } finally {
+      HISTORY.openPulls = []
+      HISTORY.requests = []
     }
   })
 
@@ -779,7 +863,7 @@ describe('browsing days', () => {
     browse = { ...browse, day: '2026-12-15' }
     settings = EXPANDED
     const { container } = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
     key('Escape')
     expect(container.querySelector('.cmd .day-tok')).toHaveTextContent('Tue 15 Dec')
     expect(selectMock).not.toHaveBeenCalledWith(null)

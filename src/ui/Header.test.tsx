@@ -222,7 +222,6 @@ describe('Header: browsing days', () => {
 
   it('outlines a hatched weekend bar in its own ink, so the stripes read as a bar and not a broken line', () => {
     expect(css).toMatch(/\.day\.wknd i\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--wk-ink\)/)
-    expect(css).toMatch(/\.mt-spark i\.wknd\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px/)
   })
 
   it('glides one day marker, by transform, to the day shown', () => {

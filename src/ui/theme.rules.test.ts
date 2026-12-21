@@ -632,17 +632,21 @@ describe('the footer', () => {
   })
 })
 
-describe('the Metrics chart', () => {
+describe('the Metrics charts', () => {
   const body = (selector: string) => rules.filter(([sel]) => sel.split(',').map((x) => x.trim()).includes(selector)).map(([, b]) => b).join(';')
 
-  it('draws past days quieter, the chosen day and today in the full accent, the weekend hatched like the week bar', () => {
-    expect(body('.mc-seg.p')).toMatch(/background:\s*color-mix\(in srgb, var\(--ac\)/)
-    for (const sel of ['.mc-slot.picked .mc-seg.p', '.mc-slot.today .mc-seg.p']) expect(body(sel)).toMatch(/background:\s*var\(--ac\)/)
-    expect(body('.mc-bar.wknd .mc-seg')).toMatch(/repeating-linear-gradient\(135deg/)
+  it("draws the strip's shown week in the pull requests' blue and the others muted, each kind in its own colour, stale work on pale amber", () => {
+    expect(body('.mt-svg .mt-week')).toMatch(/color-mix\(in srgb, var\(--mt\)/)
+    expect(body('.mt-svg rect.pr')).toMatch(/fill:\s*var\(--ch-pr\)/)
+    expect(body('.mt-svg .shown .mt-week')).toMatch(/fill:\s*var\(--ch-pr\)/)
+    expect(body('.mt-svg rect.issue')).toMatch(/fill:\s*var\(--ch-iss\)/)
+    expect(body('.mt-svg rect.mt-stale')).toMatch(/color-mix\(in srgb, var\(--due\) 8%/)
   })
 
-  it('shows every number all the time, nothing that appears on hover', () => {
-    expect(body('.mc-v')).not.toMatch(/visibility:\s*hidden/)
-    expect(rules.some(([sel]) => /:hover/.test(sel) && /\.mc-/.test(sel))).toBe(false)
+  it('keeps red to failing checks, and shows nothing only on hover', () => {
+    const metrics = rules.filter(([sel]) => /\.mt-/.test(sel))
+    expect(metrics.filter(([, b]) => /--bad/.test(b)).map(([sel]) => sel)).toEqual(['.mt-pill.bad'])
+    // A header to sort by darkens under the pointer; nothing appears.
+    expect(metrics.filter(([sel]) => /:hover/.test(sel))).toEqual([['.mt-sort:hover', expect.stringMatching(/^\s*color: var\(--tx\);\s*$/)]])
   })
 })

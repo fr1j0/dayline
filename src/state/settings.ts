@@ -1,6 +1,8 @@
 import { load } from '@tauri-apps/plugin-store'
 import type { MineSettings, RowKind, StatusMappings, WeekStart } from '../domain/types'
 import { knownSize, type CardSize } from '../rules/cardSize'
+import { tidyScope } from '../rules/scope'
+import { OPEN_FIRST, REVIEW_FIRST, type OpenColumn, type ReviewColumn, type Sort, type SortDir } from '../rules/engineering'
 import { knownFilters, knownQuery, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
 import { knownExpandedSize, type WindowSize } from '../rules/windowSize'
 
@@ -37,6 +39,15 @@ export interface Settings {
   expandedSize: WindowSize | null
   /** How Standup shows the week: the teleprompter (the default) or one card at a time. */
   standupView: 'prompter' | 'cards'
+  /** How Metrics draws the cycle times: a grid of counts (the default) or a map of where they cluster. */
+  cycleView: 'grid' | 'map'
+  /** What Metrics' two tables are sorted by; null leaves each its own order. */
+  openSort: Sort<OpenColumn> | null
+  reviewSort: Sort<ReviewColumn> | null
+  /** Whose review requests Metrics lists: `me` and teams as `org/slug`; empty for all. */
+  reviewFilter: string[]
+  /** The repositories Metrics counts: `owner/repo`, or `owner/*` for an owner's; empty for all. */
+  metricsScope: string[]
   /** The day the week starts on, for the week bar, "this week" and Standup. */
   weekStart: WeekStart
   /** The week bar shows Saturday and Sunday too; today always shows. */
@@ -58,6 +69,11 @@ export const DEFAULT_SETTINGS: Settings = {
   view: 'board',
   tableHiddenColumns: ['updated'],
   standupView: 'prompter',
+  cycleView: 'grid',
+  openSort: null,
+  reviewSort: null,
+  reviewFilter: [],
+  metricsScope: [],
   filterProjectId: null,
   filters: ['mine'],
   query: [],
@@ -107,6 +123,17 @@ function knownUpdates(value: unknown): Settings['updates'] {
   }
 }
 
+/** A stored sort by one of the columns there are, else none. */
+function knownSort<C extends string>(value: unknown, columns: Record<C, SortDir>): Sort<C> | null {
+  const { column, dir } = (value ?? {}) as { column?: unknown; dir?: unknown }
+  if (typeof column !== 'string' || !Object.keys(columns).includes(column) || (dir !== 'asc' && dir !== 'desc')) return null
+  return { column: column as C, dir }
+}
+
+/** The strings of a stored list that read as they should, each once. */
+const knownStrings = (value: unknown, form: RegExp): string[] => (
+  Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === 'string' && form.test(v)))] : [])
+
 const idOrNull = (value: unknown) => (typeof value === 'string' && value ? value : null)
 
 /**
@@ -130,6 +157,11 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     ...plain,
     view: stored.view === 'table' ? 'table' : 'board',
     standupView: stored.standupView === 'cards' ? 'cards' : 'prompter',
+    cycleView: stored.cycleView === 'map' ? 'map' : 'grid',
+    openSort: knownSort(stored.openSort, OPEN_FIRST),
+    reviewSort: knownSort(stored.reviewSort, REVIEW_FIRST),
+    metricsScope: tidyScope(knownStrings(stored.metricsScope, /^[^\s/*]+\/(\*|[^\s/*]+)$/)),
+    reviewFilter: knownStrings(stored.reviewFilter, /^(me|team|[^\s/]+\/[^\s/]+)$/),
     weekStart: stored.weekStart === 'sunday' ? 'sunday' : 'monday',
     showWeekends: stored.showWeekends === true,
     filterProjectId: idOrNull(stored.filterProjectId),
