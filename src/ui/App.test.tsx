@@ -37,7 +37,7 @@ const historyLoadMock = vi.fn()
 const historyHookMock = vi.fn()
 const HISTORY: import('../domain/types').MetricsHistory = {
   since: '2026-11-16', fetchedAt: '2026-12-16T03:00:00Z', merged: [], closedIssues: [], requests: [], openPulls: [],
-  truncated: { merged: false, issues: false, requests: false, open: false },
+  truncated: { merged: false, issues: false, requests: false, waiting: false, open: false },
 }
 vi.mock('../state/useMetricsHistory', () => ({
   useMetricsHistory: (...a: unknown[]) => { historyHookMock(...a); return { data: HISTORY, loading: false, failed: false, load: historyLoadMock } },
@@ -821,7 +821,7 @@ describe('browsing days', () => {
       additions: 1, deletions: 0, isDraft: false, checks: 'pass', reviewDecision: null, requestedReviewers: [],
     }]
     HISTORY.requests = [{
-      url: 'https://github.com/acme/app/pull/2', repo: 'acme/app', number: 2, title: 'Two', author: 'sam-lee', requestedAt: new Date().toISOString(), reviewedAt: null,
+      url: 'https://github.com/acme/app/pull/2', repo: 'acme/app', number: 2, title: 'Two', author: 'sam-lee', requestedAt: new Date().toISOString(), reviewedAt: null, byName: false, teams: ['acme/platform'],
     }]
     try {
       const { rerender } = render(<App />)
@@ -832,8 +832,13 @@ describe('browsing days', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Author' }))
       expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, openSort: { column: 'size', dir: 'desc' }, reviewSort: { column: 'author', dir: 'asc' } })
       rerender(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Review requests to show: All requests' }))
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^platform/ }))
+      expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ reviewFilter: ['acme/platform'], reviewSort: { column: 'author', dir: 'asc' } })
+      rerender(<App />)
       fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
       fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+      expect(screen.getByRole('button', { name: 'Review requests to show: platform' })).toBeInTheDocument()
       expect(screen.getByRole('columnheader', { name: 'Size' })).toHaveAttribute('aria-sort', 'descending')
       expect(screen.getByRole('columnheader', { name: 'Author' })).toHaveAttribute('aria-sort', 'ascending')
     } finally {

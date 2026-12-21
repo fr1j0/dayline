@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HistoryIssue, HistoryPull, MetricsHistory, OpenPull, ReviewRequestRecord, WeekRule, WorkItem } from '../domain/types'
 import {
   compareWith, CYCLE_BUCKETS, cycleGrid, DEFAULT_OPEN_SORT, DEFAULT_REVIEW_SORT, engineeringMetrics, formatDuration, median, nextSort, OPEN_FIRST, p90, REVIEW_FIRST,
-  shareStep, sortOpenPulls, sortReviews, type OpenColumn, type ReviewColumn, type SortDir,
+  reviewChoices, reviewsFor, shareStep, sortOpenPulls, sortReviews, toggleIn, type OpenColumn, type ReviewColumn, type SortDir,
 } from './engineering'
 
 const MONDAY: WeekRule = { start: 'monday', weekends: false }
@@ -21,7 +21,7 @@ const at = (day: string, h = 12, m = 0) => {
 const history = (over: Partial<MetricsHistory> = {}): MetricsHistory => ({
   since: '2026-11-16', fetchedAt: now.toISOString(),
   merged: [], closedIssues: [], requests: [], openPulls: [],
-  truncated: { merged: false, issues: false, requests: false, open: false },
+  truncated: { merged: false, issues: false, requests: false, waiting: false, open: false },
   ...over,
 })
 let n = 0
@@ -35,7 +35,7 @@ const issue = (closedAt: string, pullUrls: string[] = [], closedReason: HistoryI
 }
 const request = (requestedAt: string, reviewedAt: string | null, author = 'sam-lee'): ReviewRequestRecord => {
   n += 1
-  return { url: `https://github.com/acme/api/pull/${n}`, repo: 'acme/api', number: n, title: `Review ${n}`, author, requestedAt, reviewedAt }
+  return { url: `https://github.com/acme/api/pull/${n}`, repo: 'acme/api', number: n, title: `Review ${n}`, author, requestedAt, reviewedAt, byName: true, teams: [] }
 }
 const openPull = (over: Partial<OpenPull> = {}): OpenPull => {
   n += 1
@@ -276,7 +276,7 @@ describe('engineeringMetrics', () => {
     it.each<[ReviewColumn, SortDir, number[], number[]]>([
       ['number', 'desc', [5, 4, 3, 2, 1], [1, 2, 3, 4, 5]],
       ['author', 'asc', [3, 4, 1, 5, 2], [2, 1, 5, 3, 4]],
-      ['asked', 'asc', [1, 3, 2, 5, 4], [4, 5, 2, 3, 1]],
+      ['asked', 'desc', [4, 5, 2, 3, 1], [1, 3, 2, 5, 4]],
       // Not reviewed yet stays last both ways.
       ['reviewed', 'desc', [2, 5, 3, 1, 4], [3, 5, 2, 1, 4]],
       // One still waiting counts for as long as it has waited.
@@ -288,9 +288,42 @@ describe('engineeringMetrics', () => {
       expect(sortReviews(rows, nextSort(REVIEW_FIRST, first, column)).map((r) => r.number)).toEqual(twice)
     })
 
-    it('starts in the order asked', () => {
-      expect(DEFAULT_REVIEW_SORT).toEqual({ column: 'asked', dir: 'asc' })
-      expect(sortReviews(rows, DEFAULT_REVIEW_SORT)).toEqual(rows)
+    it('starts with the one asked last', () => {
+      expect(DEFAULT_REVIEW_SORT).toEqual({ column: 'asked', dir: 'desc' })
+      expect(sortReviews(rows, DEFAULT_REVIEW_SORT)).toEqual([...rows].reverse())
+    })
+  })
+
+  describe('the review requests of some', () => {
+    const asked = (number: number, teams: string[] | 'me') => ({ ...request(at('2026-12-15'), null), number, byName: teams === 'me', teams: teams === 'me' ? [] : teams })
+    const all = [asked(1, 'me'), asked(2, ['acme/web']), asked(3, ['acme/web', 'acme/api']), asked(4, ['acme/api', 'acme/zeta']), asked(5, ['acme/api']), asked(6, [])]
+    const shown = (...choices: string[]) => reviewsFor(all, choices).map((r) => r.number)
+
+    it('are all of them, yours by name, a team\'s, or several together, each once', () => {
+      expect(shown()).toEqual([1, 2, 3, 4, 5, 6])
+      expect(shown('me')).toEqual([1])
+      expect(shown('acme/web')).toEqual([2, 3])
+      expect(shown('acme/web', 'acme/api', 'me')).toEqual([1, 2, 3, 4, 5])
+      expect(shown('acme/gone')).toEqual([])
+    })
+
+    it('lists you, then the teams by how many, then name, with those chosen that have none now', () => {
+      expect(reviewChoices(all, [])).toEqual([
+        { key: 'me', label: 'Me', count: 1 }, { key: 'acme/api', label: 'api', count: 3 }, { key: 'acme/web', label: 'web', count: 2 }, { key: 'acme/zeta', label: 'zeta', count: 1 },
+      ])
+      expect(reviewChoices(all, ['me', 'acme/gone']).pop()).toEqual({ key: 'acme/gone', label: 'gone', count: 0 })
+      expect(reviewChoices([], [])).toEqual([{ key: 'me', label: 'Me', count: 0 }])
+    })
+
+    it('names the organisation where two teams share a name', () => {
+      expect(reviewChoices([asked(1, ['acme/web']), asked(2, ['acme-labs/web']), asked(3, ['acme/api'])], []).map((c) => c.label)).toEqual(['Me', 'api', 'acme-labs/web', 'acme/web'])
+    })
+
+    it('are ticked and unticked one by one; the last one off is all', () => {
+      expect(toggleIn([], 'me')).toEqual(['me'])
+      expect(toggleIn(['me'], 'acme/api')).toEqual(['me', 'acme/api'])
+      expect(toggleIn(['me', 'acme/api'], 'me')).toEqual(['acme/api'])
+      expect(toggleIn(['acme/api'], 'acme/api')).toEqual([])
     })
   })
 
@@ -338,9 +371,9 @@ describe('engineeringMetrics', () => {
   })
 
   it('says what was cut short', () => {
-    expect(engineeringMetrics(history({ truncated: { merged: true, issues: false, requests: false, open: false } }), [], now, MONDAY).truncated)
+    expect(engineeringMetrics(history({ truncated: { merged: true, issues: false, requests: false, waiting: false, open: false } }), [], now, MONDAY).truncated)
       .toBe('Showing part of your merged pull requests.')
-    expect(engineeringMetrics(history({ truncated: { merged: true, issues: true, requests: true, open: false } }), [], now, MONDAY).truncated)
+    expect(engineeringMetrics(history({ truncated: { merged: true, issues: true, requests: true, waiting: false, open: false } }), [], now, MONDAY).truncated)
       .toBe('Showing part of your merged pull requests. Showing part of your closed issues. Showing review requests from your latest pull requests only.')
     expect(engineeringMetrics(history(), [], now, MONDAY).truncated).toBeNull()
   })

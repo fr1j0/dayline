@@ -302,8 +302,8 @@ const earlier = [0, 1, 2, 3].map(earlierWeek)
 
 // Review requests: the earlier weeks' answered ones (turnarounds with a median of 5h 40m, the slowest 10h), then this week's.
 const EARLIER_TURNAROUND_MIN = [120, 200, 260, 320, 360, 420, 480, 600]
-const request = (number: number, title: string, author: string, requestedAt: string, reviewedAt: string | null): ReviewRequestRecord => ({
-  url: pullUrl('acme/api', number), repo: 'acme/api', number, title, author, requestedAt, reviewedAt,
+const request = (number: number, title: string, author: string, requestedAt: string, reviewedAt: string | null, ...teams: string[]): ReviewRequestRecord => ({
+  url: pullUrl('acme/api', number), repo: 'acme/api', number, title, author, requestedAt, reviewedAt, byName: teams.length === 0, teams,
 })
 const earlierRequests = EARLIER_TURNAROUND_MIN.map((min, k) => {
   const asked = new Date(2026, 10, 17 + 7 * (k % 4), 9 + (k >> 2)).getTime()
@@ -327,8 +327,8 @@ export const previewHistory: MetricsHistory = {
   requests: [
     ...earlierRequests,
     request(362, 'Pricing page copy', 'sam-lee', at(14, 9, 40), at(14, 11, 5)),
-    request(366, 'Invoice export', 'ria-ng', at(15, 10, 12), at(15, 13, 22)),
-    request(371, 'Drop legacy auth', 'tom-ek', at(15, 16, 30), at(16, 9, 15)),
+    request(366, 'Invoice export', 'ria-ng', at(15, 10, 12), at(15, 13, 22), 'acme/platform'),
+    request(371, 'Drop legacy auth', 'tom-ek', at(15, 16, 30), at(16, 9, 15), 'acme/platform', 'acme/web-owners'),
     request(374, 'Webhook retries', 'sam-lee', hoursAgo(2), null),
   ],
   openPulls: [
@@ -345,7 +345,7 @@ export const previewHistory: MetricsHistory = {
       additions: 388, deletions: 240, isDraft: false, checks: 'pass', reviewDecision: 'changes_requested', requestedReviewers: ['tom-ek'],
     },
   ],
-  truncated: { merged: false, issues: false, requests: false, open: false },
+  truncated: { merged: false, issues: false, requests: false, waiting: false, open: false },
 }
 
 /** ?history=empty: a history with nothing in it. */
@@ -353,7 +353,7 @@ export const emptyHistory: MetricsHistory = {
   ...previewHistory, merged: [], closedIssues: [], requests: [], openPulls: [],
 }
 /** ?history=cut: the merged list stopped at the page cap. */
-export const cutHistory: MetricsHistory = { ...previewHistory, truncated: { merged: true, issues: false, requests: false, open: false } }
+export const cutHistory: MetricsHistory = { ...previewHistory, truncated: { merged: true, issues: false, requests: false, waiting: false, open: false } }
 
 /** The week's items with more of yours open, for Metrics' work in progress and age chart: 4 open, one stale (12 days). */
 export const metricsItems: WorkItem[] = [
@@ -391,17 +391,27 @@ const busyOpen = (
   additions: size[0], deletions: size[1], isDraft: false, checks: 'pass', reviewDecision: null, requestedReviewers: [], ...over,
 })
 
+const ASKED_TITLES = ['Pricing page copy', 'Invoice export', 'Webhook retries', 'Tidy the retry budget', 'Cache the exchange rates for an hour, and say when they were read', 'Bump the linter']
+const REVIEW_AUTHORS = ['ria-ng', 'sam-lee', 'tom-ek', 'maximiliana-featherstone', 'jo-park']
+/** Requests still waiting, each asked of one of these teams, some of two; the first teams have the most. */
+const askedOfTeams = (count: number, teams: string[]) => {
+  const next = fractions(29)
+  return Array.from({ length: count }, (_, k) => {
+    const team = Math.floor(next() ** 1.6 * teams.length)
+    const also = k % 6 === 5 && team + 1 < teams.length ? [teams[team + 1]] : []
+    return request(700 + k, ASKED_TITLES[k % ASKED_TITLES.length], REVIEW_AUTHORS[k % REVIEW_AUTHORS.length], hoursAgo(0.5 + k * 3.7 * (1 + next())), null, teams[team], ...also)
+  })
+}
+
 export const busyHistory: MetricsHistory = {
   ...previewHistory,
   merged: busyWeeks.flatMap((w) => w.pulls), closedIssues: busyWeeks.flatMap((w) => w.issues),
   requests: [
     ...earlierRequests,
     request(612, 'Retry the export when the queue is full, and say so in the log', 'maximiliana-featherstone', hoursAgo(430), null),
-    request(640, 'Invoice export', 'ria-ng', hoursAgo(96), null),
     request(655, 'Move the session store out of the web process', 'tom-ek', hoursAgo(47), null),
-    request(661, 'Pricing page copy', 'sam-lee', hoursAgo(22), null),
     request(664, 'Drop legacy auth', 'tom-ek', hoursAgo(5), null),
-    request(667, 'Webhook retries', 'sam-lee', hoursAgo(1), null),
+    ...askedOfTeams(37, ['acme/platform', 'acme/web-owners', 'acme/checkout-and-payments-reviewers']),
   ],
   openPulls: [
     busyOpen('acme/storefront', 286, 'Swap the image loader on product pages', 1518, 1391, [94, 37], { checks: 'fail' }),
@@ -418,6 +428,18 @@ export const busyHistory: MetricsHistory = {
     busyOpen('acme/api', 746, 'Log the request id on every retry', 6, 4, [27, 5]),
     busyOpen('acme/app', 1433, 'Empty state for a new project', 3, 1, [45, 2], { checks: 'none' }),
   ],
+}
+
+/** ?history=teams: someone asked through 25 teams, with more waiting than is read. */
+const TEAM_AREAS = ['platform', 'network', 'storage', 'identity', 'billing']
+const TEAM_ROLES = ['owners', 'reviewers', 'on-call', 'tooling', 'docs']
+export const teamsHistory: MetricsHistory = {
+  ...busyHistory,
+  requests: [
+    ...earlierRequests, request(690, 'Name the deploy window', 'sam-lee', hoursAgo(3), null),
+    ...askedOfTeams(499, TEAM_ROLES.flatMap((role) => TEAM_AREAS.map((area) => `acme/${area}-${role}`))),
+  ],
+  truncated: { ...busyHistory.truncated, waiting: true },
 }
 
 /** The busy account's open work: 34 on you, 9 of them stale. */

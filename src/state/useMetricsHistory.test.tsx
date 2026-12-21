@@ -178,16 +178,17 @@ describe('useMetricsHistory', () => {
   it('a page left open reads the history again with the first board refresh after 30 minutes, and never loops', async () => {
     const empty: MetricsHistory = {
       since: '2026-11-16', fetchedAt: NOW.toISOString(), merged: [], closedIssues: [], requests: [], openPulls: [],
-      truncated: { merged: false, issues: false, requests: false, open: false },
+      truncated: { merged: false, issues: false, requests: false, waiting: false, open: false },
     }
     fetchHistoryMock.mockImplementation(async () => ({ ...empty }))
     const loadWeek = () => {}
     const close = () => {}
     const refreshed = () => ({ items: [], reviews: [], projects: [], board: { mode: { kind: 'week' } } }) as unknown as RecapData
+    const NOBODY: string[] = []
     const Host = ({ data }: { data: RecapData }) => (
       <MetricsView
         week={{ data, loading: false, failed: false, load: loadWeek }} history={useMetricsHistory('me', WEEK)} now={NOW} notice={null} cycleView="grid" onCycleView={() => {}}
-        openSort={DEFAULT_OPEN_SORT} onOpenSort={() => {}} reviewSort={DEFAULT_REVIEW_SORT} onReviewSort={() => {}} onClose={close}
+        openSort={DEFAULT_OPEN_SORT} onOpenSort={() => {}} reviewSort={DEFAULT_REVIEW_SORT} onReviewSort={() => {}} reviewFilter={NOBODY} onReviewFilter={() => {}} onClose={close}
       />
     )
     const { rerender } = render(<Host data={refreshed()} />)

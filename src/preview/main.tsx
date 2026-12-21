@@ -32,7 +32,7 @@ import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
 import { splitQuery } from '../rules/query'
 import {
-  board, boardFor, busyHistory, busyItems, cutHistory, emptyHistory, filterProjects, metricsItems, previewHistory, projects, refreshedBoard, today, weekData,
+  board, boardFor, busyHistory, busyItems, cutHistory, emptyHistory, filterProjects, metricsItems, previewHistory, projects, refreshedBoard, teamsHistory, today, weekData,
 } from './fixtures'
 import '../ui/theme.css'
 
@@ -58,12 +58,12 @@ const SCENE = `
   .scene .dd-x { width: 1100px; height: 720px; box-shadow: var(--sh-window); }
 `
 
-/** Metrics' history from ?history=loading|failed|empty|cut|busy (else the invented one). */
+/** Metrics' history from ?history=loading|failed|empty|cut|busy|teams (else the invented one). */
 function previewMetricsHistory(asked: string | null): MetricsHistoryState {
   const state = { data: null, loading: false, failed: false, load() {} }
   if (asked === 'loading') return { ...state, loading: true }
   if (asked === 'failed') return { ...state, failed: true }
-  return { ...state, data: asked === 'empty' ? emptyHistory : asked === 'cut' ? cutHistory : asked === 'busy' ? busyHistory : previewHistory }
+  return { ...state, data: asked === 'empty' ? emptyHistory : asked === 'cut' ? cutHistory : asked === 'busy' ? busyHistory : asked === 'teams' ? teamsHistory : previewHistory }
 }
 
 // Invented saved views for ?views=1.
@@ -236,6 +236,7 @@ function Preview() {
   const [cycleView, setCycleView] = useState<'grid' | 'map'>(params.get('cycle') === 'map' ? 'map' : 'grid')
   const [openSort, setOpenSort] = useState(DEFAULT_OPEN_SORT)
   const [reviewSort, setReviewSort] = useState(DEFAULT_REVIEW_SORT)
+  const [reviewFilter, setReviewFilter] = useState<string[]>([])
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [kind, setKind] = useState(params.get('notice'))
   const [updates] = useState(previewUpdates)
@@ -317,7 +318,8 @@ function Preview() {
     ? (
       <MetricsView
         week={metricsWeek} history={history} now={today} notice={notice} cycleView={cycleView} onCycleView={setCycleView}
-        openSort={openSort} onOpenSort={setOpenSort} reviewSort={reviewSort} onReviewSort={setReviewSort} onClose={() => setPage('board')}
+        openSort={openSort} onOpenSort={setOpenSort} reviewSort={reviewSort} onReviewSort={setReviewSort}
+        reviewFilter={reviewFilter} onReviewFilter={setReviewFilter} onClose={() => setPage('board')}
       />
     )
     : (

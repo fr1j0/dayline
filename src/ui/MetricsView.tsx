@@ -1,13 +1,14 @@
-import { useEffect, useId, useMemo, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, type CSSProperties, type ReactNode } from 'react'
 import type { OpenPull } from '../domain/types'
 import {
   engineeringMetrics, formatDuration, nextSort, OPEN_FIRST, REVIEW_FIRST, reviewStage, sortOpenPulls, sortReviews, type Change, type EngineeringMetrics,
-  type OpenColumn, type OpenPullRow, type ReviewColumn, type ReviewRow, type ReviewStage, type Sort, type SortDir,
+  ME, reviewChoices, reviewsFor, toggleIn, type OpenColumn, type OpenPullRow, type ReviewColumn, type ReviewRow, type ReviewStage, type Sort, type SortDir,
 } from '../rules/engineering'
 import { clockTime, weekOf } from '../rules/time'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
+import { CheckMenu } from './CheckMenu'
 import { CycleChart, CycleLegend, type CycleView } from './CycleViews'
 import { AgeChart, StripSplit, StripWeeks, WeeksChart, type StripWeek } from './EngineeringCharts'
 import { Icon } from './Icon'
@@ -17,6 +18,7 @@ import { Segmented } from './Segmented'
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const NONE = '—'
+const NO_ROWS: ReviewRow[] = []
 const dateOf = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d) }
 
 /** "Mon 14 – Wed 16 Dec"; a month on each side when the week crosses one; one day alone on the first. */
@@ -233,11 +235,32 @@ function OpenPulls({ rows, sort, onSort }: Sorting<OpenColumn> & { rows: OpenPul
   )
 }
 
-function ReviewRequests({ rows, weekStart, now, sort, onSort }: Sorting<ReviewColumn> & { rows: ReviewRow[]; weekStart: Date; now: Date }) {
-  const sorted = useMemo(() => sortReviews(rows, sort), [rows, sort])
-  if (rows.length === 0) return <p className="mt-none">No review requests this week</p>
+/** What the list says when nobody asked, all being chosen or some. */
+function noRequests(chosen: string[]): string {
+  if (chosen.length === 0) return 'No review requests this week'
+  if (chosen.length > 1) return 'No requests to these this week'
+  return chosen[0] === ME ? 'Nobody asked you by name this week' : `No requests to ${teamName(chosen[0])} this week`
+}
+const teamName = (team: string) => team.slice(team.indexOf('/') + 1)
+
+function ReviewFilter({ rows, chosen, onChange }: { rows: ReviewRow[]; chosen: string[]; onChange(chosen: string[]): void }) {
+  const choices = reviewChoices(rows, chosen).map((c) => ({ ...c, checked: chosen.includes(c.key) }))
   return (
-    <ScrollRows label="Review requests to you, all rows" className="mt-reviews" count={rows.length} shown={REVIEWS_SHOWN} order={orderOf(sort)}>
+    <CheckMenu
+      label="Review requests to show" all="All requests" count={rows.length}
+      face={chosen.length === 0 ? 'All requests' : chosen.length > 1 ? `${chosen.length} selected` : choices.find((c) => c.checked)!.label}
+      // Those chosen first, so a long menu opens on them.
+      items={[...choices.filter((c) => c.checked), ...choices.filter((c) => !c.checked)]}
+      onAll={() => onChange([])} onToggle={(key) => onChange(toggleIn(chosen, key))}
+    />
+  )
+}
+
+function ReviewRequests({ rows, chosen, weekStart, now, sort, onSort }: Sorting<ReviewColumn> & { rows: ReviewRow[]; chosen: string[]; weekStart: Date; now: Date }) {
+  const sorted = useMemo(() => sortReviews(rows, sort), [rows, sort])
+  if (rows.length === 0) return <p className="mt-none">{noRequests(chosen)}</p>
+  return (
+    <ScrollRows label="Review requests to you, all rows" className="mt-reviews" count={rows.length} shown={REVIEWS_SHOWN} order={`${orderOf(sort)} ${chosen.join()}`}>
       <Headings headings={REVIEW_HEADINGS} first={REVIEW_FIRST} sort={sort} onSort={onSort} />
       <tbody>
         {sorted.map((r) => (
@@ -261,10 +284,12 @@ function ReviewRequests({ rows, weekStart, now, sort, onSort }: Sorting<ReviewCo
  * your own previous four weeks and nobody else's. It takes the whole expanded window, as Settings does; Esc or the back
  * arrow returns to the board. The history comes from GitHub when the page opens; the open work is the board's own.
  */
-export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, onClose }: {
+export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, reviewFilter, onReviewFilter, onClose }: {
   week: Week; history: MetricsHistoryState; now: Date; notice: ReadyNotice | null
   cycleView: CycleView; onCycleView(view: CycleView): void
   openSort: Sort<OpenColumn>; onOpenSort(sort: Sort<OpenColumn>): void; reviewSort: Sort<ReviewColumn>; onReviewSort(sort: Sort<ReviewColumn>): void
+  /** Whose review requests are listed: `me` and teams; none for all. */
+  reviewFilter: string[]; onReviewFilter(chosen: string[]): void
   onClose(): void
 }) {
   const { load: loadWeek } = week
@@ -288,6 +313,8 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
     () => (history.data && week.data ? engineeringMetrics(history.data, week.data.items, now, weekOf(week.data.board.mode)) : null),
     [history.data, week.data, now],
   )
+  const requests = m?.review.rows ?? NO_ROWS
+  const reviews = useMemo(() => reviewsFor(requests, reviewFilter), [requests, reviewFilter])
   // Bones only with nothing to show: a history read again keeps the page, and its numbers change when it lands.
   const ready = m !== null
   const failed = !history.loading && (history.failed || (week.failed && !week.data))
@@ -330,8 +357,17 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 {m.throughput.weeks.some((w) => w.pulls + w.issues > 0) && <Legend items={[['pr', 'PRs merged'], ['issue', 'issues closed']]} />}
                 <WeeksChart weeks={m.throughput.weeks} />
               </Panel>
-              <Panel title="Review requests to you" aside="this week and still waiting" count={m.review.rows.length}>
-                <ReviewRequests rows={m.review.rows} weekStart={dateOf(m.weekStart)} now={now} sort={reviewSort} onSort={onReviewSort} />
+              <Panel
+                title="Review requests to you" count={reviews.length} more={history.data?.truncated.waiting}
+                tool={requests.length > 0 && <ReviewFilter rows={requests} chosen={reviewFilter} onChange={onReviewFilter} />}
+              >
+                {/* As tall whatever is chosen: room for as many rows as all of them show. */}
+                <div className="mt-list" style={{ '--least': Math.min(REVIEWS_SHOWN, requests.length) } as CSSProperties}>
+                  <ReviewRequests
+                    rows={reviews} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)} now={now}
+                    sort={reviewSort} onSort={onReviewSort}
+                  />
+                </div>
               </Panel>
             </div>
           )

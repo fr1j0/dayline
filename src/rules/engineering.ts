@@ -131,11 +131,11 @@ export type ReviewColumn = 'number' | 'author' | 'asked' | 'reviewed' | 'turnaro
 export const OPEN_FIRST: Record<OpenColumn, SortDir> = {
   number: 'desc', repo: 'asc', age: 'asc', size: 'desc', checks: 'asc', review: 'asc', waiting: 'asc', for: 'desc',
 }
-export const REVIEW_FIRST: Record<ReviewColumn, SortDir> = { number: 'desc', author: 'asc', asked: 'asc', reviewed: 'desc', turnaround: 'desc' }
+export const REVIEW_FIRST: Record<ReviewColumn, SortDir> = { number: 'desc', author: 'asc', asked: 'desc', reviewed: 'desc', turnaround: 'desc' }
 /** The youngest first. */
 export const DEFAULT_OPEN_SORT: Sort<OpenColumn> = { column: 'age', dir: 'asc' }
-/** In the order asked. */
-export const DEFAULT_REVIEW_SORT: Sort<ReviewColumn> = { column: 'asked', dir: 'asc' }
+/** The one asked last first. */
+export const DEFAULT_REVIEW_SORT: Sort<ReviewColumn> = { column: 'asked', dir: 'desc' }
 
 /** The sort after a click on a column's header: its own way first, then the other. */
 export const nextSort = <C extends string>(first: Record<C, SortDir>, now: Sort<C>, column: C): Sort<C> => (
@@ -172,6 +172,29 @@ const REVIEW_VALUE: Record<ReviewColumn, (r: ReviewRow) => Value> = {
 export const sortReviews = (rows: ReviewRow[], { column, dir }: Sort<ReviewColumn>) => (
   sortRows(rows, REVIEW_VALUE[column], dir, (a, b) => time(a.requestedAt) - time(b.requestedAt) || compare(a.repo, b.repo) || a.number - b.number))
 
+/** Whose review requests show: `me` for those asking you by name, a team as `org/slug`; none chosen is all of them. */
+export const ME = 'me'
+/** Two choices never hold one request, but where several of your teams were asked: then each has it. */
+const askedVia = (r: ReviewRequestRecord) => (r.byName ? [ME] : r.teams)
+export const reviewsFor = <R extends ReviewRequestRecord>(rows: R[], chosen: string[]): R[] => (
+  chosen.length === 0 ? rows : rows.filter((r) => askedVia(r).some((who) => chosen.includes(who))))
+
+const slugOf = (team: string) => team.slice(team.indexOf('/') + 1)
+/** What the review requests can be narrowed to: you, then the teams asked, most requests first; one chosen that has none now stays, with 0. */
+export function reviewChoices(rows: ReviewRequestRecord[], chosen: string[]): { key: string; label: string; count: number }[] {
+  const counts = new Map([ME, ...chosen].map((key) => [key, 0]))
+  for (const key of rows.flatMap(askedVia)) counts.set(key, (counts.get(key) ?? 0) + 1)
+  const teams = [...counts.keys()].filter((key) => key !== ME)
+  const shared = (key: string) => teams.some((t) => t !== key && slugOf(t) === slugOf(key))
+  return [
+    { key: ME, label: 'Me', count: counts.get(ME)! },
+    ...teams.map((key) => ({ key, label: shared(key) ? key : slugOf(key), count: counts.get(key)! }))
+      .sort((a, b) => b.count - a.count || compare(slugOf(a.key), slugOf(b.key)) || compare(a.key, b.key)),
+  ]
+}
+/** A choice ticked, or unticked again. */
+export const toggleIn = (chosen: string[], key: string) => (chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key])
+
 const BUCKETS: { label: AgeBucket['label']; from: number; stale: boolean }[] = [
   { label: '<1d', from: 0, stale: false }, { label: '1–3d', from: DAY, stale: false },
   { label: '3–7d', from: 3 * DAY, stale: false }, { label: '7–14d', from: 7 * DAY, stale: true },
@@ -201,6 +224,7 @@ function truncatedNote(t: MetricsHistory['truncated']): string | null {
     [t.merged, 'Showing part of your merged pull requests.'],
     [t.issues, 'Showing part of your closed issues.'],
     [t.requests, 'Showing review requests from your latest pull requests only.'],
+    [t.waiting, 'Showing part of the review requests waiting for you.'],
   ] as const).filter(([cut]) => cut).map(([, note]) => note)
   return parts.length > 0 ? parts.join(' ') : null
 }

@@ -58,7 +58,7 @@ something you can act on.
   board is not touched.
 - Light and dark themes, from the existing tokens in `src/ui/theme.css`.
 - Invented data only in fixtures, previews and tests (privacy test).
-- Existing token scopes (classic `repo` + `read:project`). No new scope.
+- Existing token scopes (classic `repo` + `read:project`). No new scope is needed; `read:org` is used when there.
 
 ## Approaches considered
 
@@ -135,14 +135,23 @@ Layout on the four-column grid, top to bottom (mockup order):
    strip carries the comparison).
 6. **Review requests to you** (spans 2) — table for this week and still waiting: pull
    request, author, asked, you reviewed, turnaround; unanswered shows "waiting Xh"; turnaround amber when
-   above your usual p90. Four rows show, the rest scroll; the total is beside the title.
+   above your usual p90. Four rows show, the rest scroll; the total is beside the title (`500+` when what waits was cut
+   short). Requests to you by name and to your teams, latest asked first.
+   In place of an aside, a menu says **whose**: `All requests`, then `Me` and each team with a request, as many ticked at
+   once as wanted, each with its count, most first; a request asked of two of your teams counts under both and shows once.
+   `Me` is being asked by name, whatever teams were asked too. A team goes by its slug, or `org/slug` where two share one.
+   The button says `All requests`, the one name, or "2 selected"; unticking the last goes back to all. Those ticked come
+   first when the menu opens, and nothing moves while it is open. Kept in settings (`reviewFilter`: `me` and `org/slug`);
+   a team without requests now stays chosen, with 0. The count, its cut mark and the rows follow; the panel's height, the
+   sort and the strip's review time do not. Nobody asking: "Nobody asked you by name this week", "No requests to … this
+   week", "No requests to these this week". No menu while there is no request at all.
 
 **Both tables sort by any column.** Each header is a button: a click sorts by its column, its own way first, another
 turns it round; a small arrow marks the sorted one, its place kept in all, so no header moves. The list goes back to its
 top. Each table's choice is kept in settings (`openSort`, `reviewSort`). First ways: Pull request by number, highest
 first; Repository, Author and Waiting on A–Z, "you" before any name; Age youngest first; Size (added + deleted), For and
 Turnaround largest first (one still waiting counts for how long it has waited); Checks failing, running, passing, none;
-Review changes asked, none yet, requested, draft, approved; Asked oldest first (the default there); You reviewed latest
+Review changes asked, none yet, requested, draft, approved; Asked latest first (the default there); You reviewed latest
 first, not reviewed yet last either way. Equals: the newest pull request, or the request asked first, either way round.
 
 In both tables a row is one line: long titles, repositories and names end in an ellipsis,
@@ -163,9 +172,13 @@ Removed: the four count tiles, both per-day charts, "Where it went", "Kind of wo
 - **PR cycle time**: for a pull request you opened that merged: merged at − created at.
   Drafts count from creation (my call: "opened" means created; simple and matches
   GitHub's own "opened" wording).
-- **Review time**: for each request for **your** review (directly, not via a team) on
+- **Your teams' requests are yours**: code owners are asked as teams, so a request to a team you are on counts like one
+  by name, whatever the board's own setting for team reviews says. Which teams those are is read with the history
+  (`org/slug`: slugs repeat between organisations). That needs `read:org`, which a pasted token may lack; when any of it
+  cannot be read, a request to any team counts, and the history still loads.
+- **Review time**: for each request for **your** review (by name or through a team) on
   someone else's pull request: your first counted review after that request − the
-  request time. **Counted reviews**: approvals and change requests (dismissed later or
+  request time; with several open at once, the earliest. **Counted reviews**: approvals and change requests (dismissed later or
   not), and comment reviews
   you start; not a review whose comments are all replies in existing threads (a "+1"
   reply must not look like an instant review). A review submitted after the request was
@@ -203,18 +216,24 @@ Removed: the four count tiles, both per-day charts, "Where it went", "Kind of wo
     number, title;
   - your open pull requests: created, updated, additions, deletions, checks, review
     decision, draft, requested reviewers;
-  - pull requests where your review was requested in range: the review-requested events
-    for you (time), your submitted reviews (time), author, title;
+  - **what you answered**: pull requests you reviewed, active in range, with their requests to you or your teams, the
+    removals, and your reviews;
+  - **what waits**: open pull requests GitHub lists as waiting for your review, yours or a team's (`review-requested:@me`),
+    with who is asked now and when. Asked by name: since the latest time you were; through teams: since the earliest of
+    their latest requests; since it was opened when neither is known. When none of the teams asked is known as yours (a
+    team nested in it may be), it stays, under the names asked. Drafts stay: GitHub asks all the same. One you answered,
+    and not asked again since, is not listed twice; one a teammate answered is no longer listed by GitHub;
+  - the teams you are on, in every organisation;
   - issues assigned to you closed in range: closed time, close reason, linked PRs (so
     the finished rule can be applied).
 - GitHub GraphQL search, paginated: finished work 100 a page, up to 10 pages a search
-  (GitHub's own 1,000 results); review requests 25 a page, up to 4 pages; open pull
-  requests 50 a page, up to 2.
+  (GitHub's own 1,000 results); what you reviewed 25 a page, up to 4 pages; what waits
+  for you 100 a page, up to 5; open pull requests 50 a page, up to 2.
   Once one search fails, none asks for a further page.
 - **Cut-off history is said, not hidden**: when a cap, or GitHub's limit on a search, stops a list early, the fetch
   reports it and the footer says what is shown ("Showing part of your merged pull
   requests.", "Showing part of your closed issues."; for review requests, which are read from pull requests, "Showing review
-  requests from your latest pull requests only."). Lost access to a repository is not reported (nothing to say).
+  requests from your latest pull requests only.", "Showing part of the review requests waiting for you."). Lost access to a repository is not reported (nothing to say).
 - Open work by age uses the board's current data (as today); it needs nothing new.
 - Kept in memory only (not on disk); signing out clears it.
 

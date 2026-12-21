@@ -41,7 +41,7 @@ const closed = (n: number, closedAt: string, pullUrls: string[] = []) => ({
   url: `https://github.com/acme/app/issues/${n}`, closedAt, closedReason: 'completed' as const, pullUrls,
 })
 const request = (n: number, title: string, author: string, requestedAt: string, took: number | null): ReviewRequestRecord => ({
-  url: url(n), repo: 'acme/app', number: n, title, author, requestedAt,
+  url: url(n), repo: 'acme/app', number: n, title, author, requestedAt, byName: true, teams: [],
   reviewedAt: took === null ? null : new Date(Date.parse(requestedAt) + took).toISOString(),
 })
 const openPull = (n: number, title: string, age: number, idle: number, over: Partial<OpenPull> = {}): OpenPull => ({
@@ -76,12 +76,13 @@ const HISTORY: MetricsHistory = {
     }),
     openPull(409, 'Split settings', 97 * HOUR, 20 * HOUR, { additions: 388, deletions: 240, checks: 'pending', reviewDecision: 'changes_requested' }),
   ],
-  truncated: { merged: false, issues: false, requests: false, open: false },
+  truncated: { merged: false, issues: false, requests: false, waiting: false, open: false },
 }
 const EMPTY: MetricsHistory = { ...HISTORY, merged: [], closedIssues: [], requests: [], openPulls: [] }
 
 const GRID = {
   cycleView: 'grid' as const, onCycleView: vi.fn(), openSort: DEFAULT_OPEN_SORT, onOpenSort: vi.fn(), reviewSort: DEFAULT_REVIEW_SORT, onReviewSort: vi.fn(),
+  reviewFilter: [] as string[], onReviewFilter: vi.fn(),
 }
 const view = (
   { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void } = {},
@@ -117,7 +118,6 @@ describe('MetricsView', () => {
   it('says what each panel counts beside its title', () => {
     view()
     expect(region('Finished per week').querySelector('.mt-aside')).toHaveTextContent(/^a PR that closes an issue counts as the issue$/)
-    expect(region('Review requests to you').querySelector('.mt-aside')).toHaveTextContent(/^this week and still waiting$/)
   })
 
   it('shows bones, never zeros, while history is on its way', () => {
@@ -261,21 +261,20 @@ describe('MetricsView', () => {
       render(<Sorted />)
       const headers = within(region(table)).getAllByRole('columnheader')
       expect(headers.map((h) => h.textContent)).toEqual(names)
-      expect(headers.map((h) => h.getAttribute('aria-sort'))).toEqual(names.map((_, i) => (i === sorted ? 'ascending' : null)))
+      expect(headers.map((h) => h.getAttribute('aria-sort'))).toEqual(names.map((_, i) => (i !== sorted ? null : table === OPEN ? 'ascending' : 'descending')))
       // Every header keeps the arrow's place; only the sorted one fills it.
       expect(headers.map((h) => h.querySelectorAll('.mt-arrow').length)).toEqual(names.map(() => 1))
       expect(headers.map((h) => h.querySelectorAll('.mt-arrow .ic').length)).toEqual(names.map((_, i) => (i === sorted ? 1 : 0)))
     })
 
-    it('keeps an aside only where it says what is listed', () => {
+    it('needs no aside', () => {
       render(<Sorted />)
-      expect(region(OPEN).querySelector('.mt-aside')).toBeNull()
-      expect(region(REVIEWS).querySelector('.mt-aside')).toHaveTextContent(/^this week and still waiting$/)
+      for (const table of [OPEN, REVIEWS]) expect(region(table).querySelector('.mt-aside')).toBeNull()
     })
 
     it('sorts by the header clicked, the other way when clicked again, each table on its own', () => {
       render(<Sorted />)
-      expect([numbers(OPEN), numbers(REVIEWS)]).toEqual([['#421', '#418', '#409'], ['#362', '#366', '#371', '#374']])
+      expect([numbers(OPEN), numbers(REVIEWS)]).toEqual([['#421', '#418', '#409'], ['#374', '#371', '#366', '#362']])
       sortBy(OPEN, 'Size')
       expect(numbers(OPEN)).toEqual(['#409', '#418', '#421'])
       expect(header(OPEN, 'Size')).toHaveAttribute('aria-sort', 'descending')
@@ -283,7 +282,7 @@ describe('MetricsView', () => {
       sortBy(OPEN, 'Size')
       expect(numbers(OPEN)).toEqual(['#421', '#418', '#409'])
       expect(header(OPEN, 'Size')).toHaveAttribute('aria-sort', 'ascending')
-      expect(numbers(REVIEWS)).toEqual(['#362', '#366', '#371', '#374'])
+      expect(numbers(REVIEWS)).toEqual(['#374', '#371', '#366', '#362'])
       sortBy(REVIEWS, 'Turnaround')
       expect(numbers(REVIEWS)).toEqual(['#371', '#366', '#374', '#362'])
       sortBy(REVIEWS, 'You reviewed')
@@ -307,6 +306,112 @@ describe('MetricsView', () => {
       rerender(<Sorted data={{ ...data, openPulls: [...data.openPulls, openPull(500, 'B', 10 * DAY, HOUR)] }} />)
       expect(numbers(OPEN)).toEqual(['#500', '#421', '#418', '#409', '#1'])
       expect(lists.map((l) => l.scrollTop)).toEqual([37, 37])
+    })
+  })
+
+  describe('choosing whose review requests show', () => {
+    const REVIEWS = 'Review requests to you'
+    const of = (n: number, hours: number, ...teams: string[]) => ({ ...request(n, `R${n}`, 'ria-ng', ago(hours * HOUR), null), byName: teams.length === 0, teams })
+    const REQUESTS = [of(1, 1), of(2, 2, 'acme/platform'), of(3, 3, 'acme/platform', 'acme/web-owners'), of(4, 4, 'acme/platform')]
+    function Chosen({ requests = REQUESTS, waiting = false, start = [] }: { requests?: ReviewRequestRecord[]; waiting?: boolean; start?: string[] }) {
+      const [reviewFilter, onReviewFilter] = useState(start)
+      const data = { ...HISTORY, requests, truncated: { ...HISTORY.truncated, waiting } }
+      return (
+        <MetricsView
+          week={{ data: DATA, loading: false, failed: false, load: vi.fn() }} history={{ data, loading: false, failed: false, load: vi.fn() }}
+          now={NOW} notice={null} {...GRID} reviewFilter={reviewFilter} onReviewFilter={onReviewFilter} onClose={vi.fn()}
+        />
+      )
+    }
+    const button = () => region(REVIEWS).querySelector<HTMLButtonElement>('.mt-pick')!
+    const open = () => { fireEvent.click(button()); return screen.getByRole('menu') }
+    const items = () => within(screen.getByRole('menu')).getAllByRole('menuitemcheckbox').map((i) => [i.textContent, i.getAttribute('aria-checked')])
+    const tick = (name: RegExp) => fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitemcheckbox', { name }))
+    const numbers = () => rows(REVIEWS).map((r) => r[0]!.split(' ')[0])
+    const pill = () => region(REVIEWS).querySelector('.mt-count')?.textContent ?? null
+
+    it('starts with all of them, and lists you and each team with its count', () => {
+      render(<Chosen />)
+      expect(button()).toHaveTextContent(/^All requests$/)
+      expect(button()).toHaveAttribute('aria-haspopup', 'menu')
+      open()
+      expect(items()).toEqual([['All requests4', 'true'], ['Me1', 'false'], ['platform3', 'false'], ['web-owners1', 'false']])
+      expect([numbers(), pill()]).toEqual([['#1', '#2', '#3', '#4'], '4'])
+    })
+
+    it('shows those ticked together, each once, and stays open; the last one off, or All requests, is all', () => {
+      render(<Chosen />)
+      open()
+      tick(/^web-owners/)
+      expect([button().textContent, numbers(), pill()]).toEqual(['web-owners', ['#3'], '1'])
+      tick(/^platform/)
+      expect([button().textContent, numbers(), pill()]).toEqual(['2 selected', ['#2', '#3', '#4'], '3'])
+      // Still in the order it opened in.
+      expect(items().map(([name]) => name)).toEqual(['All requests4', 'Me1', 'platform3', 'web-owners1'])
+      tick(/^platform/)
+      tick(/^web-owners/)
+      expect([button().textContent, numbers()]).toEqual(['All requests', ['#1', '#2', '#3', '#4']])
+      tick(/^Me/)
+      tick(/^All requests/)
+      expect(items().map(([, on]) => on)).toEqual(['true', 'false', 'false', 'false'])
+    })
+
+    it('opens with those ticked first, moves by arrow keys, and closes on Esc without leaving the page', () => {
+      render(<Chosen start={['acme/web-owners']} />)
+      open()
+      expect(items().map(([name]) => name)).toEqual(['All requests4', 'web-owners1', 'Me1', 'platform3'])
+      const menu = screen.getByRole('menu')
+      expect(document.activeElement).toHaveTextContent('All requests')
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+      expect(document.activeElement).toHaveTextContent('web-owners')
+      fireEvent.keyDown(document.activeElement!, { key: 'End' })
+      expect(document.activeElement).toHaveTextContent('platform')
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+      expect(document.activeElement).toHaveTextContent('All requests')
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+      expect(menu).not.toBeInTheDocument()
+      expect(button()).toHaveFocus()
+    })
+
+    it.each<[string[], string, string]>([
+      [['me'], 'Me', 'Nobody asked you by name this week'], [['acme/docs'], 'docs', 'No requests to docs this week'],
+      [['acme/docs', 'acme/design'], '2 selected', 'No requests to these this week'],
+    ])('says who has none for %s, keeping the choice and its menu', (start, label, line) => {
+      render(<Chosen start={start} requests={REQUESTS.slice(1)} />)
+      expect(within(region(REVIEWS)).getByText(line)).toBeInTheDocument()
+      expect([button().textContent, pill()]).toEqual([label, null])
+      open()
+      if (start.length === 1 && start[0] !== 'me') expect(items()).toContainEqual(['docs0', 'true'])
+      expect(region(REVIEWS).querySelector<HTMLElement>('.mt-list')!.style.getPropertyValue('--least')).toBe('3')
+    })
+
+    it('has no menu with no requests at all', () => {
+      render(<Chosen requests={[]} start={['me']} />)
+      expect(within(region(REVIEWS)).getByText('No review requests this week')).toBeInTheDocument()
+      expect(button()).toBeNull()
+    })
+
+    it('marks the count when the list was cut, chosen or not, and leaves the measures to all of them', () => {
+      const requests = [...HISTORY.requests, ...REQUESTS]
+      const { unmount } = render(<Chosen requests={requests} waiting />)
+      const measured = cell('Review time').textContent
+      expect(pill()).toBe('8+')
+      open()
+      tick(/^platform/)
+      expect(pill()).toBe('3+')
+      expect(cell('Review time').textContent).toBe(measured)
+      expect(screen.getByText('Showing part of the review requests waiting for you.')).toBeInTheDocument()
+      unmount()
+    })
+
+    it('goes to the top of the list and keeps the sort', () => {
+      render(<Chosen requests={[...REQUESTS, of(5, 5, 'acme/platform'), of(6, 6, 'acme/platform'), of(7, 7, 'acme/platform')]} />)
+      const list = screen.getByRole('group', { name: `${REVIEWS}, all rows` })
+      list.scrollTop = 60
+      open()
+      tick(/^platform/)
+      expect(list.scrollTop).toBe(0)
+      expect(within(region(REVIEWS)).getByRole('columnheader', { name: 'Asked' })).toHaveAttribute('aria-sort', 'descending')
     })
   })
 
@@ -382,13 +487,13 @@ describe('MetricsView', () => {
     expect(rows('Your open pull requests').map((r) => [r[4], r[5]])).toEqual([['passing', 'approved'], ['—', 'draft']])
   })
 
-  it('lists review requests oldest first; unanswered says waiting; slow ones amber', () => {
+  it('lists review requests latest asked first; unanswered says waiting; slow ones amber', () => {
     view()
     expect(rows('Review requests to you')).toEqual([
-      ['#362 Pricing page copy', 'sam-lee', 'Mon 09:40', 'Mon 11:05', '1h 25m'],
-      ['#366 Invoice export', 'ria-ng', 'Tue 10:12', 'Tue 13:22', '3h 10m'],
-      ['#371 Drop legacy auth', 'tom-ek', 'Tue 16:30', 'Wed 09:15', '16h 45m'],
       ['#374 Webhook retries', 'sam-lee', 'Wed 08:00', '—', 'waiting 2h'],
+      ['#371 Drop legacy auth', 'tom-ek', 'Tue 16:30', 'Wed 09:15', '16h 45m'],
+      ['#366 Invoice export', 'ria-ng', 'Tue 10:12', 'Tue 13:22', '3h 10m'],
+      ['#362 Pricing page copy', 'sam-lee', 'Mon 09:40', 'Mon 11:05', '1h 25m'],
     ])
     const table = within(region('Review requests to you'))
     expect(table.getByText('16h 45m')).toHaveClass('slow')
@@ -402,7 +507,7 @@ describe('MetricsView', () => {
   })
 
   it('says in the footer what was cut short, after the definitions', () => {
-    const { container } = view({ history: { data: { ...HISTORY, truncated: { merged: true, issues: false, requests: false, open: false } } } })
+    const { container } = view({ history: { data: { ...HISTORY, truncated: { merged: true, issues: false, requests: false, waiting: false, open: false } } } })
     const foot = container.querySelector('footer')!
     expect([...foot.children].map((c) => c.textContent)).toEqual([
       'From GitHub, fetched 09:42.',

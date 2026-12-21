@@ -38,8 +38,8 @@ describe('DEFAULT_SETTINGS', () => {
 })
 
 describe("the sorts of Metrics' two tables", () => {
-  const [byAge, byAsked] = [{ column: 'age', dir: 'asc' }, { column: 'asked', dir: 'asc' }]
-  it('are newest opened and oldest asked first by default, in a file from before them, and for malformed ones', () => {
+  const [byAge, byAsked] = [{ column: 'age', dir: 'asc' }, { column: 'asked', dir: 'desc' }]
+  it('are newest opened and latest asked first by default, in a file from before them, and for malformed ones', () => {
     expect(DEFAULT_SETTINGS).toMatchObject({ openSort: byAge, reviewSort: byAsked })
     expect(mergeSettings({ version: 3, theme: 'dark' })).toMatchObject({ openSort: byAge, reviewSort: byAsked, theme: 'dark' })
     for (const sort of [null, 'number', 3, [], {}, { column: 'number' }, { column: 'colour', dir: 'asc' }, { column: 'number', dir: 'up' }, { column: 'toString', dir: 'asc' }]) {
@@ -53,6 +53,19 @@ describe("the sorts of Metrics' two tables", () => {
     const saved = { openSort: { column: 'size', dir: 'desc' }, reviewSort: { column: 'turnaround', dir: 'asc' } } as const
     await saveSettings({ ...DEFAULT_SETTINGS, ...saved })
     expect(await loadSettings()).toMatchObject(saved)
+  })
+})
+
+describe("the choice of Metrics' review requests", () => {
+  it('is all by default, in a file from before it, and for a malformed one', () => {
+    expect(DEFAULT_SETTINGS.reviewFilter).toEqual([])
+    for (const reviewFilter of [undefined, null, 'me', 3, {}, [null, 7, '', 'you', 'acme/', '/web', 'a/b/c', 'acme/two words']]) expect(mergeSettings({ version: 3, reviewFilter }).reviewFilter).toEqual([])
+  })
+
+  it('keeps what can be read, each once, and comes back as it was saved', async () => {
+    expect(mergeSettings({ reviewFilter: ['me', 4, 'acme/platform', 'me'] }).reviewFilter).toEqual(['me', 'acme/platform'])
+    await saveSettings({ ...DEFAULT_SETTINGS, reviewFilter: ['acme/platform', 'me'] })
+    expect((await loadSettings()).reviewFilter).toEqual(['acme/platform', 'me'])
   })
 })
 

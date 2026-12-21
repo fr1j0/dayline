@@ -573,7 +573,7 @@ function metricsProblems(wide: boolean): string[] {
   for (const p of panels) {
     const edge = box(p)
     // No text runs past its panel or its column; a long name ends in an ellipsis instead.
-    for (const el of p.querySelectorAll('h3, .mt-aside, .mt-count, .mt-def, .mt-n, .mt-when, .mt-delta, .mt-ctx, .mt-legend > *, .st-seg, .mt-none, .mt-table th, .mt-table td')) {
+    for (const el of p.querySelectorAll('h3, .mt-aside, .mt-count, .mt-def, .mt-n, .mt-when, .mt-delta, .mt-ctx, .mt-legend > *, .st-seg, .mt-pick, .mt-none, .mt-table th, .mt-table td')) {
       const r = box(el)
       const ends = getComputedStyle(el).textOverflow === 'ellipsis' && getComputedStyle(el).overflowX === 'hidden'
       if (r.width > 0 && ((el.scrollWidth > el.clientWidth + 0.5 && !ends && el.clientWidth > 0) || r.right > edge.right + 0.5)) out.push(`"${el.textContent}" runs past its panel`)
@@ -610,6 +610,21 @@ function metricsProblems(wide: boolean): string[] {
   for (const el of document.querySelectorAll('.mt-head > *, .mt-foot > *')) {
     if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short`)
   }
+  return out
+}
+
+/** What is wrong with an open menu to tick things in: inside the window, under nothing, its items on one line each. */
+function menuProblems(): string[] {
+  const out: string[] = []
+  const menu = document.querySelector('.mt-picks')
+  if (!menu) return ['the menu is not open']
+  const r = menu.getBoundingClientRect()
+  if (r.left < 8 || r.top < 8 || r.right > innerWidth - 8 || r.bottom > innerHeight - 8) out.push(`the menu (${[r.left, r.top, r.right, r.bottom].map(Math.round).join(' ')}) leaves the window`)
+  for (const [x, y] of [[r.left + 8, r.top + 8], [r.right - 8, r.top + 8], [r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8]]) {
+    if (!menu.contains(document.elementFromPoint(x, y))) out.push('the menu is cut or covered')
+  }
+  if (menu.scrollWidth > menu.clientWidth) out.push('the menu scrolls sideways')
+  for (const item of menu.querySelectorAll('.menu-item')) if (item.getBoundingClientRect().height > 28.5) out.push(`"${item.textContent}" is taller than a line`)
   return out
 }
 
@@ -782,6 +797,7 @@ const CHECKS: Check[] = [
       for (const [sel, ringed, clip] of [
         ['.st-back', '.st-back', '.metrics'], ['.st-seg input:checked', '.st-seg .seg:has(:focus-visible)', '.mt-scroll'],
         ...['.mt-open th:first-child', '.mt-open th:last-child', '.mt-reviews th:first-child', '.mt-reviews th:last-child'].map((th) => [`${th} button`, `${th} button`, th]),
+        ['.mt-panel .mt-pick', '.mt-panel .mt-pick', '.mt-scroll'],
         ...lists.map((l) => [l, l, '.mt-scroll']),
       ]) {
         await page.focus(sel)
@@ -801,6 +817,43 @@ const CHECKS: Check[] = [
         if (cut) problems.push(`the focus ring of ${sel} ${cut}`)
       }
       if (lists.length > 0) problems.push(...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `scrolled to the end: ${p}`))
+      return problems
+    },
+  }))),
+  // Whose review requests show: three teams and a few by name, then 25 teams and 500 requests, cut short.
+  ...([[820, 520], [960, 600], [960, 880], [1180, 880]] as const).flatMap(([width, height]) => (['busy', 'teams'] as const).map((history): Check => ({
+    name: `Metrics at ${width}×${height}, history ${history}: the review requests' menu is whole in the window, and choosing moves nothing`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&history=${history}`,
+    run: async (page) => {
+      await resize(page, width, height)
+      const problems = await page.evaluate(metricsProblems, width >= 960)
+      await page.click('.mt-panel .mt-pick')
+      const rects = () => page.evaluate(() => {
+        const top = document.querySelector('.mt-grid')!.getBoundingClientRect().top
+        return [...document.querySelectorAll('.mt-panel, .mt-panel h3, .mt-reviews th, .mt-picks .menu-item')].map((e) => {
+          const r = e.getBoundingClientRect()
+          return [r.left, r.top - top, r.width, r.height].map(Math.round).join(' ')
+        }).join()
+      })
+      await settle(page)
+      problems.push(...await page.evaluate(menuProblems))
+      const before = await rects()
+      // Each on its own first, so the button carries every name; then several.
+      const items = page.locator('.mt-picks .menu-item')
+      const count = Math.min(6, await items.count())
+      for (const several of [false, true]) {
+        for (let i = 1; i < count; i += 1) {
+          await items.nth(i).click()
+          problems.push(...await page.evaluate(menuProblems), ...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `with choice ${i}: ${p}`))
+          if (await page.locator('.mt-picks .menu-item [class=grow]').count() > 6) await page.evaluate(() => { document.querySelector('.mt-picks')!.scrollTop = 0 })
+          if (await rects() !== before) problems.push(`choice ${i} moves something`)
+          if (!several) await items.nth(i).click()
+        }
+      }
+      await page.keyboard.press('Escape')
+      if (await page.locator('.mt-picks').count() > 0) problems.push('Esc leaves the menu open')
+      if (await page.locator('.metrics').count() === 0) problems.push('Esc in the menu leaves the page')
       return problems
     },
   }))),
