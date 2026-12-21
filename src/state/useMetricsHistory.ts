@@ -7,6 +7,8 @@ import { addDays } from '../rules/time'
 
 /** How long a loaded history is served from memory before the next visit to Metrics reads it again. */
 export const HISTORY_CACHE_MS = 30 * 60_000
+/** And one that does without your teams because they could not be read just then. */
+export const TEAMS_CACHE_MS = 2 * 60_000
 /** The history reaches back to the first day of the week four weeks before this one. */
 const WEEKS_BACK = 4
 
@@ -26,7 +28,7 @@ export function clearMetricsHistory(): void {
   inflight.clear()
 }
 
-const isFresh = (c: Cached | undefined): c is Cached => c != null && Date.now() - c.at < HISTORY_CACHE_MS
+const isFresh = (c: Cached | undefined): c is Cached => c != null && Date.now() - c.at < (c.data.teamsLater ? TEAMS_CACHE_MS : HISTORY_CACHE_MS)
 const sinceOf = (now: Date, weekStart: WeekRule['start']) => addDays(recapStart(now, weekStart), -7 * WEEKS_BACK)
 const keyOf = (viewer: string, since: string) => `${viewer}|${since}`
 

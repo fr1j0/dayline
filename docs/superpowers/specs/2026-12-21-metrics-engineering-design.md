@@ -59,6 +59,8 @@ something you can act on.
 - Light and dark themes, from the existing tokens in `src/ui/theme.css`.
 - Invented data only in fixtures, previews and tests (privacy test).
 - Existing token scopes (classic `repo` + `read:project`). No new scope is needed; `read:org` is used when there.
+  Without it GitHub refuses any query that reads a team's fields, so the three searches that do are asked once more
+  without them: a team asked is then `A team` in the menu (`team` in settings).
 
 ## Approaches considered
 
@@ -81,7 +83,8 @@ weeks.").
 **It fits the window.** From 960 wide and 880 high nothing scrolls but the rows of the two tables. The strip and Your
 open pull requests keep their own height; the two rows of charts share what is left, from the least their labels need
 (the lower one: four whole review requests) up to 284px and 340px. Taller windows leave the end empty; shorter or
-narrower ones scroll, to the last panel and no further. Charts are drawn anew for the room they get, never scaled:
+narrower ones scroll, to the last panel and no further. So does a window at the least height while the footer has more
+than its one line to say (offline, lists cut short, a history that could not be read again). Charts are drawn anew for the room they get, never scaled:
 lettering keeps its size, and a count scale takes fewer marks when low. The room comes from the page's layout alone (the
 drawing lies over it), so a drawing never changes the room it is measured by. Each chart's table for screen readers sits
 in a clipped box: a table alone takes no height and would hang below the page.
@@ -152,9 +155,10 @@ Layout on the four-column grid, top to bottom (mockup order):
    short). Requests to you by name and to your teams, latest asked first.
    In place of an aside, a menu says **whose**: `All requests`, then `Me` and each team with a request, as many ticked at
    once as wanted, each with its count, most first; a request asked of two of your teams counts under both and shows once.
-   `Me` is being asked by name, whatever teams were asked too. A team goes by its slug, or `org/slug` where two share one.
+   `Me` is being asked by name, whatever teams were asked too. A team goes by its slug, or `org/slug` where two share one,
+   in the line for a team without requests too.
    The button says `All requests`, the one name, or "2 selected"; unticking the last goes back to all. Those ticked come
-   first when the menu opens, and nothing moves while it is open. Kept in settings (`reviewFilter`: `me` and `org/slug`);
+   first when the menu opens, and nothing moves or goes while it is open. Kept in settings (`reviewFilter`: `me` and `org/slug`);
    a team without requests now stays chosen, with 0. The count, its cut mark and the rows follow; the panel's height, the
    sort and the strip's review time do not. Nobody asking: "Nobody asked you by name this week", "No requests to … this
    week", "No requests to these this week". No menu while there is no request at all.
@@ -190,7 +194,11 @@ Removed: the four count tiles, both per-day charts, "Where it went", "Kind of wo
 - **Your teams' requests are yours**: code owners are asked as teams, so a request to a team you are on counts like one
   by name, whatever the board's own setting for team reviews says. Which teams those are is read with the history
   (`org/slug`: slugs repeat between organisations). That needs `read:org`, which a pasted token may lack; when any of it
-  cannot be read, a request to any team counts, and the history still loads.
+  cannot be read, a request to any team counts, and the history still loads. A failure for the moment is tried once more,
+  and after a second one the history is read again after 2 minutes, not 30.
+- **What waits** is asked of the reviewers listed now, 100 at most. In a list with more, you and your teams are looked for in
+  the pull request's own request events, and another team never stands in for yours. Requests up to your last counted
+  review are answered; the wait runs from a later one, and without one nothing waits.
 - **Review time**: for each request for **your** review (by name or through a team) on
   someone else's pull request: your first counted review after that request − the
   request time; with several open at once, the earliest. **Counted reviews**: approvals and change requests (dismissed later or

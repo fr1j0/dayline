@@ -1,10 +1,11 @@
 import type { HistoryIssue, HistoryPull, MetricsHistory, OpenPull, ReviewRequestRecord } from '../domain/types'
-import { localMidnight, WEEKS } from '../rules/engineering'
+import { localMidnight, TEAM, WEEKS } from '../rules/engineering'
 import { addDays } from '../rules/time'
-import { gql } from './graphql'
+import { GithubError, gql, RateLimitError, TokenScopeError } from './graphql'
 import { checks, closedReason, decision } from './normalize'
 import {
-  HISTORY_ISSUES_QUERY, HISTORY_MERGED_QUERY, HISTORY_OPEN_QUERY, HISTORY_REQUESTS_QUERY, HISTORY_WAITING_QUERY, ORG_TEAMS_QUERY, VIEWER_TEAMS_QUERY,
+  HISTORY_ISSUES_QUERY, HISTORY_MERGED_QUERY, HISTORY_OPEN_NO_TEAMS_QUERY, HISTORY_OPEN_QUERY, HISTORY_REQUESTS_NO_TEAMS_QUERY, HISTORY_REQUESTS_QUERY,
+  HISTORY_WAITING_NO_TEAMS_QUERY, HISTORY_WAITING_QUERY, ORG_TEAMS_QUERY, VIEWER_TEAMS_QUERY,
 } from './queries'
 
 /** How a search is read: `first` items a page, at most `pages` pages. A search with more is cut and marked truncated. */
@@ -21,16 +22,23 @@ interface SearchPage { search: { issueCount: number; pageInfo: { hasNextPage: bo
 
 /**
  * Reads one search to its end or its cap. `run` is shared by the searches of one load: the whole load fails with the
- * first of them, so once one has, the others ask for nothing more.
+ * first of them, so once one has, the others ask for nothing more. A token that may not read what `query` asks of teams
+ * reads the rest of the search with `noTeams`.
  */
 async function searchPages(
-  token: string, query: string, q: string, { first, pages }: Paging, run: { failed: boolean }, fetchImpl: typeof fetch,
+  token: string, query: string, q: string, { first, pages }: Paging, run: { failed: boolean }, fetchImpl: typeof fetch, noTeams?: string,
 ): Promise<{ nodes: Record<string, any>[]; truncated: boolean }> {
   const nodes: Record<string, any>[] = []
   let read = 0
   let cursor: string | null = null
   for (let page = 1; ; page++) {
-    const res: SearchPage = await gql<SearchPage>(token, query, { q, cursor, first }, fetchImpl)
+    const ask = () => gql<SearchPage>(token, query, { q, cursor, first }, fetchImpl)
+    const res: SearchPage = await ask()
+      .catch((e: unknown) => {
+        if (!(e instanceof TokenScopeError) || !noTeams || query === noTeams) throw e
+        query = noTeams
+        return ask()
+      })
       .catch((e: unknown) => { run.failed = true; throw e })
     read += res.search.nodes.length
     nodes.push(...res.search.nodes.filter((n): n is Record<string, any> => n != null))
@@ -58,34 +66,58 @@ export type Teams = Set<string> | null
 interface TeamList { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: ({ slug: string } | null)[] | null }
 interface OrgPage { pageInfo: TeamList['pageInfo']; nodes: ({ login: string; teams: TeamList | null } | null)[] | null }
 
-/** The teams you are on, in every organisation. Anything withheld (a missing scope, an organisation behind SAML) makes them all unknown: half a list would drop requests. */
-async function readTeams(token: string, login: string, fetchImpl: typeof fetch): Promise<Teams> {
+/** GitHub keeps back some of your teams, and would again: an organisation behind SAML, say. */
+class Withheld extends Error {}
+const isWithheld = (e: unknown) => (
+  e instanceof Withheld || e instanceof TokenScopeError || (e instanceof GithubError && (e.status === 403 || /\bSAML\b|\bSSO\b/i.test(e.message))))
+
+/** What there is, or, where GitHub gives null for it, withheld. */
+function given<T>(value: T | null | undefined): T {
+  if (value == null) throw new Withheld()
+  return value
+}
+
+/** The teams you are on, in every organisation. */
+async function readTeams(token: string, login: string, fetchImpl: typeof fetch): Promise<Set<string>> {
   const out = new Set<string>()
-  try {
-    let page: string | null = null
-    do {
-      const { viewer }: { viewer: { organizations: OrgPage } } = await gql(token, VIEWER_TEAMS_QUERY, { login, cursor: page }, fetchImpl)
-      for (const org of viewer.organizations.nodes!) {
-        let teams = org!.teams!
-        for (;;) {
-          for (const team of teams.nodes!) out.add(`${org!.login}/${team!.slug}`.toLowerCase())
-          if (!teams.pageInfo.hasNextPage) break
-          const more: { organization: { teams: TeamList } } = await gql(token, ORG_TEAMS_QUERY, { org: org!.login, login, cursor: teams.pageInfo.endCursor }, fetchImpl)
-          teams = more.organization.teams
-        }
+  let page: string | null = null
+  do {
+    const { viewer }: { viewer: { organizations: OrgPage } } = await gql(token, VIEWER_TEAMS_QUERY, { login, cursor: page }, fetchImpl)
+    for (const node of given(viewer.organizations.nodes)) {
+      const org = given(node)
+      let teams = given(org.teams)
+      for (;;) {
+        for (const team of given(teams.nodes)) out.add(`${org.login}/${given(team).slug}`.toLowerCase())
+        if (!teams.pageInfo.hasNextPage) break
+        const more: { organization: { teams: TeamList | null } | null } = await gql(token, ORG_TEAMS_QUERY, { org: org.login, login, cursor: teams.pageInfo.endCursor }, fetchImpl)
+        teams = given(given(more.organization).teams)
       }
-      page = viewer.organizations.pageInfo.hasNextPage ? viewer.organizations.pageInfo.endCursor : null
-    } while (page !== null)
-    return out
-  } catch {
-    return null
+    }
+    page = viewer.organizations.pageInfo.hasNextPage ? viewer.organizations.pageInfo.endCursor : null
+  } while (page !== null)
+  return out
+}
+
+/**
+ * Your teams, all unknown when any is withheld: half a list would drop requests. What failed for the moment is read once
+ * more (not past a rate limit, which asks to wait), and is worth reading again `later` if it fails still.
+ */
+async function yourTeams(token: string, login: string, fetchImpl: typeof fetch): Promise<{ teams: Teams; later: boolean }> {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      return { teams: await readTeams(token, login, fetchImpl), later: false }
+    } catch (e) {
+      if (isWithheld(e)) return { teams: null, later: false }
+      if (tries === 2 || e instanceof RateLimitError) return { teams: null, later: true }
+    }
   }
 }
 
-/** Who a request asks: `me` for the viewer, a team as `org/slug` (a team belongs to the organisation that owns the repository), null for anyone else. */
+/** Who a request asks: `me` for the viewer, a team as `org/slug` (a team belongs to the organisation that owns the repository) or, unnamed, as `team`, null for anyone else. */
 function askedOf(reviewer: Record<string, any> | null | undefined, repo: string, viewer: string): string | null {
   if (sameLogin(reviewer?.login, viewer)) return ME
-  return reviewer?.slug ? `${repo.split('/')[0]}/${reviewer.slug}` : null
+  if (reviewer?.slug) return `${repo.split('/')[0]}/${reviewer.slug}`
+  return reviewer?.__typename === 'Team' ? TEAM : null
 }
 const ME = 'me'
 const isMine = (team: string, teams: Teams) => teams === null || teams.has(team.toLowerCase())
@@ -94,7 +126,7 @@ const requestBase = (p: Record<string, any>) => ({
   url: p.url as string, repo: p.repository?.nameWithOwner as string, number: p.number as number,
   title: p.title as string, author: (p.author?.login ?? 'ghost') as string,
 })
-const byWhom = (asked: string[]) => (asked.includes(ME) ? { byName: true, teams: [] } : { byName: false, teams: asked })
+const byWhom = (asked: string[]) => (asked.includes(ME) ? { byName: true, teams: [] } : { byName: false, teams: [...new Set(asked)] })
 const timeline = (p: Record<string, any>) => ((p.timelineItems?.nodes ?? []) as (Record<string, any> | null)[])
   .filter((e): e is Record<string, any> => e != null)
   .map((e) => ({ e, at: (e.submittedAt ?? e.createdAt) as string | null }))
@@ -142,22 +174,35 @@ export function resolveRequests(pr: unknown, viewer: string, teams: Teams = new 
  * The request an open pull request makes of the viewer now. Asked by name, since the latest time they were; otherwise
  * through each of their teams asked now, since the earliest of those teams' latest requests; since it was opened when the
  * timeline does not say. GitHub's search returned it, so it does ask them: when none of the teams asked is known as
- * theirs (one nested above it was, say), the teams asked stand.
+ * theirs (one nested above it was, say), the teams asked stand. A list of reviewers cut short is filled up from the
+ * timeline, and then only what is theirs counts: another team may just be the one that shows.
+ *
+ * Requests up to `reviewed`, the viewer's last counted review, are answered: null when no later one is known.
  */
-export function waitingRequest(pr: unknown, viewer: string, teams: Teams): ReviewRequestRecord {
+export function waitingRequest(pr: unknown, viewer: string, teams: Teams, reviewed = 0): ReviewRequestRecord | null {
   const p = pr as Record<string, any>
   const base = requestBase(p)
-  const asked = ((p.reviewRequests?.nodes ?? []) as (Record<string, any> | null)[])
-    .map((r) => askedOf(r?.requestedReviewer, base.repo, viewer)).filter((who) => who !== null)
-  const mine = asked.filter((who) => who !== ME && isMine(who, teams))
-  const by = byWhom(asked.includes(ME) || mine.length === 0 ? asked : mine)
+  /** Who was asked since the last review, and when last; `open` those not taken off again. */
   const latest = new Map<string, string>()
+  const open = new Set<string>()
   for (const { e, at } of timeline(p)) {
     const who = askedOf(e.requestedReviewer, base.repo, viewer)
-    if (who !== null) latest.set(who, at)
+    if (who === null || Date.parse(at) <= reviewed) continue
+    if (e.__typename === 'ReviewRequestRemovedEvent') open.delete(who)
+    else { latest.set(who, at); open.add(who) }
   }
-  const since = (by.byName ? [ME] : by.teams).map((who) => latest.get(who)).filter((at) => at !== undefined)
+  const cut = p.reviewRequests?.pageInfo?.hasNextPage === true
+  const listed = ((p.reviewRequests?.nodes ?? []) as (Record<string, any> | null)[])
+    .map((r) => askedOf(r?.requestedReviewer, base.repo, viewer)).filter((who) => who !== null)
+  const asked = cut ? [...listed, ...open] : listed
+  const mine = asked.filter((who) => who !== ME && isMine(who, teams))
+  const theirs = asked.includes(ME) || mine.length > 0 ? [] : cut || asked.length === 0 ? [TEAM] : asked
+  const by = byWhom(asked.includes(ME) ? asked : [...mine, ...theirs])
+  const earliest = (whom: string[]) => whom.map((who) => latest.get(who)).filter((at) => at !== undefined)
     .reduce<string | null>((a, b) => (a !== null && Date.parse(a) <= Date.parse(b) ? a : b), null)
+  // Asked by name before the review and through a team since, it is the team's request that waits.
+  const since = earliest(by.byName ? [ME] : by.teams) ?? (reviewed > 0 ? earliest(mine) : null)
+  if (since === null && reviewed > 0) return null
   return { ...base, requestedAt: since ?? p.createdAt, reviewedAt: null, ...by }
 }
 
@@ -169,7 +214,7 @@ function openPull(n: Record<string, any>): OpenPull {
     isDraft: !!n.isDraft, checks: checks(commit?.statusCheckRollup?.state),
     reviewDecision: decision(n.reviewDecision ?? null),
     requestedReviewers: (n.reviewRequests?.nodes ?? [])
-      .map((r: any) => r?.requestedReviewer?.login ?? r?.requestedReviewer?.name)
+      .map((r: any) => r?.requestedReviewer?.login ?? r?.requestedReviewer?.name ?? (r?.requestedReviewer?.__typename === 'Team' ? 'a team' : null))
       .filter((x: unknown): x is string => typeof x === 'string'),
   }
 }
@@ -199,23 +244,23 @@ export async function fetchHistory(
   const from = addDays(since, -1)
   const latest = 'sort:updated-desc'
   const run = { failed: false }
-  const [weeks, issues, reviewed, waiting, open, teams] = await Promise.all([
+  const [weeks, issues, reviewed, waiting, open, { teams, later }] = await Promise.all([
     // A search a week: one busy week never pushes the others out of the results.
     Promise.all(weekRanges(since).map((range) =>
       searchPages(token, HISTORY_MERGED_QUERY, `is:pr author:@me is:merged merged:${range} ${latest}`, FINISHED_PAGING, run, fetchImpl))),
     searchPages(token, HISTORY_ISSUES_QUERY, `is:issue assignee:@me is:closed closed:>=${from} ${latest}`, FINISHED_PAGING, run, fetchImpl),
-    searchPages(token, HISTORY_REQUESTS_QUERY, `is:pr reviewed-by:@me -author:@me updated:>=${from} ${latest}`, REQUESTS_PAGING, run, fetchImpl),
+    searchPages(token, HISTORY_REQUESTS_QUERY, `is:pr reviewed-by:@me -author:@me updated:>=${from} ${latest}`, REQUESTS_PAGING, run, fetchImpl, HISTORY_REQUESTS_NO_TEAMS_QUERY),
     // To you or to a team of yours: code owners are asked as teams.
-    searchPages(token, HISTORY_WAITING_QUERY, `is:pr is:open review-requested:@me -author:@me ${latest}`, WAITING_PAGING, run, fetchImpl),
-    searchPages(token, HISTORY_OPEN_QUERY, `is:pr author:@me is:open ${latest}`, OPEN_PAGING, run, fetchImpl),
-    readTeams(token, viewer, fetchImpl),
+    searchPages(token, HISTORY_WAITING_QUERY, `is:pr is:open review-requested:@me -author:@me ${latest}`, WAITING_PAGING, run, fetchImpl, HISTORY_WAITING_NO_TEAMS_QUERY),
+    searchPages(token, HISTORY_OPEN_QUERY, `is:pr author:@me is:open ${latest}`, OPEN_PAGING, run, fetchImpl, HISTORY_OPEN_NO_TEAMS_QUERY),
+    yourTeams(token, viewer, fetchImpl),
   ])
   const answered = uniqueByUrl(reviewed.nodes).flatMap((n) => resolveRequests(n, viewer, teams))
   // One you answered may still be listed as waiting: it is the same request unless it was made again since.
   const lastAnswer = new Map<string, number>()
   for (const r of answered) lastAnswer.set(r.url, Math.max(lastAnswer.get(r.url) ?? 0, Date.parse(r.reviewedAt!)))
-  const unanswered = uniqueByUrl(waiting.nodes).map((n) => waitingRequest(n, viewer, teams))
-    .filter((r) => Date.parse(r.requestedAt) > (lastAnswer.get(r.url) ?? 0))
+  const unanswered = uniqueByUrl(waiting.nodes).map((n) => waitingRequest(n, viewer, teams, lastAnswer.get(n.url)))
+    .filter((r) => r !== null)
 
   return {
     since, fetchedAt: now.toISOString(),
@@ -226,6 +271,7 @@ export async function fetchHistory(
       url: n.url, closedAt: n.closedAt, closedReason: closedReason('CLOSED', n.stateReason ?? null),
       pullUrls: (n.closedByPullRequestsReferences?.nodes ?? []).filter(Boolean).map((r: any) => r.url),
     })),
+    ...(later ? { teamsLater: true } : {}),
     requests: [...answered, ...unanswered],
     openPulls: uniqueByUrl(open.nodes).map(openPull),
     truncated: {

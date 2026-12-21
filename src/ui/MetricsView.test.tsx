@@ -381,13 +381,13 @@ describe('MetricsView', () => {
     const REVIEWS = 'Review requests to you'
     const of = (n: number, hours: number, ...teams: string[]) => ({ ...request(n, `R${n}`, 'ria-ng', ago(hours * HOUR), null), byName: teams.length === 0, teams })
     const REQUESTS = [of(1, 1), of(2, 2, 'acme/platform'), of(3, 3, 'acme/platform', 'acme/web-owners'), of(4, 4, 'acme/platform')]
-    function Chosen({ requests = REQUESTS, waiting = false, start = [], sort = null }: { requests?: ReviewRequestRecord[]; waiting?: boolean; start?: string[]; sort?: Sort<ReviewColumn> | null }) {
+    function Chosen({ requests = REQUESTS, waiting = false, start = [], sort = null, onClose = vi.fn() }: { onClose?(): void; requests?: ReviewRequestRecord[]; waiting?: boolean; start?: string[]; sort?: Sort<ReviewColumn> | null }) {
       const [reviewFilter, onReviewFilter] = useState(start)
       const data = { ...HISTORY, requests, truncated: { ...HISTORY.truncated, waiting } }
       return (
         <MetricsView
           week={{ data: DATA, loading: false, failed: false, load: vi.fn() }} history={{ data, loading: false, failed: false, load: vi.fn() }}
-          now={NOW} notice={null} {...GRID} reviewFilter={reviewFilter} onReviewFilter={onReviewFilter} reviewSort={sort} onClose={vi.fn()}
+          now={NOW} notice={null} {...GRID} reviewFilter={reviewFilter} onReviewFilter={onReviewFilter} reviewSort={sort} onClose={onClose}
         />
       )
     }
@@ -451,6 +451,33 @@ describe('MetricsView', () => {
       open()
       if (start.length === 1 && start[0] !== 'me') expect(items()).toContainEqual(['docs0', 'true'])
       expect(region(REVIEWS).querySelector<HTMLElement>('.mt-list')!.style.getPropertyValue('--least')).toBe('3')
+    })
+
+    it('keeps what it opened with until it closes: focus stays, and Esc closes the menu, not the page', () => {
+      const onClose = vi.fn()
+      render(<Chosen start={['acme/gone']} onClose={onClose} />)
+      open()
+      const gone = within(screen.getByRole('menu')).getByRole('menuitemcheckbox', { name: /^gone/ })
+      gone.focus()
+      fireEvent.click(gone)
+      expect(items()).toEqual([['All requests4', 'true'], ['gone0', 'false'], ['Me1', 'false'], ['platform3', 'false'], ['web-owners1', 'false']])
+      expect(gone).toHaveFocus()
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+      expect(screen.queryByRole('menu')).toBeNull()
+      expect(onClose).not.toHaveBeenCalled()
+      open()
+      expect(items()).toHaveLength(4)
+    })
+
+    it('calls a team what its menu does when it has none', () => {
+      const requests = [of(1, 1), of(2, 2, 'acme-labs/web')]
+      const { unmount } = render(<Chosen start={['acme/web']} requests={requests} />)
+      expect(button()).toHaveTextContent(/^acme\/web$/)
+      expect(within(region(REVIEWS)).getByText('No requests to acme/web this week')).toBeInTheDocument()
+      unmount()
+      render(<Chosen start={['team']} requests={requests} />)
+      expect(button()).toHaveTextContent(/^A team$/)
+      expect(within(region(REVIEWS)).getByText('No requests to a team this week')).toBeInTheDocument()
     })
 
     it('has no menu with no requests at all', () => {
@@ -551,8 +578,34 @@ describe('MetricsView', () => {
       expect(cell('Throughput')).toHaveTextContent('nothing finished yet')
       fireEvent.click(button())
       expect(items().pop()).toEqual(['old-club0', 'true'])
+      const gone = within(screen.getByRole('menu')).getByRole('menuitemcheckbox', { name: /^old-club/ })
+      gone.focus()
+      fireEvent.click(gone)
+      expect(items().pop()).toEqual(['old-club0', 'false'])
+      expect(gone).toHaveFocus()
+      fireEvent.click(gone)
+      expect(button()).toHaveTextContent(/^old-club$/)
       tick(/^All repositories/)
       expect(rows('Your open pull requests')).toHaveLength(4)
+    })
+
+    it('keeps the menu when the only thing in it is unticked', () => {
+      function Bare() {
+        const [scope, onScope] = useState(['old-club/*'])
+        return (
+          <MetricsView
+            week={{ data: { ...DATA, items: [] }, loading: false, failed: false, load }} history={{ data: EMPTY, loading: false, failed: false, load }}
+            now={NOW} notice={null} {...GRID} scope={scope} onScope={onScope} onClose={vi.fn()}
+          />
+        )
+      }
+      render(<Bare />)
+      fireEvent.click(button())
+      const gone = within(screen.getByRole('menu')).getByRole('menuitemcheckbox', { name: /^old-club/ })
+      gone.focus()
+      fireEvent.click(gone)
+      expect(gone).toHaveFocus()
+      expect(items()).toEqual([['All repositories', 'true'], ['old-club0', 'false']])
     })
 
     it('has no menu with nothing to choose from', () => {

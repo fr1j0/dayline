@@ -175,6 +175,8 @@ export const sortReviews = (rows: ReviewRow[], sort: Sort<ReviewColumn> | null) 
 
 /** Whose review requests show: `me` for those asking you by name, a team as `org/slug`; none chosen is all of them. */
 export const ME = 'me'
+/** A team GitHub does not name to this token. */
+export const TEAM = 'team'
 /** Two choices never hold one request, but where several of your teams were asked: then each has it. */
 const askedVia = (r: ReviewRequestRecord) => (r.byName ? [ME] : r.teams)
 export const reviewsFor = <R extends ReviewRequestRecord>(rows: R[], chosen: string[]): R[] => (
@@ -189,7 +191,7 @@ export function reviewChoices(rows: ReviewRequestRecord[], chosen: string[]): { 
   const shared = (key: string) => teams.some((t) => t !== key && slugOf(t) === slugOf(key))
   return [
     { key: ME, label: 'Me', count: counts.get(ME)! },
-    ...teams.map((key) => ({ key, label: shared(key) ? key : slugOf(key), count: counts.get(key)! }))
+    ...teams.map((key) => ({ key, label: key === TEAM ? 'A team' : shared(key) ? key : slugOf(key), count: counts.get(key)! }))
       .sort((a, b) => b.count - a.count || compare(slugOf(a.key), slugOf(b.key)) || compare(a.key, b.key)),
   ]
 }

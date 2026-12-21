@@ -103,8 +103,10 @@ describe('resolveRequests', () => {
 
 describe('waitingRequest', () => {
   const MINE = new Set(['acme/web-owners', 'acme/platform'])
-  const waiting = (reviewers: object[], timeline: unknown[], teams: Set<string> | null = MINE) => {
-    const r = waitingRequest(pr(timeline, { createdAt: day(1, 0), reviewRequests: { nodes: reviewers.map((requestedReviewer) => ({ requestedReviewer })) } }), VIEWER, teams)
+  const waiting = (reviewers: object[], timeline: unknown[], teams: Set<string> | null = MINE, { cut = false, reviewed = 0 } = {}) => {
+    const reviewRequests = { pageInfo: { hasNextPage: cut }, nodes: reviewers.map((requestedReviewer) => ({ requestedReviewer })) }
+    const r = waitingRequest(pr(timeline, { createdAt: day(1, 0), reviewRequests }), VIEWER, teams, reviewed)
+    if (r === null) return null
     expect(r.reviewedAt).toBeNull()
     return [r.requestedAt, r.byName, r.teams]
   }
@@ -133,16 +135,48 @@ describe('waitingRequest', () => {
   it('keeps one asked of a team above yours, under the name asked, and any team when yours are not known', () => {
     expect(waiting([team('everyone')], [teamAsked(day(2), 'everyone')])).toEqual([day(2), false, ['acme/everyone']])
     expect(waiting([team('platform'), team('design')], [teamAsked(day(2), 'design')], null)).toEqual([day(2), false, ['acme/platform', 'acme/design']])
-    // A team GitHub will not name.
-    expect(waiting([{}], [], null)).toEqual([day(1, 0), false, []])
+  })
+
+  it('counts a team GitHub will not name as a team', () => {
+    const unnamed = { __typename: 'Team' }
+    const event = { __typename: 'ReviewRequestedEvent', createdAt: day(2), requestedReviewer: unnamed }
+    expect(waiting([unnamed, { __typename: 'User', login: 'ria-ng' }], [event, requested(day(3), 'ria-ng')], null)).toEqual([day(2), false, ['team']])
+    // Not even what it is: the search found it, and not by your name.
+    expect(waiting([{}], [], null)).toEqual([day(1, 0), false, ['team']])
+    expect(resolveRequests(pr([event, review(day(3))]), VIEWER, null)).toMatchObject([{ requestedAt: day(2), byName: false, teams: ['team'] }])
+  })
+
+  it('looks in the timeline for you and your teams when the list of reviewers was cut', () => {
+    const others = Array.from({ length: 100 }, (_, i) => ({ login: `someone-${i}` }))
+    const cut = { cut: true }
+    expect(waiting(others, [requested(day(2)), teamAsked(day(3), 'platform')], MINE, cut)).toEqual([day(2), true, []])
+    expect(waiting([...others, team('design')], [teamAsked(day(2), 'design'), teamAsked(day(3), 'platform')], MINE, cut)).toEqual([day(3), false, ['acme/platform']])
+    // Somebody else's team is never yours for being the one that shows.
+    expect(waiting([...others, team('design')], [teamAsked(day(2), 'design')], MINE, cut)).toEqual([day(1, 0), false, ['team']])
+    expect(waiting([...others, team('platform')], [teamAsked(day(2), 'platform'), teamRemoved(day(2, 12), 'web-owners')], MINE, cut)).toEqual([day(2), false, ['acme/platform']])
+    // One taken off since is not one that waits.
+    expect(waiting(others, [teamAsked(day(2), 'web-owners'), teamRemoved(day(2, 12), 'web-owners'), teamAsked(day(3), 'platform')], MINE, cut)).toEqual([day(3), false, ['acme/platform']])
+    // Your teams not known: you by name are looked for all the same.
+    expect(waiting([...others, team('design')], [teamAsked(day(2), 'design'), requested(day(3))], null, cut)).toEqual([day(3), true, []])
+  })
+
+  it('counts only from requests made after your last review, and is none without one', () => {
+    const both = [team('platform'), team('web-owners')]
+    const asked = [teamAsked(day(1), 'platform'), teamAsked(day(1), 'web-owners')]
+    const reviewed = { reviewed: Date.parse(day(2)) }
+    expect(waiting(both, [...asked, teamAsked(day(3), 'platform')], MINE, reviewed)).toEqual([day(3), false, ['acme/platform', 'acme/web-owners']])
+    expect(waiting(both, asked, MINE, reviewed)).toBeNull()
+    expect(waiting(both, [...asked, teamAsked(day(2), 'platform')], MINE, reviewed)).toBeNull()
+    expect(waiting(both, [], MINE, reviewed)).toBeNull()
   })
 })
 
 // A fake GitHub: each search kind answers from its own list, a page at a time, by cursor; merged pull
 // requests by the range asked for, both ends included, as GitHub does.
-interface Lists { merged?: unknown[]; issues?: unknown[]; reviewed?: unknown[]; requested?: unknown[]; open?: unknown[]; hasMore?: Set<string>; found?: Record<string, number>; orgs?: unknown }
+interface Lists { merged?: unknown[]; issues?: unknown[]; reviewed?: unknown[]; requested?: unknown[]; open?: unknown[]; hasMore?: Set<string>; found?: Record<string, number>; orgs?: unknown; noTeamScope?: Set<string> }
+const NO_ORG_SCOPE = { data: null, errors: [{ type: 'INSUFFICIENT_SCOPES', message: "The 'slug' field requires one of the following scopes: ['read:org', 'read:discussion'], but your token has only been granted the: ['read:project', 'repo'] scopes." }] }
 function fakeGithub(lists: Lists) {
-  const calls: { kind: string; q: string; cursor: string | null; first: number }[] = []
+  const calls: { kind: string; q: string; cursor: string | null; first: number; teams: boolean }[] = []
   const impl = (async (_url: string, init: { body: string }) => {
     const { variables } = JSON.parse(init.body) as { variables: { q?: string; cursor: string | null; first: number } }
     // The one request without a search: your organisations and your teams in them.
@@ -150,7 +184,9 @@ function fakeGithub(lists: Lists) {
     const q = variables.q
     const kind = q.includes('is:merged') ? 'merged' : q.includes('is:closed') ? 'issues' : q.includes('reviewed-by') ? 'reviewed'
       : q.includes('review-requested') ? 'requested' : 'open'
-    calls.push({ kind, q, cursor: variables.cursor, first: variables.first })
+    const teams = init.body.includes('on Team')
+    calls.push({ kind, q, cursor: variables.cursor, first: variables.first, teams })
+    if (teams && lists.noTeamScope?.has(kind)) return new Response(JSON.stringify(NO_ORG_SCOPE), { status: 200 })
     const [, from, to] = q.match(/merged:(\S+)\.\.(\S+)/) ?? []
     const all = ((lists[kind as keyof Lists] as unknown[] | undefined) ?? [])
       .filter((n) => !from || ((n as { mergedAt: string }).mergedAt >= from && (n as { mergedAt: string }).mergedAt <= to))
@@ -345,6 +381,58 @@ describe('fetchHistory', () => {
     const labs = waits(3, 'docs', { repository: { nameWithOwner: 'acme-labs/site' } })
     const reviewed = [pr([teamAsked(day(1), 'web-owners'), review(day(2))], { number: 9, url: 'u9' }), pr([teamAsked(day(1), 'docs'), review(day(2))], { number: 10, url: 'u10' })]
     expect(await asked([labs], answer, reviewed)).toEqual([[9, day(2), ['acme/web-owners']], [3, null, ['acme-labs/docs']]])
+  })
+
+  it('reads everything with a token that may not read teams, each search asking again without their names', async () => {
+    const team = { __typename: 'Team' }
+    const event = (at: string) => ({ __typename: 'ReviewRequestedEvent', createdAt: at, requestedReviewer: team })
+    const wait = pr([event(day(2))], { createdAt: day(1), reviewRequests: { nodes: [{ requestedReviewer: team }] } })
+    const { impl, calls } = fakeGithub({
+      orgs: () => NO_ORG_SCOPE, noTeamScope: new Set(['reviewed', 'requested', 'open']),
+      reviewed: Array.from({ length: 30 }, (_, i) => pr([event(day(1)), review(day(2))], { number: 100 + i, url: `u${i}` })), requested: [wait],
+      open: [{ ...mergedPull(5), updatedAt: day(6), reviewRequests: { nodes: [{ requestedReviewer: team }] } }],
+    })
+    const out = await fetchHistory('tok', VIEWER, '2026-11-16', new Date(), impl)
+    expect(out.requests).toHaveLength(31)
+    expect(out.requests.every((r) => !r.byName && r.teams.join() === 'team')).toBe(true)
+    expect(out.openPulls[0].requestedReviewers).toEqual(['a team'])
+    // Once with the names, then without them to the end of the search.
+    for (const [kind, asked] of [['reviewed', [true, false, false]], ['requested', [true, false]], ['open', [true, false]]] as const) {
+      expect(calls.filter((c) => c.kind === kind).map((c) => c.teams), kind).toEqual(asked)
+    }
+    expect(out.teamsLater).toBeUndefined()
+  })
+
+  it('fails as before on a scope the searches need for more than teams', async () => {
+    const failing = (async () => new Response(JSON.stringify(NO_ORG_SCOPE), { status: 200 })) as unknown as typeof fetch
+    await expect(fetchHistory('tok', VIEWER, '2026-11-16', new Date(), failing)).rejects.toThrow('read:org')
+  })
+
+  it('asks for a hundred reviewers and whether there are more', () => {
+    for (const query of [HISTORY_WAITING_QUERY, HISTORY_OPEN_QUERY]) expect(query).toContain('reviewRequests(first: 100)')
+    expect(HISTORY_WAITING_QUERY).toMatch(/reviewRequests\(first: 100\) \{ pageInfo \{ hasNextPage \}/)
+  })
+
+  it('reads your teams once more when they fail for a moment, and says when they are worth reading again', async () => {
+    const read = async (answers: unknown[]) => {
+      let asked = 0
+      const out = await fetchHistory('tok', VIEWER, '2026-11-16', new Date(), fakeGithub({ requested: [waits(3, 'design'), waits(4, 'platform')], orgs: () => answers[asked++] ?? answers[answers.length - 1] }).impl)
+      return { asked, later: out.teamsLater, teams: out.requests.map((r) => r.teams) }
+    }
+    const broken = { errors: [{ message: 'Something went wrong' }] }
+    expect(await read([broken, orgs([org('acme', ['platform'])])])).toEqual({ asked: 2, later: undefined, teams: [['acme/design'], ['acme/platform']] })
+    expect(await read([broken])).toEqual({ asked: 2, later: true, teams: [['acme/design'], ['acme/platform']] })
+    // What asking again will not change is asked once, and kept.
+    expect(await read([NO_ORG_SCOPE])).toMatchObject({ asked: 1, later: undefined })
+    expect(await read([{ ...orgs([null]), errors: [{ type: 'FORBIDDEN', message: 'SAML' }] }])).toMatchObject({ asked: 1, later: undefined })
+  })
+
+  it('keeps a request made again to one team while another is still listed from before your review', async () => {
+    const reviewRequests = { nodes: ['platform', 'web-owners'].map((slug) => ({ requestedReviewer: { slug } })) }
+    const list = [pr([teamAsked(day(1), 'platform'), teamAsked(day(1), 'web-owners'), review(day(2)), teamAsked(day(3), 'platform')], { createdAt: day(1), reviewRequests })]
+    expect(await asked(list, () => orgs([org('acme', ['platform', 'web-owners'])]), list)).toEqual([
+      [7, day(2), ['acme/platform', 'acme/web-owners']], [7, null, ['acme/platform', 'acme/web-owners']],
+    ])
   })
 
   it.each([

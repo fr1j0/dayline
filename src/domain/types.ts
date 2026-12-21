@@ -128,4 +128,6 @@ export interface MetricsHistory {
   merged: HistoryPull[]; closedIssues: HistoryIssue[]; requests: ReviewRequestRecord[]; openPulls: OpenPull[]
   /** Lists cut short, by a page cap or by GitHub's own limit on a search: `requests` the ones you answered, `waiting` the ones you have not. */
   truncated: { merged: boolean; issues: boolean; requests: boolean; waiting: boolean; open: boolean }
+  /** Your teams could not be read for the moment, so any team counts as yours: worth reading again soon. */
+  teamsLater?: boolean
 }

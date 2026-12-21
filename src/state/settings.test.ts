@@ -64,7 +64,7 @@ describe("the choice of Metrics' review requests", () => {
   })
 
   it('keeps what can be read, each once, and comes back as it was saved', async () => {
-    expect(mergeSettings({ reviewFilter: ['me', 4, 'acme/platform', 'me'] }).reviewFilter).toEqual(['me', 'acme/platform'])
+    expect(mergeSettings({ reviewFilter: ['me', 4, 'acme/platform', 'me', 'team'] }).reviewFilter).toEqual(['me', 'acme/platform', 'team'])
     await saveSettings({ ...DEFAULT_SETTINGS, reviewFilter: ['acme/platform', 'me'] })
     expect((await loadSettings()).reviewFilter).toEqual(['acme/platform', 'me'])
   })

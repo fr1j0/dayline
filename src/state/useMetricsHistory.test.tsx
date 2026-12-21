@@ -10,7 +10,7 @@ vi.mock('../data/history', () => ({ fetchHistory: (...a: unknown[]) => fetchHist
 
 import type { RecapData } from '../rules/recap'
 import { MetricsView } from '../ui/MetricsView'
-import { clearMetricsHistory, HISTORY_CACHE_MS, useMetricsHistory, type MetricsHistoryState } from './useMetricsHistory'
+import { clearMetricsHistory, HISTORY_CACHE_MS, TEAMS_CACHE_MS, useMetricsHistory, type MetricsHistoryState } from './useMetricsHistory'
 
 const WEEK: WeekRule = { start: 'monday', weekends: false }
 // Wednesday 2026-12-16: this week's Monday is 12-14, so the history starts 4 weeks earlier, on 11-16.
@@ -63,6 +63,22 @@ describe('useMetricsHistory', () => {
     await flush()
     expect(fetchHistoryMock).toHaveBeenCalledTimes(2)
     expect(result.current.data).toEqual(history('two'))
+  })
+
+  it('reads again after 2 minutes when your teams could not be read for the moment', async () => {
+    fetchHistoryMock.mockResolvedValueOnce({ ...history('one'), teamsLater: true })
+    const { result } = renderHook(() => useMetricsHistory('me', WEEK))
+    const load = async () => { act(() => result.current.load()); await flush() }
+    await load()
+    await act(async () => { vi.advanceTimersByTime(TEAMS_CACHE_MS - 1000) })
+    await load()
+    expect(fetchHistoryMock).toHaveBeenCalledTimes(1)
+    await act(async () => { vi.advanceTimersByTime(2000) })
+    await load()
+    expect(fetchHistoryMock).toHaveBeenCalledTimes(2)
+    await act(async () => { vi.advanceTimersByTime(TEAMS_CACHE_MS + 1000) })
+    await load()
+    expect(fetchHistoryMock).toHaveBeenCalledTimes(2)
   })
 
   it('never runs two fetches at once', async () => {

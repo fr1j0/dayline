@@ -45,15 +45,6 @@ export function placePopover(
   return { left, top: Math.max(m, top), x, y, maxHeight }
 }
 
-/** Where an element's box starts, whatever scale its opening motion has it at. */
-function landing(el: HTMLElement): { left: number; top: number } {
-  const motion = el.style.animation
-  el.style.animation = 'none'
-  const { left, top } = el.getBoundingClientRect()
-  el.style.animation = motion
-  return { left, top }
-}
-
 /**
  * Places an open popover with `placePopover`, against its trigger: the popover's positioned parent, which wraps
  * the button (or, for a saved view's menu, the chip; for the suggestions, the command bar). It places again when
@@ -79,8 +70,9 @@ export function usePopoverPlacement(
         { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, { gap, prefer },
       )
       // What a fixed one is placed from is the window, but in WebKit the size container around it: ask where it lands.
-      if (fixed) Object.assign(el.style, { left: '0px', top: '0px' })
-      const origin = fixed ? landing(el) : parent.getBoundingClientRect()
+      // Unfolding from its top, its top is true even in mid-motion.
+      if (fixed) { Object.assign(el.style, { left: '0px', top: '0px' }); el.dataset.popX = 'start'; el.dataset.popY = 'below' }
+      const origin = (fixed ? el : parent).getBoundingClientRect()
       Object.assign(el.style, {
         left: `${at.left - origin.left - (fixed ? 0 : parent.clientLeft)}px`, top: `${at.top - origin.top - (fixed ? 0 : parent.clientTop)}px`,
         right: 'auto', bottom: 'auto', maxHeight: at.maxHeight === null ? '' : `${at.maxHeight}px`,

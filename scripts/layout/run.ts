@@ -850,6 +850,17 @@ const CHECKS: Check[] = [
       await settle(page)
       problems.push(...await page.evaluate(menuProblems))
       const before = await rects()
+      // Following its button as the page scrolls or the window changes, it does not open anew.
+      await page.evaluate(() => {
+        document.addEventListener('animationstart', (e) => { if (e.animationName === 'pop-in') document.documentElement.dataset.opened = 'again' })
+        document.querySelector('.mt-scroll')!.scrollTop -= 10
+      })
+      await resize(page, width, height + 40)
+      await resize(page, width, height)
+      await page.evaluate(() => { document.querySelector('.mt-scroll')!.scrollTop += 10 })
+      await settle(page)
+      if (await page.evaluate(() => document.documentElement.dataset.opened)) problems.push('the menu opens again as the page scrolls')
+      problems.push(...await page.evaluate(menuProblems))
       // Each on its own first, so the button carries every name; then several.
       const items = page.locator('.mt-picks .menu-item')
       const count = Math.min(6, await items.count())
@@ -903,6 +914,26 @@ const CHECKS: Check[] = [
       return problems
     },
   }))),
+  // Every line the footer can add at once: lists cut short, offline, a history that could not be read again.
+  ...([[820, 520], [960, 880], [1180, 880], [1280, 1000]] as const).map(([width, height]): Check => ({
+    name: `Metrics at ${width}×${height}, the footer with every note: ${height >= 1000 ? 'nothing scrolls but the lists' : 'scrolls to its last panel and no further'}, the footer whole`,
+    view: 'expanded',
+    params: 'frame=window&view=metrics&history=stale&notice=offline',
+    run: async (page) => {
+      await resize(page, width, height)
+      const problems = [...await page.evaluate(metricsProblems, width >= 960), ...await page.evaluate(metricsFit, height >= 1000)]
+      const notes = await page.locator('.mt-foot > *').count()
+      if (notes < 5) problems.push(`the footer has ${notes} notes, not all of them`)
+      problems.push(...await page.evaluate(() => {
+        const area = document.querySelector('.mt-scroll')!
+        area.scrollTop = area.scrollHeight
+        const last = Math.max(...[...document.querySelectorAll('.mt-panel')].map((p) => p.getBoundingClientRect().bottom))
+        const [end, foot] = [area.getBoundingClientRect().bottom, document.querySelector('.mt-foot')!.getBoundingClientRect()]
+        return [...(last > end + 0.5 ? ['the last panel cannot be reached'] : []), ...(end > foot.top + 0.5 ? ['the footer covers the page'] : [])]
+      }))
+      return problems
+    },
+  })),
   // The page with nothing on it, still loading, or failed fits the window too.
   ...(['loading', 'failed', 'empty'] as const).map((history): Check => ({
     name: `Metrics at 1180×880, history ${history}: fits the window, nothing scrolls`,

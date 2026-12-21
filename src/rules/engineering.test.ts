@@ -311,6 +311,11 @@ describe('engineeringMetrics', () => {
       expect(reviewChoices([], [])).toEqual([{ key: 'me', label: 'Me', count: 0 }])
     })
 
+    it('calls a team GitHub does not name a team', () => {
+      expect(reviewChoices([asked(1, ['team']), asked(2, ['acme/web'])], [])).toContainEqual({ key: 'team', label: 'A team', count: 1 })
+      expect(reviewsFor([asked(1, ['team']), asked(2, ['acme/web'])], ['team']).map((r) => r.number)).toEqual([1])
+    })
+
     it('names the organisation where two teams share a name', () => {
       expect(reviewChoices([asked(1, ['acme/web']), asked(2, ['acme-labs/web']), asked(3, ['acme/api'])], []).map((c) => c.label)).toEqual(['Me', 'api', 'acme-labs/web', 'acme/web'])
     })

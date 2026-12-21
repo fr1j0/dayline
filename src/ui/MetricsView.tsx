@@ -1,8 +1,8 @@
-import { useEffect, useId, useMemo, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { OpenPull } from '../domain/types'
 import {
   engineeringMetrics, formatDuration, nextSort, OPEN_FIRST, REVIEW_FIRST, reviewStage, sortOpenPulls, sortReviews, type Change, type EngineeringMetrics,
-  ME, reviewChoices, reviewsFor, toggleIn, type OpenColumn, type OpenPullRow, type ReviewColumn, type ReviewRow, type ReviewStage, type Sort, type SortDir,
+  ME, reviewChoices, reviewsFor, TEAM, toggleIn, type OpenColumn, type OpenPullRow, type ReviewColumn, type ReviewRow, type ReviewStage, type Sort, type SortDir,
 } from '../rules/engineering'
 import { narrowTo, scopeGroups, scopeName, toggleScope, type Scope, type ScopeGroup } from '../rules/scope'
 import { clockTime, weekOf } from '../rules/time'
@@ -242,12 +242,13 @@ function OpenPulls({ rows, sort, onSort }: Sorting<OpenColumn> & { rows: OpenPul
 }
 
 /** What the list says when nobody asked, all being chosen or some. */
-function noRequests(chosen: string[]): string {
+function noRequests(chosen: string[], label: string): string {
   if (chosen.length === 0) return 'No review requests this week'
   if (chosen.length > 1) return 'No requests to these this week'
-  return chosen[0] === ME ? 'Nobody asked you by name this week' : `No requests to ${teamName(chosen[0])} this week`
+  return chosen[0] === ME ? 'Nobody asked you by name this week' : `No requests to ${chosen[0] === TEAM ? 'a team' : label} this week`
 }
-const teamName = (team: string) => team.slice(team.indexOf('/') + 1)
+/** One choice as the menu calls it. */
+const labelOf = (rows: ReviewRow[], chosen: string[]) => reviewChoices(rows, chosen).find((c) => c.key === chosen[0])?.label ?? ''
 
 function ReviewFilter({ rows, chosen, onChange }: { rows: ReviewRow[]; chosen: string[]; onChange(chosen: string[]): void }) {
   const choices = reviewChoices(rows, chosen).map((c) => ({ ...c, checked: chosen.includes(c.key) }))
@@ -278,9 +279,9 @@ function ScopeMenu({ groups, scope, onChange }: { groups: ScopeGroup[]; scope: S
   )
 }
 
-function ReviewRequests({ rows, chosen, weekStart, now, sort, onSort }: Sorting<ReviewColumn> & { rows: ReviewRow[]; chosen: string[]; weekStart: Date; now: Date }) {
+function ReviewRequests({ rows, all, chosen, weekStart, now, sort, onSort }: Sorting<ReviewColumn> & { rows: ReviewRow[]; all: ReviewRow[]; chosen: string[]; weekStart: Date; now: Date }) {
   const sorted = useMemo(() => sortReviews(rows, sort), [rows, sort])
-  if (rows.length === 0) return <p className="mt-none">{noRequests(chosen)}</p>
+  if (rows.length === 0) return <p className="mt-none">{noRequests(chosen, labelOf(all, chosen))}</p>
   return (
     <ScrollRows label="Review requests to you, all rows" className="mt-reviews" count={rows.length} shown={REVIEWS_SHOWN} fill order={`${orderOf(sort)} ${chosen.join()}`}>
       {(height) => (
@@ -348,6 +349,9 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
     () => (history.data && week.data ? scopeGroups(history.data, week.data.items, scope) : []),
     [history.data, week.data, scope],
   )
+  // Once there, the menu stays: unticking the only thing in it must not take it away under the focus.
+  const [hadGroups, setHadGroups] = useState(false)
+  if (groups.length > 0 && !hadGroups) setHadGroups(true)
   const requests = m?.review.rows ?? NO_ROWS
   const reviews = useMemo(() => reviewsFor(requests, reviewFilter), [requests, reviewFilter])
   // Bones only with nothing to show: a history read again keeps the page, and its numbers change when it lands.
@@ -368,7 +372,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
         </button>
         <h1 className="h1" data-anchor="metrics-title">This week</h1>
         {m && <span className="mt-range">{shortRange(dateOf(m.weekStart), now)} · compared with your previous 4 weeks</span>}
-        {groups.length > 0 && <ScopeMenu groups={groups} scope={scope} onChange={onScope} />}
+        {m && (groups.length > 0 || hadGroups) && <ScopeMenu groups={groups} scope={scope} onChange={onScope} />}
         <kbd aria-hidden="true">Esc</kbd>
       </div>
       <div className="mt-scroll">
@@ -401,7 +405,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
               >
                 <Room rows={Math.min(REVIEWS_SHOWN, history.data!.requests.length)}>
                   <ReviewRequests
-                    rows={reviews} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)} now={now}
+                    rows={reviews} all={requests} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)} now={now}
                     sort={reviewSort} onSort={onReviewSort}
                   />
                 </Room>

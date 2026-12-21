@@ -160,7 +160,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     openSort: knownSort(stored.openSort, OPEN_FIRST),
     reviewSort: knownSort(stored.reviewSort, REVIEW_FIRST),
     metricsScope: knownStrings(stored.metricsScope, /^[^\s/*]+\/(\*|[^\s/*]+)$/),
-    reviewFilter: knownStrings(stored.reviewFilter, /^(me|[^\s/]+\/[^\s/]+)$/),
+    reviewFilter: knownStrings(stored.reviewFilter, /^(me|team|[^\s/]+\/[^\s/]+)$/),
     weekStart: stored.weekStart === 'sunday' ? 'sunday' : 'monday',
     showWeekends: stored.showWeekends === true,
     filterProjectId: idOrNull(stored.filterProjectId),

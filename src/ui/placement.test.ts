@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { placePopover } from './placement'
+import { renderHook } from '@testing-library/react'
+import { placePopover, usePopoverPlacement } from './placement'
 
 const view = { width: 820, height: 520 }
 /** A trigger at `left`, `top`, 80×28. */
@@ -46,5 +47,22 @@ describe('placePopover', () => {
       .toEqual({ left: 24, top: 106, x: 'start', y: 'below', maxHeight: 406 })
     expect(placePopover(trigger(24, 440), { width: 260, height: 480 }, view, { gap: 6 }))
       .toEqual({ left: 24, top: 8, x: 'start', y: 'above', maxHeight: 426 })
+  })
+})
+
+describe('usePopoverPlacement', () => {
+  it('leaves the opening motion alone when it places a fixed popover again', () => {
+    const el = document.createElement('div')
+    document.body.appendChild(document.createElement('span')).appendChild(el)
+    el.style.position = 'fixed'
+    const set: string[] = []
+    Object.defineProperty(el.style, 'animation', { get: () => '', set: (v: string) => { set.push(v) } })
+    const { unmount } = renderHook(() => usePopoverPlacement({ current: el }, true))
+    for (let i = 0; i < 3; i += 1) document.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('resize'))
+    expect(el.style.left).not.toBe('')
+    expect(set).toEqual([])
+    unmount()
+    el.parentElement!.remove()
   })
 })

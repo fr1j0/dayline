@@ -6,8 +6,12 @@ import { MenuButton } from './MenuButton'
 export interface CheckItem { key: string; label: string; count: number; checked: boolean; group?: boolean; inner?: boolean }
 
 function Items({ all, count, items, onAll, onToggle }: { all: string; count?: number; items: CheckItem[]; onAll(): void; onToggle(key: string): void }) {
-  // The order it opened in: ticking moves nothing under the pointer. What arrives meanwhile goes last.
-  const [order] = useState(() => new Map(items.map((i, n) => [i.key, n])))
+  // What it opened with, in that order: ticking moves nothing under the pointer, and takes nothing away under the focus.
+  // What arrives meanwhile goes last.
+  const [opened] = useState(items)
+  const order = new Map(opened.map((i, n) => [i.key, n]))
+  const now = new Set(items.map((i) => i.key))
+  const listed = [...items, ...opened.filter((i) => !now.has(i.key)).map((i) => ({ ...i, count: 0, checked: false }))]
   const place = (i: CheckItem) => order.get(i.key) ?? Infinity
   const none = !items.some((i) => i.checked)
   const row = (i: CheckItem | null) => (
@@ -20,7 +24,7 @@ function Items({ all, count, items, onAll, onToggle }: { all: string; count?: nu
       {(i ? i.count : count) !== undefined && <span className="mt-pick-n">{i ? i.count : count}</span>}
     </button>
   )
-  return <>{row(null)}{items.map((i, n) => ({ i, n })).sort((a, b) => place(a.i) - place(b.i) || a.n - b.n).map(({ i }) => row(i))}</>
+  return <>{row(null)}{listed.map((i, n) => ({ i, n })).sort((a, b) => place(a.i) - place(b.i) || a.n - b.n).map(({ i }) => row(i))}</>
 }
 
 /** A quiet button that says what is chosen, and its menu of things to tick: any number of them, with `all` on top for none. It stays open while ticking. */

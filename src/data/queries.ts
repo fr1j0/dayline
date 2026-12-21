@@ -179,27 +179,39 @@ query HistoryIssues($q: String!, $cursor: String, $first: Int!) {
 // What you reviewed. The timeline holds the requests, their removals, my reviews and the end of the pull request, to
 // resolve in order. Kept small for cost (13 points a page of 25, not 51): a pull request with more matching timeline
 // events than the last 50 can lose its earliest ones.
-const REVIEWER = 'requestedReviewer { ... on User { login } ... on Team { slug } }'
-export const HISTORY_REQUESTS_QUERY = HISTORY_SEARCH(`
+//
+// A team's own fields need read:org, which a token with only `repo` and `read:project` lacks, and GitHub refuses the whole
+// query for them. So each query that names teams has a twin that does not, and says only that a team was asked.
+const REVIEWER = (teams: boolean) => `requestedReviewer { __typename ... on User { login }${teams ? ' ... on Team { slug }' : ''} }`
+const REQUESTS = (teams: boolean) => HISTORY_SEARCH(`
   number title url repository { nameWithOwner } author { login }
   timelineItems(last: 50, itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT, PULL_REQUEST_REVIEW, CLOSED_EVENT, MERGED_EVENT]) {
     nodes {
       __typename
-      ... on ReviewRequestedEvent { createdAt ${REVIEWER} }
-      ... on ReviewRequestRemovedEvent { createdAt ${REVIEWER} }
+      ... on ReviewRequestedEvent { createdAt ${REVIEWER(teams)} }
+      ... on ReviewRequestRemovedEvent { createdAt ${REVIEWER(teams)} }
       ... on PullRequestReview { submittedAt state body author { login } comments(first: 5) { nodes { replyTo { id } } } }
       ... on ClosedEvent { createdAt }
       ... on MergedEvent { createdAt }
     }
   }`)
+export const HISTORY_REQUESTS_QUERY = REQUESTS(true)
+export const HISTORY_REQUESTS_NO_TEAMS_QUERY = REQUESTS(false)
 
-// What waits for your review: who is asked now, and when they were. No reviews or comments, so a page of 100 stays cheap.
-export const HISTORY_WAITING_QUERY = HISTORY_SEARCH(`
+// What waits for your review: who is asked now, and when they were (taken off too, for a list of reviewers with more than
+// its 100). No reviews or comments, so a page of 100 stays cheap: about 2 points, however many reviewers it reads.
+const WAITING = (teams: boolean) => HISTORY_SEARCH(`
   createdAt number title url repository { nameWithOwner } author { login }
-  reviewRequests(first: 10) { nodes { ${REVIEWER} } }
-  timelineItems(last: 20, itemTypes: [REVIEW_REQUESTED_EVENT]) {
-    nodes { __typename ... on ReviewRequestedEvent { createdAt ${REVIEWER} } }
+  reviewRequests(first: 100) { pageInfo { hasNextPage } nodes { ${REVIEWER(teams)} } }
+  timelineItems(last: 50, itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT]) {
+    nodes {
+      __typename
+      ... on ReviewRequestedEvent { createdAt ${REVIEWER(teams)} }
+      ... on ReviewRequestRemovedEvent { createdAt ${REVIEWER(teams)} }
+    }
   }`)
+export const HISTORY_WAITING_QUERY = WAITING(true)
+export const HISTORY_WAITING_NO_TEAMS_QUERY = WAITING(false)
 
 // The teams you are on, by organisation. It needs read:org, which a pasted token may lack: the history does without it.
 export const VIEWER_TEAMS_QUERY = `
@@ -216,9 +228,11 @@ query OrgTeams($org: String!, $login: String!, $cursor: String) {
   organization(login: $org) { teams(first: 100, after: $cursor, userLogins: [$login]) { pageInfo { hasNextPage endCursor } nodes { slug } } }
 }`
 
-export const HISTORY_OPEN_QUERY = HISTORY_SEARCH(`
+const OPEN = (teams: boolean) => HISTORY_SEARCH(`
   createdAt updatedAt additions deletions isDraft reviewDecision number title url repository { nameWithOwner }
   ${LAST_COMMIT}
-  reviewRequests(first: 10) {
-    nodes { requestedReviewer { ... on User { login } ... on Bot { login } ... on Mannequin { login } ... on Team { name } } }
+  reviewRequests(first: 100) {
+    nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } ... on Mannequin { login }${teams ? ' ... on Team { name }' : ''} } }
   }`)
+export const HISTORY_OPEN_QUERY = OPEN(true)
+export const HISTORY_OPEN_NO_TEAMS_QUERY = OPEN(false)
