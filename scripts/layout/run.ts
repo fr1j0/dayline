@@ -596,14 +596,19 @@ function metricsProblems(wide: boolean): string[] {
     // One line a row, and the rows that show, whole: the first 3 or 4, or once scrolled the last.
     const rows = [...p.querySelectorAll('.mt-table tbody tr')].map(box)
     if (rows.length === 0) continue
-    if (rows.some((r) => r.height > 37.5)) out.push(`a row of "${name(p)}" is taller than one line`)
     const view = p.querySelector('.mt-rows-in')
+    // Those that fill their panel share what is left over, less than a row, to the pixel.
+    const fill = p.querySelector('.mt-fill')
+    const most = fill ? Math.max(4, Math.floor((box(fill).height - 27.5) / 37)) : 3
+    const over = fill && rows.length >= most ? (box(fill).height - 28) / most : 37
+    if (rows.some((r) => Math.abs(r.height - over) > 1.01)) out.push(`a row of "${name(p)}" is not one line of ${over}px`)
+    if (fill && Math.abs(box(fill).bottom - edge.bottom) > 0.5) out.push(`the list of "${name(p)}" stops ${edge.bottom - box(fill).bottom}px above its panel's edge`)
     const top = box(p.querySelector('.mt-table thead')!).bottom
     const bottom = Math.min(edge.bottom, view ? box(view).bottom : edge.bottom)
     const stuck = view ? box(p.querySelector('.mt-table th')!).bottom : top
     const seen = rows.filter((r) => r.bottom > stuck + 1.5 && r.top < bottom - 1.5)
-    const most = p.classList.contains('mt-wide') ? 3 : 4
     if (seen.length !== Math.min(most, rows.length)) out.push(`"${name(p)}" shows ${seen.length} rows, not ${Math.min(most, rows.length)}`)
+    if (rows.length >= most && Math.abs(edge.bottom - seen[seen.length - 1].bottom) > 1.5) out.push(`"${name(p)}" ends ${edge.bottom - seen[seen.length - 1].bottom}px above its panel's edge`)
     if (seen.some((r) => r.top < stuck - 1.5 || r.bottom > bottom + 1.5)) out.push(`"${name(p)}" cuts a row`)
     if ((view !== null) !== rows.length > most) out.push(`"${name(p)}" ${view ? 'scrolls with nothing more to show' : 'does not scroll'}`)
   }
@@ -786,11 +791,11 @@ const CHECKS: Check[] = [
       await resize(page, width, height + 300)
       await resize(page, width, height)
       if ((await panelRects()).join() !== map.join()) problems.push('a window made taller and shorter again does not come back to the same layout')
-      // Sorting either table by any column, either way, moves no header.
+      // Sorting either table by any column, either way, then not at all, moves no header.
       const headers = await page.evaluate(metricsHeaders)
       problems.push(...headers.problems)
       for (const button of await page.locator('.mt-table th button').all()) {
-        for (let click = 0; click < 2; click += 1) {
+        for (let click = 0; click < 3; click += 1) {
           await button.click()
           const now = await page.evaluate(metricsHeaders)
           problems.push(...now.problems)
@@ -885,12 +890,15 @@ const CHECKS: Check[] = [
       await page.click('.mt-head .mt-pick')
       await settle(page)
       problems.push(...await page.evaluate(menuProblems))
+      const tall = () => page.evaluate(() => [...document.querySelectorAll('.mt-panel')].map((p) => Math.round(p.getBoundingClientRect().height)).join())
+      const panels = await tall()
       const items = page.locator('.mt-picks .menu-item')
       for (let i = 1; i < Math.min(5, await items.count()); i += 1) {
         await items.nth(i).click()
         const now = await line()
         problems.push(...now.map((e) => e.bad).filter(Boolean), ...await page.evaluate(menuProblems))
         if (now.map((e) => e.at).join() !== before.map((e) => e.at).join()) problems.push(`ticking ${i} moves the header`)
+        if (width >= 960 && await tall() !== panels) problems.push(`ticking ${i} changes a panel's height: ${panels}, then ${await tall()}`)
       }
       return problems
     },

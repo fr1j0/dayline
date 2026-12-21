@@ -68,7 +68,7 @@ suite, Changesets.
   export interface WeekBar { label: string; start: string; pulls: number; issues: number; now: boolean }
   export interface CycleDot { week: number; ms: number; url: string }   // week 0 = oldest, 4 = this week
   export interface ReviewRow extends ReviewRequestRecord { turnaroundMs: number | null; slow: boolean }
-  export interface OpenPullRow extends OpenPull { ageMs: number; forMs: number; waitingOn: string }
+  export interface OpenPullRow extends OpenPull { ageMs: number; waitingOn: string }
   export interface AgeBucket { label: '<1d' | '1–3d' | '3–7d' | '7–14d' | '14d+'; pulls: number; issues: number; stale: boolean }
   export interface EngineeringMetrics {
     weekStart: string; asOf: string                       // asOf: "Wed 10:00"
@@ -94,7 +94,7 @@ Rules the tests pin (from the spec's Definitions):
 - Cycle / review usual: median of the previous 4 weeks' items pooled; this week's value: median of this week's items. p90All / medianAll pool all 5 weeks.
 - `compareWith`: `none` when now is null; `few` when `!enough` (fewer than 3 items this week, or fewer than 3 in the previous 4 weeks); pct = round((now − usual) / usual × 100); `same` within ±10; else `better`/`worse` by direction.
 - Review rows: requests asked this week, answered this week, or unanswered; oldest asked first; `slow` when turnaround > p90 of the previous 4 weeks' turnarounds.
-- Open PR rows: `waitingOn`: failing checks or changes requested or approved or draft → `you`; review requested with none yet → first requested login, `+n` for the rest; otherwise `you`. `forMs` = now − updatedAt; longest first.
+- Open PR rows: `waitingOn`: failing checks or changes requested or approved or draft → `you`; review requested with none yet → first requested login, `+n` for the rest; otherwise `you`. Newest opened first.
 - WIP: open items that are yours (issue assigned, PR you opened) from `open`; buckets by now − updatedAt; stale = 7 days or more (7–14d and 14d+).
 - `truncated`: `"Showing your latest 100 merged pull requests."` (and the same pattern for "closed issues", "review requests"; joined with a space), null when nothing was cut.
 

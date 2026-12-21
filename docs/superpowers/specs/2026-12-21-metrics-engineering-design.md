@@ -93,7 +93,8 @@ owner ticked is all of theirs, later ones too; one repository unticked under it 
 once; the last one off is all. The button says `All repositories`, the one name, or "2 selected". It holds for the whole
 page: the history and the open work are narrowed by one function (`src/rules/scope.ts`) before anything is measured, and
 nothing is fetched again. Kept in settings (`metricsScope`: `owner/*`, `owner/repo`; capitals do not matter); what was
-chosen and has nothing now stays listed, with 0. Nothing left shows the empty states. The footer's notes on lists cut
+chosen and has nothing now stays listed, with 0. Nothing left shows the empty states. No panel changes its height with
+the choice: both lists keep the room of all their rows. The footer's notes on lists cut
 short stay, as they are about what was read. The board is not touched.
 
 Layout on the four-column grid, top to bottom (mockup order):
@@ -135,8 +136,8 @@ Layout on the four-column grid, top to bottom (mockup order):
    own colours (`--ch-pr`, `--ch-iss`), totals on top; the 7d+ buckets stand on a pale
    amber area marked "stale".
 4. **Your open pull requests** (spans 4) — table: number + title, repository, age
-   (since opened), size (+additions −deletions), checks, review state, waiting on, for
-   (since last activity). Newest first, until sorted otherwise. Three rows show; the rest scroll inside
+   (since opened), size (+additions −deletions), checks, review state, waiting on.
+   Newest first, until sorted otherwise. (Time since last activity had a column too; it nearly always repeated the age.) Three rows show; the rest scroll inside
    the panel under a fixed head. The total is beside the title (`100+` when the list was
    cut short).
 5. **Finished per week** (spans 2) — 5 stacked bars (PRs merged, issues closed), totals
@@ -145,7 +146,9 @@ Layout on the four-column grid, top to bottom (mockup order):
    strip carries the comparison).
 6. **Review requests to you** (spans 2) — table for this week and still waiting: pull
    request, author, asked, you reviewed, turnaround; unanswered shows "waiting Xh"; turnaround amber when
-   above your usual p90. Four rows show, the rest scroll; the total is beside the title (`500+` when what waits was cut
+   above your usual p90. The list fills its panel: four rows at the least, as many more as fit, and what is left over
+   (less than a row) shared between them to the pixel, so none is cut and no gap stays; the rest scroll. It lies over the
+   room the page leaves it, so more rows never make the panel taller. Fewer than fit keep their height, from the top. The total is beside the title (`500+` when what waits was cut
    short). Requests to you by name and to your teams, latest asked first.
    In place of an aside, a menu says **whose**: `All requests`, then `Me` and each team with a request, as many ticked at
    once as wanted, each with its count, most first; a request asked of two of your teams counts under both and shows once.
@@ -156,12 +159,14 @@ Layout on the four-column grid, top to bottom (mockup order):
    sort and the strip's review time do not. Nobody asking: "Nobody asked you by name this week", "No requests to … this
    week", "No requests to these this week". No menu while there is no request at all.
 
-**Both tables sort by any column.** Each header is a button: a click sorts by its column, its own way first, another
-turns it round; a small arrow marks the sorted one, its place kept in all, so no header moves. The list goes back to its
-top. Each table's choice is kept in settings (`openSort`, `reviewSort`). First ways: Pull request by number, highest
-first; Repository, Author and Waiting on A–Z, "you" before any name; Age youngest first; Size (added + deleted), For and
+**Both tables sort by any column.** Each header is a button with three steps: sorted its own way, the other
+way round, and not at all; another column starts at its first. A small arrow marks the sorted one, its place kept in all, so
+no header moves. Unsorted, as at first, there is no arrow: the open pull requests stand newest opened first and the review
+requests newest asked first, which each table's caption tells a screen reader. The list goes back to its
+top. Each table's choice is kept in settings (`openSort`, `reviewSort`; null for none). First ways: Pull request by number, highest
+first; Repository, Author and Waiting on A–Z, "you" before any name; Age youngest first; Size (added + deleted) and
 Turnaround largest first (one still waiting counts for how long it has waited); Checks failing, running, passing, none;
-Review changes asked, none yet, requested, draft, approved; Asked latest first (the default there); You reviewed latest
+Review changes asked, none yet, requested, draft, approved; Asked latest first; You reviewed latest
 first, not reviewed yet last either way. Equals: the newest pull request, or the request asked first, either way round.
 
 In both tables a row is one line: long titles, repositories and names end in an ellipsis,

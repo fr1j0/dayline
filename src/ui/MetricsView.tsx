@@ -179,45 +179,51 @@ const OPEN_SHOWN = 3
 const REVIEWS_SHOWN = 4
 
 interface Heading<C> { column: C; label: string; className?: string }
-interface Sorting<C extends string> { sort: Sort<C>; onSort(sort: Sort<C>): void }
-/** A table's headers, each a button that sorts by its column; the sorted one's arrow has its place in all, so none ever moves. */
-function Headings<C extends string>({ headings, first, sort, onSort }: Sorting<C> & { headings: Heading<C>[]; first: Record<C, SortDir> }) {
+interface Sorting<C extends string> { sort: Sort<C> | null; onSort(sort: Sort<C> | null): void }
+/** A table's name, with its order unsorted since no arrow says that, and its headers, each a button that sorts by its column; the sorted one's arrow has its place in all, so none ever moves. */
+function Headings<C extends string>({ name, unsorted, headings, first, sort, onSort }: Sorting<C> & { name: string; unsorted: string; headings: Heading<C>[]; first: Record<C, SortDir> }) {
   return (
-    <thead>
-      <tr>
-        {headings.map(({ column, label, className }) => {
-          const dir = sort.column === column ? sort.dir : null
-          return (
-            <th key={column} scope="col" className={className} aria-sort={dir === null ? undefined : dir === 'asc' ? 'ascending' : 'descending'}>
-              <button type="button" className="mt-sort" onClick={() => onSort(nextSort(first, sort, column))}>
-                <span>{label}</span>
-                <i className="mt-arrow">{dir && <Icon name={dir === 'asc' ? 'triangle-up' : 'triangle-down'} size={12} />}</i>
-              </button>
-            </th>
-          )
-        })}
-      </tr>
-    </thead>
+    <>
+      <caption className="vh">{name}, {sort ? `sorted by ${headings.find((h) => h.column === sort.column)!.label}` : unsorted}</caption>
+      <thead>
+        <tr>
+          {headings.map(({ column, label, className }) => {
+            const dir = sort?.column === column ? sort.dir : null
+            return (
+              <th key={column} scope="col" className={className} aria-sort={dir === null ? undefined : dir === 'asc' ? 'ascending' : 'descending'}>
+                <button type="button" className="mt-sort" onClick={() => onSort(nextSort(first, sort, column))}>
+                  <span>{label}</span>
+                  <i className="mt-arrow">{dir && <Icon name={dir === 'asc' ? 'triangle-up' : 'triangle-down'} size={12} />}</i>
+                </button>
+              </th>
+            )
+          })}
+        </tr>
+      </thead>
+    </>
   )
 }
-const orderOf = (sort: Sort<string>) => `${sort.column} ${sort.dir}`
+const orderOf = (sort: Sort<string> | null) => (sort ? `${sort.column} ${sort.dir}` : '')
 
 const OPEN_HEADINGS: Heading<OpenColumn>[] = [
   { column: 'number', label: 'Pull request' }, { column: 'repo', label: 'Repository', className: 'c-repo' }, { column: 'age', label: 'Age', className: 'r c-age' },
   { column: 'size', label: 'Size', className: 'r c-size' }, { column: 'checks', label: 'Checks', className: 'c-checks' }, { column: 'review', label: 'Review', className: 'c-review' },
-  { column: 'waiting', label: 'Waiting on', className: 'c-who' }, { column: 'for', label: 'For', className: 'r c-for' },
+  { column: 'waiting', label: 'Waiting on', className: 'c-who' },
 ]
 const REVIEW_HEADINGS: Heading<ReviewColumn>[] = [
   { column: 'number', label: 'Pull request' }, { column: 'author', label: 'Author', className: 'c-who' }, { column: 'asked', label: 'Asked', className: 'r c-asked' },
   { column: 'reviewed', label: 'You reviewed', className: 'r c-reviewed' }, { column: 'turnaround', label: 'Turnaround', className: 'r c-turn' },
 ]
 
+/** A list's place in its panel: room for so many rows at the least, whatever of them is chosen to show. */
+const Room = ({ rows, children }: { rows: number; children: ReactNode }) => <div className="mt-list" style={{ '--least': rows } as CSSProperties}>{children}</div>
+
 function OpenPulls({ rows, sort, onSort }: Sorting<OpenColumn> & { rows: OpenPullRow[] }) {
   const sorted = useMemo(() => sortOpenPulls(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">None open</p>
   return (
     <ScrollRows label="Your open pull requests, all rows" className="mt-open" count={rows.length} shown={OPEN_SHOWN} order={orderOf(sort)}>
-      <Headings headings={OPEN_HEADINGS} first={OPEN_FIRST} sort={sort} onSort={onSort} />
+      <Headings name="Your open pull requests" unsorted="newest opened first" headings={OPEN_HEADINGS} first={OPEN_FIRST} sort={sort} onSort={onSort} />
       <tbody>
         {sorted.map((p) => (
           <tr key={p.url}>
@@ -228,7 +234,6 @@ function OpenPulls({ rows, sort, onSort }: Sorting<OpenColumn> & { rows: OpenPul
             <td>{CHECKS[p.checks]}</td>
             <td>{STAGES[reviewStage(p)]}</td>
             <td className="mt-who">{p.waitingOn}</td>
-            <td className="r mono">{formatDuration(p.forMs)}</td>
           </tr>
         ))}
       </tbody>
@@ -277,21 +282,25 @@ function ReviewRequests({ rows, chosen, weekStart, now, sort, onSort }: Sorting<
   const sorted = useMemo(() => sortReviews(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">{noRequests(chosen)}</p>
   return (
-    <ScrollRows label="Review requests to you, all rows" className="mt-reviews" count={rows.length} shown={REVIEWS_SHOWN} order={`${orderOf(sort)} ${chosen.join()}`}>
-      <Headings headings={REVIEW_HEADINGS} first={REVIEW_FIRST} sort={sort} onSort={onSort} />
-      <tbody>
-        {sorted.map((r) => (
-          <tr key={`${r.url} ${r.requestedAt}`}>
-            <PullTitle number={r.number} title={r.title} />
-            <td className="mt-who">{r.author}</td>
-            <td className="r mono dim">{when(r.requestedAt, weekStart)}</td>
-            <td className="r mono dim">{r.reviewedAt === null ? NONE : when(r.reviewedAt, weekStart)}</td>
-            {r.turnaroundMs === null
-              ? <td className="r"><span className="mt-pill">waiting {formatDuration(now.getTime() - Date.parse(r.requestedAt))}</span></td>
-              : <td className={r.slow ? 'r mono slow' : 'r mono'}>{formatDuration(r.turnaroundMs)}</td>}
-          </tr>
-        ))}
-      </tbody>
+    <ScrollRows label="Review requests to you, all rows" className="mt-reviews" count={rows.length} shown={REVIEWS_SHOWN} fill order={`${orderOf(sort)} ${chosen.join()}`}>
+      {(height) => (
+        <>
+          <Headings name="Review requests to you" unsorted="newest asked first" headings={REVIEW_HEADINGS} first={REVIEW_FIRST} sort={sort} onSort={onSort} />
+          <tbody>
+            {sorted.map((r, i) => (
+              <tr key={`${r.url} ${r.requestedAt}`} style={{ height: height(i) }}>
+                <PullTitle number={r.number} title={r.title} />
+                <td className="mt-who">{r.author}</td>
+                <td className="r mono dim">{when(r.requestedAt, weekStart)}</td>
+                <td className="r mono dim">{r.reviewedAt === null ? NONE : when(r.reviewedAt, weekStart)}</td>
+                {r.turnaroundMs === null
+                  ? <td className="r"><span className="mt-pill">waiting {formatDuration(now.getTime() - Date.parse(r.requestedAt))}</span></td>
+                  : <td className={r.slow ? 'r mono slow' : 'r mono'}>{formatDuration(r.turnaroundMs)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </>
+      )}
     </ScrollRows>
   )
 }
@@ -304,7 +313,8 @@ function ReviewRequests({ rows, chosen, weekStart, now, sort, onSort }: Sorting<
 export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, reviewFilter, onReviewFilter, scope, onScope, onClose }: {
   week: Week; history: MetricsHistoryState; now: Date; notice: ReadyNotice | null
   cycleView: CycleView; onCycleView(view: CycleView): void
-  openSort: Sort<OpenColumn>; onOpenSort(sort: Sort<OpenColumn>): void; reviewSort: Sort<ReviewColumn>; onReviewSort(sort: Sort<ReviewColumn>): void
+  openSort: Sort<OpenColumn> | null; onOpenSort(sort: Sort<OpenColumn> | null): void
+  reviewSort: Sort<ReviewColumn> | null; onReviewSort(sort: Sort<ReviewColumn> | null): void
   /** Whose review requests are listed: `me` and teams; none for all. */
   reviewFilter: string[]; onReviewFilter(chosen: string[]): void
   /** The repositories the whole page counts; none for all. */
@@ -364,7 +374,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
       <div className="mt-scroll">
         {ready
           ? (
-            <div className="mt-grid">
+            <div className={scope.length > 0 ? 'mt-grid mt-held' : 'mt-grid'}>
               <Strip m={m} />
               <Panel
                 title="Cycle time per merged PR"
@@ -378,7 +388,9 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 {m.wip.open > 0 && <Legend items={[['pr', 'pull requests'], ['issue', 'issues'], ['stale', 'stale, 7d+']]} />}
                 <AgeChart buckets={m.wip.buckets} />
               </Panel>
-              <Panel title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide><OpenPulls rows={m.openPulls} sort={openSort} onSort={onOpenSort} /></Panel>
+              <Panel title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide>
+                <Room rows={Math.min(OPEN_SHOWN, history.data!.openPulls.length)}><OpenPulls rows={m.openPulls} sort={openSort} onSort={onOpenSort} /></Room>
+              </Panel>
               <Panel title="Finished per week" aside="a PR that closes an issue counts as the issue">
                 {m.throughput.weeks.some((w) => w.pulls + w.issues > 0) && <Legend items={[['pr', 'PRs merged'], ['issue', 'issues closed']]} />}
                 <WeeksChart weeks={m.throughput.weeks} />
@@ -387,13 +399,12 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 title="Review requests to you" count={reviews.length} more={history.data?.truncated.waiting}
                 tool={requests.length > 0 && <ReviewFilter rows={requests} chosen={reviewFilter} onChange={onReviewFilter} />}
               >
-                {/* As tall whatever is chosen: room for as many rows as all of them show. */}
-                <div className="mt-list" style={{ '--least': Math.min(REVIEWS_SHOWN, requests.length) } as CSSProperties}>
+                <Room rows={Math.min(REVIEWS_SHOWN, history.data!.requests.length)}>
                   <ReviewRequests
                     rows={reviews} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)} now={now}
                     sort={reviewSort} onSort={onReviewSort}
                   />
-                </div>
+                </Room>
               </Panel>
             </div>
           )

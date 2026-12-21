@@ -1835,9 +1835,15 @@ html, body, * { scrollbar-width: none; }
 .mt-picks .group { font-weight: 600; }
 .mt-picks .inner { padding-left: 24px; }
 .mt-pick-n { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--fa); }
-/* The review requests keep the height of all of them, whichever are chosen. */
-.mt-list { display: flow-root; min-height: calc(29px + var(--least) * 37px - 1px); margin-bottom: -12px; }
+/* A list keeps the room of all its rows, up to as many as show, whichever are chosen. One that fills its panel lies over
+   that room, so more rows never make the panel taller. */
+.mt-list { position: relative; display: flow-root; min-height: calc(29px + var(--least) * 37px - 1px); margin-bottom: -12px; }
 .mt-list :is(.mt-table, .mt-rows) { margin-bottom: 0; }
+/* The last row has no hairline, so three rows are as tall whether or not there are more. */
+.mt-list > .mt-table tr:last-child td { height: 36px; }
+.mt-half .mt-list { flex: 1 0 auto; }
+.mt-fill { position: absolute; inset: 0; }
+.mt-fill .mt-rows, .mt-fill .mt-rows-in { height: 100%; max-height: none; }
 .mt-none { margin: 0; padding: 12px 16px 4px; font-size: 12px; color: var(--mt); }
 /* On the line the other panels have it, whatever the list's own margins. */
 .mt-list > .mt-none { margin-top: -4px; padding-bottom: 16px; }
@@ -1858,16 +1864,17 @@ html, body, * { scrollbar-width: none; }
   .mt-cell:nth-child(n + 2) { box-shadow: inset 1px 0 var(--line); }
   /* The page fits the window. The strip and the open pull requests keep their height; the two rows of charts share the
      rest, each from the least its labels (or four review requests) need up to 340px, and only outside that does the page
-     scroll, or leave the end of a tall window empty. A row with nothing to draw or list takes just its lines. */
+     scroll, or leave the end of a tall window empty. A row with nothing to draw or list takes just its lines,
+     but not for want of the repositories chosen: choosing moves no panel. */
   .mt-scroll { padding-bottom: 12px; }
   .mt-grid {
     --upper: minmax(178px, 178fr); --lower: minmax(213px, 213fr); --upper-most: 284px; --lower-most: 340px; --open: 176px;
     min-height: min(100%, 200px + var(--open) + var(--upper-most) + var(--lower-most));
     grid-template-rows: auto var(--upper) auto var(--lower); align-content: start;
   }
-  .mt-grid:not(.mt-bones, :has(> :nth-child(-n + 3) .mt-legend)) { --upper: auto; --upper-most: 64px; }
-  .mt-grid:not(.mt-bones, :has(> :nth-child(n + 5) :is(.mt-chart, .mt-table, .mt-pick))) { --lower: auto; --lower-most: 64px; }
-  .mt-grid:not(.mt-bones, :has(.mt-open)) { --open: 76px; }
+  .mt-grid:not(.mt-bones, .mt-held, :has(> :nth-child(-n + 3) .mt-legend)) { --upper: auto; --upper-most: 64px; }
+  .mt-grid:not(.mt-bones, .mt-held, :has(> :nth-child(n + 5) :is(.mt-chart, .mt-table, .mt-pick))) { --lower: auto; --lower-most: 64px; }
+  .mt-grid:not(.mt-bones, .mt-held, :has(.mt-open)) { --open: 76px; }
   .mt-half { display: flex; flex-direction: column; }
   .mt-half .mt-chart { flex: 1 1 0; height: auto; min-height: 0; }
 }
@@ -1953,7 +1960,6 @@ html, body, * { scrollbar-width: none; }
 .mt-table .c-size { width: 112px; }
 .mt-table .c-checks { width: 72px; }
 .mt-table .c-review { width: 108px; }
-.mt-table .c-for { width: 82px; }
 .mt-reviews .c-who { width: 13%; }
 .mt-reviews .c-asked { width: 102px; }
 .mt-reviews .c-reviewed { width: 98px; }
@@ -1967,12 +1973,11 @@ html, body, * { scrollbar-width: none; }
 @container metrics (max-width: 959px) {
   .mt-open :is(th, td) { padding-inline: 4px; }
   .mt-open .c-repo { width: 12%; }
-  .mt-open .c-who { width: 11%; }
+  .mt-open .c-who { width: 13%; }
   .mt-open .c-age { width: 68px; }
   .mt-open .c-size { width: 104px; }
   .mt-open .c-checks { width: 68px; }
   .mt-open .c-review { width: 104px; }
-  .mt-open .c-for { width: 80px; }
 }
 @container metrics (min-width: 960px) and (max-width: 1099px) {
   .mt-roomy { display: none; }

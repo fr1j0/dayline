@@ -5,7 +5,7 @@ import { Brand, Header } from '../ui/Header'
 import { CommandBar } from '../ui/CommandBar'
 import { useViewShortcuts } from '../ui/useViewShortcuts'
 import { Greeting } from '../ui/Greeting'
-import { DEFAULT_OPEN_SORT, DEFAULT_REVIEW_SORT } from '../rules/engineering'
+import type { OpenColumn, ReviewColumn, Sort } from '../rules/engineering'
 import { helloFor, pickHello, type Hello } from '../rules/greeting'
 import { preloadScriptFont } from '../ui/fonts'
 import {
@@ -234,8 +234,8 @@ function Preview() {
   const [standupView, setStandupView] = useState<'prompter' | 'cards'>(params.get('standup') === 'cards' ? 'cards' : 'prompter')
   // ?cycle=map: Metrics opens on the cycle-time map.
   const [cycleView, setCycleView] = useState<'grid' | 'map'>(params.get('cycle') === 'map' ? 'map' : 'grid')
-  const [openSort, setOpenSort] = useState(DEFAULT_OPEN_SORT)
-  const [reviewSort, setReviewSort] = useState(DEFAULT_REVIEW_SORT)
+  const [openSort, setOpenSort] = useState<Sort<OpenColumn> | null>(null)
+  const [reviewSort, setReviewSort] = useState<Sort<ReviewColumn> | null>(null)
   const [reviewFilter, setReviewFilter] = useState<string[]>([])
   // ?scope=acme/*,jo-park/recipes counts only those repositories in Metrics.
   const [scope, setScope] = useState<string[]>(() => (params.get('scope') ?? '').split(',').filter(Boolean))

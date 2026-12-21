@@ -13,7 +13,7 @@ export interface WeekBar { label: string; start: string; pulls: number; issues: 
 export interface CycleDot { week: number; ms: number; url: string }   // week 0 = oldest, 4 = this week
 /** `tookMs`: the turnaround or, still waiting, how long so far. */
 export interface ReviewRow extends ReviewRequestRecord { turnaroundMs: number | null; tookMs: number; slow: boolean }
-export interface OpenPullRow extends OpenPull { ageMs: number; forMs: number; waitingOn: string }
+export interface OpenPullRow extends OpenPull { ageMs: number; waitingOn: string }
 export interface AgeBucket { label: '<1d' | '1–3d' | '3–7d' | '7–14d' | '14d+'; pulls: number; issues: number; stale: boolean }
 export interface EngineeringMetrics {
   weekStart: string; asOf: string                       // asOf: "Wed 10:00"
@@ -128,21 +128,19 @@ export function reviewStage(p: OpenPull): ReviewStage {
 export type SortDir = 'asc' | 'desc'
 /** What a table is sorted by, and which way its values run. */
 export interface Sort<C extends string> { column: C; dir: SortDir }
-export type OpenColumn = 'number' | 'repo' | 'age' | 'size' | 'checks' | 'review' | 'waiting' | 'for'
+export type OpenColumn = 'number' | 'repo' | 'age' | 'size' | 'checks' | 'review' | 'waiting'
 export type ReviewColumn = 'number' | 'author' | 'asked' | 'reviewed' | 'turnaround'
 /** Each column's own way round: how its header sorts when first clicked. */
 export const OPEN_FIRST: Record<OpenColumn, SortDir> = {
-  number: 'desc', repo: 'asc', age: 'asc', size: 'desc', checks: 'asc', review: 'asc', waiting: 'asc', for: 'desc',
+  number: 'desc', repo: 'asc', age: 'asc', size: 'desc', checks: 'asc', review: 'asc', waiting: 'asc',
 }
 export const REVIEW_FIRST: Record<ReviewColumn, SortDir> = { number: 'desc', author: 'asc', asked: 'desc', reviewed: 'desc', turnaround: 'desc' }
-/** The youngest first. */
-export const DEFAULT_OPEN_SORT: Sort<OpenColumn> = { column: 'age', dir: 'asc' }
-/** The one asked last first. */
-export const DEFAULT_REVIEW_SORT: Sort<ReviewColumn> = { column: 'asked', dir: 'desc' }
 
-/** The sort after a click on a column's header: its own way first, then the other. */
-export const nextSort = <C extends string>(first: Record<C, SortDir>, now: Sort<C>, column: C): Sort<C> => (
-  { column, dir: now.column !== column ? first[column] : now.dir === 'asc' ? 'desc' : 'asc' })
+/** The sort after a click on a column's header: its own way first, then the other, then none. */
+export function nextSort<C extends string>(first: Record<C, SortDir>, now: Sort<C> | null, column: C): Sort<C> | null {
+  if (now?.column !== column) return { column, dir: first[column] }
+  return now.dir === first[column] ? { column, dir: now.dir === 'asc' ? 'desc' : 'asc' } : null
+}
 
 type Value = number | string | null
 const compare = (a: number | string, b: number | string) => (
@@ -161,19 +159,19 @@ const OPEN_VALUE: Record<OpenColumn, (p: OpenPullRow) => Value> = {
   number: (p) => p.number, repo: (p) => p.repo, age: (p) => p.ageMs, size: (p) => p.additions + p.deletions,
   checks: (p) => CHECK_ORDER.indexOf(p.checks), review: (p) => STAGE_ORDER.indexOf(reviewStage(p)),
   // You before any name.
-  waiting: (p) => (p.waitingOn === 'you' ? '' : p.waitingOn), for: (p) => p.forMs,
+  waiting: (p) => (p.waitingOn === 'you' ? '' : p.waitingOn),
 }
-/** Your open pull requests by a column; the newest first among equals. */
-export const sortOpenPulls = (rows: OpenPullRow[], { column, dir }: Sort<OpenColumn>) => (
-  sortRows(rows, OPEN_VALUE[column], dir, (a, b) => a.ageMs - b.ageMs || compare(a.repo, b.repo) || b.number - a.number))
+/** Your open pull requests by a column, unsorted the newest first; so too among equals. */
+export const sortOpenPulls = (rows: OpenPullRow[], sort: Sort<OpenColumn> | null) => (
+  sortRows(rows, OPEN_VALUE[sort?.column ?? 'age'], sort?.dir ?? 'asc', (a, b) => a.ageMs - b.ageMs || compare(a.repo, b.repo) || b.number - a.number))
 
 const REVIEW_VALUE: Record<ReviewColumn, (r: ReviewRow) => Value> = {
   number: (r) => r.number, author: (r) => r.author, asked: (r) => time(r.requestedAt),
   reviewed: (r) => (r.reviewedAt === null ? null : time(r.reviewedAt)), turnaround: (r) => r.tookMs,
 }
-/** The review requests by a column; the one asked longest ago first among equals. */
-export const sortReviews = (rows: ReviewRow[], { column, dir }: Sort<ReviewColumn>) => (
-  sortRows(rows, REVIEW_VALUE[column], dir, (a, b) => time(a.requestedAt) - time(b.requestedAt) || compare(a.repo, b.repo) || a.number - b.number))
+/** The review requests by a column, unsorted the one asked last first; the one asked longest ago first among equals. */
+export const sortReviews = (rows: ReviewRow[], sort: Sort<ReviewColumn> | null) => (
+  sortRows(rows, REVIEW_VALUE[sort?.column ?? 'asked'], sort?.dir ?? 'desc', (a, b) => time(a.requestedAt) - time(b.requestedAt) || compare(a.repo, b.repo) || a.number - b.number))
 
 /** Whose review requests show: `me` for those asking you by name, a team as `org/slug`; none chosen is all of them. */
 export const ME = 'me'
@@ -302,7 +300,7 @@ export function engineeringMetrics(history: MetricsHistory | null, open: WorkIte
   })
 
   const openPulls = sortOpenPulls((h?.openPulls ?? [])
-    .map((p): OpenPullRow => ({ ...p, ageMs: nowMs - time(p.createdAt), forMs: nowMs - time(p.updatedAt), waitingOn: waitingOn(p) })), DEFAULT_OPEN_SORT)
+    .map((p): OpenPullRow => ({ ...p, ageMs: nowMs - time(p.createdAt), waitingOn: waitingOn(p) })), null)
 
   return {
     weekStart,

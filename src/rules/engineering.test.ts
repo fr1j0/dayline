@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryIssue, HistoryPull, MetricsHistory, OpenPull, ReviewRequestRecord, WeekRule, WorkItem } from '../domain/types'
 import {
-  compareWith, CYCLE_BUCKETS, cycleGrid, DEFAULT_OPEN_SORT, DEFAULT_REVIEW_SORT, engineeringMetrics, formatDuration, median, nextSort, OPEN_FIRST, p90, REVIEW_FIRST,
+  compareWith, CYCLE_BUCKETS, cycleGrid, engineeringMetrics, formatDuration, median, nextSort, OPEN_FIRST, p90, REVIEW_FIRST,
   reviewChoices, reviewsFor, shareStep, sortOpenPulls, sortReviews, toggleIn, type OpenColumn, type ReviewColumn, type SortDir,
 } from './engineering'
 
@@ -216,7 +216,6 @@ describe('engineeringMetrics', () => {
     const newer = openPull({ createdAt: at('2026-12-12'), updatedAt: at('2026-12-13', 10) })
     const m = engineeringMetrics(history({ openPulls: [older, newer] }), [], now, MONDAY)
     expect(m.openPulls.map((p) => p.url)).toEqual([newer.url, older.url])
-    expect(m.openPulls.map((p) => p.forMs)).toEqual([72 * H, 2 * H])
     expect(m.openPulls.map((p) => p.ageMs)).toEqual([94 * H, 142 * H])
   })
 
@@ -241,7 +240,6 @@ describe('engineeringMetrics', () => {
       ['review', 'asc', [20, 5, 50, 10, 30, 40], [40, 30, 50, 10, 5, 20]],
       // You, then the first reviewer A to Z whatever the case.
       ['waiting', 'asc', [40, 30, 20, 5, 10, 50], [50, 10, 40, 30, 20, 5]],
-      ['for', 'desc', [5, 20, 10, 40, 30, 50], [50, 30, 40, 10, 20, 5]],
     ])('by %s: first %s, then the other way, the newest first among equals', (column, dir, once, twice) => {
       const first = { column, dir }
       expect(OPEN_FIRST[column]).toBe(dir)
@@ -249,13 +247,12 @@ describe('engineeringMetrics', () => {
       expect(sortOpenPulls(rows, nextSort(OPEN_FIRST, first, column)).map((p) => p.number)).toEqual(twice)
     })
 
-    it('leaves the list it is given alone, and starts by age, newest first', () => {
+    it('leaves the list it is given alone, and unsorted has the newest first', () => {
       const before = rows.map((p) => p.number)
       sortOpenPulls(rows, { column: 'number', dir: 'asc' })
       expect(rows.map((p) => p.number)).toEqual(before)
-      expect(DEFAULT_OPEN_SORT).toEqual({ column: 'age', dir: 'asc' })
-      expect(sortOpenPulls(rows, DEFAULT_OPEN_SORT).map((p) => p.number)).toEqual(before)
-      expect(sortOpenPulls([], DEFAULT_OPEN_SORT)).toEqual([])
+      expect(sortOpenPulls([...rows].reverse(), null).map((p) => p.number)).toEqual(before)
+      expect(sortOpenPulls([], null)).toEqual([])
     })
 
     it('orders pull requests opened at the same moment by repository, then the highest number', () => {
@@ -288,9 +285,8 @@ describe('engineeringMetrics', () => {
       expect(sortReviews(rows, nextSort(REVIEW_FIRST, first, column)).map((r) => r.number)).toEqual(twice)
     })
 
-    it('starts with the one asked last', () => {
-      expect(DEFAULT_REVIEW_SORT).toEqual({ column: 'asked', dir: 'desc' })
-      expect(sortReviews(rows, DEFAULT_REVIEW_SORT)).toEqual([...rows].reverse())
+    it('has the one asked last first when unsorted', () => {
+      expect(sortReviews(rows, null)).toEqual([...rows].reverse())
     })
   })
 
@@ -327,12 +323,16 @@ describe('engineeringMetrics', () => {
     })
   })
 
-  it('a header clicked sorts its column its own way first, then reverses', () => {
-    const size = nextSort(OPEN_FIRST, DEFAULT_OPEN_SORT, 'size')
-    expect(size).toEqual({ column: 'size', dir: 'desc' })
-    expect(nextSort(OPEN_FIRST, size, 'size')).toEqual({ column: 'size', dir: 'asc' })
-    expect(nextSort(OPEN_FIRST, { column: 'size', dir: 'asc' }, 'size')).toEqual(size)
-    expect(nextSort(OPEN_FIRST, { column: 'size', dir: 'asc' }, 'age')).toEqual(DEFAULT_OPEN_SORT)
+  it('a header clicked sorts its column its own way, then the other, then not at all; another starts at its own first', () => {
+    const steps = (column: OpenColumn) => {
+      const one = nextSort(OPEN_FIRST, null, column)
+      const two = nextSort(OPEN_FIRST, one, column)
+      return [one, two, nextSort(OPEN_FIRST, two, column)]
+    }
+    expect(steps('size')).toEqual([{ column: 'size', dir: 'desc' }, { column: 'size', dir: 'asc' }, null])
+    expect(steps('repo')).toEqual([{ column: 'repo', dir: 'asc' }, { column: 'repo', dir: 'desc' }, null])
+    expect(nextSort(OPEN_FIRST, { column: 'size', dir: 'asc' }, 'age')).toEqual({ column: 'age', dir: 'asc' })
+    expect(nextSort(OPEN_FIRST, { column: 'age', dir: 'desc' }, 'size')).toEqual({ column: 'size', dir: 'desc' })
   })
 
   it('buckets open work by time since last activity; 7d and over is stale', () => {

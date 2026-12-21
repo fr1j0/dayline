@@ -38,21 +38,22 @@ describe('DEFAULT_SETTINGS', () => {
 })
 
 describe("the sorts of Metrics' two tables", () => {
-  const [byAge, byAsked] = [{ column: 'age', dir: 'asc' }, { column: 'asked', dir: 'desc' }]
-  it('are newest opened and latest asked first by default, in a file from before them, and for malformed ones', () => {
-    expect(DEFAULT_SETTINGS).toMatchObject({ openSort: byAge, reviewSort: byAsked })
-    expect(mergeSettings({ version: 3, theme: 'dark' })).toMatchObject({ openSort: byAge, reviewSort: byAsked, theme: 'dark' })
-    for (const sort of [null, 'number', 3, [], {}, { column: 'number' }, { column: 'colour', dir: 'asc' }, { column: 'number', dir: 'up' }, { column: 'toString', dir: 'asc' }]) {
-      expect(mergeSettings({ openSort: sort, reviewSort: sort })).toMatchObject({ openSort: byAge, reviewSort: byAsked })
+  it('are none by default, in a file from before them, and for malformed ones', () => {
+    const none = { openSort: null, reviewSort: null }
+    expect(DEFAULT_SETTINGS).toMatchObject(none)
+    expect(mergeSettings({ version: 3, theme: 'dark' })).toMatchObject({ ...none, theme: 'dark' })
+    for (const sort of [null, 'number', 3, [], {}, { column: 'number' }, { column: 'colour', dir: 'asc' }, { column: 'for', dir: 'desc' }, { column: 'number', dir: 'up' }, { column: 'toString', dir: 'asc' }]) {
+      expect(mergeSettings({ openSort: sort, reviewSort: sort })).toMatchObject(none)
     }
     // A column of the other table is none of this one's.
-    expect(mergeSettings({ openSort: { column: 'author', dir: 'asc' }, reviewSort: { column: 'size', dir: 'asc' } })).toMatchObject({ openSort: byAge, reviewSort: byAsked })
+    expect(mergeSettings({ openSort: { column: 'author', dir: 'asc' }, reviewSort: { column: 'size', dir: 'asc' } })).toMatchObject(none)
   })
 
-  it('come back as they were saved, each its own', async () => {
-    const saved = { openSort: { column: 'size', dir: 'desc' }, reviewSort: { column: 'turnaround', dir: 'asc' } } as const
-    await saveSettings({ ...DEFAULT_SETTINGS, ...saved })
-    expect(await loadSettings()).toMatchObject(saved)
+  it('come back as they were saved, each its own, none included', async () => {
+    for (const saved of [{ openSort: { column: 'size', dir: 'desc' }, reviewSort: null }, { openSort: null, reviewSort: { column: 'turnaround', dir: 'asc' } }] as const) {
+      await saveSettings({ ...DEFAULT_SETTINGS, ...saved })
+      expect(await loadSettings()).toMatchObject(saved)
+    }
   })
 })
 

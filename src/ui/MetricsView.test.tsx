@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { Board, Card, Lane, MetricsHistory, OpenPull, ReviewRequestRecord, RowKind, WorkItem } from '../domain/types'
 import type { RecapData } from '../rules/recap'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
-import { DEFAULT_OPEN_SORT, DEFAULT_REVIEW_SORT } from '../rules/engineering'
+import type { OpenColumn, ReviewColumn, Sort } from '../rules/engineering'
 import { MetricsView } from './MetricsView'
 
 // Invented repos and people. TZ is Asia/Bangkok. Wednesday 16 December 2026, 10:00: the week runs from Monday 14.
@@ -81,11 +81,11 @@ const HISTORY: MetricsHistory = {
 const EMPTY: MetricsHistory = { ...HISTORY, merged: [], closedIssues: [], requests: [], openPulls: [] }
 
 const GRID = {
-  cycleView: 'grid' as const, onCycleView: vi.fn(), openSort: DEFAULT_OPEN_SORT, onOpenSort: vi.fn(), reviewSort: DEFAULT_REVIEW_SORT, onReviewSort: vi.fn(),
+  cycleView: 'grid' as const, onCycleView: vi.fn(), openSort: null, onOpenSort: vi.fn(), reviewSort: null, onReviewSort: vi.fn(),
   reviewFilter: [] as string[], onReviewFilter: vi.fn(), scope: [] as string[], onScope: vi.fn(),
 }
 const view = (
-  { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void } = {},
+  { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void; scope?: string[] } = {},
 ) => {
   const week: Week = { data: DATA, loading: false, failed: false, load: vi.fn(), ...w }
   const history: MetricsHistoryState = { data: HISTORY, loading: false, failed: false, load: vi.fn(), ...h }
@@ -237,12 +237,59 @@ describe('MetricsView', () => {
     expect(screen.queryByRole('radiogroup')).toBeNull()
   })
 
+  describe('the review requests fill their panel', () => {
+    const LIST = 'Review requests to you, all rows'
+    const many = (n: number) => ({ ...HISTORY, requests: Array.from({ length: n }, (_, i) => request(i + 1, `R${i}`, 'ria-ng', ago((i + 1) * HOUR), null)) })
+    const heights = () => within(region('Review requests to you')).getAllByRole('row').slice(1).map((r) => r.style.height)
+    /** A panel that leaves its list this much height. */
+    const room = (height: number) => vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { height: this.classList.contains('mt-fill') ? height : 0, width: 0, top: 0, left: 0, right: 0, bottom: 0 } as DOMRect
+    })
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('with as many whole rows as fit, what is left over shared between them', () => {
+      room(29 - 1 + 6 * 37 + 8)
+      view({ history: { data: many(20) } })
+      expect(screen.getByRole('group', { name: LIST })).toBeInTheDocument()
+      // Eight pixels over six rows, and any six in a row add up to the same: whole at the top, whole at the end.
+      const px = heights().map((h) => Number.parseInt(h, 10))
+      expect(px).toHaveLength(20)
+      expect(new Set(px)).toEqual(new Set([38, 39]))
+      for (let i = 0; i + 6 <= 20; i += 1) expect(px.slice(i, i + 6).reduce((a, b) => a + b)).toBe(6 * 37 + 8)
+    })
+
+    it('at their own height from the top when there are fewer than fit, scrolling nothing', () => {
+      room(29 - 1 + 6 * 37 + 8)
+      view({ history: { data: many(5) } })
+      expect(screen.queryByRole('group', { name: LIST })).toBeNull()
+      expect(heights()).toEqual(['', '', '', '', ''])
+    })
+
+    it('with 4 rows at the least', () => {
+      room(29 - 1 + 4 * 37)
+      view({ history: { data: many(20) } })
+      expect(new Set(heights())).toEqual(new Set(['37px']))
+      expect(screen.getByRole('group', { name: LIST })).toBeInTheDocument()
+    })
+
+    it('keeping the room of both lists whatever repositories count', () => {
+      const least = () => [...document.querySelectorAll<HTMLElement>('.mt-list')].map((l) => l.style.getPropertyValue('--least'))
+      const { unmount } = view({ history: { data: many(20) } })
+      const all = least()
+      expect(all).toEqual(['3', '4'])
+      unmount()
+      view({ history: { data: many(20) }, scope: ['nobody/*'] })
+      expect(least()).toEqual(all)
+      expect(document.querySelector('.mt-grid')).toHaveClass('mt-held')
+    })
+  })
+
   describe('sorting the two tables', () => {
     const [OPEN, REVIEWS] = ['Your open pull requests', 'Review requests to you']
     /** The page with its sorts kept, as the app keeps them. */
     function Sorted({ data = HISTORY }: { data?: MetricsHistory }) {
-      const [openSort, onOpenSort] = useState(DEFAULT_OPEN_SORT)
-      const [reviewSort, onReviewSort] = useState(DEFAULT_REVIEW_SORT)
+      const [openSort, onOpenSort] = useState<Sort<OpenColumn> | null>(null)
+      const [reviewSort, onReviewSort] = useState<Sort<ReviewColumn> | null>(null)
       return (
         <MetricsView
           week={{ data: DATA, loading: false, failed: false, load: vi.fn() }} history={{ data, loading: false, failed: false, load: vi.fn() }}
@@ -255,17 +302,38 @@ describe('MetricsView', () => {
     const sortBy = (table: string, name: string) => fireEvent.click(within(header(table, name)).getByRole('button', { name }))
 
     it.each([
-      [OPEN, ['Pull request', 'Repository', 'Age', 'Size', 'Checks', 'Review', 'Waiting on', 'For'], 2],
-      [REVIEWS, ['Pull request', 'Author', 'Asked', 'You reviewed', 'Turnaround'], 2],
-    ])('says how %s is sorted by one header and its arrow', (table, names, sorted) => {
+      [OPEN, ['Pull request', 'Repository', 'Age', 'Size', 'Checks', 'Review', 'Waiting on'], 'Your open pull requests, newest opened first'],
+      [REVIEWS, ['Pull request', 'Author', 'Asked', 'You reviewed', 'Turnaround'], 'Review requests to you, newest asked first'],
+    ])('starts %s unsorted, with no arrow, its order said by its caption alone', (table, names, caption) => {
       render(<Sorted />)
-      const headers = within(region(table)).getAllByRole('columnheader')
-      expect(headers.map((h) => h.textContent)).toEqual(names)
-      expect(headers.map((h) => h.getAttribute('aria-sort'))).toEqual(names.map((_, i) => (i !== sorted ? null : table === OPEN ? 'ascending' : 'descending')))
+      const headers = () => within(region(table)).getAllByRole('columnheader')
+      const arrows = () => headers().map((h) => h.querySelectorAll('.mt-arrow .ic').length)
+      expect(headers().map((h) => h.textContent)).toEqual(names)
+      expect(headers().map((h) => h.getAttribute('aria-sort'))).toEqual(names.map(() => null))
       // Every header keeps the arrow's place; only the sorted one fills it.
-      expect(headers.map((h) => h.querySelectorAll('.mt-arrow').length)).toEqual(names.map(() => 1))
-      expect(headers.map((h) => h.querySelectorAll('.mt-arrow .ic').length)).toEqual(names.map((_, i) => (i === sorted ? 1 : 0)))
+      expect(headers().map((h) => h.querySelectorAll('.mt-arrow').length)).toEqual(names.map(() => 1))
+      expect(arrows()).toEqual(names.map(() => 0))
+      expect(within(region(table)).getByRole('table', { name: caption })).toBeInTheDocument()
+      sortBy(table, names[1])
+      expect(arrows()).toEqual(names.map((_, i) => (i === 1 ? 1 : 0)))
+      expect(within(region(table)).getByRole('table', { name: `${table}, sorted by ${names[1]}` })).toBeInTheDocument()
     })
+
+    it.each([[OPEN, 'Size', 'Age', ['#409', '#418', '#421'], ['#421', '#418', '#409']], [REVIEWS, 'Turnaround', 'Asked', ['#371', '#366', '#374', '#362'], ['#362', '#374', '#366', '#371']]])(
+      'goes through the three steps on %s, and starts another column at its first', (table, name, other, once, twice) => {
+        render(<Sorted />)
+        const unsorted = numbers(table)
+        const step = (column: string) => { sortBy(table, column); return [header(table, column).getAttribute('aria-sort'), numbers(table)] }
+        expect(step(name)).toEqual(['descending', once])
+        expect(step(name)).toEqual(['ascending', twice])
+        expect(step(name)).toEqual([null, unsorted])
+        expect(region(table).querySelector('.mt-arrow .ic, [aria-sort]')).toBeNull()
+        step(name)
+        step(name)
+        expect(step(other)).toEqual([table === OPEN ? 'ascending' : 'descending', unsorted])
+        expect(header(table, name)).not.toHaveAttribute('aria-sort')
+        expect(step(name)).toEqual(['descending', once])
+      })
 
     it('needs no aside', () => {
       render(<Sorted />)
@@ -313,13 +381,13 @@ describe('MetricsView', () => {
     const REVIEWS = 'Review requests to you'
     const of = (n: number, hours: number, ...teams: string[]) => ({ ...request(n, `R${n}`, 'ria-ng', ago(hours * HOUR), null), byName: teams.length === 0, teams })
     const REQUESTS = [of(1, 1), of(2, 2, 'acme/platform'), of(3, 3, 'acme/platform', 'acme/web-owners'), of(4, 4, 'acme/platform')]
-    function Chosen({ requests = REQUESTS, waiting = false, start = [] }: { requests?: ReviewRequestRecord[]; waiting?: boolean; start?: string[] }) {
+    function Chosen({ requests = REQUESTS, waiting = false, start = [], sort = null }: { requests?: ReviewRequestRecord[]; waiting?: boolean; start?: string[]; sort?: Sort<ReviewColumn> | null }) {
       const [reviewFilter, onReviewFilter] = useState(start)
       const data = { ...HISTORY, requests, truncated: { ...HISTORY.truncated, waiting } }
       return (
         <MetricsView
           week={{ data: DATA, loading: false, failed: false, load: vi.fn() }} history={{ data, loading: false, failed: false, load: vi.fn() }}
-          now={NOW} notice={null} {...GRID} reviewFilter={reviewFilter} onReviewFilter={onReviewFilter} onClose={vi.fn()}
+          now={NOW} notice={null} {...GRID} reviewFilter={reviewFilter} onReviewFilter={onReviewFilter} reviewSort={sort} onClose={vi.fn()}
         />
       )
     }
@@ -405,13 +473,13 @@ describe('MetricsView', () => {
     })
 
     it('goes to the top of the list and keeps the sort', () => {
-      render(<Chosen requests={[...REQUESTS, of(5, 5, 'acme/platform'), of(6, 6, 'acme/platform'), of(7, 7, 'acme/platform')]} />)
+      render(<Chosen requests={[...REQUESTS, of(5, 5, 'acme/platform'), of(6, 6, 'acme/platform'), of(7, 7, 'acme/platform')]} sort={{ column: 'author', dir: 'asc' }} />)
       const list = screen.getByRole('group', { name: `${REVIEWS}, all rows` })
       list.scrollTop = 60
       open()
       tick(/^platform/)
       expect(list.scrollTop).toBe(0)
-      expect(within(region(REVIEWS)).getByRole('columnheader', { name: 'Asked' })).toHaveAttribute('aria-sort', 'descending')
+      expect(within(region(REVIEWS)).getByRole('columnheader', { name: 'Author' })).toHaveAttribute('aria-sort', 'ascending')
     })
   })
 
@@ -551,9 +619,9 @@ describe('MetricsView', () => {
   it('lists open pull requests newest first, with size, checks, review and waiting on', () => {
     view()
     expect(rows('Your open pull requests')).toEqual([
-      ['#421 Cache project metadata', 'acme/api', '5h', '+61 −12', 'failing', 'none yet', 'you', '2h'],
-      ['#418 Retry board fetch on 502', 'acme/api', '2d 3h', '+142 −38', 'passing', 'requested', 'sam-lee +1', '1d 6h'],
-      ['#409 Split settings', 'acme/api', '4d 1h', '+388 −240', 'running', 'changes asked', 'you', '20h'],
+      ['#421 Cache project metadata', 'acme/api', '5h', '+61 −12', 'failing', 'none yet', 'you'],
+      ['#418 Retry board fetch on 502', 'acme/api', '2d 3h', '+142 −38', 'passing', 'requested', 'sam-lee +1'],
+      ['#409 Split settings', 'acme/api', '4d 1h', '+388 −240', 'running', 'changes asked', 'you'],
     ])
     expect(screen.getByText('failing')).toHaveClass('bad')
     expect(screen.getByText('changes asked')).toHaveClass('due')
