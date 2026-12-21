@@ -37,6 +37,16 @@ describe('DEFAULT_SETTINGS', () => {
   })
 })
 
+describe('the cycle-time view', () => {
+  it('is the grid by default and in a file from before it, or a malformed one; a stored map stays', async () => {
+    expect(DEFAULT_SETTINGS.cycleView).toBe('grid')
+    expect(mergeSettings({ version: 3, theme: 'dark' })).toMatchObject({ cycleView: 'grid', theme: 'dark' })
+    expect(mergeSettings({ cycleView: 'globe' }).cycleView).toBe('grid')
+    await saveSettings({ ...DEFAULT_SETTINGS, cycleView: 'map' })
+    expect((await loadSettings()).cycleView).toBe('map')
+  })
+})
+
 describe('the updates settings', () => {
   it('checks automatically and has skipped nothing by default', () => {
     expect(mergeSettings({}).updates).toEqual({ auto: true, skipped: null })

@@ -105,6 +105,15 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     },
   )
 
+  // Metrics' chart shapes (WCAG 1.4.11): each kind on the panel. The stale bar's count is in text beside it.
+  it.each(['ch-pr', 'ch-iss'])('--%s shows at 3:1 on the panel', (shape) => {
+    expect(ratio(c(shape), c('panel'))).toBeGreaterThanOrEqual(3)
+  })
+
+  it.each([1, 2, 3, 4])("shade %s of Metrics' cycle-time grid carries its count at 4.5:1", (step) => {
+    expect(ratio(c(`heat-ink-${step}`), c(`heat-${step}`))).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('done titles read quieter than open ones', () => {
     expect(ratio(c('done-tx'), c('card'))).toBeLessThan(ratio(c('tx'), c('card')))
   })

@@ -37,6 +37,8 @@ export interface Settings {
   expandedSize: WindowSize | null
   /** How Standup shows the week: the teleprompter (the default) or one card at a time. */
   standupView: 'prompter' | 'cards'
+  /** How Metrics draws the cycle times: a grid of counts (the default) or a map of where they cluster. */
+  cycleView: 'grid' | 'map'
   /** The day the week starts on, for the week bar, "this week" and Standup. */
   weekStart: WeekStart
   /** The week bar shows Saturday and Sunday too; today always shows. */
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   view: 'board',
   tableHiddenColumns: ['updated'],
   standupView: 'prompter',
+  cycleView: 'grid',
   filterProjectId: null,
   filters: ['mine'],
   query: [],
@@ -130,6 +133,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     ...plain,
     view: stored.view === 'table' ? 'table' : 'board',
     standupView: stored.standupView === 'cards' ? 'cards' : 'prompter',
+    cycleView: stored.cycleView === 'map' ? 'map' : 'grid',
     weekStart: stored.weekStart === 'sunday' ? 'sunday' : 'monday',
     showWeekends: stored.showWeekends === true,
     filterProjectId: idOrNull(stored.filterProjectId),

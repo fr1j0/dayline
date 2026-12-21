@@ -14,6 +14,7 @@ import { Icon } from '../ui/Icon'
 import type { UpdatesControl } from '../state/useUpdates'
 import { AppFooter, pausedLabel, pausedUntil, refreshLineState, type RefreshControl } from '../ui/Footer'
 import { useRefresh } from '../ui/useRefresh'
+import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { RefreshOutcome } from '../state/useMyWork'
 import { knownSize } from '../rules/cardSize'
 import { YourDay } from '../ui/panel/YourDay'
@@ -29,7 +30,9 @@ import type { ReadyNotice } from '../state/viewState'
 import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
 import { splitQuery } from '../rules/query'
-import { board, boardFor, filterProjects, projects, refreshedBoard, today, weekData } from './fixtures'
+import {
+  board, boardFor, busyHistory, busyItems, cutHistory, emptyHistory, filterProjects, metricsItems, previewHistory, projects, refreshedBoard, today, weekData,
+} from './fixtures'
 import '../ui/theme.css'
 
 // The dropdown on a stand-in for the desktop: the wall, the menu bar with the icon near its right end, and a
@@ -53,6 +56,14 @@ const SCENE = `
   }
   .scene .dd-x { width: 1100px; height: 720px; box-shadow: var(--sh-window); }
 `
+
+/** Metrics' history from ?history=loading|failed|empty|cut|busy (else the invented one). */
+function previewMetricsHistory(asked: string | null): MetricsHistoryState {
+  const state = { data: null, loading: false, failed: false, load() {} }
+  if (asked === 'loading') return { ...state, loading: true }
+  if (asked === 'failed') return { ...state, failed: true }
+  return { ...state, data: asked === 'empty' ? emptyHistory : asked === 'cut' ? cutHistory : asked === 'busy' ? busyHistory : previewHistory }
+}
 
 // Invented saved views for ?views=1.
 const SAMPLE_VIEWS: SavedView[] = [
@@ -210,7 +221,7 @@ function CollapsedPreview({ board: shown, notice, refresh, fetching, onExpand }:
   )
 }
 
-// Dev-only preview with invented data: /preview.html, ?view=table|settings|metrics, ?theme=light|dark (else System),
+// Dev-only preview with invented data: /preview.html, ?view=table|settings|metrics, ?history=loading|failed|empty|cut|busy and ?cycle=map (Metrics), ?theme=light|dark (else System),
 // ?notice=offline|scope|auth|rate|failed, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD, ?week=loading. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table; ?frame=window draws the expanded window filling the page, as the app's own
 // window does, so the page's size is the window's.
@@ -220,6 +231,8 @@ function Preview() {
   const theme: ThemeSetting = asked === 'dark' || asked === 'light' ? asked : 'system'
   // ?standup=cards: Standup opens on one card at a time.
   const [standupView, setStandupView] = useState<'prompter' | 'cards'>(params.get('standup') === 'cards' ? 'cards' : 'prompter')
+  // ?cycle=map: Metrics opens on the cycle-time map.
+  const [cycleView, setCycleView] = useState<'grid' | 'map'>(params.get('cycle') === 'map' ? 'map' : 'grid')
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [kind, setKind] = useState(params.get('notice'))
   const [updates] = useState(previewUpdates)
@@ -234,6 +247,9 @@ function Preview() {
   const week = React.useMemo(() => ({
     data: { ...weekData, board: { ...weekData.board, mode } }, loading: weekLoading, failed: false, load: () => {},
   }), [weekLoading])
+  // Metrics reads more open work of yours than the other pages do, and the history ?history= asks for.
+  const metricsWeek = React.useMemo(() => ({ ...week, data: { ...week.data, items: params.get('history') === 'busy' ? busyItems : metricsItems } }), [week])
+  const history = React.useMemo(() => previewMetricsHistory(params.get('history')), [])
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
       : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() }
@@ -295,7 +311,7 @@ function Preview() {
 
   // Metrics over the whole window, from ?view=metrics or the footer's button; Esc or back returns to the board.
   const app = page === 'metrics'
-    ? <MetricsView week={week} now={today} notice={notice} onClose={() => setPage('board')} />
+    ? <MetricsView week={metricsWeek} history={history} now={today} notice={notice} cycleView={cycleView} onCycleView={setCycleView} onClose={() => setPage('board')} />
     : (
     <main className="app">
       <Header

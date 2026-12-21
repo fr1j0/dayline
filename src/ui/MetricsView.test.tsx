@@ -1,183 +1,380 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import type { Board, Lane, ReviewItem, RowKind, Card, WorkItem } from '../domain/types'
+import type { Board, Card, Lane, MetricsHistory, OpenPull, ReviewRequestRecord, RowKind, WorkItem } from '../domain/types'
 import type { RecapData } from '../rules/recap'
+import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
 import { MetricsView } from './MetricsView'
 
-// Invented repos. TZ is Asia/Bangkok. Wednesday 16 December 2026, 15:00: the week runs from Monday 14.
-const NOW = new Date('2026-12-16T15:00:00+07:00')
-function item(n: number, over: Partial<WorkItem> = {}): WorkItem {
+// Invented repos and people. TZ is Asia/Bangkok. Wednesday 16 December 2026, 10:00: the week runs from Monday 14.
+const NOW = new Date('2026-12-16T10:00:00+07:00')
+const MIN = 60_000
+const HOUR = 60 * MIN
+const DAY = 24 * HOUR
+const ago = (ms: number, from = NOW.getTime()) => new Date(from - ms).toISOString()
+const url = (n: number) => `https://github.com/acme/app/pull/${n}`
+
+function item(n: number, idle: number, over: Partial<WorkItem> = {}): WorkItem {
   return {
     id: `I_${n}`, kind: 'issue', number: n, repo: 'acme/app', title: `Item ${n}`, url: `https://github.com/acme/app/issues/${n}`,
-    state: 'open', closedReason: null, closedAt: null, updatedAt: '2026-12-15T10:00:00Z', issueType: null, labels: [],
+    state: 'open', closedReason: null, closedAt: null, updatedAt: ago(idle), issueType: null, labels: [],
     reasons: ['assigned'], parentId: null, subIssues: [], subIssuesTotal: 0, pulls: [], people: [], projectValues: [], ...over,
   }
 }
-function pr(n: number, over: Partial<WorkItem> = {}, signal: Partial<WorkItem['pulls'][number]> = {}): WorkItem {
-  const url = `https://github.com/acme/app/pull/${n}`
-  const state = over.state ?? 'merged'
-  return item(n, {
-    kind: 'pr', url, reasons: ['created'], state,
-    pulls: [{ number: n, url, state, isDraft: false, checks: 'pass', reviewDecision: 'review_required', ...signal }], ...over,
-  })
-}
-const done = (n: number, at: string, repo = 'acme/app') => item(n, { state: 'closed', closedReason: 'completed', closedAt: at, repo })
 function board(): Board {
   const lanes = (): Record<Lane, Card[]> => ({ next: [], progress: [], done: [] })
   const cells: Record<RowKind, Record<Lane, Card[]>> = { bugs: lanes(), work: lanes(), reviews: lanes() }
   return { mode: { kind: 'week', weekdays: [], todayIndex: 2, doneSince: '2026-12-09' }, cells, needsYou: 0, generatedAt: '', day: null }
 }
-const review = (n: number, dates: string[]): ReviewItem => ({
-  pr: pr(n, { reasons: ['review'], state: 'open' }), reviewState: 'submitted', requestedBy: 'sam-lee', submittedAt: dates[dates.length - 1] ?? null,
-  submittedDates: dates,
+const OPEN = [
+  item(1, 5 * HOUR, { kind: 'pr', reasons: ['created'] }), item(2, 2 * DAY, { kind: 'pr', reasons: ['created'] }),
+  item(3, 4 * DAY), item(4, 12 * DAY),
+]
+const DATA: RecapData = { board: board(), projects: [], reviews: [], items: OPEN }
+
+const merged = (n: number, mergedAt: string, took: number) => ({
+  url: url(n), repo: 'acme/app', number: n, title: `Merged ${n}`, mergedAt, createdAt: ago(took, Date.parse(mergedAt)),
 })
-const DATA: RecapData = {
-  board: board(), projects: [],
-  items: [
-    done(1, '2026-12-15T10:00:00+07:00'), done(2, '2026-12-16T10:00:00+07:00', 'acme/web'),
-    pr(3, { closedAt: '2026-12-16T11:00:00+07:00' }),
-    pr(4, { state: 'open' }, { checks: 'fail' }), pr(5, { state: 'open' }, { checks: 'pass', reviewDecision: 'approved' }),
-    item(6, { updatedAt: '2026-12-01T10:00:00Z' }),
+const closed = (n: number, closedAt: string, pullUrls: string[] = []) => ({
+  url: `https://github.com/acme/app/issues/${n}`, closedAt, closedReason: 'completed' as const, pullUrls,
+})
+const request = (n: number, title: string, author: string, requestedAt: string, took: number | null): ReviewRequestRecord => ({
+  url: url(n), repo: 'acme/app', number: n, title, author, requestedAt,
+  reviewedAt: took === null ? null : new Date(Date.parse(requestedAt) + took).toISOString(),
+})
+const openPull = (n: number, title: string, age: number, idle: number, over: Partial<OpenPull> = {}): OpenPull => ({
+  url: url(n), repo: 'acme/api', number: n, title, createdAt: ago(age), updatedAt: ago(idle), additions: 0, deletions: 0,
+  isDraft: false, checks: 'pass', reviewDecision: null, requestedReviewers: [], ...over,
+})
+// Each earlier week, by its Tuesday: three pull requests of 2d 1h and two issues. This week: three pull requests, one
+// of them closing an issue, and five issues: seven things finished.
+const EARLIER = ['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08'].map((d) => `${d}T09:00:00+07:00`)
+const TUE = '2026-12-15T09:00:00+07:00'
+const HISTORY: MetricsHistory = {
+  since: '2026-11-16', fetchedAt: '2026-12-16T09:42:00+07:00',
+  merged: [
+    ...EARLIER.flatMap((d, w) => [0, 1, 2].map((i) => merged(100 + w * 10 + i, d, 49 * HOUR))),
+    merged(201, TUE, 6 * HOUR), merged(202, TUE, 28 * HOUR), merged(203, TUE, 40 * HOUR),
   ],
-  reviews: [review(7, ['2026-12-15T09:00:00+07:00']), review(8, ['2026-12-16T09:00:00+07:00'])],
+  closedIssues: [
+    ...EARLIER.flatMap((d, w) => [0, 1].map((i) => closed(300 + w * 10 + i, d))),
+    closed(401, TUE, [url(203)]), closed(402, TUE), closed(403, TUE), closed(404, TUE), closed(405, TUE),
+  ],
+  requests: [
+    ...EARLIER.map((d, w) => request(500 + w, `Earlier ${w}`, 'ria-ng', d, 340 * MIN)),
+    request(374, 'Webhook retries', 'sam-lee', '2026-12-16T08:00:00+07:00', null),
+    request(371, 'Drop legacy auth', 'tom-ek', '2026-12-15T16:30:00+07:00', 1005 * MIN),
+    request(362, 'Pricing page copy', 'sam-lee', '2026-12-14T09:40:00+07:00', 85 * MIN),
+    request(366, 'Invoice export', 'ria-ng', '2026-12-15T10:12:00+07:00', 190 * MIN),
+  ],
+  openPulls: [
+    openPull(421, 'Cache project metadata', 5 * HOUR, 2 * HOUR, { additions: 61, deletions: 12, checks: 'fail' }),
+    openPull(418, 'Retry board fetch on 502', 51 * HOUR, 30 * HOUR, {
+      additions: 142, deletions: 38, reviewDecision: 'review_required', requestedReviewers: ['sam-lee', 'ria-ng'],
+    }),
+    openPull(409, 'Split settings', 97 * HOUR, 20 * HOUR, { additions: 388, deletions: 240, checks: 'pending', reviewDecision: 'changes_requested' }),
+  ],
+  truncated: { merged: false, issues: false, requests: false, open: false },
 }
-const week = (over: Partial<Week> = {}): Week => ({ data: DATA, loading: false, failed: false, load: vi.fn(), ...over })
-const view = (over: Partial<Week> = {}, props: Partial<Parameters<typeof MetricsView>[0]> = {}) => {
-  const w = week(over)
+const EMPTY: MetricsHistory = { ...HISTORY, merged: [], closedIssues: [], requests: [], openPulls: [] }
+
+const GRID = { cycleView: 'grid' as const, onCycleView: vi.fn() }
+const view = (
+  { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void } = {},
+) => {
+  const week: Week = { data: DATA, loading: false, failed: false, load: vi.fn(), ...w }
+  const history: MetricsHistoryState = { data: HISTORY, loading: false, failed: false, load: vi.fn(), ...h }
   const onClose = vi.fn()
-  const r = render(<MetricsView week={w} now={NOW} notice={null} onClose={onClose} {...props} />)
-  return { ...r, week: w, onClose }
+  const r = render(<MetricsView week={week} history={history} now={NOW} notice={null} {...GRID} onClose={onClose} {...props} />)
+  return { ...r, week, history, onClose }
 }
-const tile = (name: string) => screen.getByRole('group', { name })
+const cell = (name: string) => screen.getByRole('group', { name })
+const region = (name: string) => screen.getByRole('region', { name })
+const rows = (name: string) => within(within(region(name)).getByRole('table')).getAllByRole('row').slice(1)
+  .map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))
 
 describe('MetricsView', () => {
-  it('loads the week when it opens', () => {
-    expect(view().week.load).toHaveBeenCalledTimes(1)
+  it('loads the week and the history when it opens', () => {
+    const { week, history } = view()
+    expect(week.load).toHaveBeenCalledTimes(1)
+    expect(history.load).toHaveBeenCalledTimes(1)
   })
 
-  it('shows bones, never zeros, while the week is on its way', () => {
-    for (const over of [{ data: null }, { loading: true }] as Partial<Week>[]) {
+  it('asks for the history again when the board has new data, not on a plain re-render', () => {
+    const { rerender, week, history, onClose } = view()
+    const page = (data: RecapData, now: Date) => <MetricsView week={{ ...week, data }} history={history} now={now} notice={null} {...GRID} onClose={onClose} />
+    rerender(page(DATA, new Date(NOW.getTime() + MIN)))
+    expect(history.load).toHaveBeenCalledTimes(1)
+    rerender(page({ ...DATA }, NOW))
+    expect(history.load).toHaveBeenCalledTimes(2)
+    expect(week.load).toHaveBeenCalledTimes(1)
+  })
+
+  it('says what each panel counts beside its title', () => {
+    view()
+    expect(region('Finished per week').querySelector('.mt-aside')).toHaveTextContent(/^a PR that closes an issue counts as the issue$/)
+    expect(region('Review requests to you').querySelector('.mt-aside')).toHaveTextContent(/^this week and still waiting$/)
+  })
+
+  it('shows bones, never zeros, while history is on its way', () => {
+    for (const over of [{ history: { data: null } }, { history: { data: null, loading: true } }, { week: { data: null } }]) {
       const { container, unmount } = view(over)
       expect(screen.getByRole('status', { name: 'Loading your week' })).toBeInTheDocument()
-      expect(container.querySelector('.mt-n')).toBeNull()
+      expect(container.querySelector('.mt-n, svg.mt-svg, table')).toBeNull()
       unmount()
     }
   })
 
-  it('shows the four tiles with their sub-lines, a tinted badge each, and the week drawn small', () => {
-    view()
-    expect(tile('Finished')).toHaveTextContent('3')
-    expect(tile('Finished')).toHaveTextContent('1 pull request merged · 2 issues closed')
-    expect(tile('Reviews given')).toHaveTextContent('on 2 pull requests')
-    expect(tile('Open on you')).toHaveTextContent('2 pull requests · 1 issue')
-    expect(tile('Untouched for a week')).toHaveTextContent('1')
-    expect(tile('Untouched for a week')).toHaveTextContent('of 3 open, no change in 7+ days')
-    const tones = ['Finished', 'Reviews given', 'Open on you', 'Untouched for a week'].map((n) => tile(n).querySelector('.mt-badge')?.className)
-    expect(tones).toEqual(['mt-badge ok', 'mt-badge ac', 'mt-badge ac', 'mt-badge due'])
-    expect(tile('Finished').querySelectorAll('.mt-spark i')).toHaveLength(5)
-    expect(tile('Reviews given').querySelectorAll('.mt-spark i')).toHaveLength(5)
-    expect(tile('Open on you').querySelectorAll('.mt-share i')).toHaveLength(2)
-    expect(tile('Untouched for a week').querySelectorAll('.mt-share i')).toHaveLength(2)
+  it('keeps the page, and where it is scrolled to, while the history is read again', () => {
+    const { container, rerender, week, history, onClose } = view()
+    const page = (over: Partial<MetricsHistoryState>) => (
+      <MetricsView week={week} history={{ ...history, ...over }} now={NOW} notice={null} {...GRID} onClose={onClose} />
+    )
+    const scroll = container.querySelector('.mt-scroll')
+    const grid = container.querySelector('.mt-grid')
+    const kept = () => {
+      expect(container.querySelector('.mt-bones')).toBeNull()
+      expect(container.querySelector('.mt-scroll')).toBe(scroll)
+      expect(container.querySelector('.mt-grid')).toBe(grid)
+    }
+    rerender(page({ loading: true }))
+    kept()
+    expect(cell('Throughput').querySelector('.mt-n')).toHaveTextContent(/^7$/)
+    rerender(page({ failed: true }))
+    kept()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    // A retry on its way: the page stays, the failure line goes.
+    rerender(page({ loading: true, failed: true }))
+    kept()
+    expect(screen.queryByRole('alert')).toBeNull()
+    rerender(page({ data: { ...HISTORY, closedIssues: HISTORY.closedIssues.slice(0, -1) } }))
+    kept()
+    expect(cell('Throughput').querySelector('.mt-n')).toHaveTextContent(/^6$/)
   })
 
-  it('splits your open pull requests two ways, checks and review, leaving out what has none', () => {
-    const { unmount } = view()
-    const card = screen.getByRole('region', { name: 'Your open pull requests' })
-    const legend = (name: string) => within(within(card).getByRole('group', { name })).getAllByRole('listitem').map((li) => li.textContent)
-    expect(legend('Checks')).toEqual(['1 failing', '1 passing'])
-    expect(legend('Review')).toEqual(['1 approved', '1 waiting'])
-    unmount()
-    view({ data: { ...DATA, items: DATA.items.filter((i) => !(i.kind === 'pr' && i.state === 'open')) } })
-    expect(screen.getByRole('region', { name: 'Your open pull requests' })).toHaveTextContent('None open')
-  })
-
-  it('says where it went in a table: by repository, pull requests and issues apart', () => {
-    view()
-    const table = within(screen.getByRole('region', { name: 'Where it went' })).getByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Repository', 'PRs merged', 'Issues closed', 'Total'])
-    const rows = within(table).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))
-    expect(rows).toEqual([['app', '1', '1', '2'], ['web', '0', '1', '1']])
-  })
-
-  it('heads the page with the week, and calls a week with nothing done quiet', () => {
+  it('heads the page with the week so far, and what it is compared with', () => {
     const { unmount } = view()
     expect(screen.getByRole('heading', { level: 1, name: 'This week' })).toBeInTheDocument()
-    expect(screen.getByText('Monday 14 – Wednesday 16 December')).toBeInTheDocument()
+    expect(screen.getByText('Mon 14 – Wed 16 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
     unmount()
-    view({ data: { ...DATA, items: [], reviews: [] } })
-    expect(screen.getByText('A quiet week so far')).toBeInTheDocument()
+    const monday = view({ now: new Date('2026-12-14T08:00:00+07:00') })
+    expect(screen.getByText('Mon 14 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    monday.unmount()
+    view({ now: new Date('2026-12-02T08:00:00+07:00') })
+    expect(screen.getByText('Mon 30 Nov – Wed 2 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
   })
 
-  it('keeps the note in a footer under the page, outside what scrolls, so Retry never needs a scroll', () => {
-    const { container } = view({ failed: true })
-    const foot = container.querySelector('.mt-foot')!
-    expect(foot.tagName).toBe('FOOTER')
-    expect(foot.closest('.mt-scroll')).toBeNull()
-    expect(foot.previousElementSibling?.className).toBe('mt-scroll')
+  it('shows the strip: four measures, each with its definition, change, usual and weekly chart', () => {
+    const { container } = view()
+    const expected: [string, string[]][] = [
+      ['Throughput', ['items done', '7', '+40%', 'usual 5 by Wed 10:00']],
+      ['PR cycle time', ['opened → merged', '1d 4h', '−43%', 'median · usual 2d 1h · p90 1d 16h']],
+      ['Review time', ['asked → reviewed', '3h 10m', '−44%', 'median · usual 5h 40m · 3 reviews on 3 PRs']],
+      ['Work in progress', ['open, on you', '4', '1 stale', 'oldest 12d']],
+    ]
+    expect(container.querySelectorAll('.mt-cell')).toHaveLength(4)
+    for (const [name, parts] of expected) for (const p of parts) expect(cell(name)).toHaveTextContent(p)
+    expect(container.querySelectorAll('.mt-strip svg')).toHaveLength(4)
+    for (const name of ['Throughput', 'PR cycle time', 'Review time']) {
+      expect(cell(name).querySelector('.shown .mt-week-l')).toHaveTextContent('now')
+      expect(within(cell(name)).getByRole('table', { name: `${name} per week` })).toBeInTheDocument()
+    }
+    expect(cell('Work in progress')).toHaveTextContent('3 active, 1 stale')
   })
 
-  it('says where the numbers come from, as of when offline, and offers Retry when the earlier days failed', () => {
+  const withHistory = (over: Partial<MetricsHistory>) => ({ history: { data: { ...HISTORY, ...over } } })
+  const before = (iso: string, day: string) => Date.parse(iso) < Date.parse(`${day}T00:00:00+07:00`)
+  /** The history with nothing finished or reviewed from `day` on. */
+  const nothingSince = (day: string): Partial<MetricsHistory> => ({
+    merged: HISTORY.merged.filter((p) => before(p.mergedAt, day)), closedIssues: HISTORY.closedIssues.filter((i) => before(i.closedAt, day)),
+    requests: HISTORY.requests.filter((r) => r.reviewedAt === null || before(r.reviewedAt, day)),
+  })
+  it('shows last week in the strip, named and without a change, while this week has nothing', () => {
+    view(withHistory(nothingSince('2026-12-14')))
+    for (const [name, value, line] of [
+      ['Throughput', '5', '0 so far this week'],
+      ['PR cycle time', '2d 1h', 'median · none merged yet this week'],
+      ['Review time', '5h 40m', 'median · none reviewed yet this week'],
+    ]) {
+      expect(cell(name).querySelector('.mt-big')!.textContent).toBe(`${value}last week`)
+      expect(cell(name).querySelector('.mt-ctx')!.textContent).toBe(line)
+      expect(cell(name).querySelector('.mt-delta')).toBeNull()
+      expect(cell(name).querySelector('.shown .mt-week-l')).toHaveTextContent('W50')
+    }
+  })
+
+  it('shows a dash when last week has nothing either, the earlier weeks still drawn', () => {
+    view(withHistory(nothingSince('2026-12-07')))
+    expect(cell('Throughput').querySelector('.mt-ctx')).toHaveTextContent('nothing finished yet')
+    for (const name of ['Throughput', 'PR cycle time', 'Review time']) {
+      expect(cell(name).querySelector('.mt-big')!.textContent).toBe('—')
+      expect(cell(name).querySelector('.shown')).toBeNull()
+      expect(cell(name).querySelectorAll('.mt-week')).toHaveLength(5)
+    }
+  })
+
+  it('switches the cycle times between a grid and a map, a real radio group', () => {
+    const onCycleView = vi.fn()
+    const { unmount } = view({ onCycleView })
+    const group = within(region('Cycle time per merged PR')).getByRole('radiogroup', { name: 'Cycle time view' })
+    expect(within(group).getByRole('radio', { name: 'Grid' })).toBeChecked()
+    expect(region('Cycle time per merged PR').querySelectorAll('.mt-heat')).toHaveLength(40)
+    fireEvent.click(within(group).getByRole('radio', { name: 'Map' }))
+    expect(onCycleView).toHaveBeenCalledExactlyOnceWith('map')
+    unmount()
+    view({ cycleView: 'map' })
+    expect(screen.getByRole('radio', { name: 'Map' })).toBeChecked()
+    expect(region('Cycle time per merged PR').querySelector('.mt-band')).not.toBeNull()
+    expect(region('Cycle time per merged PR')).toHaveTextContent('log scale')
+  })
+
+  it('has no switch when nothing merged in five weeks', () => {
+    view({ history: { data: EMPTY } })
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+  })
+
+  it('says a cut list of open pull requests has more than it counts', () => {
+    view({ history: { data: { ...HISTORY, truncated: { ...HISTORY.truncated, open: true } } } })
+    expect(region('Your open pull requests').querySelector('.mt-count')).toHaveTextContent(/^3\+$/)
+    expect(region('Review requests to you').querySelector('.mt-count')).toHaveTextContent(/^4$/)
+  })
+
+  it('counts each list beside its title, no pill for an empty one', () => {
+    const { unmount } = view()
+    expect(region('Your open pull requests').querySelector('.mt-count')).toHaveTextContent(/^3$/)
+    expect(region('Review requests to you').querySelector('.mt-count')).toHaveTextContent(/^4$/)
+    unmount()
+    view({ history: { data: EMPTY } })
+    expect(document.querySelector('.mt-count')).toBeNull()
+  })
+
+  it('scrolls a list only past 3 open pull requests and 4 review requests, reachable by keyboard', () => {
+    const { unmount, container } = view()
+    expect(container.querySelector('.mt-rows')).toBeNull()
+    unmount()
+    view(withHistory({ openPulls: [...HISTORY.openPulls, openPull(1, 'A', DAY, HOUR)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null)] }))
+    for (const [name, count, shown] of [['Your open pull requests', 4, '3'], ['Review requests to you', 5, '4']] as const) {
+      const scroller = within(region(name)).getByRole('group', { name: `${name}, all rows` })
+      expect(scroller).toHaveAttribute('tabindex', '0')
+      expect(scroller.style.getPropertyValue('--shown')).toBe(shown)
+      expect(rows(name)).toHaveLength(count)
+      expect(region(name).querySelector('.mt-count')).toHaveTextContent(String(count))
+    }
+  })
+
+  it('colours better green, worse amber, too few grey with "too few to compare"', () => {
     const { container, unmount } = view()
-    expect(container.querySelector('.mt-foot')).toHaveTextContent('From what Dayline has loaded, since Monday 14 December.')
+    expect(cell('Throughput').querySelector('.mt-delta')).toHaveClass('ok')
+    expect(cell('PR cycle time').querySelector('.mt-delta')).toHaveClass('ok')
+    expect(cell('Work in progress').querySelector('.mt-delta')).toHaveClass('due')
+    expect(container.querySelector('.mt-strip .bad')).toBeNull()
     unmount()
-    const off = view({}, { notice: { kind: 'offline', since: '2026-12-16T05:04:00Z' } })
-    expect(off.container.querySelector('.mt-foot')).toHaveTextContent('as of 12:04')
-    off.unmount()
-    const failed = view({ failed: true })
-    expect(failed.container.querySelector('.mt-foot')).toHaveTextContent("Couldn't load the week's earlier days.")
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(failed.week.load).toHaveBeenCalledTimes(2)
+    const slower = view({ history: { data: { ...HISTORY, merged: HISTORY.merged.map((p) => (p.number > 200 ? { ...p, createdAt: ago(98 * HOUR, Date.parse(p.mergedAt)) } : p)) } } })
+    expect(cell('PR cycle time').querySelector('.mt-delta')).toHaveClass('due')
+    expect(cell('PR cycle time')).toHaveTextContent('+100%')
+    slower.unmount()
+    view({ history: { data: { ...HISTORY, merged: HISTORY.merged.slice(0, -2) } } })
+    const few = cell('PR cycle time').querySelector('.mt-delta')!
+    expect(few).toHaveTextContent('too few to compare')
+    expect(few).not.toHaveClass('ok')
+    expect(few).not.toHaveClass('due')
   })
 
-  it('goes back to the board with Esc, marked handled, or the back button', () => {
-    const { onClose } = view()
+  it('keeps the pull request and issue split to Finished per week', () => {
+    view()
+    expect(cell('Throughput')).not.toHaveTextContent(/merged|closed/)
+    expect(region('Finished per week')).not.toHaveTextContent('usual')
+    expect(region('Finished per week')).toHaveTextContent('so far')
+    expect(region('Open work by age')).not.toHaveTextContent('4 items')
+  })
+
+  it('lists open pull requests longest waiting first, with size, checks, review and waiting on', () => {
+    view()
+    expect(rows('Your open pull requests')).toEqual([
+      ['#418 Retry board fetch on 502', 'acme/api', '2d 3h', '+142 −38', 'passing', 'requested', 'sam-lee +1', '1d 6h'],
+      ['#409 Split settings', 'acme/api', '4d 1h', '+388 −240', 'running', 'changes asked', 'you', '20h'],
+      ['#421 Cache project metadata', 'acme/api', '5h', '+61 −12', 'failing', 'none yet', 'you', '2h'],
+    ])
+    expect(screen.getByText('failing')).toHaveClass('bad')
+    expect(screen.getByText('changes asked')).toHaveClass('due')
+  })
+
+  it('names the review state of a draft and an approved pull request, and a dash for no checks', () => {
+    const openPulls = [openPull(1, 'A', DAY, 3 * HOUR, { isDraft: true, checks: 'none' }), openPull(2, 'B', DAY, HOUR, { reviewDecision: 'approved' })]
+    view({ history: { data: { ...HISTORY, openPulls } } })
+    expect(rows('Your open pull requests').map((r) => [r[4], r[5]])).toEqual([['—', 'draft'], ['passing', 'approved']])
+  })
+
+  it('lists review requests oldest first; unanswered says waiting; slow ones amber', () => {
+    view()
+    expect(rows('Review requests to you')).toEqual([
+      ['#362 Pricing page copy', 'sam-lee', 'Mon 09:40', 'Mon 11:05', '1h 25m'],
+      ['#366 Invoice export', 'ria-ng', 'Tue 10:12', 'Tue 13:22', '3h 10m'],
+      ['#371 Drop legacy auth', 'tom-ek', 'Tue 16:30', 'Wed 09:15', '16h 45m'],
+      ['#374 Webhook retries', 'sam-lee', 'Wed 08:00', '—', 'waiting 2h'],
+    ])
+    const table = within(region('Review requests to you'))
+    expect(table.getByText('16h 45m')).toHaveClass('slow')
+    expect(table.getByText('3h 10m')).not.toHaveClass('slow')
+  })
+
+  it('dates a request from before this week, whose weekday alone would mislead', () => {
+    const requests = [request(9, 'Old one', 'tom-ek', '2026-12-09T09:40:00+07:00', null)]
+    view({ history: { data: { ...HISTORY, requests } } })
+    expect(rows('Review requests to you')).toEqual([['#9 Old one', 'tom-ek', '9 Dec 09:40', '—', 'waiting 7d']])
+  })
+
+  it('says in the footer what was cut short, after the definitions', () => {
+    const { container } = view({ history: { data: { ...HISTORY, truncated: { merged: true, issues: false, requests: false, open: false } } } })
+    const foot = container.querySelector('footer')!
+    expect([...foot.children].map((c) => c.textContent)).toEqual([
+      'From GitHub, fetched 09:42.',
+      'Medians over merged pull requests and submitted reviews; usual is the median of your previous 4 weeks.',
+      'Showing part of your merged pull requests.',
+    ])
+    expect(foot.closest('.mt-scroll')).toBeNull()
+  })
+
+  it('says how old the open work is when offline', () => {
+    const { container } = view({ notice: { kind: 'offline', since: '2026-12-16T01:04:00Z' } })
+    expect(container.querySelector('footer')).toHaveTextContent('Offline, open work as of 08:04.')
+  })
+
+  it('a new user: dashes for what is unknown, a true 0 open, empty charts, no NaN anywhere', () => {
+    const { container } = view({ week: { data: { ...DATA, items: [] } }, history: { data: EMPTY } })
+    expect([...container.querySelectorAll('.mt-n')].map((n) => n.textContent)).toEqual(['—', '—', '—', '0'])
+    expect(cell('Work in progress')).toHaveTextContent('nothing open')
+    expect(cell('Work in progress').querySelector('svg')).toBeNull()
+    expect(container.querySelector('.mt-delta')).toBeNull()
+    for (const text of ['No pull requests merged in the last 5 weeks', 'Nothing open on you', 'None open', 'Nothing finished in the last 5 weeks', 'No review requests this week']) {
+      expect(screen.getByText(text)).toBeInTheDocument()
+    }
+    expect(document.body.textContent).not.toMatch(/NaN|undefined|null/)
+  })
+
+  it('offers Try again when history failed, the board untouched', () => {
+    const { container, history, onClose } = view({ history: { data: null, failed: true } })
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your last 5 weeks.")
+    expect(container.querySelector('.mt-n, .mt-bones')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(history.load).toHaveBeenCalledTimes(2)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('keeps an earlier history on the page when a later load failed, saying so', () => {
+    view({ history: { failed: true } })
+    expect(cell('Throughput')).toHaveTextContent('7')
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
+  })
+
+  it('goes back with Esc or the back button; has no tooltips', () => {
+    const { onClose, container } = view()
     const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     document.dispatchEvent(esc)
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(esc.defaultPrevented).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
     expect(onClose).toHaveBeenCalledTimes(2)
-  })
-
-  it('has no tooltips', () => {
-    const { container } = view()
-    expect(container.querySelector('[title]')).toBeNull()
-  })
-
-  describe('the rows that fill the page', () => {
-    const author = (r: ReviewItem, login: string): ReviewItem => ({ ...r, pr: { ...r.pr, people: [{ login, avatarUrl: `https://example.test/${login}.png` }] } })
-    const WITH_AUTHORS: RecapData = {
-      ...DATA,
-      items: [...DATA.items, item(9, { state: 'closed', closedReason: 'completed', closedAt: '2026-12-16T12:00:00+07:00', issueType: 'Bug' })],
-      reviews: [
-        author(review(7, ['2026-12-14T09:00:00+07:00', '2026-12-15T09:00:00+07:00']), 'kim-ito'),
-        author(review(8, ['2026-12-16T09:00:00+07:00']), 'bo-diaz'),
-      ],
-    }
-    const region = (name: string) => screen.getByRole('region', { name })
-
-    it('splits what you finished by kind, every kind named with its count', () => {
-      view({ data: WITH_AUTHORS })
-      const kinds = within(region('Kind of work'))
-      expect(kinds.getByText('4 finished')).toBeTruthy()
-      for (const [name, n] of [['Pull requests merged', '1'], ['Bugs fixed', '1'], ['Tasks closed', '2']]) {
-        expect(kinds.getByText(name).closest('li')?.querySelector('b')?.textContent).toBe(n)
-      }
-    })
-
-    it('lists who you reviewed for, most reviews first, beside Kind of work', () => {
-      view({ data: WITH_AUTHORS })
-      const people = region('You reviewed for')
-      expect(within(people).getByText('3 reviews · 2 people')).toBeTruthy()
-      expect([...people.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['kim-ito2', 'bo-diaz1'])
-      expect(region('Kind of work').parentElement).toBe(people.parentElement)
-    })
-
-    it('says so when there is nothing to split or nobody reviewed for', () => {
-      view({ data: { ...DATA, items: [], reviews: [] } })
-      expect(within(region('Kind of work')).getByText('Nothing finished yet')).toBeTruthy()
-      expect(within(region('You reviewed for')).getByText('No reviews yet')).toBeTruthy()
-    })
+    expect(container.querySelector('[title], title')).toBeNull()
   })
 })

@@ -149,3 +149,51 @@ query Project($id: ID!) {
 }`
 
 export const VIEWER_QUERY = `query Viewer { viewer { login name } }`
+
+// The history behind the Metrics page, each search paged by the caller: merged pull requests (one search a week), closed
+// issues, review requests, and the pull requests still open.
+const HISTORY_SEARCH = (fields: string) => `
+query History($q: String!, $cursor: String, $first: Int!) {
+  search(type: ISSUE, query: $q, first: $first, after: $cursor) {
+    issueCount
+    pageInfo { hasNextPage endCursor }
+    nodes { __typename ... on PullRequest { ${fields} } }
+  }
+}`
+
+export const HISTORY_MERGED_QUERY = HISTORY_SEARCH(`
+  createdAt mergedAt number title url repository { nameWithOwner }`)
+
+export const HISTORY_ISSUES_QUERY = `
+query HistoryIssues($q: String!, $cursor: String, $first: Int!) {
+  search(type: ISSUE, query: $q, first: $first, after: $cursor) {
+    issueCount
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      __typename
+      ... on Issue { closedAt stateReason url closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { url } } }
+    }
+  }
+}`
+
+// The page size is the caller's ($first). The timeline holds the requests, their removals, my reviews and the end of the pull request, to resolve in order. Kept small for cost (13 points a page, not 51): a pull request with more matching timeline
+// events than the last 50 can lose its earliest ones.
+export const HISTORY_REQUESTS_QUERY = HISTORY_SEARCH(`
+  number title url repository { nameWithOwner } author { login }
+  timelineItems(last: 50, itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT, PULL_REQUEST_REVIEW, CLOSED_EVENT, MERGED_EVENT]) {
+    nodes {
+      __typename
+      ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { login } } }
+      ... on ReviewRequestRemovedEvent { createdAt requestedReviewer { ... on User { login } } }
+      ... on PullRequestReview { submittedAt state body author { login } comments(first: 5) { nodes { replyTo { id } } } }
+      ... on ClosedEvent { createdAt }
+      ... on MergedEvent { createdAt }
+    }
+  }`)
+
+export const HISTORY_OPEN_QUERY = HISTORY_SEARCH(`
+  createdAt updatedAt additions deletions isDraft reviewDecision number title url repository { nameWithOwner }
+  ${LAST_COMMIT}
+  reviewRequests(first: 10) {
+    nodes { requestedReviewer { ... on User { login } ... on Bot { login } ... on Mannequin { login } ... on Team { name } } }
+  }`)

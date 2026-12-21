@@ -1,5 +1,5 @@
 import type {
-  Board, BoardDay, Card, Lane, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, ReviewItem, Signal, WorkItem,
+  Board, BoardDay, Card, HistoryIssue, HistoryPull, Lane, MetricsHistory, OpenPull, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, ReviewItem, ReviewRequestRecord, Signal, WorkItem,
 } from '../domain/types'
 import type { RecapData } from '../rules/recap'
 
@@ -271,3 +271,159 @@ export const weekData: RecapData = {
   projects,
   board,
 }
+
+// Metrics' history for the preview, all invented. Wednesday 16 December 09:30; this week began Monday the 14th.
+/** A local time on a day of December 2026 (or November, below the 1st), as an ISO string. */
+const at = (day: number, hour: number, minute = 0, month = 11) => new Date(2026, month, day, hour, minute).toISOString()
+const hoursAgo = (h: number) => new Date(today.getTime() - h * 3_600_000).toISOString()
+const pullUrl = (repo: string, n: number) => `https://github.com/${repo}/pull/${n}`
+const mergedPull = (repo: string, number: number, title: string, mergedAt: string, cycleHours: number): HistoryPull => ({
+  url: pullUrl(repo, number), repo, number, title, mergedAt, createdAt: new Date(Date.parse(mergedAt) - cycleHours * 3_600_000).toISOString(),
+})
+const closedIssue = (number: number, closedAt: string, pullUrls: string[] = []): HistoryIssue => ({
+  url: `https://github.com/acme/app/issues/${number}`, closedAt, closedReason: 'completed', pullUrls,
+})
+
+// The four weeks before this one: 3, 5, 4 and 4 pull requests and an issue each, all by Wednesday morning, so the
+// same point of each week holds what the whole week does. Their cycle times have a median of 2d 1h.
+const EARLIER_CYCLE_HOURS = [44, 26, 72, 48, 100, 36, 54, 20, 120, 50, 40, 84, 30, 66, 46, 60]
+const EARLIER_PULLS = [3, 5, 4, 4]
+const earlierWeek = (w: number) => {
+  const monday = 16 + 7 * w
+  const first = EARLIER_PULLS.slice(0, w).reduce((n, c) => n + c, 0)
+  const slots = [[0, 10], [0, 15], [1, 11], [1, 16], [2, 8]]
+  const pulls = Array.from({ length: EARLIER_PULLS[w] }, (_, k) => mergedPull(
+    'acme/app', 300 + w * 10 + k, `Earlier change ${first + k + 1}`,
+    at(monday + slots[k][0], slots[k][1], 0, 10), EARLIER_CYCLE_HOURS[first + k],
+  ))
+  return { pulls, issue: closedIssue(200 + w, at(monday + 1, 14, 0, 10)) }
+}
+const earlier = [0, 1, 2, 3].map(earlierWeek)
+
+// Review requests: the earlier weeks' answered ones (turnarounds with a median of 5h 40m, the slowest 10h), then this week's.
+const EARLIER_TURNAROUND_MIN = [120, 200, 260, 320, 360, 420, 480, 600]
+const request = (number: number, title: string, author: string, requestedAt: string, reviewedAt: string | null): ReviewRequestRecord => ({
+  url: pullUrl('acme/api', number), repo: 'acme/api', number, title, author, requestedAt, reviewedAt,
+})
+const earlierRequests = EARLIER_TURNAROUND_MIN.map((min, k) => {
+  const asked = new Date(2026, 10, 17 + 7 * (k % 4), 9 + (k >> 2)).getTime()
+  return request(330 + k, `Earlier review ${k + 1}`, 'ria-ng', new Date(asked).toISOString(), new Date(asked + min * 60_000).toISOString())
+})
+
+const thisWeekPulls = [
+  mergedPull('acme/api', 433, 'Paginate the activity feed', at(15, 10, 45), 6),
+  mergedPull('acme/app', 428, 'Retry banner on a failed refresh', at(16, 8, 0), 28),
+  mergedPull('acme/ui', 424, 'Focus ring on the new TextField', at(15, 12, 0), 74),
+]
+
+export const previewHistory: MetricsHistory = {
+  since: at(9, 0, 0, 10), fetchedAt: at(16, 9, 12),
+  merged: [...earlier.flatMap((e) => e.pulls), ...thisWeekPulls],
+  closedIssues: [
+    ...earlier.map((e) => e.issue),
+    closedIssue(405, at(15, 10, 10), [thisWeekPulls[2].url]), closedIssue(340, at(14, 11, 0)), closedIssue(371, at(15, 6, 20)),
+    closedIssue(350, at(16, 3, 30)), closedIssue(352, at(16, 4, 0)),
+  ],
+  requests: [
+    ...earlierRequests,
+    request(362, 'Pricing page copy', 'sam-lee', at(14, 9, 40), at(14, 11, 5)),
+    request(366, 'Invoice export', 'ria-ng', at(15, 10, 12), at(15, 13, 22)),
+    request(371, 'Drop legacy auth', 'tom-ek', at(15, 16, 30), at(16, 9, 15)),
+    request(374, 'Webhook retries', 'sam-lee', hoursAgo(2), null),
+  ],
+  openPulls: [
+    {
+      url: pullUrl('acme/api', 418), repo: 'acme/api', number: 418, title: 'Retry board fetch on 502', createdAt: hoursAgo(51), updatedAt: hoursAgo(30),
+      additions: 142, deletions: 38, isDraft: false, checks: 'pass', reviewDecision: 'review_required', requestedReviewers: ['sam-lee'],
+    },
+    {
+      url: pullUrl('acme/app', 421), repo: 'acme/app', number: 421, title: 'Cache project metadata between refreshes', createdAt: hoursAgo(5), updatedAt: hoursAgo(2),
+      additions: 61, deletions: 12, isDraft: false, checks: 'fail', reviewDecision: null, requestedReviewers: [],
+    },
+    {
+      url: pullUrl('acme/ui', 409), repo: 'acme/ui', number: 409, title: 'Split settings into sections', createdAt: hoursAgo(97), updatedAt: hoursAgo(20),
+      additions: 388, deletions: 240, isDraft: false, checks: 'pass', reviewDecision: 'changes_requested', requestedReviewers: ['tom-ek'],
+    },
+  ],
+  truncated: { merged: false, issues: false, requests: false, open: false },
+}
+
+/** ?history=empty: a history with nothing in it. */
+export const emptyHistory: MetricsHistory = {
+  ...previewHistory, merged: [], closedIssues: [], requests: [], openPulls: [],
+}
+/** ?history=cut: the merged list stopped at the page cap. */
+export const cutHistory: MetricsHistory = { ...previewHistory, truncated: { merged: true, issues: false, requests: false, open: false } }
+
+/** The week's items with more of yours open, for Metrics' work in progress and age chart: 4 open, one stale (12 days). */
+export const metricsItems: WorkItem[] = [
+  ...weekData.items,
+  item(441, 'Rebuild Select on the new tokens', { kind: 'pr', repo: 'acme/ui', reasons: ['created'], updatedAt: '2026-12-14T09:00:00Z' }),
+  item(437, 'Date picker keyboard support', { updatedAt: '2026-12-12T09:00:00Z' }),
+  item(380, 'Audit empty states across the app', { updatedAt: '2026-12-04T09:00:00Z' }),
+]
+
+// ?history=busy: weeks of very different sizes, nothing done yet this week, long lists. Every number and name is invented.
+/** The same invented fractions on every load. */
+const fractions = (seed: number) => {
+  let n = seed
+  return () => { n = (n * 48271) % 2147483647; return n / 2147483647 }
+}
+const BUSY_WEEKS = [{ pulls: 72, issues: 0 }, { pulls: 6, issues: 3 }, { pulls: 14, issues: 0 }, { pulls: 136, issues: 7 }]
+const busyWeek = (w: number) => {
+  const next = fractions(67 + w)
+  const monday = 16 + 7 * w
+  // Up to Friday evening; a cycle from a minute to a couple of weeks, most of them under a day.
+  const some = () => at(monday + Math.floor(next() * 5), 9 + Math.floor(next() * 9), Math.floor(next() * 60), 10)
+  return {
+    pulls: Array.from({ length: BUSY_WEEKS[w].pulls }, (_, k) => mergedPull(
+      'acme/app', 1000 + w * 200 + k, `Busy change ${k + 1}`, some(), Math.exp(((next() + next() + next()) / 3) * 11.5 - 5.5),
+    )),
+    issues: Array.from({ length: BUSY_WEEKS[w].issues }, (_, k) => closedIssue(2000 + w * 200 + k, some())),
+  }
+}
+const busyWeeks = BUSY_WEEKS.map((_, w) => busyWeek(w))
+
+const busyOpen = (
+  repo: string, number: number, title: string, ageHours: number, idleHours: number, size: [added: number, deleted: number], over: Partial<OpenPull> = {},
+): OpenPull => ({
+  url: pullUrl(repo, number), repo, number, title, createdAt: hoursAgo(ageHours), updatedAt: hoursAgo(idleHours),
+  additions: size[0], deletions: size[1], isDraft: false, checks: 'pass', reviewDecision: null, requestedReviewers: [], ...over,
+})
+
+export const busyHistory: MetricsHistory = {
+  ...previewHistory,
+  merged: busyWeeks.flatMap((w) => w.pulls), closedIssues: busyWeeks.flatMap((w) => w.issues),
+  requests: [
+    ...earlierRequests,
+    request(612, 'Retry the export when the queue is full, and say so in the log', 'maximiliana-featherstone', hoursAgo(430), null),
+    request(640, 'Invoice export', 'ria-ng', hoursAgo(96), null),
+    request(655, 'Move the session store out of the web process', 'tom-ek', hoursAgo(47), null),
+    request(661, 'Pricing page copy', 'sam-lee', hoursAgo(22), null),
+    request(664, 'Drop legacy auth', 'tom-ek', hoursAgo(5), null),
+    request(667, 'Webhook retries', 'sam-lee', hoursAgo(1), null),
+  ],
+  openPulls: [
+    busyOpen('acme/storefront', 286, 'Swap the image loader on product pages', 1518, 1391, [94, 37], { checks: 'fail' }),
+    busyOpen('acme/build-pipeline-shared-templates', 5218, 'Split the release workflow into one job per package, with a cache for each', 3183, 991, [14208, 11976], { checks: 'fail' }),
+    busyOpen('acme-labs/docs-site', 874, 'Show the reading time above each article, and keep it out of the printed page', 628, 459, [318, 127], {
+      reviewDecision: 'review_required', requestedReviewers: ['maximiliana-featherstone', 'ria-ng', 'tom-ek'],
+    }),
+    busyOpen('acme/api', 733, 'Cursor pagination for the activity feed', 74, 44, [212, 48], { reviewDecision: 'changes_requested' }),
+    busyOpen('acme/ui', 498, 'Select on the new tokens', 70, 41, [388, 240], { requestedReviewers: ['sam-lee'] }),
+    busyOpen('acme/api', 741, 'Rate limit the search endpoint', 31, 26, [140, 22], { isDraft: true }),
+    busyOpen('acme/app', 1420, 'Cache project metadata between refreshes', 52, 22, [61, 12], { checks: 'pending' }),
+    busyOpen('acme/app', 1424, 'Keep the scroll position when the board refreshes', 49, 17, [33, 9], { reviewDecision: 'approved' }),
+    busyOpen('acme/app', 1431, 'Split settings into sections', 22, 9, [301, 188], { requestedReviewers: ['ria-ng'] }),
+    busyOpen('acme/api', 746, 'Log the request id on every retry', 6, 4, [27, 5]),
+    busyOpen('acme/app', 1433, 'Empty state for a new project', 3, 1, [45, 2], { checks: 'none' }),
+  ],
+}
+
+/** The busy account's open work: 34 on you, 9 of them stale. */
+export const busyItems: WorkItem[] = ([
+  // How many, how long idle in hours, and what: pull requests or issues.
+  [5, 5, 'pr'], [3, 40, 'pr'], [4, 50, 'issue'], [13, 110, 'issue'], [3, 220, 'issue'], [3, 1389, 'pr'], [3, 900, 'issue'],
+] as const).flatMap(([count, idle, kind], g) => Array.from({ length: count }, (_, k) => item(3000 + g * 50 + k, `Open work ${g + 1}.${k + 1}`, {
+  kind, reasons: [kind === 'pr' ? 'created' : 'assigned'], updatedAt: hoursAgo(idle + k),
+})))

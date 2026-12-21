@@ -48,7 +48,7 @@ export const isStatusField = (name: string) => lower(name) === 'status' || lower
 const POINTS = ['points', 'story points']
 const TARGET_DATES = ['target date', 'end date', 'due date']
 
-function checks(state: string | undefined | null): ChecksState {
+export function checks(state: string | undefined | null): ChecksState {
   switch (state) {
     case 'FAILURE': case 'ERROR': return 'fail'
     case 'PENDING': case 'EXPECTED': return 'pending'
@@ -57,7 +57,7 @@ function checks(state: string | undefined | null): ChecksState {
   }
 }
 
-function decision(d: string | null): PullSignal['reviewDecision'] {
+export function decision(d: string | null): PullSignal['reviewDecision'] {
   switch (d) {
     case 'APPROVED': return 'approved'
     case 'CHANGES_REQUESTED': return 'changes_requested'
@@ -122,7 +122,7 @@ function projectValues(raw: RawProjectItem, bug: boolean): ProjectValues {
   return values
 }
 
-function closedReason(state: string, reason: string | null): WorkItem['closedReason'] {
+export function closedReason(state: string, reason: string | null): WorkItem['closedReason'] {
   if (state !== 'CLOSED') return null
   if (reason === 'NOT_PLANNED') return 'not_planned'
   if (reason === 'DUPLICATE') return 'duplicate'

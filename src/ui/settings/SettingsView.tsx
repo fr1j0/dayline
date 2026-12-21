@@ -4,6 +4,7 @@ import type { Lane, MineSettings, ProjectMeta, StatusMappings, WeekStart } from 
 import { guessLane } from '../../rules/statusMap'
 import type { Settings } from '../../state/settings'
 import { Icon, type OcticonName } from '../Icon'
+import { Segmented } from '../Segmented'
 import { useScrollFade } from '../useScrollFade'
 
 const LANES: { value: Lane; name: string }[] = [
@@ -82,22 +83,6 @@ function Switch({ label, checked, disabled, sub, onChange }: {
       <span className="st-l">{label}</span>
       <input type="checkbox" role="switch" className="st-sw" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
-  )
-}
-
-/** One choice of a few, the app's segmented control over native radios: arrows move, Tab leaves. */
-function Segmented<T extends string>({ name, label, options, value, onChange }: {
-  name: string; label: string; options: { value: T; name: string; icon?: OcticonName; tone?: string }[]; value: T; onChange(v: T): void
-}) {
-  return (
-    <span className="st-seg" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <label key={o.value} className={o.tone ? `seg ${o.tone}` : 'seg'}>
-          <input type="radio" className="vh" name={name} value={o.value} checked={o.value === value} onChange={() => onChange(o.value)} />
-          {o.icon && <Icon name={o.icon} />}{o.name}
-        </label>
-      ))}
-    </span>
   )
 }
 

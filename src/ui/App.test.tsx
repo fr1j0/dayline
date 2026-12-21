@@ -33,12 +33,27 @@ let fetching = false
 vi.mock('./signin/SignIn', () => ({
   SignIn: ({ onSignedIn }: { onSignedIn(): void }) => <button type="button" onClick={onSignedIn}>Signed in</button>,
 }))
+const historyLoadMock = vi.fn()
+const historyHookMock = vi.fn()
+const HISTORY: import('../domain/types').MetricsHistory = {
+  since: '2026-11-16', fetchedAt: '2026-12-16T03:00:00Z', merged: [], closedIssues: [], requests: [], openPulls: [],
+  truncated: { merged: false, issues: false, requests: false, open: false },
+}
+vi.mock('../state/useMetricsHistory', () => ({
+  useMetricsHistory: (...a: unknown[]) => { historyHookMock(...a); return { data: HISTORY, loading: false, failed: false, load: historyLoadMock } },
+}))
+// One object until the items change, as the hook's own memo gives.
+let lastWeek: { items: typeof weekItems; reviews: never[]; projects: never[]; board: typeof board } | null = null
+const weekOnce = () => {
+  if (lastWeek?.items !== weekItems) lastWeek = { items: weekItems, reviews: [], projects: [], board }
+  return lastWeek
+}
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock,
-    signOut: signOutMock, projects, browse, goTo: [], name: 'Rowan', yourDay,
-    week: { data: { items: weekItems, reviews: [], projects: [], board }, loading: false, failed: false, load: weekLoadMock },
-    fetching,
+    signOut: signOutMock, projects, viewer: 'jo-park', browse, goTo: [], name: 'Rowan', yourDay,
+    week: { data: weekOnce(), loading: false, failed: false, load: weekLoadMock },
+    fetching, weekRule: { start: settings.weekStart, weekends: settings.showWeekends },
   }),
 }))
 
@@ -759,15 +774,43 @@ describe('browsing days', () => {
       settings = EXPANDED
       const { rerender } = render(<App />)
       fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
-      const finished = () => screen.getByRole('group', { name: 'Finished' }).querySelector('.mt-n')
-      expect(finished()).toHaveTextContent('0')
+      const open = () => screen.getByRole('group', { name: 'Work in progress' }).querySelector('.mt-n')
+      expect(open()).toHaveTextContent(/^0$/)
+      expect(screen.getByText(/^Mon 14 Dec ·/)).toBeInTheDocument()
       // Two days on, a refresh brings the week's work in while the page is still open.
       vi.setSystemTime(today)
       weekItems = weekData.items
       rerender(<App />)
-      expect(finished()).toHaveTextContent('7')
+      expect(open()).toHaveTextContent(/^1$/)
+      expect(screen.getByText(/^Mon 14 – Wed 16 Dec ·/)).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it("reads Metrics' history for the viewer and their week, and only once the page opens", () => {
+    settings = { ...EXPANDED, weekStart: 'sunday' }
+    historyLoadMock.mockClear()
+    render(<App />)
+    expect(historyHookMock).toHaveBeenLastCalledWith('jo-park', { start: 'sunday', weekends: settings.showWeekends })
+    expect(historyLoadMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+    expect(historyLoadMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the way Metrics draws the cycle times in settings', () => {
+    settings = EXPANDED
+    HISTORY.merged = [{ url: 'https://github.com/acme/app/pull/1', repo: 'acme/app', number: 1, title: 'One', createdAt: '2026-12-15T02:00:00Z', mergedAt: '2026-12-15T03:00:00Z' }]
+    try {
+      const { rerender } = render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+      expect(screen.getByRole('radio', { name: 'Grid' })).toBeChecked()
+      fireEvent.click(screen.getByRole('radio', { name: 'Map' }))
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, cycleView: 'map' })
+      rerender(<App />)
+      expect(screen.getByRole('radio', { name: 'Map' })).toBeChecked()
+    } finally {
+      HISTORY.merged = []
     }
   })
 
