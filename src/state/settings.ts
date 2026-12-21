@@ -45,6 +45,8 @@ export interface Settings {
   reviewSort: Sort<ReviewColumn>
   /** Whose review requests Metrics lists: `me` and teams as `org/slug`; empty for all. */
   reviewFilter: string[]
+  /** The repositories Metrics counts: `owner/repo`, or `owner/*` for an owner's; empty for all. */
+  metricsScope: string[]
   /** The day the week starts on, for the week bar, "this week" and Standup. */
   weekStart: WeekStart
   /** The week bar shows Saturday and Sunday too; today always shows. */
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   openSort: DEFAULT_OPEN_SORT,
   reviewSort: DEFAULT_REVIEW_SORT,
   reviewFilter: [],
+  metricsScope: [],
   filterProjectId: null,
   filters: ['mine'],
   query: [],
@@ -156,6 +159,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     cycleView: stored.cycleView === 'map' ? 'map' : 'grid',
     openSort: knownSort(stored.openSort, OPEN_FIRST, DEFAULT_OPEN_SORT),
     reviewSort: knownSort(stored.reviewSort, REVIEW_FIRST, DEFAULT_REVIEW_SORT),
+    metricsScope: knownStrings(stored.metricsScope, /^[^\s/*]+\/(\*|[^\s/*]+)$/),
     reviewFilter: knownStrings(stored.reviewFilter, /^(me|[^\s/]+\/[^\s/]+)$/),
     weekStart: stored.weekStart === 'sunday' ? 'sunday' : 'monday',
     showWeekends: stored.showWeekends === true,

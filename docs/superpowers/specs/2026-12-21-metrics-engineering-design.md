@@ -74,7 +74,7 @@ something you can act on.
 ## What the page shows
 
 Header: back button, "This week", the week's dates, "compared with your previous 4
-weeks", Esc. Footer: when the data was fetched, and one line of definitions ("Medians
+weeks", the repositories counted, Esc. One line: the dates give way first, then the menu's label. Footer: when the data was fetched, and one line of definitions ("Medians
 over merged pull requests and submitted reviews; usual is the median of your previous 4
 weeks.").
 
@@ -85,6 +85,16 @@ narrower ones scroll, to the last panel and no further. Charts are drawn anew fo
 lettering keeps its size, and a count scale takes fewer marks when low. The room comes from the page's layout alone (the
 drawing lies over it), so a drawing never changes the room it is measured by. Each chart's table for screen readers sits
 in a clipped box: a table alone takes no height and would hang below the page.
+
+**Which repositories count.** People keep their own repositories next to their company's; a menu in the header holds the
+page to some: `All repositories`, then each owner with anything in the history or the open work, and under each their
+repositories, with how many merged and open pull requests, closed issues and review requests each has, most first. An
+owner ticked is all of theirs, later ones too; one repository unticked under it leaves the others, one by one. Several at
+once; the last one off is all. The button says `All repositories`, the one name, or "2 selected". It holds for the whole
+page: the history and the open work are narrowed by one function (`src/rules/scope.ts`) before anything is measured, and
+nothing is fetched again. Kept in settings (`metricsScope`: `owner/*`, `owner/repo`; capitals do not matter); what was
+chosen and has nothing now stays listed, with 0. Nothing left shows the empty states. The footer's notes on lists cut
+short stay, as they are about what was read. The board is not touched.
 
 Layout on the four-column grid, top to bottom (mockup order):
 

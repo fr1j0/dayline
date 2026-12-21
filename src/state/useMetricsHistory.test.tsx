@@ -188,7 +188,7 @@ describe('useMetricsHistory', () => {
     const Host = ({ data }: { data: RecapData }) => (
       <MetricsView
         week={{ data, loading: false, failed: false, load: loadWeek }} history={useMetricsHistory('me', WEEK)} now={NOW} notice={null} cycleView="grid" onCycleView={() => {}}
-        openSort={DEFAULT_OPEN_SORT} onOpenSort={() => {}} reviewSort={DEFAULT_REVIEW_SORT} onReviewSort={() => {}} reviewFilter={NOBODY} onReviewFilter={() => {}} onClose={close}
+        openSort={DEFAULT_OPEN_SORT} onOpenSort={() => {}} reviewSort={DEFAULT_REVIEW_SORT} onReviewSort={() => {}} reviewFilter={NOBODY} onReviewFilter={() => {}} scope={NOBODY} onScope={() => {}} onClose={close}
       />
     )
     const { rerender } = render(<Host data={refreshed()} />)

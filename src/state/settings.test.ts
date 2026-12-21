@@ -69,6 +69,19 @@ describe("the choice of Metrics' review requests", () => {
   })
 })
 
+describe('the repositories Metrics counts', () => {
+  it('are all by default, in a file from before them, and for a malformed one', () => {
+    expect(DEFAULT_SETTINGS.metricsScope).toEqual([])
+    for (const metricsScope of [undefined, null, 'acme/*', 3, {}, [null, 7, '', 'acme', '*/app', 'acme/', '/app', 'a/b/c', 'acme/two words', 'acme/ap*']]) expect(mergeSettings({ version: 3, metricsScope }).metricsScope).toEqual([])
+  })
+
+  it('keep what can be read, each once, and come back as they were saved', async () => {
+    expect(mergeSettings({ metricsScope: ['acme/*', 4, 'jo-park/notes.md', 'acme/*'] }).metricsScope).toEqual(['acme/*', 'jo-park/notes.md'])
+    await saveSettings({ ...DEFAULT_SETTINGS, metricsScope: ['jo-park/notes', 'acme/*'] })
+    expect((await loadSettings()).metricsScope).toEqual(['jo-park/notes', 'acme/*'])
+  })
+})
+
 describe('the cycle-time view', () => {
   it('is the grid by default and in a file from before it, or a malformed one; a stored map stays', async () => {
     expect(DEFAULT_SETTINGS.cycleView).toBe('grid')

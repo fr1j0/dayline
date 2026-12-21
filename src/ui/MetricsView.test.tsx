@@ -82,7 +82,7 @@ const EMPTY: MetricsHistory = { ...HISTORY, merged: [], closedIssues: [], reques
 
 const GRID = {
   cycleView: 'grid' as const, onCycleView: vi.fn(), openSort: DEFAULT_OPEN_SORT, onOpenSort: vi.fn(), reviewSort: DEFAULT_REVIEW_SORT, onReviewSort: vi.fn(),
-  reviewFilter: [] as string[], onReviewFilter: vi.fn(),
+  reviewFilter: [] as string[], onReviewFilter: vi.fn(), scope: [] as string[], onScope: vi.fn(),
 }
 const view = (
   { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void } = {},
@@ -412,6 +412,84 @@ describe('MetricsView', () => {
       tick(/^platform/)
       expect(list.scrollTop).toBe(0)
       expect(within(region(REVIEWS)).getByRole('columnheader', { name: 'Asked' })).toHaveAttribute('aria-sort', 'descending')
+    })
+  })
+
+  describe('counting only some repositories', () => {
+    const OWN = 'jo-park/notes'
+    const own = <T extends { url: string }>(x: T) => ({ ...x, repo: OWN, url: x.url.replace(/github\.com\/[^/]+\/[^/]+/, `github.com/${OWN}`) })
+    const MIXED: MetricsHistory = {
+      ...HISTORY, merged: [...HISTORY.merged, own(merged(900, TUE, HOUR))], closedIssues: [...HISTORY.closedIssues, own(closed(901, TUE))],
+      requests: [...HISTORY.requests, { ...own(request(902, 'Mine', 'ria-ng', TUE, null)), byName: false, teams: ['jo-park/friends'] }],
+      openPulls: [...HISTORY.openPulls, own(openPull(903, 'Garden plan', HOUR, HOUR))],
+    }
+    const WEEK_DATA: RecapData = { ...DATA, items: [...OPEN, item(904, 30 * DAY, { repo: OWN })] }
+    const load = vi.fn()
+    function Scoped({ start = [], history = MIXED }: { start?: string[]; history?: MetricsHistory }) {
+      const [scope, onScope] = useState(start)
+      return (
+        <MetricsView
+          week={{ data: WEEK_DATA, loading: false, failed: false, load }} history={{ data: history, loading: false, failed: false, load }}
+          now={NOW} notice={null} {...GRID} scope={scope} onScope={onScope} onClose={vi.fn()}
+        />
+      )
+    }
+    const button = () => document.querySelector<HTMLButtonElement>('.mt-head .mt-pick')!
+    const items = () => within(screen.getByRole('menu')).getAllByRole('menuitemcheckbox').map((i) => [i.textContent, i.getAttribute('aria-checked')])
+    const tick = (name: RegExp) => fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitemcheckbox', { name }))
+    const page = () => document.querySelector('.mt-scroll')!.textContent
+
+    it('leaves every measure as if the others were not there, asking GitHub nothing', () => {
+      const { unmount } = view()
+      const without = page()
+      unmount()
+      render(<Scoped />)
+      load.mockClear()
+      expect(page()).not.toBe(without)
+      expect(button()).toHaveTextContent(/^All repositories$/)
+      fireEvent.click(button())
+      expect(items().map(([, on]) => on)).toEqual(['true', ...items().slice(1).map(() => 'false')])
+      tick(/^acme\d/)
+      expect(button()).toHaveTextContent(/^acme$/)
+      expect(page()).toBe(without)
+      expect(load).not.toHaveBeenCalled()
+      // Its requests' team is gone from the other menu too, as is its owner's open work.
+      tick(/^acme\d/)
+      tick(/^jo-park\d/)
+      expect(cell('Work in progress')).toHaveTextContent('oldest 30d')
+      expect(rows('Your open pull requests').map((r) => r[0])).toEqual(['#903 Garden plan'])
+      expect(region('Review requests to you').querySelector('.mt-count')).toHaveTextContent('1')
+    })
+
+    it('ticks an owner for all of theirs, and leaves the others ticked when one goes', () => {
+      render(<Scoped />)
+      fireEvent.click(button())
+      tick(/^acme\d/)
+      const names = items().map(([name]) => name!.replace(/\d+$/, ''))
+      expect(names).toEqual(['All repositories', 'acme', 'app', 'api', 'jo-park', 'notes'])
+      expect(items().map(([, on]) => on)).toEqual(['false', 'true', 'true', 'true', 'false', 'false'])
+      tick(/^app/)
+      expect(items().map(([, on]) => on)).toEqual(['false', 'false', 'false', 'true', 'false', 'false'])
+      expect(button()).toHaveTextContent(/^acme\/api$/)
+      tick(/^notes/)
+      expect(button()).toHaveTextContent(/^2 selected$/)
+      tick(/^All repositories/)
+      expect(button()).toHaveTextContent(/^All repositories$/)
+    })
+
+    it('shows its empty states, and its menu, when nothing is left', () => {
+      render(<Scoped start={['old-club/*']} />)
+      expect(within(region('Review requests to you')).getByText('No review requests this week')).toBeInTheDocument()
+      expect(cell('Throughput')).toHaveTextContent('nothing finished yet')
+      fireEvent.click(button())
+      expect(items().pop()).toEqual(['old-club0', 'true'])
+      tick(/^All repositories/)
+      expect(rows('Your open pull requests')).toHaveLength(4)
+    })
+
+    it('has no menu with nothing to choose from', () => {
+      view({ history: { data: EMPTY }, week: { data: { ...DATA, items: [] } } })
+      expect(button()).toBeNull()
     })
   })
 

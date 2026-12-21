@@ -237,6 +237,8 @@ function Preview() {
   const [openSort, setOpenSort] = useState(DEFAULT_OPEN_SORT)
   const [reviewSort, setReviewSort] = useState(DEFAULT_REVIEW_SORT)
   const [reviewFilter, setReviewFilter] = useState<string[]>([])
+  // ?scope=acme/*,jo-park/recipes counts only those repositories in Metrics.
+  const [scope, setScope] = useState<string[]>(() => (params.get('scope') ?? '').split(',').filter(Boolean))
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [kind, setKind] = useState(params.get('notice'))
   const [updates] = useState(previewUpdates)
@@ -319,7 +321,7 @@ function Preview() {
       <MetricsView
         week={metricsWeek} history={history} now={today} notice={notice} cycleView={cycleView} onCycleView={setCycleView}
         openSort={openSort} onOpenSort={setOpenSort} reviewSort={reviewSort} onReviewSort={setReviewSort}
-        reviewFilter={reviewFilter} onReviewFilter={setReviewFilter} onClose={() => setPage('board')}
+        reviewFilter={reviewFilter} onReviewFilter={setReviewFilter} scope={scope} onScope={setScope} onClose={() => setPage('board')}
       />
     )
     : (

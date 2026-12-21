@@ -839,6 +839,11 @@ describe('browsing days', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
       fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
       expect(screen.getByRole('button', { name: 'Review requests to show: platform' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Repositories to count: All repositories' }))
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^acme/ }))
+      expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ metricsScope: ['acme/*'], reviewFilter: ['acme/platform'] })
+      rerender(<App />)
+      expect(screen.getByRole('button', { name: 'Repositories to count: acme' })).toBeInTheDocument()
       expect(screen.getByRole('columnheader', { name: 'Size' })).toHaveAttribute('aria-sort', 'descending')
       expect(screen.getByRole('columnheader', { name: 'Author' })).toHaveAttribute('aria-sort', 'ascending')
     } finally {

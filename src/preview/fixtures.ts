@@ -280,8 +280,8 @@ const pullUrl = (repo: string, n: number) => `https://github.com/${repo}/pull/${
 const mergedPull = (repo: string, number: number, title: string, mergedAt: string, cycleHours: number): HistoryPull => ({
   url: pullUrl(repo, number), repo, number, title, mergedAt, createdAt: new Date(Date.parse(mergedAt) - cycleHours * 3_600_000).toISOString(),
 })
-const closedIssue = (number: number, closedAt: string, pullUrls: string[] = []): HistoryIssue => ({
-  url: `https://github.com/acme/app/issues/${number}`, closedAt, closedReason: 'completed', pullUrls,
+const closedIssue = (number: number, closedAt: string, pullUrls: string[] = [], repo = 'acme/app'): HistoryIssue => ({
+  url: `https://github.com/${repo}/issues/${number}`, closedAt, closedReason: 'completed', pullUrls,
 })
 
 // The four weeks before this one: 3, 5, 4 and 4 pull requests and an issue each, all by Wednesday morning, so the
@@ -312,7 +312,7 @@ const earlierRequests = EARLIER_TURNAROUND_MIN.map((min, k) => {
 
 const thisWeekPulls = [
   mergedPull('acme/api', 433, 'Paginate the activity feed', at(15, 10, 45), 6),
-  mergedPull('acme/app', 428, 'Retry banner on a failed refresh', at(16, 8, 0), 28),
+  mergedPull('jo-park/recipes', 428, 'Retry banner on a failed refresh', at(16, 8, 0), 28),
   mergedPull('acme/ui', 424, 'Focus ring on the new TextField', at(15, 12, 0), 74),
 ]
 
@@ -322,7 +322,7 @@ export const previewHistory: MetricsHistory = {
   closedIssues: [
     ...earlier.map((e) => e.issue),
     closedIssue(405, at(15, 10, 10), [thisWeekPulls[2].url]), closedIssue(340, at(14, 11, 0)), closedIssue(371, at(15, 6, 20)),
-    closedIssue(350, at(16, 3, 30)), closedIssue(352, at(16, 4, 0)),
+    closedIssue(350, at(16, 3, 30), [], 'jo-park/recipes'), closedIssue(352, at(16, 4, 0)),
   ],
   requests: [
     ...earlierRequests,
@@ -360,7 +360,7 @@ export const metricsItems: WorkItem[] = [
   ...weekData.items,
   item(441, 'Rebuild Select on the new tokens', { kind: 'pr', repo: 'acme/ui', reasons: ['created'], updatedAt: '2026-12-14T09:00:00Z' }),
   item(437, 'Date picker keyboard support', { updatedAt: '2026-12-12T09:00:00Z' }),
-  item(380, 'Audit empty states across the app', { updatedAt: '2026-12-04T09:00:00Z' }),
+  item(380, 'Audit empty states across the app', { repo: 'jo-park/dotfiles', updatedAt: '2026-12-04T09:00:00Z' }),
 ]
 
 // ?history=busy: weeks of very different sizes, nothing done yet this week, long lists. Every number and name is invented.
@@ -377,7 +377,8 @@ const busyWeek = (w: number) => {
   const some = () => at(monday + Math.floor(next() * 5), 9 + Math.floor(next() * 9), Math.floor(next() * 60), 10)
   return {
     pulls: Array.from({ length: BUSY_WEEKS[w].pulls }, (_, k) => mergedPull(
-      'acme/app', 1000 + w * 200 + k, `Busy change ${k + 1}`, some(), Math.exp(((next() + next() + next()) / 3) * 11.5 - 5.5),
+      // Someone's own repositories stand next to the company's.
+      k % 9 === 4 ? 'jo-park/recipes' : 'acme/app', 1000 + w * 200 + k, `Busy change ${k + 1}`, some(), Math.exp(((next() + next() + next()) / 3) * 11.5 - 5.5),
     )),
     issues: Array.from({ length: BUSY_WEEKS[w].issues }, (_, k) => closedIssue(2000 + w * 200 + k, some())),
   }
@@ -425,7 +426,7 @@ export const busyHistory: MetricsHistory = {
     busyOpen('acme/app', 1420, 'Cache project metadata between refreshes', 52, 22, [61, 12], { checks: 'pending' }),
     busyOpen('acme/app', 1424, 'Keep the scroll position when the board refreshes', 49, 17, [33, 9], { reviewDecision: 'approved' }),
     busyOpen('acme/app', 1431, 'Split settings into sections', 22, 9, [301, 188], { requestedReviewers: ['ria-ng'] }),
-    busyOpen('acme/api', 746, 'Log the request id on every retry', 6, 4, [27, 5]),
+    busyOpen('jo-park/dotfiles', 746, 'Log the request id on every retry', 6, 4, [27, 5]),
     busyOpen('acme/app', 1433, 'Empty state for a new project', 3, 1, [45, 2], { checks: 'none' }),
   ],
 }

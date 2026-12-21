@@ -106,6 +106,9 @@ function finished(h: MetricsHistory, from: number, to: number): { pulls: History
 /** Yours: an issue assigned to you, a pull request you opened. */
 const yours = (i: WorkItem) => (i.kind === 'issue' ? i.reasons.includes('assigned') : i.reasons.includes('created'))
 
+/** The work on you now, of all the board holds. */
+export const openWork = (items: WorkItem[]) => items.filter((i) => i.state === 'open' && yours(i))
+
 /** Who a pull request waits on: the first requested reviewer (+n) while nobody has reviewed, otherwise you. */
 function waitingOn(p: OpenPull): string {
   const reviewed = p.reviewDecision === 'approved' || p.reviewDecision === 'changes_requested'
@@ -290,7 +293,7 @@ export function engineeringMetrics(history: MetricsHistory | null, open: WorkIte
     })
 
   // Work in progress: what is yours and open on the board now.
-  const mine = open.filter((i) => i.state === 'open' && yours(i))
+  const mine = openWork(open)
   // GitHub's clock can run ahead of this one: such an item was just updated.
   const ages = mine.map((i) => ({ kind: i.kind, ms: Math.max(0, nowMs - time(i.updatedAt)) }))
   const buckets: AgeBucket[] = BUCKETS.map((b, n) => {

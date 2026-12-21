@@ -349,6 +349,7 @@ export default function App() {
   const onOpenSort = useCallback((openSort: Settings['openSort']) => update({ openSort }), [update])
   const onReviewSort = useCallback((reviewSort: Settings['reviewSort']) => update({ reviewSort }), [update])
   const onReviewFilter = useCallback((reviewFilter: string[]) => update({ reviewFilter }), [update])
+  const onScope = useCallback((metricsScope: string[]) => update({ metricsScope }), [update])
   const onStandupView = useCallback((standupView: Settings['standupView']) => update({ standupView }), [update])
   const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
 
@@ -391,7 +392,7 @@ export default function App() {
           week={week} history={history} now={metricsAt} notice={state.kind === 'ready' ? state.notice : null}
           cycleView={settings.cycleView} onCycleView={onCycleView}
           openSort={settings.openSort} onOpenSort={onOpenSort} reviewSort={settings.reviewSort} onReviewSort={onReviewSort}
-          reviewFilter={settings.reviewFilter} onReviewFilter={onReviewFilter} onClose={closeSettings}
+          reviewFilter={settings.reviewFilter} onReviewFilter={onReviewFilter} scope={settings.metricsScope} onScope={onScope} onClose={closeSettings}
         />
       )
     }

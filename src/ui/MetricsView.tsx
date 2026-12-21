@@ -4,6 +4,7 @@ import {
   engineeringMetrics, formatDuration, nextSort, OPEN_FIRST, REVIEW_FIRST, reviewStage, sortOpenPulls, sortReviews, type Change, type EngineeringMetrics,
   ME, reviewChoices, reviewsFor, toggleIn, type OpenColumn, type OpenPullRow, type ReviewColumn, type ReviewRow, type ReviewStage, type Sort, type SortDir,
 } from '../rules/engineering'
+import { narrowTo, scopeGroups, scopeName, toggleScope, type Scope, type ScopeGroup } from '../rules/scope'
 import { clockTime, weekOf } from '../rules/time'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
@@ -256,6 +257,22 @@ function ReviewFilter({ rows, chosen, onChange }: { rows: ReviewRow[]; chosen: s
   )
 }
 
+/** Which repositories the page counts: owners, each for all of theirs, and under them the repositories one by one. */
+function ScopeMenu({ groups, scope, onChange }: { groups: ScopeGroup[]; scope: Scope; onChange(scope: Scope): void }) {
+  const ticked = (key: string) => scope.some((k) => k.toLowerCase() === key.toLowerCase())
+  return (
+    <CheckMenu
+      label="Repositories to count" all="All repositories"
+      face={scope.length === 0 ? 'All repositories' : scope.length > 1 ? `${scope.length} selected` : scopeName(scope[0])}
+      items={groups.flatMap((g) => [
+        { key: g.key, label: g.owner, count: g.count, checked: ticked(g.key), group: true },
+        ...g.repos.map((r) => ({ key: r.key, label: r.name, count: r.count, checked: ticked(g.key) || ticked(r.key), inner: true })),
+      ])}
+      onAll={() => onChange([])} onToggle={(key) => onChange(toggleScope(scope, key, groups))}
+    />
+  )
+}
+
 function ReviewRequests({ rows, chosen, weekStart, now, sort, onSort }: Sorting<ReviewColumn> & { rows: ReviewRow[]; chosen: string[]; weekStart: Date; now: Date }) {
   const sorted = useMemo(() => sortReviews(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">{noRequests(chosen)}</p>
@@ -284,12 +301,14 @@ function ReviewRequests({ rows, chosen, weekStart, now, sort, onSort }: Sorting<
  * your own previous four weeks and nobody else's. It takes the whole expanded window, as Settings does; Esc or the back
  * arrow returns to the board. The history comes from GitHub when the page opens; the open work is the board's own.
  */
-export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, reviewFilter, onReviewFilter, onClose }: {
+export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, reviewFilter, onReviewFilter, scope, onScope, onClose }: {
   week: Week; history: MetricsHistoryState; now: Date; notice: ReadyNotice | null
   cycleView: CycleView; onCycleView(view: CycleView): void
   openSort: Sort<OpenColumn>; onOpenSort(sort: Sort<OpenColumn>): void; reviewSort: Sort<ReviewColumn>; onReviewSort(sort: Sort<ReviewColumn>): void
   /** Whose review requests are listed: `me` and teams; none for all. */
   reviewFilter: string[]; onReviewFilter(chosen: string[]): void
+  /** The repositories the whole page counts; none for all. */
+  scope: Scope; onScope(scope: Scope): void
   onClose(): void
 }) {
   const { load: loadWeek } = week
@@ -309,9 +328,15 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const m = useMemo(
-    () => (history.data && week.data ? engineeringMetrics(history.data, week.data.items, now, weekOf(week.data.board.mode)) : null),
-    [history.data, week.data, now],
+  const m = useMemo(() => {
+    if (!history.data || !week.data) return null
+    // Narrowed before anything is measured, so no measure can miss it.
+    const counted = narrowTo(history.data, week.data.items, scope)
+    return engineeringMetrics(counted.history, counted.items, now, weekOf(week.data.board.mode))
+  }, [history.data, week.data, now, scope])
+  const groups = useMemo(
+    () => (history.data && week.data ? scopeGroups(history.data, week.data.items, scope) : []),
+    [history.data, week.data, scope],
   )
   const requests = m?.review.rows ?? NO_ROWS
   const reviews = useMemo(() => reviewsFor(requests, reviewFilter), [requests, reviewFilter])
@@ -333,6 +358,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
         </button>
         <h1 className="h1" data-anchor="metrics-title">This week</h1>
         {m && <span className="mt-range">{shortRange(dateOf(m.weekStart), now)} · compared with your previous 4 weeks</span>}
+        {groups.length > 0 && <ScopeMenu groups={groups} scope={scope} onChange={onScope} />}
         <kbd aria-hidden="true">Esc</kbd>
       </div>
       <div className="mt-scroll">

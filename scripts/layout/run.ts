@@ -570,6 +570,9 @@ function metricsProblems(wide: boolean): string[] {
       if (at < 0 || Math.abs(width - r.width) > 0.5) out.push(`"${name(p)}" (${Math.round(r.left)}–${Math.round(r.right)}) is off the four columns`)
     }
   }
+  // What an empty panel says stands on one line with its neighbour's.
+  const said = [...document.querySelectorAll('.mt-half .mt-none')].map(box)
+  for (const a of said) for (const b of said) if (Math.abs(a.top - b.top) > 0.5 && Math.abs(a.top - b.top) < 12) out.push('two empty panels say so on different lines')
   for (const p of panels) {
     const edge = box(p)
     // No text runs past its panel or its column; a long name ends in an ellipsis instead.
@@ -607,7 +610,10 @@ function metricsProblems(wide: boolean): string[] {
   // A short repository name stays whole at every size.
   const repo = [...document.querySelectorAll('.mt-table .mt-repo')].find((el) => el.textContent === 'acme/api')
   if (!repo || repo.scrollWidth > repo.clientWidth) out.push('"acme/api" is missing or cut short')
-  for (const el of document.querySelectorAll('.mt-head > *, .mt-foot > *')) {
+  // The header is one line, nothing in it touching. Its dates give way first, then the menu's label.
+  const line = [...document.querySelectorAll('.mt-head > *')]
+  line.forEach((a, i) => { for (const b of line.slice(i + 1)) if (meet(box(a), box(b), 2)) out.push(`"${a.textContent}" touches "${b.textContent}" in the header`) })
+  for (const el of document.querySelectorAll('.mt-head > :not(.mt-range), .mt-foot > *')) {
     if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short`)
   }
   return out
@@ -797,7 +803,7 @@ const CHECKS: Check[] = [
       for (const [sel, ringed, clip] of [
         ['.st-back', '.st-back', '.metrics'], ['.st-seg input:checked', '.st-seg .seg:has(:focus-visible)', '.mt-scroll'],
         ...['.mt-open th:first-child', '.mt-open th:last-child', '.mt-reviews th:first-child', '.mt-reviews th:last-child'].map((th) => [`${th} button`, `${th} button`, th]),
-        ['.mt-panel .mt-pick', '.mt-panel .mt-pick', '.mt-scroll'],
+        ['.mt-panel .mt-pick', '.mt-panel .mt-pick', '.mt-scroll'], ['.mt-head .mt-pick', '.mt-head .mt-pick', '.metrics'],
         ...lists.map((l) => [l, l, '.mt-scroll']),
       ]) {
         await page.focus(sel)
@@ -854,6 +860,38 @@ const CHECKS: Check[] = [
       await page.keyboard.press('Escape')
       if (await page.locator('.mt-picks').count() > 0) problems.push('Esc leaves the menu open')
       if (await page.locator('.metrics').count() === 0) problems.push('Esc in the menu leaves the page')
+      return problems
+    },
+  }))),
+  // Which repositories count, in the header: all, an owner, a long name, several, and one with nothing now.
+  ...([[820, 520], [1280, 1000]] as const).flatMap(([width, height]) => (['', 'acme/*', 'acme/build-pipeline-shared-templates-and-tools', 'acme/*,jo-park/recipes', 'old-club/*'] as const).map((scope): Check => ({
+    name: `Metrics at ${width}×${height}, repositories "${scope}": the header on one line, its menu whole in the window, ticking moves nothing in it`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&history=busy&scope=${encodeURIComponent(scope)}`,
+    run: async (page) => {
+      await resize(page, width, height)
+      const nothing = scope === 'old-club/*' || scope.includes('tools')
+      const problems = (await page.evaluate(metricsProblems, width >= 960))
+        // A scope with nothing in it has no repository to show.
+        .filter((p) => !(nothing && p.startsWith('"acme/api" is missing')))
+      problems.push(...await page.evaluate(metricsFit, height >= 880))
+      const line = () => page.evaluate(() => [...document.querySelectorAll('.mt-head > :not(.mt-range), .mt-head .mt-pick')].map((e) => {
+        const r = e.getBoundingClientRect()
+        const out = r.left < 0 || r.right > innerWidth - 27.5 || r.height > 32.5
+        return { at: e.matches('.filter, .mt-pick') ? `${r.right} ${r.top}` : `${r.left} ${r.top}`, bad: out ? `"${e.textContent}" does not fit the header` : '' }
+      }))
+      const before = await line()
+      problems.push(...before.map((e) => e.bad).filter(Boolean))
+      await page.click('.mt-head .mt-pick')
+      await settle(page)
+      problems.push(...await page.evaluate(menuProblems))
+      const items = page.locator('.mt-picks .menu-item')
+      for (let i = 1; i < Math.min(5, await items.count()); i += 1) {
+        await items.nth(i).click()
+        const now = await line()
+        problems.push(...now.map((e) => e.bad).filter(Boolean), ...await page.evaluate(menuProblems))
+        if (now.map((e) => e.at).join() !== before.map((e) => e.at).join()) problems.push(`ticking ${i} moves the header`)
+      }
       return problems
     },
   }))),
