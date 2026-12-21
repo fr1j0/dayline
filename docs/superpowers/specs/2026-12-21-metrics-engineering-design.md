@@ -1,14 +1,17 @@
-# Metrics: an engineering view
+# Flow (was Metrics): an engineering view
 
 Status: design, approved in conversation 2026-12-21 (mockup approved; approach A chosen).
 Second round, same day, after the owner tried it on a real account with one very busy week: this document now describes that version.
 Mockups: `assets/2026-12-21-metrics-engineering-mockup-v2.png` (the page), and for the cycle times
 `assets/2026-12-21-metrics-engineering-cycle-grid.png` and `…-cycle-map.png`; each has its source beside it.
 (`…-mockup.png` is the first round, replaced.)
+The page was called Metrics until the end of this work, and still is in the code, its files, the settings and the preview
+(`view=metrics`); the mockups show the old name. A person sees Flow: the footer's button, with the `pulse` icon, and the page's
+heading.
 
 ## Why
 
-The Metrics page today counts things: finished, reviews given, open, untouched, then
+The Metrics page, as it was, counts things: finished, reviews given, open, untouched, then
 shows the same counts again as per-day bars, a by-repository table, a kind-of-work bar
 and a who-you-reviewed-for list. The owner's words: it fills the space available, "eye
 candy", a generic dashboard rather than a technical view. "Finished 7" appears three
@@ -64,7 +67,7 @@ something you can act on.
 
 ## Approaches considered
 
-- **A: fetch history when Metrics opens (chosen).** Opening the page runs one extra
+- **A: fetch history when Flow opens (chosen).** Opening the page runs one extra
   GitHub request for the previous 4 weeks plus this week. Cached ~30 minutes. The board's
   refresh is unchanged. Cost: a loading state on first open.
 - **B: widen every board refresh to 5 weeks.** Instant page, but every refresh all day
@@ -75,7 +78,7 @@ something you can act on.
 
 ## What the page shows
 
-Header: back button, "This week", the week's dates, "compared with your previous 4
+Header: back button, "Flow", "This week" and its dates, "compared with your previous 4
 weeks", the repositories counted, Esc. One line: the dates give way first, then the menu's label. Footer: when the data was fetched, and one line of definitions ("Medians
 over merged pull requests and submitted reviews; usual is the median of your previous 4
 weeks.").
@@ -238,7 +241,7 @@ Removed: the four count tiles, both per-day charts, "Where it went", "Kind of wo
 
 ## Data (approach A)
 
-- A new on-demand fetch, run when Metrics opens if its cache is older than 30 minutes
+- A new on-demand fetch, run when Flow opens if its cache is older than 30 minutes
   (and from the page's own retry). It covers the first day of the week 4 weeks back up
   to now, and returns:
   - your merged pull requests (author: you, merged in range; one search per week, each
@@ -281,7 +284,7 @@ Removed: the four count tiles, both per-day charts, "Where it went", "Kind of wo
 
 ## Follow-up: sprint mode (separate change)
 
-Metrics will follow the board: when the board is scoped to a project whose iteration
+Flow will follow the board: when the board is scoped to a project whose iteration
 field has a sprint covering today (`timeMode` in `src/rules/time.ts` already decides
 this), the page shows this sprint against the previous 4 sprints, with sprint names on
 the charts. Otherwise it stays weekly. Open there: sprints of different lengths, and a

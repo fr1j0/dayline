@@ -382,8 +382,8 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
         <button type="button" className="st-back" aria-label="Back to board" aria-keyshortcuts="Escape" onClick={onClose}>
           <Icon name="arrow-left" />
         </button>
-        <h1 className="h1" data-anchor="metrics-title">This week</h1>
-        {m && <span className="mt-range">{shortRange(dateOf(m.weekStart), now)} · compared with your previous 4 weeks</span>}
+        <h1 className="h1" data-anchor="metrics-title">Flow</h1>
+        {m && <span className="mt-range">This week, {shortRange(dateOf(m.weekStart), now)} · compared with your previous 4 weeks</span>}
         {m && (groups.length > 0 || hadGroups) && <ScopeMenu groups={groups} scope={scope} onChange={onScope} />}
         <kbd aria-hidden="true">Esc</kbd>
       </div>

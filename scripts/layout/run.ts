@@ -428,7 +428,7 @@ async function coversFrame(page: Page, what: string, open: (p: Page) => Promise<
 }
 
 /**
- * A page's header, as Settings, Metrics and Standup share it: the title 20px below the frame's top, the back arrow
+ * A page's header, as Settings, Flow and Standup share it: the title 20px below the frame's top, the back arrow
  * before it and the Esc key after everything else, the three on one centre line.
  */
 async function pageHeader(page: Page, what: string, title: string): Promise<{ problems: string[]; look: string }> {
@@ -616,6 +616,10 @@ function metricsProblems(wide: boolean): string[] {
   const repo = [...document.querySelectorAll('.mt-table .mt-repo')].find((el) => el.textContent === 'acme/api')
   if (!repo || repo.scrollWidth > repo.clientWidth) out.push('"acme/api" is missing or cut short')
   // The header is one line, nothing in it touching. Its dates give way first, then the menu's label.
+  const [heading, dates] = ['h1', '.mt-range'].map((sel) => document.querySelector<HTMLElement>(`.mt-head ${sel}`)!)
+  if (heading.textContent !== 'Flow' || !dates.textContent!.startsWith('This week, ')) out.push(`the header says "${heading.textContent} ${dates.textContent}"`)
+  // Whole beside the menu as it opens first; a long repository's name may cut its end.
+  if (document.querySelector('.mt-head .mt-pick')?.textContent === 'All repositories' && dates.scrollWidth > dates.clientWidth) out.push(`the header's dates are cut short: ${dates.scrollWidth}px in ${dates.clientWidth}`)
   const line = [...document.querySelectorAll('.mt-head > *')]
   line.forEach((a, i) => { for (const b of line.slice(i + 1)) if (meet(box(a), box(b), 2)) out.push(`"${a.textContent}" touches "${b.textContent}" in the header`) })
   for (const el of document.querySelectorAll('.mt-head > :not(.mt-range), .mt-foot > *')) {
@@ -723,10 +727,10 @@ const CHECKS: Check[] = [
       })
     },
   },
-  // The pages over the whole window share one header: Settings, Metrics and Standup each put the title 20px below
+  // The pages over the whole window share one header: Settings, Flow and Standup each put the title 20px below
   // the top, the back arrow before it and Esc last, on one line, at the smallest window and a common one.
   ...([[820, 520], [1100, 720]] as const).map(([width, height]): Check => ({
-    name: `Page headers at ${width}×${height}: Settings, Metrics and Standup put the title 20px down, ← before it, Esc last, one line, in one heading style`,
+    name: `Page headers at ${width}×${height}: Settings, Flow and Standup put the title 20px down, ← before it, Esc last, one line, in one heading style`,
     view: 'expanded',
     params: 'frame=window',
     run: async (page) => {
@@ -739,7 +743,7 @@ const CHECKS: Check[] = [
       await page.waitForSelector('.su', { state: 'detached' })
       await page.click('[data-anchor=metrics]')
       await page.waitForSelector('.metrics h1')
-      const metrics = await pageHeader(page, 'Metrics', '.metrics h1')
+      const metrics = await pageHeader(page, 'Flow', '.metrics h1')
       await page.keyboard.press('Escape')
       await page.waitForSelector('.metrics', { state: 'detached' })
       const url = new URL(page.url()); url.searchParams.set('view', 'settings')
@@ -749,12 +753,12 @@ const CHECKS: Check[] = [
       const problems = [...standup.problems, ...metrics.problems, ...settings.problems]
       // One heading style: every title as Settings draws it, the dates as Metrics draws them.
       const title = (look: string) => look.split(';')[0]
-      for (const [what, h] of [['Standup', standup], ['Metrics', metrics]] as const) {
+      for (const [what, h] of [['Standup', standup], ['Flow', metrics]] as const) {
         if (title(h.look) !== title(settings.look)) problems.push(`${what}'s ${title(h.look)}, not Settings' ${title(settings.look)}`)
       }
       const dates = (look: string) => look.split('; ')[1] ?? 'none'
-      if (dates(standup.look) !== dates(metrics.look)) problems.push(`Standup's ${dates(standup.look)}, not Metrics' ${dates(metrics.look)}`)
-      if (!/ 14px\//.test(dates(metrics.look))) problems.push(`Metrics' ${dates(metrics.look)}: the dates are not 14px`)
+      if (dates(standup.look) !== dates(metrics.look)) problems.push(`Standup's ${dates(standup.look)}, not Flow's ${dates(metrics.look)}`)
+      if (!/ 14px\//.test(dates(metrics.look))) problems.push(`Flow's ${dates(metrics.look)}: the dates are not 14px`)
       return problems
     },
   })),
@@ -764,7 +768,7 @@ const CHECKS: Check[] = [
   // text run past its panel, no chart lettering touching; the cycle times as a grid and as a map in the same box; every
   // focus ring whole.
   ...([[820, 520], [960, 600], [1100, 720], [960, 880], [1180, 880], [1440, 900], [1280, 1000], [1280, 1400]] as const).flatMap(([width, height]) => (['usual', 'busy'] as const).map((account): Check => ({
-    name: `Metrics at ${width}×${height}, ${account} account: six panels inside, ${width < 960 ? 'the strip in two rows' : 'the strip in one row, spans on the four columns'}, rows on one line and whole, lettering apart, Grid and Map in one box with one scale, headers still when sorting, focus rings whole, ${height >= 880 ? 'nothing scrolls but the lists' : 'scrolls to its last panel and no further'}`,
+    name: `Flow at ${width}×${height}, ${account} account: six panels inside, ${width < 960 ? 'the strip in two rows' : 'the strip in one row, spans on the four columns'}, rows on one line and whole, lettering apart, Grid and Map in one box with one scale, headers still when sorting, focus rings whole, ${height >= 880 ? 'nothing scrolls but the lists' : 'scrolls to its last panel and no further'}`,
     view: 'expanded',
     params: `frame=window&view=metrics&weekends=1${account === 'busy' ? '&history=busy' : ''}`,
     run: async (page) => {
@@ -863,7 +867,7 @@ const CHECKS: Check[] = [
   }))),
   // Whose review requests show: three teams and a few by name, then 25 teams and 500 requests, cut short.
   ...([[820, 520], [960, 600], [960, 880], [1180, 880]] as const).flatMap(([width, height]) => (['busy', 'teams'] as const).map((history): Check => ({
-    name: `Metrics at ${width}×${height}, history ${history}: the review requests' menu is whole in the window, and choosing moves nothing`,
+    name: `Flow at ${width}×${height}, history ${history}: the review requests' menu is whole in the window, and choosing moves nothing`,
     view: 'expanded',
     params: `frame=window&view=metrics&history=${history}`,
     run: async (page) => {
@@ -911,7 +915,7 @@ const CHECKS: Check[] = [
   }))),
   // Which repositories count, in the header: all, an owner, a long name, several, and one with nothing now.
   ...([[820, 520], [1280, 1000]] as const).flatMap(([width, height]) => (['', 'acme/*', 'acme/build-pipeline-shared-templates-and-tools', 'acme/*,jo-park/recipes', 'old-club/*'] as const).map((scope): Check => ({
-    name: `Metrics at ${width}×${height}, repositories "${scope}": the header on one line, its menu whole in the window, ticking moves nothing in it`,
+    name: `Flow at ${width}×${height}, repositories "${scope}": the header on one line, its menu whole in the window, ticking moves nothing in it`,
     view: 'expanded',
     params: `frame=window&view=metrics&history=busy&scope=${encodeURIComponent(scope)}`,
     run: async (page) => {
@@ -946,7 +950,7 @@ const CHECKS: Check[] = [
   }))),
   // Every line the footer can add at once: lists cut short, offline, a history that could not be read again.
   ...([[820, 520], [960, 880], [1180, 880], [1280, 1000]] as const).map(([width, height]): Check => ({
-    name: `Metrics at ${width}×${height}, the footer with every note: ${height >= 1000 ? 'nothing scrolls but the lists' : 'scrolls to its last panel and no further'}, the footer whole`,
+    name: `Flow at ${width}×${height}, the footer with every note: ${height >= 1000 ? 'nothing scrolls but the lists' : 'scrolls to its last panel and no further'}, the footer whole`,
     view: 'expanded',
     params: 'frame=window&view=metrics&history=stale&notice=offline',
     run: async (page) => {
@@ -966,7 +970,7 @@ const CHECKS: Check[] = [
   })),
   // What the repositories chosen leave out changes no panel's height, whatever the page had to show without them.
   ...([[1280, 1200], [1180, 880], [1280, 1000]] as const).flatMap(([width, height]) => ['', 'empty', 'nopulls', 'busy'].map((history): Check => ({
-    name: `Metrics at ${width}×${height}, history ${history || 'usual'}: every panel as tall with some repositories chosen as with all`,
+    name: `Flow at ${width}×${height}, history ${history || 'usual'}: every panel as tall with some repositories chosen as with all`,
     view: 'expanded',
     params: `frame=window&view=metrics&history=${history}`,
     run: async (page) => {
@@ -987,7 +991,7 @@ const CHECKS: Check[] = [
   }))),
   // The page with nothing on it, still loading, or failed fits the window too.
   ...(['loading', 'failed', 'empty'] as const).map((history): Check => ({
-    name: `Metrics at 1180×880, history ${history}: fits the window, nothing scrolls`,
+    name: `Flow at 1180×880, history ${history}: fits the window, nothing scrolls`,
     view: 'expanded',
     params: `frame=window&view=metrics&history=${history}`,
     run: async (page) => {
@@ -998,7 +1002,7 @@ const CHECKS: Check[] = [
   // When the history fails to load: the back button and Try again keep 4px of room for the focus ring inside what
   // clips them (the window and the scroll area).
   {
-    name: 'Metrics, history failed: the back button and Try again leave 4px for the focus ring',
+    name: 'Flow, history failed: the back button and Try again leave 4px for the focus ring',
     view: 'expanded',
     params: 'frame=window&view=metrics&history=failed',
     run: async (page) => {

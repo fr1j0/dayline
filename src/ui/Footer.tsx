@@ -204,7 +204,7 @@ export interface AppFooterProps {
   onOpen?(url: string): void
   /** A fetch is running, asked for or not: the streak along the footer's top line. */
   fetching?: boolean
-  /** Opens Metrics, your week counted, over the whole window; no button without it. */
+  /** Opens Flow (Metrics in the code), your week measured, over the whole window; no button without it. */
   onOpenMetrics?(): void
   /** New versions: while one is offered, the version label becomes an Update pill that opens the update panel. */
   updates?: UpdatesControl
@@ -246,12 +246,12 @@ export function AppFooter({
       {notice?.kind === 'board_failed' && (
         <span className="ft-note">Only your work is up to date</span>
       )}
-      {/* The right side: the places you go (Standup, Metrics), then the app (card size, keys, version), a divider between. */}
+      {/* The right side: the places you go (Standup, Flow), then the app (card size, keys, version), a divider between. */}
       {week && <Standup week={week} notice={notice} view={standupView} onView={onStandupView} onOpen={onOpen} />}
       {week && onOpenMetrics && (
         <button type="button" data-anchor="metrics" className="ft-refresh ft-week" onClick={onOpenMetrics}>
-          <Icon name="graph" size={12} />
-          <span>Metrics</span>
+          <Icon name="pulse" size={12} />
+          <span>Flow</span>
         </button>
       )}
       {week && <span className="ft-div" aria-hidden="true" />}

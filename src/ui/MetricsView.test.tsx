@@ -158,14 +158,14 @@ describe('MetricsView', () => {
 
   it('heads the page with the week so far, and what it is compared with', () => {
     const { unmount } = view()
-    expect(screen.getByRole('heading', { level: 1, name: 'This week' })).toBeInTheDocument()
-    expect(screen.getByText('Mon 14 – Wed 16 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Flow' })).toBeInTheDocument()
+    expect(screen.getByText('This week, Mon 14 – Wed 16 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
     unmount()
     const monday = view({ now: new Date('2026-12-14T08:00:00+07:00') })
-    expect(screen.getByText('Mon 14 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    expect(screen.getByText('This week, Mon 14 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
     monday.unmount()
     view({ now: new Date('2026-12-02T08:00:00+07:00') })
-    expect(screen.getByText('Mon 30 Nov – Wed 2 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    expect(screen.getByText('This week, Mon 30 Nov – Wed 2 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
   })
 
   it('shows the strip: four measures, each with its definition, change, usual and weekly chart', () => {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import octicons from '@primer/octicons'
+import { Icon } from './Icon'
 import { AppFooter, pausedLabel, pausedUntil, RefreshButton, type AppFooterProps, type RefreshControl } from './Footer'
 
 const control = (over: Partial<RefreshControl> = {}): RefreshControl => ({ phase: 'idle', failures: 0, refused: 0, run: () => {}, paused: null, ...over })
@@ -114,13 +115,16 @@ describe('AppFooter', () => {
     for (const d of footer.querySelectorAll('.ft-div')) expect(d).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('puts Metrics after Standup, before the divider, styled like Standup; only when it can open', () => {
+  it('puts Flow after Standup, before the divider, styled like Standup; only when it can open', () => {
     const week = { items: [], loading: false, failed: false, start: '2026-12-14', load: () => {} } as unknown as AppFooterProps['week']
     const onOpenMetrics = vi.fn()
     const { container, unmount } = render(<AppFooter {...props({ week, onOpenMetrics })} />)
     const after = container.querySelector('footer.app-ft > .wk')!.nextElementSibling!
-    expect(after).toHaveAccessibleName('Metrics')
+    expect(after).toHaveAccessibleName('Flow')
     expect(after).toHaveAttribute('data-anchor', 'metrics')
+    const pulse = render(<Icon name="pulse" size={12} />)
+    expect(after.querySelector('.ic')!.outerHTML).toBe(pulse.container.innerHTML)
+    pulse.unmount()
     expect(after).toHaveClass('ft-refresh', 'ft-week')
     expect(after.nextElementSibling).toHaveClass('ft-div')
     expect(after).not.toHaveAttribute('title')
@@ -128,7 +132,7 @@ describe('AppFooter', () => {
     expect(onOpenMetrics).toHaveBeenCalledTimes(1)
     unmount()
     render(<AppFooter {...props({ week })} />)
-    expect(screen.queryByRole('button', { name: 'Metrics' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Flow' })).toBeNull()
   })
 
   it('leaves the rate limit to the Refresh button: no note beside it', () => {
