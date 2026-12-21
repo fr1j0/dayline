@@ -9,7 +9,7 @@ export type CycleView = 'grid' | 'map'
 type Cycle = Pick<EngineeringMetrics['cycle'], 'dots' | 'weeks'>
 
 /** Both views fill this box, so switching moves nothing. */
-const HEIGHT = 190
+export const CYCLE_HEIGHT = 190
 const LEFT = 44
 const EDGE = 16
 
@@ -111,7 +111,7 @@ export function CycleChart({ cycle, weeks, view }: { cycle: Cycle; weeks: WeekBa
   if (cycle.dots.length === 0) return <p className="mt-none">No pull requests merged in the last 5 weeks</p>
   return (
     <Chart
-      height={HEIGHT}
+      height={CYCLE_HEIGHT}
       draw={(width, height) => (field
         ? <CycleMap width={width} height={height} field={field} medians={cycle.weeks} weeks={weeks} />
         : <Grid width={width} height={height} counts={counts} weeks={weeks} />)}

@@ -102,7 +102,8 @@ once; the last one off is all. The button says `All repositories`, the one name,
 page: the history and the open work are narrowed by one function (`src/rules/scope.ts`) before anything is measured, and
 nothing is fetched again. Kept in settings (`metricsScope`: `owner/*`, `owner/repo`; capitals do not matter, and what an owner covers is dropped); what was
 chosen and has nothing now stays listed, with 0. Nothing left shows the empty states. No panel changes its height with
-the choice: both lists keep the room of the rows all repositories would show, and only a section empty
+the choice: the strip's lines never wrap (what does not fit is left out, whole), both lists keep the room of
+the rows all repositories would show, each chart that of its drawing, and only a section empty
 even then is compact. Both lists go back to their top. The footer's notes on lists cut
 short stay, as they are about what was read. The board is not touched.
 
@@ -205,7 +206,7 @@ Removed: the four count tiles, both per-day charts, "Where it went", "Kind of wo
   by name, whatever the board's own setting for team reviews says. Which teams those are is read with the history
   (`org/slug`: slugs repeat between organisations). That needs `read:org`, which a pasted token may lack; when any of it
   cannot be read, a request to any team counts, and the history still loads. A failure for the moment is tried once more,
-  and after a second one the history is read again after 2 minutes, not 30.
+  and after a second one the history is read again after 10 minutes, not 30.
 - **What waits** is asked of the reviewers listed now, 100 at most. In a list with more, you and your teams are looked for in
   the pull request's own request events, and another team never stands in for yours. Requests up to your last counted
   review are answered; the wait runs from a later one, and without one nothing waits.

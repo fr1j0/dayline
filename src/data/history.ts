@@ -133,6 +133,18 @@ const timeline = (p: Record<string, any>) => ((p.timelineItems?.nodes ?? []) as 
   .filter((x): x is { e: Record<string, any>; at: string } => x.at != null)
   .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 
+/** Requests still open, in the order made. */
+interface Ask { who: string; at: string }
+/** Teams GitHub does not name cannot be told apart: each is a request of its own, and one taken off is the last of them. */
+function takeOff(asks: Ask[], who: string): Ask[] {
+  const last = asks.map((a) => a.who).lastIndexOf(TEAM)
+  return who === TEAM ? asks.filter((_, n) => n !== last) : asks.filter((a) => a.who !== who)
+}
+
+/** When the viewer last looked at a pull request, in ms; 0 for never. */
+const lastReview = (pr: unknown, viewer: string) => Math.max(0, ...timeline(pr as Record<string, any>)
+  .filter(({ e }) => e.__typename === 'PullRequestReview' && sameLogin(e.author?.login, viewer) && counted(e)).map(({ at }) => Date.parse(at)))
+
 /**
  * Walks a pull request's timeline in time order and measures each request the viewer answered: from the earliest request
  * still open, to them or to a team of theirs, to their first counted review; a request after that starts again. One
@@ -142,27 +154,26 @@ export function resolveRequests(pr: unknown, viewer: string, teams: Teams = new 
   const p = pr as Record<string, any>
   const base = requestBase(p)
   const out: ReviewRequestRecord[] = []
-  /** Who is asked, and since when, in the order asked. */
-  const open = new Map<string, string>()
+  let open: Ask[] = []
   for (const { e, at } of timeline(p)) {
     switch (e.__typename) {
       case 'ReviewRequestedEvent': {
         const who = askedOf(e.requestedReviewer, base.repo, viewer)
-        if (who !== null && !open.has(who) && (who === ME || isMine(who, teams))) open.set(who, at)
+        if (who !== null && (who === TEAM || !open.some((a) => a.who === who)) && (who === ME || isMine(who, teams))) open.push({ who, at })
         break
       }
       case 'ReviewRequestRemovedEvent': {
         const who = askedOf(e.requestedReviewer, base.repo, viewer)
-        if (who !== null) open.delete(who)
+        if (who !== null) open = takeOff(open, who)
         break
       }
       case 'ClosedEvent': case 'MergedEvent':
-        open.clear()
+        open = []
         break
       case 'PullRequestReview':
-        if (open.size > 0 && sameLogin(e.author?.login, viewer) && counted(e)) {
-          out.push({ ...base, requestedAt: [...open.values()][0], reviewedAt: at, ...byWhom([...open.keys()]) })
-          open.clear()
+        if (open.length > 0 && sameLogin(e.author?.login, viewer) && counted(e)) {
+          out.push({ ...base, requestedAt: open[0].at, reviewedAt: at, ...byWhom(open.map((a) => a.who)) })
+          open = []
         }
         break
     }
@@ -182,23 +193,26 @@ export function resolveRequests(pr: unknown, viewer: string, teams: Teams = new 
 export function waitingRequest(pr: unknown, viewer: string, teams: Teams, reviewed = 0): ReviewRequestRecord | null {
   const p = pr as Record<string, any>
   const base = requestBase(p)
-  /** Who was asked since the last review, and when last; `open` those not taken off again. */
-  const latest = new Map<string, string>()
-  const open = new Set<string>()
+  /** Who was asked, when last, and not taken off again. */
+  let open: Ask[] = []
   for (const { e, at } of timeline(p)) {
     const who = askedOf(e.requestedReviewer, base.repo, viewer)
-    if (who === null || Date.parse(at) <= reviewed) continue
-    if (e.__typename === 'ReviewRequestRemovedEvent') open.delete(who)
-    else { latest.set(who, at); open.add(who) }
+    if (who === null) continue
+    if (e.__typename === 'ReviewRequestRemovedEvent' || who !== TEAM) open = takeOff(open, who)
+    if (e.__typename !== 'ReviewRequestRemovedEvent') open.push({ who, at })
   }
+  open = open.filter((a) => Date.parse(a.at) > reviewed)
   const cut = p.reviewRequests?.pageInfo?.hasNextPage === true
   const listed = ((p.reviewRequests?.nodes ?? []) as (Record<string, any> | null)[])
     .map((r) => askedOf(r?.requestedReviewer, base.repo, viewer)).filter((who) => who !== null)
-  const asked = cut ? [...listed, ...open] : listed
+  const asked = cut ? [...listed, ...open.map((a) => a.who)] : listed
   const mine = asked.filter((who) => who !== ME && isMine(who, teams))
   const theirs = asked.includes(ME) || mine.length > 0 ? [] : cut || asked.length === 0 ? [TEAM] : asked
   const by = byWhom(asked.includes(ME) ? asked : [...mine, ...theirs])
-  const earliest = (whom: string[]) => whom.map((who) => latest.get(who)).filter((at) => at !== undefined)
+  // Of the unnamed, the latest as many as are listed: an older one was answered or is not told of.
+  const unnamed = listed.filter((who) => who === TEAM).length
+  const known = open.filter((a, n) => a.who !== TEAM || cut || unnamed === 0 || open.slice(n).filter((b) => b.who === TEAM).length <= unnamed)
+  const earliest = (whom: string[]) => known.filter((a) => whom.includes(a.who)).map((a) => a.at)
     .reduce<string | null>((a, b) => (a !== null && Date.parse(a) <= Date.parse(b) ? a : b), null)
   // Asked by name before the review and through a team since, it is the team's request that waits.
   const since = earliest(by.byName ? [ME] : by.teams) ?? (reviewed > 0 ? earliest(mine) : null)
@@ -256,10 +270,10 @@ export async function fetchHistory(
     yourTeams(token, viewer, fetchImpl),
   ])
   const answered = uniqueByUrl(reviewed.nodes).flatMap((n) => resolveRequests(n, viewer, teams))
-  // One you answered may still be listed as waiting: it is the same request unless it was made again since.
-  const lastAnswer = new Map<string, number>()
-  for (const r of answered) lastAnswer.set(r.url, Math.max(lastAnswer.get(r.url) ?? 0, Date.parse(r.reviewedAt!)))
-  const unanswered = uniqueByUrl(waiting.nodes).map((n) => waitingRequest(n, viewer, teams, lastAnswer.get(n.url)))
+  // One you reviewed may still be listed as waiting: it is the same request unless it was made again since. That holds for
+  // a request that is not known as yours too, so the review itself is asked, not what it answered.
+  const lastLook = new Map(uniqueByUrl(reviewed.nodes).map((n) => [n.url as string, lastReview(n, viewer)]))
+  const unanswered = uniqueByUrl(waiting.nodes).map((n) => waitingRequest(n, viewer, teams, lastLook.get(n.url)))
     .filter((r) => r !== null)
 
   return {

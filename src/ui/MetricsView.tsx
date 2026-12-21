@@ -10,8 +10,8 @@ import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { CheckMenu } from './CheckMenu'
-import { CycleChart, CycleLegend, type CycleView } from './CycleViews'
-import { AgeChart, StripSplit, StripWeeks, WeeksChart, type StripWeek } from './EngineeringCharts'
+import { CYCLE_HEIGHT, CycleChart, CycleLegend, type CycleView } from './CycleViews'
+import { AGE_HEIGHT, AgeChart, StripSplit, StripWeeks, WEEKS_HEIGHT, WeeksChart, type StripWeek } from './EngineeringCharts'
 import { Icon } from './Icon'
 import { PullLink } from './PullLink'
 import { ScrollRows } from './ScrollRows'
@@ -44,7 +44,7 @@ const signed = (pct: number) => `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.a
 /** How a measure compares with usual: green when better, amber when worse, grey when the same or too few to tell. */
 function Delta({ change }: { change: Change }) {
   if (change.kind === 'none') return null
-  if (change.kind === 'few') return <span className="mt-delta few">too few to compare</span>
+  if (change.kind === 'few') return <span className="mt-delta few">too few<span className="mt-roomy"> to compare</span></span>
   const tone = change.kind === 'better' ? 'ok' : change.kind === 'worse' ? 'due' : ''
   return (
     <span className={`mt-delta ${tone}`.trim()}>
@@ -69,11 +69,11 @@ function Cell({ title, definition, value, badge, chart, children }: {
   )
 }
 
-/** The parts of a context line there is something to say for, separated by dots; `otherwise` when there is none. */
-function context(parts: (ReactNode | null)[], otherwise: string): ReactNode {
+/** The parts of a context line there is something to say for, separated by dots, then `tail`; `otherwise` when there is none. On one line: the last ones that do not fit are left out, whole. */
+function context(parts: (ReactNode | null)[], otherwise: string, tail: ReactNode = null): ReactNode {
   const said = parts.filter((p) => p !== null)
   if (said.length === 0) return otherwise
-  return said.map((p, i) => <span key={i}>{i > 0 && ' · '}{p}</span>)
+  return <span className="mt-parts">{said.map((p, i) => <span key={i}>{i > 0 && ' · '}{p}</span>)}{tail}</span>
 }
 const fig = (text: string | number) => <b className="mt-fig">{text}</b>
 const time = (ms: number | null) => (ms === null ? NONE : formatDuration(ms))
@@ -128,8 +128,8 @@ function Strip({ m }: { m: EngineeringMetrics }) {
           ? <><span className="mt-roomy">median · </span>none reviewed yet this week</>
           : context([
             review.median === null ? null : 'median', usual(review.usual),
-            review.reviews === 0 ? null : <>{fig(review.reviews)} {review.reviews === 1 ? 'review' : 'reviews'}<span className="mt-roomy"> on {fig(review.pulls)} {review.pulls === 1 ? 'PR' : 'PRs'}</span></>,
-          ], 'nothing reviewed yet')}
+            review.reviews === 0 ? null : <>{fig(review.reviews)} {review.reviews === 1 ? 'review' : 'reviews'}</>,
+          ], 'nothing reviewed yet', review.reviews > 0 && <span className="mt-roomy"> on {fig(review.pulls)} {review.pulls === 1 ? 'PR' : 'PRs'}</span>)}
       </Cell>
       <Cell
         title="Work in progress" definition="open, on you" value={String(wip.open)}
@@ -142,13 +142,13 @@ function Strip({ m }: { m: EngineeringMetrics }) {
   )
 }
 
-/** `count`: how many rows the panel's list has, beside its title; left out when it has none. `more`: the list was cut short, so there are more than that. `tool`: a control at the title line's end. */
-function Panel({ title, aside, count = 0, more = false, wide = false, tool, children }: {
-  title: string; aside?: ReactNode; count?: number; more?: boolean; wide?: boolean; tool?: ReactNode; children: ReactNode
+/** `count`: how many rows the panel's list has, beside its title; left out when it has none. `more`: the list was cut short, so there are more than that. `tool`: a control at the title line's end. `held`: the height of the chart it keeps room for, drawn or not. */
+function Panel({ title, aside, count = 0, more = false, wide = false, held = null, tool, children }: {
+  title: string; aside?: ReactNode; count?: number; more?: boolean; wide?: boolean; held?: number | null; tool?: ReactNode; children: ReactNode
 }) {
   const id = useId()
   return (
-    <section className={`mt-panel ${wide ? 'mt-wide' : 'mt-half'}`} aria-labelledby={id}>
+    <section className={`mt-panel ${wide ? 'mt-wide' : 'mt-half'}${held === null ? '' : ' mt-held'}`} aria-labelledby={id} style={held === null ? undefined : { '--held': `${held}px` } as CSSProperties}>
       <div className="mt-panel-h"><h3 id={id}>{title}</h3>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}{aside && <span className="mt-aside">{aside}</span>}{tool}</div>
       {children}
     </section>
@@ -276,7 +276,7 @@ function ScopeMenu({ groups, scope, onChange }: { groups: ScopeGroup[]; scope: S
         const inner = g.repos.map((r) => ({ key: r.key, label: r.name, says: `${g.owner}/${r.name}`, count: r.count, checked: ticked(g.key) || ticked(r.key) }))
         return { key: g.key, label: g.owner, count: g.count, checked: ticked(g.key) || (inner.some((r) => r.checked) && 'mixed'), inner }
       })}
-      onAll={() => onChange([])} onToggle={(key) => onChange(toggleScope(scope, key, groups))}
+      onAll={() => onChange([])} onToggle={(key, shown) => onChange(toggleScope(scope, key, shown.map((g) => ({ key: g.key, repos: g.inner ?? [] }))))}
     />
   )
 }
@@ -393,21 +393,21 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
             <div className={['mt-grid', ...lacks!].join(' ')}>
               <Strip m={m} />
               <Panel
-                title="Cycle time per merged PR"
+                title="Cycle time per merged PR" held={whole!.cycle.dots.length > 0 ? CYCLE_HEIGHT : null}
                 aside={<>last 5 weeks{cycleView === 'map' ? ' · log scale' : <span className="mt-roomy"> · opened → merged</span>}</>}
                 tool={m.cycle.dots.length > 0 && <Segmented name="cycle-view" label="Cycle time view" options={CYCLE_VIEWS} value={cycleView} small onChange={onCycleView} />}
               >
                 {m.cycle.dots.length > 0 && <CycleLegend view={cycleView} />}
                 <CycleChart cycle={m.cycle} weeks={m.throughput.weeks} view={cycleView} />
               </Panel>
-              <Panel title="Open work by age" aside="since last activity">
+              <Panel title="Open work by age" held={whole!.wip.open > 0 ? AGE_HEIGHT : null} aside="since last activity">
                 {m.wip.open > 0 && <Legend items={[['pr', 'pull requests'], ['issue', 'issues'], ['stale', 'stale, 7d+']]} />}
                 <AgeChart buckets={m.wip.buckets} />
               </Panel>
               <Panel title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide>
                 <Room rows={Math.min(OPEN_SHOWN, whole!.openPulls.length)}><OpenPulls rows={m.openPulls} scope={scope} sort={openSort} onSort={onOpenSort} onOpen={onOpen} /></Room>
               </Panel>
-              <Panel title="Finished per week" aside="a PR that closes an issue counts as the issue">
+              <Panel title="Finished per week" held={whole!.throughput.weeks.some((w) => w.pulls + w.issues > 0) ? WEEKS_HEIGHT : null} aside="a PR that closes an issue counts as the issue">
                 {m.throughput.weeks.some((w) => w.pulls + w.issues > 0) && <Legend items={[['pr', 'PRs merged'], ['issue', 'issues closed']]} />}
                 <WeeksChart weeks={m.throughput.weeks} />
               </Panel>

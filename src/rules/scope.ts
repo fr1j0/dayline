@@ -65,7 +65,7 @@ export function scopeGroups(history: MetricsHistory, items: WorkItem[], scope: S
  * A repository or an owner ticked, or unticked again. An owner takes the place of their repositories ticked one by one;
  * one repository unticked under an owner leaves the others that are listed. Nothing left is all.
  */
-export function toggleScope(scope: Scope, key: string, groups: ScopeGroup[]): Scope {
+export function toggleScope(scope: Scope, key: string, groups: { key: string; repos: { key: string }[] }[]): Scope {
   const owner = allOf(key)
   const without = (keys: string[]) => scope.filter((k) => !has(keys, k))
   if (key.endsWith('/*')) return has(scope, key) ? without([key]) : [...scope.filter((k) => !same(allOf(k), owner)), key]

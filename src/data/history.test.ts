@@ -146,6 +146,17 @@ describe('waitingRequest', () => {
     expect(resolveRequests(pr([event, review(day(3))]), VIEWER, null)).toMatchObject([{ requestedAt: day(2), byName: false, teams: ['team'] }])
   })
 
+  it('counts teams GitHub will not name one by one: taking one off leaves the other', () => {
+    const unnamed = { __typename: 'Team' }
+    const event = (type: string, at: string) => ({ __typename: type, createdAt: at, requestedReviewer: unnamed })
+    const events = [event('ReviewRequestedEvent', day(1)), event('ReviewRequestedEvent', day(1, 12)), event('ReviewRequestRemovedEvent', day(2))]
+    expect(resolveRequests(pr([...events, review(day(3))]), VIEWER, null)).toMatchObject([{ requestedAt: day(1), reviewedAt: day(3), teams: ['team'] }])
+    expect(resolveRequests(pr([...events, event('ReviewRequestRemovedEvent', day(2, 12)), review(day(3))]), VIEWER, null)).toEqual([])
+    expect(waiting([unnamed], events, null)).toEqual([day(1), false, ['team']])
+    expect(waiting([unnamed, unnamed], events.slice(0, 2), null)).toEqual([day(1), false, ['team']])
+    expect(waiting([unnamed], events, null, { cut: true })).toEqual([day(1), false, ['team']])
+  })
+
   it('looks in the timeline for you and your teams when the list of reviewers was cut', () => {
     const others = Array.from({ length: 100 }, (_, i) => ({ login: `someone-${i}` }))
     const cut = { cut: true }
@@ -425,6 +436,14 @@ describe('fetchHistory', () => {
     // What asking again will not change is asked once, and kept.
     expect(await read([NO_ORG_SCOPE])).toMatchObject({ asked: 1, later: undefined })
     expect(await read([{ ...orgs([null]), errors: [{ type: 'FORBIDDEN', message: 'SAML' }] }])).toMatchObject({ asked: 1, later: undefined })
+  })
+
+  it('lists nothing you reviewed since it was asked, though of a team not known as yours', async () => {
+    const reviewRequests = { nodes: [{ requestedReviewer: { slug: 'everyone' } }] }
+    const list = (...later: unknown[]) => [pr([teamAsked(day(1), 'everyone'), review(day(2)), ...later], { createdAt: day(1), reviewRequests })]
+    const mine = () => orgs([org('acme', ['platform'])])
+    expect(await asked(list(), mine, list())).toEqual([])
+    expect(await asked(list(teamAsked(day(3), 'everyone')), mine, list(teamAsked(day(3), 'everyone')))).toEqual([[7, null, ['acme/everyone']]])
   })
 
   it('keeps a request made again to one team while another is still listed from before your review', async () => {

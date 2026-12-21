@@ -56,6 +56,9 @@ function countTicks(max: number, most: number): number[] {
   }
 }
 
+/** What the two charts take where the page does not set it. */
+export const [AGE_HEIGHT, WEEKS_HEIGHT] = [190, 176]
+
 export const weekLabel = (w: WeekBar) => (w.now ? 'This week' : w.label)
 
 interface Column { key: string; label: string; tone?: string; parts: { n: number; tone: string }[] }
@@ -126,7 +129,7 @@ export function AgeChart({ buckets }: { buckets: AgeBucket[] }) {
   }))
   return (
     <Chart
-      height={190}
+      height={AGE_HEIGHT}
       draw={(width, height) => (
         <Columns
           width={width} height={height} columns={columns} top={31}
@@ -153,7 +156,7 @@ export function WeeksChart({ weeks }: { weeks: WeekBar[] }) {
   }))
   return (
     <Chart
-      height={176}
+      height={WEEKS_HEIGHT}
       draw={(width, height) => <Columns width={width} height={height} columns={columns} />}
       values={<CountTable caption="Finished per week" first="Week" rows={weeks.map((w) => ({ ...w, label: w.now ? 'This week so far' : w.label }))} />}
     />

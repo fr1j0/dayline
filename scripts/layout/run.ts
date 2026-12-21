@@ -969,7 +969,7 @@ const CHECKS: Check[] = [
     },
   })),
   // What the repositories chosen leave out changes no panel's height, whatever the page had to show without them.
-  ...([[1280, 1200], [1180, 880], [1280, 1000]] as const).flatMap(([width, height]) => ['', 'empty', 'nopulls', 'busy'].map((history): Check => ({
+  ...([[820, 520], [960, 600], [960, 880], [1100, 720], [1280, 1200], [1180, 880], [1280, 1000]] as const).flatMap(([width, height]) => ['', 'empty', 'nopulls', 'busy'].map((history): Check => ({
     name: `Flow at ${width}×${height}, history ${history || 'usual'}: every panel as tall with some repositories chosen as with all`,
     view: 'expanded',
     params: `frame=window&view=metrics&history=${history}`,
@@ -977,14 +977,15 @@ const CHECKS: Check[] = [
       await resize(page, width, height)
       const tall = () => page.evaluate(() => [...document.querySelectorAll('.mt-panel')].map((p) => Math.round(p.getBoundingClientRect().height * 2) / 2).join())
       const [all, url] = [await tall(), page.url()]
-      const problems = await page.evaluate(metricsFit, true)
+      const fits = height >= 880
+      const problems = await page.evaluate(metricsFit, fits)
       for (const scope of ['acme/*', 'acme/api', 'old-club/*']) {
         await page.goto(`${url}&scope=${encodeURIComponent(scope)}`)
         await page.waitForSelector('.mt-foot')
         await settle(page)
         const now = await tall()
         if (now !== all) problems.push(`with "${scope}" the panels are ${now}, not ${all}`)
-        problems.push(...(await page.evaluate(metricsFit, true)).map((p) => `with "${scope}": ${p}`))
+        problems.push(...(await page.evaluate(metricsFit, fits)).map((p) => `with "${scope}": ${p}`))
       }
       return problems
     },

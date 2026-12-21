@@ -307,6 +307,18 @@ describe('MetricsView', () => {
       }
     })
 
+    it('and of each chart, that all repositories would draw', () => {
+      const held = (data: MetricsHistory, items = OPEN) => {
+        const { unmount } = view({ history: { data }, scope: ['nobody/*'], week: { data: { ...DATA, items } } })
+        const out = ['Cycle time per merged PR', 'Open work by age', 'Finished per week'].map((name) => region(name).style.getPropertyValue('--held'))
+        unmount()
+        return out
+      }
+      expect(held(HISTORY)).toEqual(['190px', '190px', '176px'])
+      expect(held(EMPTY)).toEqual(['', '190px', ''])
+      expect(held(EMPTY, [])).toEqual(['', '', ''])
+    })
+
     it('leaving a section compact only for what the unscoped page lacks', () => {
       const bare = (data: MetricsHistory, scope: string[], items = OPEN) => {
         const { unmount } = view({ history: { data }, scope, week: { data: { ...DATA, items } } })
@@ -582,13 +594,13 @@ describe('MetricsView', () => {
       expect(button()).toHaveTextContent(/^All repositories$/)
       fireEvent.click(button())
       expect(items().map(([, on]) => on)).toEqual(['true', ...items().slice(1).map(() => 'false')])
-      tick(/^acme\d/)
+      tick(/^acme, \d/)
       expect(button()).toHaveTextContent(/^acme$/)
       expect(page()).toBe(without)
       expect(load).not.toHaveBeenCalled()
       // Its requests' team is gone from the other menu too, as is its owner's open work.
-      tick(/^acme\d/)
-      tick(/^jo-park\d/)
+      tick(/^acme, \d/)
+      tick(/^jo-park, \d/)
       expect(cell('Work in progress')).toHaveTextContent('oldest 30d')
       expect(rows('Your open pull requests').map((r) => r[0])).toEqual(['#903 Garden plan'])
       expect(region('Review requests to you').querySelector('.mt-count')).toHaveTextContent('1')
@@ -597,7 +609,7 @@ describe('MetricsView', () => {
     it('ticks an owner for all of theirs, and leaves the others ticked when one goes', () => {
       render(<Scoped />)
       fireEvent.click(button())
-      tick(/^acme\d/)
+      tick(/^acme, \d/)
       const names = items().map(([name]) => name!.replace(/\d+$/, ''))
       expect(names).toEqual(['All repositories', 'acme', 'app', 'api', 'jo-park', 'notes'])
       expect(items().map(([, on]) => on)).toEqual(['false', 'true', 'true', 'true', 'false', 'false'])
@@ -616,7 +628,7 @@ describe('MetricsView', () => {
       const menu = within(screen.getByRole('menu'))
       const groups = menu.getAllByRole('group')
       expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['acme', 'jo-park'])
-      expect(within(groups[0]).getAllByRole('menuitemcheckbox').map((i) => i.getAttribute('aria-label') ?? i.textContent!.replace(/\d+$/, ''))).toEqual(['acme', expect.stringMatching(/^acme\/app, \d+$/), expect.stringMatching(/^acme\/api, \d+$/)])
+      expect(within(groups[0]).getAllByRole('menuitemcheckbox').map((i) => i.getAttribute('aria-label') ?? i.textContent!.replace(/\d+$/, ''))).toEqual([expect.stringMatching(/^acme, \d+$/), expect.stringMatching(/^acme\/app, \d+$/), expect.stringMatching(/^acme\/api, \d+$/)])
       const owner = within(groups[0]).getAllByRole('menuitemcheckbox')[0]
       const mark = () => owner.querySelector('.tick')!.innerHTML
       const off = mark()
@@ -626,6 +638,20 @@ describe('MetricsView', () => {
       fireEvent.click(owner)
       expect(owner).toHaveAttribute('aria-checked', 'true')
       expect(new Set([off, part, mark()]).size).toBe(3)
+    })
+
+    it('ticks what it keeps with its owner, and unticks it alone', () => {
+      render(<Scoped start={['acme/gone']} />)
+      fireEvent.click(button())
+      const state = () => Object.fromEntries(items().map(([name, on]) => [name!.replace(/\d+$/, ''), on]))
+      tick(/^acme, \d/)
+      expect(state()).toMatchObject({ acme: 'true', app: 'true', gone: 'true' })
+      tick(/^acme\/gone/)
+      expect(state()).toMatchObject({ acme: 'mixed', app: 'true', api: 'true', gone: 'false' })
+      // Another one unticked leaves it ticked, as any other.
+      tick(/^acme, \d/)
+      tick(/^acme\/app/)
+      expect(state()).toMatchObject({ acme: 'mixed', app: 'false', api: 'true', gone: 'true' })
     })
 
     it('puts what arrives while it is open last among its owner\'s, and a new owner last', () => {
@@ -647,7 +673,7 @@ describe('MetricsView', () => {
       const lists = () => ['Your open pull requests', 'Review requests to you'].map((name) => screen.getByRole('group', { name: `${name}, all rows` }))
       for (const l of lists()) l.scrollTop = 37
       fireEvent.click(button())
-      tick(/^acme\d/)
+      tick(/^acme, \d/)
       expect(lists().map((l) => l.scrollTop)).toEqual([0, 0])
     })
 

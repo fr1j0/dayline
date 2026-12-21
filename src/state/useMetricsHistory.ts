@@ -7,8 +7,8 @@ import { addDays } from '../rules/time'
 
 /** How long a loaded history is served from memory before the next visit to Metrics reads it again. */
 export const HISTORY_CACHE_MS = 30 * 60_000
-/** And one that does without your teams because they could not be read just then. */
-export const TEAMS_CACHE_MS = 2 * 60_000
+/** And one that does without your teams because they could not be read just then: a read costs 37 points, so not much sooner. */
+export const TEAMS_CACHE_MS = 10 * 60_000
 /** The history reaches back to the first day of the week four weeks before this one. */
 const WEEKS_BACK = 4
 

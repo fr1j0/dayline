@@ -843,7 +843,7 @@ describe('browsing days', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
       expect(screen.getByRole('button', { name: 'Review requests to show: platform' })).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Repositories to count: All repositories' }))
-      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^acme\d/ }))
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^acme, \d/ }))
       expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ metricsScope: ['acme/*'], reviewFilter: ['acme/platform'] })
       rerender(<App />)
       expect(screen.getByRole('button', { name: 'Repositories to count: acme' })).toBeInTheDocument()

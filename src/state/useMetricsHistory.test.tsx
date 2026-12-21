@@ -65,7 +65,8 @@ describe('useMetricsHistory', () => {
     expect(result.current.data).toEqual(history('two'))
   })
 
-  it('reads again after 2 minutes when your teams could not be read for the moment', async () => {
+  it('reads again after 10 minutes when your teams could not be read for the moment', async () => {
+    expect(TEAMS_CACHE_MS).toBe(10 * 60_000)
     fetchHistoryMock.mockResolvedValueOnce({ ...history('one'), teamsLater: true })
     const { result } = renderHook(() => useMetricsHistory('me', WEEK))
     const load = async () => { act(() => result.current.load()); await flush() }
