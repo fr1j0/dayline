@@ -1,5 +1,15 @@
 # dayline
 
+## 0.10.0
+
+### Minor Changes
+
+- 310ae25: Metrics is now called Flow, and shows how your week moved: throughput, PR cycle time and review time against your usual, open work by age, how long your pull requests take to merge as a grid or a map, and what each open pull request is waiting on. Review requests include those to your teams, and can be narrowed to you or some of them. The page fits the window, and both tables sort by any column. It can count only the repositories you choose. A pull request's number opens it on GitHub.
+
+### Patch Changes
+
+- 7734c78: Clicking into the empty command bar lists every field you can filter by, below View, Projects, Filters and Views, each with a few of its values.
+
 ## 0.9.1
 
 ### Patch Changes
