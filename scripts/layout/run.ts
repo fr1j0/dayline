@@ -613,6 +613,47 @@ function metricsProblems(wide: boolean): string[] {
   return out
 }
 
+/** The window at a size, with the frames drawn that a chart needs to follow it. */
+async function resize(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await settle(page)
+}
+
+/** What is wrong with how the Metrics page fills the window; runs in the page. `fits`: nothing but the lists' rows may scroll. */
+function metricsFit(fits: boolean): string[] {
+  const out: string[] = []
+  const area = document.querySelector('.mt-scroll')!
+  const last = Math.max(...[...area.querySelectorAll('.mt-panel, .mt-bones > *, .mt-failed')].map((p) => p.getBoundingClientRect().bottom))
+  const end = last - area.getBoundingClientRect().top + area.scrollTop + parseFloat(getComputedStyle(area).paddingBottom)
+  if (area.scrollHeight > Math.max(area.clientHeight, end + 1)) out.push(`the page scrolls ${Math.round(area.scrollHeight - end)}px past its last panel`)
+  if (fits && area.scrollHeight > area.clientHeight) out.push(`the page scrolls: ${area.scrollHeight}px in ${area.clientHeight}`)
+  for (const sel of ['.mt-head', '.mt-foot']) {
+    const r = document.querySelector(sel)?.getBoundingClientRect()
+    if (r && (r.top < -0.5 || r.bottom > innerHeight + 0.5)) out.push(`${sel} leaves the window`)
+  }
+  for (const chart of document.querySelectorAll('.mt-half .mt-chart')) {
+    const [r, svg] = [chart.getBoundingClientRect(), chart.querySelector('.mt-svg')!.getBoundingClientRect()]
+    if (r.height < 90 || r.height > 270) out.push(`a chart is ${Math.round(r.height)}px tall, not 90 to 270`)
+    if (Math.abs(svg.height - r.height) > 1 || Math.abs(svg.width - r.width) > 1) out.push(`a drawing of ${svg.width}×${svg.height} in a box of ${r.width}×${r.height}`)
+  }
+  return out
+}
+
+/** Where the two tables' headers stand, and what is wrong with them: each whole in its column, its word on its column's own edge. */
+function metricsHeaders(): { at: string; problems: string[] } {
+  const problems: string[] = []
+  const at = [...document.querySelectorAll('.mt-table th')].map((th) => {
+    const [cell, button, word] = [th, th.querySelector('button')!, th.querySelector('button span')!].map((e) => e.getBoundingClientRect())
+    const css = getComputedStyle(th)
+    const [left, right] = [cell.left + parseFloat(css.paddingLeft), cell.right - parseFloat(css.paddingRight)]
+    if (button.left < left - 0.5 || button.right > right + 0.5) problems.push(`the header "${th.textContent}" does not fit its column (${Math.round(button.width)}px in ${Math.round(right - left)})`)
+    if (th.classList.contains('r') ? Math.abs(word.right - right) > 0.5 : Math.abs(word.left - left) > 0.5) problems.push(`the header "${th.textContent}" is off its column's edge`)
+    return `${cell.left} ${cell.width} ${word.left} ${word.top - cell.top} ${word.width}`
+  })
+  return { at: at.join(), problems }
+}
+
 const CHECKS: Check[] = [
   headerLine(''),
   // A tall script: Khmer's marks stand above and below the line, so its x-band is not its box's middle.
@@ -691,24 +732,25 @@ const CHECKS: Check[] = [
       return problems
     },
   })),
-  // Metrics over the whole window, at the smallest window and two common ones, for a usual account and a busy one with
+  // Metrics over the whole window, at the smallest window, short ones, and ones it fits without scrolling (from 960 by 880), for a usual account and a busy one with
   // long names and lists: the six panels inside the page, none over another, the strip in one row from 960px (two rows
   // below), and from there the spans on the four columns. Every table row one line, 3 and 4 of them showing, whole; no
   // text run past its panel, no chart lettering touching; the cycle times as a grid and as a map in the same box; every
   // focus ring whole.
-  ...([[820, 520], [960, 600], [1100, 720]] as const).flatMap(([width, height]) => (['usual', 'busy'] as const).map((account): Check => ({
-    name: `Metrics at ${width}×${height}, ${account} account: six panels inside, ${width < 960 ? 'the strip in two rows' : 'the strip in one row, spans on the four columns'}, rows on one line and whole, lettering apart, Grid and Map in one box, focus rings whole`,
+  ...([[820, 520], [960, 600], [1100, 720], [960, 880], [1180, 880], [1440, 900], [1280, 1000], [1280, 1400]] as const).flatMap(([width, height]) => (['usual', 'busy'] as const).map((account): Check => ({
+    name: `Metrics at ${width}×${height}, ${account} account: six panels inside, ${width < 960 ? 'the strip in two rows' : 'the strip in one row, spans on the four columns'}, rows on one line and whole, lettering apart, Grid and Map in one box with one scale, headers still when sorting, focus rings whole, ${height >= 880 ? 'nothing scrolls but the lists' : 'scrolls to its last panel and no further'}`,
     view: 'expanded',
     params: `frame=window&view=metrics&weekends=1${account === 'busy' ? '&history=busy' : ''}`,
     run: async (page) => {
-      await page.setViewportSize({ width, height })
-      await settle(page)
+      await resize(page, width, height)
+      const fits = height >= 880
       const problems = await page.evaluate(metricsProblems, width >= 960)
+      problems.push(...await page.evaluate(metricsFit, fits))
       const panelRects = () => page.evaluate(() => {
         const top = document.querySelector('.mt-grid')!.getBoundingClientRect().top
-        return [...document.querySelectorAll('.mt-panel, .mt-panel h3, .mt-panel .st-seg')].map((p) => {
+        return [...document.querySelectorAll('.mt-panel, .mt-panel h3, .mt-panel .st-seg, .mt-shades, .mt-shades i')].map((p) => {
           const r = p.getBoundingClientRect()
-          return [r.left, r.top - top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' ')
+          return `${[r.left, r.top - top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' ')} ${p.tagName === 'I' ? getComputedStyle(p).backgroundColor : ''}`
         })
       })
       const grid = await panelRects()
@@ -716,12 +758,30 @@ const CHECKS: Check[] = [
       await page.click('.mt-panel .st-seg .seg:nth-child(2)')
       await page.waitForSelector('.mt-band')
       await settle(page)
-      problems.push(...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `on the map: ${p}`))
-      if ((await panelRects()).join() !== grid.join()) problems.push('switching to the map moves or resizes a panel, a title or the switch')
+      problems.push(...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `on the map: ${p}`), ...(await page.evaluate(metricsFit, fits)).map((p) => `on the map: ${p}`))
+      if ((await panelRects()).join() !== grid.join()) problems.push('switching to the map moves or resizes a panel, a title or the switch, or changes the scale')
+      // A window made taller, then shorter again, leaves everything as it was: a chart's height never feeds itself.
+      const map = await panelRects()
+      await resize(page, width, height + 300)
+      await resize(page, width, height)
+      if ((await panelRects()).join() !== map.join()) problems.push('a window made taller and shorter again does not come back to the same layout')
+      // Sorting either table by any column, either way, moves no header.
+      const headers = await page.evaluate(metricsHeaders)
+      problems.push(...headers.problems)
+      for (const button of await page.locator('.mt-table th button').all()) {
+        for (let click = 0; click < 2; click += 1) {
+          await button.click()
+          const now = await page.evaluate(metricsHeaders)
+          problems.push(...now.problems)
+          if (now.at !== headers.at) problems.push(`sorting by "${await button.textContent()}" moves the headers`)
+        }
+      }
+      if ((await panelRects()).join() !== map.join()) problems.push('sorting moves the page')
       // A focus ring reaches 4px out: it must stay inside what clips it. A list's rows stay whole once scrolled to the end.
       const lists = account === 'busy' ? ['.mt-wide .mt-rows-in', '.mt-half .mt-rows-in'] : []
       for (const [sel, ringed, clip] of [
         ['.st-back', '.st-back', '.metrics'], ['.st-seg input:checked', '.st-seg .seg:has(:focus-visible)', '.mt-scroll'],
+        ...['.mt-open th:first-child', '.mt-open th:last-child', '.mt-reviews th:first-child', '.mt-reviews th:last-child'].map((th) => [`${th} button`, `${th} button`, th]),
         ...lists.map((l) => [l, l, '.mt-scroll']),
       ]) {
         await page.focus(sel)
@@ -744,6 +804,16 @@ const CHECKS: Check[] = [
       return problems
     },
   }))),
+  // The page with nothing on it, still loading, or failed fits the window too.
+  ...(['loading', 'failed', 'empty'] as const).map((history): Check => ({
+    name: `Metrics at 1180×880, history ${history}: fits the window, nothing scrolls`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&history=${history}`,
+    run: async (page) => {
+      await resize(page, 1180, 880)
+      return page.evaluate(metricsFit, true)
+    },
+  })),
   // When the history fails to load: the back button and Try again keep 4px of room for the focus ring inside what
   // clips them (the window and the scroll area).
   {

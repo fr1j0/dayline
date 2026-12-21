@@ -11,10 +11,10 @@ const LEAST = Math.log(16)
 /** How far a week spreads into its neighbours, as a share of a week's height. */
 const WEEK_SPREAD = 0.36
 /** The room above the first week and below the last, as a share of a week's height, for their shapes to close in. */
-export const WEEK_MARGIN = 0.45
+export const WEEK_MARGIN = 0.4
 
-/** Where each band of the map starts, faintest first, as a share of the field's highest. */
-export const LEVELS = [0.05, 0.14, 0.26, 0.4, 0.56, 0.75]
+/** Where each band of the map starts, faintest first, as a share of the field's highest: one for each shade of the scale. */
+export const LEVELS = [0.05, 0.17, 0.33, 0.52, 0.74]
 /** The least any merge stands at, as a share of the busiest week's peak: inside the faintest band, so none goes unseen. */
 const LEAST_SEEN = 0.07
 

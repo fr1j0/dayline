@@ -11,7 +11,8 @@ export interface Change { kind: ChangeKind; pct: number | null }
 export interface WeekBar { label: string; start: string; pulls: number; issues: number; now: boolean }
 /** One merged pull request, for the cycle-time chart. */
 export interface CycleDot { week: number; ms: number; url: string }   // week 0 = oldest, 4 = this week
-export interface ReviewRow extends ReviewRequestRecord { turnaroundMs: number | null; slow: boolean }
+/** `tookMs`: the turnaround or, still waiting, how long so far. */
+export interface ReviewRow extends ReviewRequestRecord { turnaroundMs: number | null; tookMs: number; slow: boolean }
 export interface OpenPullRow extends OpenPull { ageMs: number; forMs: number; waitingOn: string }
 export interface AgeBucket { label: '<1d' | '1–3d' | '3–7d' | '7–14d' | '14d+'; pulls: number; issues: number; stale: boolean }
 export interface EngineeringMetrics {
@@ -113,6 +114,64 @@ function waitingOn(p: OpenPull): string {
   return rest.length > 0 ? `${first} +${rest.length}` : first
 }
 
+/** Where a pull request's review stands, as the table says it. */
+export type ReviewStage = 'changes' | 'none' | 'requested' | 'draft' | 'approved'
+export function reviewStage(p: OpenPull): ReviewStage {
+  if (p.reviewDecision === 'approved') return 'approved'
+  if (p.reviewDecision === 'changes_requested') return 'changes'
+  return p.isDraft ? 'draft' : p.requestedReviewers.length > 0 ? 'requested' : 'none'
+}
+
+export type SortDir = 'asc' | 'desc'
+/** What a table is sorted by, and which way its values run. */
+export interface Sort<C extends string> { column: C; dir: SortDir }
+export type OpenColumn = 'number' | 'repo' | 'age' | 'size' | 'checks' | 'review' | 'waiting' | 'for'
+export type ReviewColumn = 'number' | 'author' | 'asked' | 'reviewed' | 'turnaround'
+/** Each column's own way round: how its header sorts when first clicked. */
+export const OPEN_FIRST: Record<OpenColumn, SortDir> = {
+  number: 'desc', repo: 'asc', age: 'asc', size: 'desc', checks: 'asc', review: 'asc', waiting: 'asc', for: 'desc',
+}
+export const REVIEW_FIRST: Record<ReviewColumn, SortDir> = { number: 'desc', author: 'asc', asked: 'asc', reviewed: 'desc', turnaround: 'desc' }
+/** The youngest first. */
+export const DEFAULT_OPEN_SORT: Sort<OpenColumn> = { column: 'age', dir: 'asc' }
+/** In the order asked. */
+export const DEFAULT_REVIEW_SORT: Sort<ReviewColumn> = { column: 'asked', dir: 'asc' }
+
+/** The sort after a click on a column's header: its own way first, then the other. */
+export const nextSort = <C extends string>(first: Record<C, SortDir>, now: Sort<C>, column: C): Sort<C> => (
+  { column, dir: now.column !== column ? first[column] : now.dir === 'asc' ? 'desc' : 'asc' })
+
+type Value = number | string | null
+const compare = (a: number | string, b: number | string) => (
+  typeof a === 'string' || typeof b === 'string' ? String(a).localeCompare(String(b), 'en', { sensitivity: 'base' }) : a - b)
+/** The rows by a value, `dir` way; rows without one last either way, equal ones by `ties`, whichever way. */
+function sortRows<R>(rows: R[], value: (row: R) => Value, dir: SortDir, ties: (a: R, b: R) => number): R[] {
+  return rows.map((row) => ({ row, v: value(row) })).sort((a, b) => {
+    if (a.v === null || b.v === null) return Number(a.v === null) - Number(b.v === null) || ties(a.row, b.row)
+    return (dir === 'asc' ? compare(a.v, b.v) : compare(b.v, a.v)) || ties(a.row, b.row)
+  }).map(({ row }) => row)
+}
+
+const CHECK_ORDER: OpenPull['checks'][] = ['fail', 'pending', 'pass', 'none']
+const STAGE_ORDER: ReviewStage[] = ['changes', 'none', 'requested', 'draft', 'approved']
+const OPEN_VALUE: Record<OpenColumn, (p: OpenPullRow) => Value> = {
+  number: (p) => p.number, repo: (p) => p.repo, age: (p) => p.ageMs, size: (p) => p.additions + p.deletions,
+  checks: (p) => CHECK_ORDER.indexOf(p.checks), review: (p) => STAGE_ORDER.indexOf(reviewStage(p)),
+  // You before any name.
+  waiting: (p) => (p.waitingOn === 'you' ? '' : p.waitingOn), for: (p) => p.forMs,
+}
+/** Your open pull requests by a column; the newest first among equals. */
+export const sortOpenPulls = (rows: OpenPullRow[], { column, dir }: Sort<OpenColumn>) => (
+  sortRows(rows, OPEN_VALUE[column], dir, (a, b) => a.ageMs - b.ageMs || compare(a.repo, b.repo) || b.number - a.number))
+
+const REVIEW_VALUE: Record<ReviewColumn, (r: ReviewRow) => Value> = {
+  number: (r) => r.number, author: (r) => r.author, asked: (r) => time(r.requestedAt),
+  reviewed: (r) => (r.reviewedAt === null ? null : time(r.reviewedAt)), turnaround: (r) => r.tookMs,
+}
+/** The review requests by a column; the one asked longest ago first among equals. */
+export const sortReviews = (rows: ReviewRow[], { column, dir }: Sort<ReviewColumn>) => (
+  sortRows(rows, REVIEW_VALUE[column], dir, (a, b) => time(a.requestedAt) - time(b.requestedAt) || compare(a.repo, b.repo) || a.number - b.number))
+
 const BUCKETS: { label: AgeBucket['label']; from: number; stale: boolean }[] = [
   { label: '<1d', from: 0, stale: false }, { label: '1–3d', from: DAY, stale: false },
   { label: '3–7d', from: 3 * DAY, stale: false }, { label: '7–14d', from: 7 * DAY, stale: true },
@@ -133,8 +192,8 @@ export function cycleGrid(dots: Pick<CycleDot, 'week' | 'ms'>[]): number[][] {
   return counts
 }
 
-/** How strongly a cell is shaded, 1 to 4, by its share of the week. */
-export const shareStep = (share: number): 1 | 2 | 3 | 4 => (share < 0.1 ? 1 : share < 0.2 ? 2 : share < 0.35 ? 3 : 4)
+/** How strongly a cell is shaded, 1 to 5, by its share of the week. */
+export const shareStep = (share: number): 1 | 2 | 3 | 4 | 5 => (share < 0.1 ? 1 : share < 0.2 ? 2 : share < 0.3 ? 3 : share < 0.4 ? 4 : 5)
 
 /** A sentence for each list a page cap cut short; null when none was. */
 function truncatedNote(t: MetricsHistory['truncated']): string | null {
@@ -203,7 +262,7 @@ export function engineeringMetrics(history: MetricsHistory | null, open: WorkIte
     .sort((a, b) => time(a.requestedAt) - time(b.requestedAt))
     .map((r) => {
       const ms = r.reviewedAt === null ? null : turnaround(r)
-      return { ...r, turnaroundMs: ms, slow: ms !== null && slowAbove !== null && ms > slowAbove }
+      return { ...r, turnaroundMs: ms, tookMs: ms ?? nowMs - time(r.requestedAt), slow: ms !== null && slowAbove !== null && ms > slowAbove }
     })
 
   // Work in progress: what is yours and open on the board now.
@@ -215,9 +274,8 @@ export function engineeringMetrics(history: MetricsHistory | null, open: WorkIte
     return { label: b.label, pulls: inBucket.filter((a) => a.kind === 'pr').length, issues: inBucket.filter((a) => a.kind === 'issue').length, stale: b.stale }
   })
 
-  const openPulls: OpenPullRow[] = (h?.openPulls ?? [])
-    .map((p) => ({ ...p, ageMs: nowMs - time(p.createdAt), forMs: nowMs - time(p.updatedAt), waitingOn: waitingOn(p) }))
-    .sort((a, b) => b.forMs - a.forMs)
+  const openPulls = sortOpenPulls((h?.openPulls ?? [])
+    .map((p): OpenPullRow => ({ ...p, ageMs: nowMs - time(p.createdAt), forMs: nowMs - time(p.updatedAt), waitingOn: waitingOn(p) })), DEFAULT_OPEN_SORT)
 
   return {
     weekStart,

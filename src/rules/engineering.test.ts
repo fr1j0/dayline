@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryIssue, HistoryPull, MetricsHistory, OpenPull, ReviewRequestRecord, WeekRule, WorkItem } from '../domain/types'
-import { compareWith, CYCLE_BUCKETS, cycleGrid, engineeringMetrics, formatDuration, median, p90, shareStep } from './engineering'
+import {
+  compareWith, CYCLE_BUCKETS, cycleGrid, DEFAULT_OPEN_SORT, DEFAULT_REVIEW_SORT, engineeringMetrics, formatDuration, median, nextSort, OPEN_FIRST, p90, REVIEW_FIRST,
+  shareStep, sortOpenPulls, sortReviews, type OpenColumn, type ReviewColumn, type SortDir,
+} from './engineering'
 
 const MONDAY: WeekRule = { start: 'monday', weekends: false }
 const SUNDAY: WeekRule = { start: 'sunday', weekends: false }
@@ -93,8 +96,8 @@ describe('cycleGrid', () => {
     expect(grid).toEqual([[0, 0, 1, 0, 0, 0, 0, 0], Array(8).fill(0), Array(8).fill(0), Array(8).fill(0), [1, 0, 2, 0, 0, 0, 0, 0]])
     expect(cycleGrid([])).toEqual(Array(5).fill(Array(8).fill(0)))
   })
-  it('shades by share in four steps', () => {
-    expect([0.01, 0.1, 0.19, 0.2, 0.34, 0.35, 1].map(shareStep)).toEqual([1, 2, 2, 3, 3, 4, 4])
+  it('shades by share in five steps', () => {
+    expect([0.01, 0.1, 0.19, 0.2, 0.29, 0.3, 0.39, 0.4, 1].map(shareStep)).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5])
   })
 })
 
@@ -208,13 +211,95 @@ describe('engineeringMetrics', () => {
     expect(waiting({ requestedReviewers: [] })).toBe('you')
   })
 
-  it('open pull request rows carry age since opened and time since activity, longest waiting first', () => {
-    const recent = openPull({ createdAt: at('2026-12-10'), updatedAt: at('2026-12-16', 8) })
-    const stuck = openPull({ createdAt: at('2026-12-12'), updatedAt: at('2026-12-13', 10) })
-    const m = engineeringMetrics(history({ openPulls: [recent, stuck] }), [], now, MONDAY)
-    expect(m.openPulls.map((p) => p.url)).toEqual([stuck.url, recent.url])
+  it('open pull request rows carry age since opened and time since activity, newest first', () => {
+    const older = openPull({ createdAt: at('2026-12-10'), updatedAt: at('2026-12-16', 8) })
+    const newer = openPull({ createdAt: at('2026-12-12'), updatedAt: at('2026-12-13', 10) })
+    const m = engineeringMetrics(history({ openPulls: [older, newer] }), [], now, MONDAY)
+    expect(m.openPulls.map((p) => p.url)).toEqual([newer.url, older.url])
     expect(m.openPulls.map((p) => p.forMs)).toEqual([72 * H, 2 * H])
     expect(m.openPulls.map((p) => p.ageMs)).toEqual([94 * H, 142 * H])
+  })
+
+  describe('sorting the open pull requests', () => {
+    const rows = engineeringMetrics(history({ openPulls: [
+      openPull({ number: 50, repo: 'acme/ui', createdAt: at('2026-12-15'), updatedAt: at('2026-12-16', 9), additions: 5, deletions: 5, checks: 'none', requestedReviewers: ['Zoe-k'] }),
+      openPull({ number: 40, repo: 'acme/api', createdAt: at('2026-12-14'), updatedAt: at('2026-12-14', 13), additions: 1, deletions: 90, checks: 'pass', reviewDecision: 'approved' }),
+      openPull({ number: 30, repo: 'Acme/build', createdAt: at('2026-12-13'), updatedAt: at('2026-12-15'), additions: 40, deletions: 0, checks: 'fail', isDraft: true }),
+      openPull({ number: 20, repo: 'acme/web', createdAt: at('2026-12-11'), updatedAt: at('2026-12-12'), additions: 0, deletions: 0, checks: 'pending', reviewDecision: 'changes_requested' }),
+      openPull({ number: 10, repo: 'acme/docs', createdAt: at('2026-12-12'), updatedAt: at('2026-12-13'), additions: 20, deletions: 0, checks: 'pass', requestedReviewers: ['ria-ng', 'sam-lee'] }),
+      openPull({ number: 5, repo: 'acme/docs', createdAt: at('2026-12-10'), updatedAt: at('2026-12-11'), additions: 20, deletions: 0, checks: 'pass', requestedReviewers: [] }),
+    ] }), [], now, MONDAY).openPulls
+
+    it.each<[OpenColumn, SortDir, number[], number[]]>([
+      ['number', 'desc', [50, 40, 30, 20, 10, 5], [5, 10, 20, 30, 40, 50]],
+      ['repo', 'asc', [40, 30, 10, 5, 50, 20], [20, 50, 10, 5, 30, 40]],
+      ['age', 'asc', [50, 40, 30, 10, 20, 5], [5, 20, 10, 30, 40, 50]],
+      ['size', 'desc', [40, 30, 10, 5, 50, 20], [20, 50, 10, 5, 30, 40]],
+      // Failing, running, passing, and last the ones without checks.
+      ['checks', 'asc', [30, 20, 40, 10, 5, 50], [50, 40, 10, 5, 20, 30]],
+      // Changes asked, none yet, requested, draft, approved.
+      ['review', 'asc', [20, 5, 50, 10, 30, 40], [40, 30, 50, 10, 5, 20]],
+      // You, then the first reviewer A to Z whatever the case.
+      ['waiting', 'asc', [40, 30, 20, 5, 10, 50], [50, 10, 40, 30, 20, 5]],
+      ['for', 'desc', [5, 20, 10, 40, 30, 50], [50, 30, 40, 10, 20, 5]],
+    ])('by %s: first %s, then the other way, the newest first among equals', (column, dir, once, twice) => {
+      const first = { column, dir }
+      expect(OPEN_FIRST[column]).toBe(dir)
+      expect(sortOpenPulls(rows, first).map((p) => p.number)).toEqual(once)
+      expect(sortOpenPulls(rows, nextSort(OPEN_FIRST, first, column)).map((p) => p.number)).toEqual(twice)
+    })
+
+    it('leaves the list it is given alone, and starts by age, newest first', () => {
+      const before = rows.map((p) => p.number)
+      sortOpenPulls(rows, { column: 'number', dir: 'asc' })
+      expect(rows.map((p) => p.number)).toEqual(before)
+      expect(DEFAULT_OPEN_SORT).toEqual({ column: 'age', dir: 'asc' })
+      expect(sortOpenPulls(rows, DEFAULT_OPEN_SORT).map((p) => p.number)).toEqual(before)
+      expect(sortOpenPulls([], DEFAULT_OPEN_SORT)).toEqual([])
+    })
+
+    it('orders pull requests opened at the same moment by repository, then the highest number', () => {
+      const [createdAt, updatedAt] = [at('2026-12-10'), at('2026-12-11')]
+      const openPulls = ([['acme/ui', 3], ['acme/api', 9], ['acme/api', 12]] as const).map(([repo, number]) => openPull({ repo, number, createdAt, updatedAt }))
+      expect(engineeringMetrics(history({ openPulls }), [], now, MONDAY).openPulls.map((p) => `${p.repo}#${p.number}`)).toEqual(['acme/api#12', 'acme/api#9', 'acme/ui#3'])
+    })
+  })
+
+  describe('sorting the review requests', () => {
+    const asked = (number: number, author: string, from: string, to: string | null) => ({ ...request(from, to, author), number })
+    // 1 and 4 still wait: for 72 hours and 1 hour.
+    const rows = engineeringMetrics(history({ requests: [
+      asked(3, 'ria-ng', at('2026-12-14', 9), at('2026-12-14', 11)), asked(1, 'sam-lee', at('2026-12-13', 10), null), asked(4, 'Ria-ng', at('2026-12-16', 9), null),
+      asked(2, 'tom-ek', at('2026-12-15', 9), at('2026-12-16', 9)), asked(5, 'sam-lee', at('2026-12-15', 10), at('2026-12-15', 12)),
+    ] }), [], now, MONDAY).review.rows
+
+    it.each<[ReviewColumn, SortDir, number[], number[]]>([
+      ['number', 'desc', [5, 4, 3, 2, 1], [1, 2, 3, 4, 5]],
+      ['author', 'asc', [3, 4, 1, 5, 2], [2, 1, 5, 3, 4]],
+      ['asked', 'asc', [1, 3, 2, 5, 4], [4, 5, 2, 3, 1]],
+      // Not reviewed yet stays last both ways.
+      ['reviewed', 'desc', [2, 5, 3, 1, 4], [3, 5, 2, 1, 4]],
+      // One still waiting counts for as long as it has waited.
+      ['turnaround', 'desc', [1, 2, 3, 5, 4], [4, 3, 5, 2, 1]],
+    ])('by %s: first %s, then the other way, the oldest asked first among equals', (column, dir, once, twice) => {
+      const first = { column, dir }
+      expect(REVIEW_FIRST[column]).toBe(dir)
+      expect(sortReviews(rows, first).map((r) => r.number)).toEqual(once)
+      expect(sortReviews(rows, nextSort(REVIEW_FIRST, first, column)).map((r) => r.number)).toEqual(twice)
+    })
+
+    it('starts in the order asked', () => {
+      expect(DEFAULT_REVIEW_SORT).toEqual({ column: 'asked', dir: 'asc' })
+      expect(sortReviews(rows, DEFAULT_REVIEW_SORT)).toEqual(rows)
+    })
+  })
+
+  it('a header clicked sorts its column its own way first, then reverses', () => {
+    const size = nextSort(OPEN_FIRST, DEFAULT_OPEN_SORT, 'size')
+    expect(size).toEqual({ column: 'size', dir: 'desc' })
+    expect(nextSort(OPEN_FIRST, size, 'size')).toEqual({ column: 'size', dir: 'asc' })
+    expect(nextSort(OPEN_FIRST, { column: 'size', dir: 'asc' }, 'size')).toEqual(size)
+    expect(nextSort(OPEN_FIRST, { column: 'size', dir: 'asc' }, 'age')).toEqual(DEFAULT_OPEN_SORT)
   })
 
   it('buckets open work by time since last activity; 7d and over is stale', () => {

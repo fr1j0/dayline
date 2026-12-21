@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import type { AgeBucket, WeekBar } from '../rules/engineering'
+import { CycleChart } from './CycleViews'
 import { AgeChart, StripSplit, StripWeeks, WeeksChart } from './EngineeringCharts'
 
 const WEEKS: WeekBar[] = ['W47', 'W48', 'W49', 'W50', 'now'].map((label, i) => ({
@@ -10,6 +11,46 @@ const num = (el: Element, name: string) => Number(el.getAttribute(name))
 /** The drawing's size, from its viewBox. */
 const size = (svg: Element) => svg.getAttribute('viewBox')!.split(' ').slice(2).map(Number)
 const texts = (c: Element, sel: string) => [...c.querySelectorAll(sel)].map((t) => t.textContent)
+
+describe('a chart in the height its panel leaves it', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+  const HOUR = 3_600_000
+  const cycle = { dots: [0, 1, 3, 3].map((week, i) => ({ week, ms: (i + 1) * 5 * HOUR, url: `https://github.com/acme/app/pull/${i}` })), weeks: [5 * HOUR, 10 * HOUR, null, 17 * HOUR, null] }
+  const buckets = ['<1d', '1–3d', '3–7d', '7–14d', '14d+'].map((label, i) => ({ label, pulls: 3, issues: 10 - i, stale: i > 2 }) as AgeBucket)
+  const drawn = {
+    age: <AgeChart buckets={buckets} />, weeks: <WeeksChart weeks={WEEKS} />,
+    grid: <CycleChart cycle={cycle} weeks={WEEKS} view="grid" />, map: <CycleChart cycle={cycle} weeks={WEEKS} view="map" />,
+  }
+  it.each(Object.keys(drawn) as (keyof typeof drawn)[])('is drawn anew, filling it, its lettering inside and lines of it apart (%s)', (kind) => {
+    for (const height of [96, 140, 264]) {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500)
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(height)
+      const { container, unmount } = render(drawn[kind])
+      expect(size(container.querySelector('svg')!)).toEqual([500, height])
+      const ys = (sel: string) => [...container.querySelectorAll(sel)].map((t) => num(t, 'y')).sort((a, b) => a - b)
+      expect(ys('text')[0]).toBeGreaterThanOrEqual(10)
+      expect(Math.max(...ys('text'))).toBe(height - 4)
+      // Lines of 11px lettering, one under the other.
+      for (const sel of ['.mt-scale', '.mt-row:not(.mt-over)']) ys(sel).forEach((y, i, all) => { if (i > 0) expect(y - all[i - 1]).toBeGreaterThanOrEqual(13) })
+      for (const r of container.querySelectorAll('rect')) {
+        expect(num(r, 'height')).toBeGreaterThan(0)
+        expect(num(r, 'y') + num(r, 'height')).toBeLessThanOrEqual(height - 16)
+      }
+      unmount()
+    }
+  })
+
+  it('keeps its hidden table in a box that clips it, since a table takes no height', () => {
+    const { container } = render(<>{drawn.age}{drawn.weeks}{drawn.grid}</>)
+    const tables = [...container.querySelectorAll('table')]
+    expect(tables).toHaveLength(3)
+    for (const t of tables) {
+      expect(t).not.toHaveClass('vh')
+      expect(t.parentElement).toHaveClass('vh')
+      expect(t.closest('[aria-hidden]')).toBeNull()
+    }
+  })
+})
 
 describe('AgeChart', () => {
   const buckets: AgeBucket[] = [

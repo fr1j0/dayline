@@ -346,6 +346,8 @@ export default function App() {
   }
   const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
   const onCycleView = useCallback((cycleView: Settings['cycleView']) => update({ cycleView }), [update])
+  const onOpenSort = useCallback((openSort: Settings['openSort']) => update({ openSort }), [update])
+  const onReviewSort = useCallback((reviewSort: Settings['reviewSort']) => update({ reviewSort }), [update])
   const onStandupView = useCallback((standupView: Settings['standupView']) => update({ standupView }), [update])
   const onHiddenChange = useCallback((cols: string[]) => update({ tableHiddenColumns: cols }), [update])
 
@@ -386,7 +388,8 @@ export default function App() {
       return (
         <MetricsView
           week={week} history={history} now={metricsAt} notice={state.kind === 'ready' ? state.notice : null}
-          cycleView={settings.cycleView} onCycleView={onCycleView} onClose={closeSettings}
+          cycleView={settings.cycleView} onCycleView={onCycleView}
+          openSort={settings.openSort} onOpenSort={onOpenSort} reviewSort={settings.reviewSort} onReviewSort={onReviewSort} onClose={closeSettings}
         />
       )
     }

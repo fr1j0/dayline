@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { Board, Card, Lane, MetricsHistory, OpenPull, ReviewRequestRecord, RowKind, WorkItem } from '../domain/types'
 import type { RecapData } from '../rules/recap'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
+import { DEFAULT_OPEN_SORT, DEFAULT_REVIEW_SORT } from '../rules/engineering'
 import { MetricsView } from './MetricsView'
 
 // Invented repos and people. TZ is Asia/Bangkok. Wednesday 16 December 2026, 10:00: the week runs from Monday 14.
@@ -78,7 +80,9 @@ const HISTORY: MetricsHistory = {
 }
 const EMPTY: MetricsHistory = { ...HISTORY, merged: [], closedIssues: [], requests: [], openPulls: [] }
 
-const GRID = { cycleView: 'grid' as const, onCycleView: vi.fn() }
+const GRID = {
+  cycleView: 'grid' as const, onCycleView: vi.fn(), openSort: DEFAULT_OPEN_SORT, onOpenSort: vi.fn(), reviewSort: DEFAULT_REVIEW_SORT, onReviewSort: vi.fn(),
+}
 const view = (
   { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void } = {},
 ) => {
@@ -233,6 +237,79 @@ describe('MetricsView', () => {
     expect(screen.queryByRole('radiogroup')).toBeNull()
   })
 
+  describe('sorting the two tables', () => {
+    const [OPEN, REVIEWS] = ['Your open pull requests', 'Review requests to you']
+    /** The page with its sorts kept, as the app keeps them. */
+    function Sorted({ data = HISTORY }: { data?: MetricsHistory }) {
+      const [openSort, onOpenSort] = useState(DEFAULT_OPEN_SORT)
+      const [reviewSort, onReviewSort] = useState(DEFAULT_REVIEW_SORT)
+      return (
+        <MetricsView
+          week={{ data: DATA, loading: false, failed: false, load: vi.fn() }} history={{ data, loading: false, failed: false, load: vi.fn() }}
+          now={NOW} notice={null} {...GRID} {...{ openSort, onOpenSort, reviewSort, onReviewSort }} onClose={vi.fn()}
+        />
+      )
+    }
+    const numbers = (table: string) => rows(table).map((r) => r[0]!.split(' ')[0])
+    const header = (table: string, name: string) => within(region(table)).getByRole('columnheader', { name })
+    const sortBy = (table: string, name: string) => fireEvent.click(within(header(table, name)).getByRole('button', { name }))
+
+    it.each([
+      [OPEN, ['Pull request', 'Repository', 'Age', 'Size', 'Checks', 'Review', 'Waiting on', 'For'], 2],
+      [REVIEWS, ['Pull request', 'Author', 'Asked', 'You reviewed', 'Turnaround'], 2],
+    ])('says how %s is sorted by one header and its arrow', (table, names, sorted) => {
+      render(<Sorted />)
+      const headers = within(region(table)).getAllByRole('columnheader')
+      expect(headers.map((h) => h.textContent)).toEqual(names)
+      expect(headers.map((h) => h.getAttribute('aria-sort'))).toEqual(names.map((_, i) => (i === sorted ? 'ascending' : null)))
+      // Every header keeps the arrow's place; only the sorted one fills it.
+      expect(headers.map((h) => h.querySelectorAll('.mt-arrow').length)).toEqual(names.map(() => 1))
+      expect(headers.map((h) => h.querySelectorAll('.mt-arrow .ic').length)).toEqual(names.map((_, i) => (i === sorted ? 1 : 0)))
+    })
+
+    it('keeps an aside only where it says what is listed', () => {
+      render(<Sorted />)
+      expect(region(OPEN).querySelector('.mt-aside')).toBeNull()
+      expect(region(REVIEWS).querySelector('.mt-aside')).toHaveTextContent(/^this week and still waiting$/)
+    })
+
+    it('sorts by the header clicked, the other way when clicked again, each table on its own', () => {
+      render(<Sorted />)
+      expect([numbers(OPEN), numbers(REVIEWS)]).toEqual([['#421', '#418', '#409'], ['#362', '#366', '#371', '#374']])
+      sortBy(OPEN, 'Size')
+      expect(numbers(OPEN)).toEqual(['#409', '#418', '#421'])
+      expect(header(OPEN, 'Size')).toHaveAttribute('aria-sort', 'descending')
+      expect(header(OPEN, 'Age')).not.toHaveAttribute('aria-sort')
+      sortBy(OPEN, 'Size')
+      expect(numbers(OPEN)).toEqual(['#421', '#418', '#409'])
+      expect(header(OPEN, 'Size')).toHaveAttribute('aria-sort', 'ascending')
+      expect(numbers(REVIEWS)).toEqual(['#362', '#366', '#371', '#374'])
+      sortBy(REVIEWS, 'Turnaround')
+      expect(numbers(REVIEWS)).toEqual(['#371', '#366', '#374', '#362'])
+      sortBy(REVIEWS, 'You reviewed')
+      expect(numbers(REVIEWS)).toEqual(['#371', '#366', '#362', '#374'])
+      expect(header(OPEN, 'Size')).toHaveAttribute('aria-sort', 'ascending')
+    })
+
+    it('goes back to the top of the list on a sort, and keeps the sort and the place when the history is read again', () => {
+      const data = {
+        ...HISTORY, openPulls: [...HISTORY.openPulls, openPull(1, 'A', 9 * DAY, HOUR)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null)],
+      }
+      const { rerender } = render(<Sorted data={data} />)
+      const lists = [OPEN, REVIEWS].map((name) => screen.getByRole('group', { name: `${name}, all rows` }))
+      for (const [i, table] of [OPEN, REVIEWS].entries()) {
+        lists[i].scrollTop = 37
+        sortBy(table, 'Pull request')
+        expect(lists[i].scrollTop).toBe(0)
+        lists[i].scrollTop = 37
+      }
+      expect(numbers(OPEN)).toEqual(['#421', '#418', '#409', '#1'])
+      rerender(<Sorted data={{ ...data, openPulls: [...data.openPulls, openPull(500, 'B', 10 * DAY, HOUR)] }} />)
+      expect(numbers(OPEN)).toEqual(['#500', '#421', '#418', '#409', '#1'])
+      expect(lists.map((l) => l.scrollTop)).toEqual([37, 37])
+    })
+  })
+
   it('says a cut list of open pull requests has more than it counts', () => {
     view({ history: { data: { ...HISTORY, truncated: { ...HISTORY.truncated, open: true } } } })
     expect(region('Your open pull requests').querySelector('.mt-count')).toHaveTextContent(/^3\+$/)
@@ -288,12 +365,12 @@ describe('MetricsView', () => {
     expect(region('Open work by age')).not.toHaveTextContent('4 items')
   })
 
-  it('lists open pull requests longest waiting first, with size, checks, review and waiting on', () => {
+  it('lists open pull requests newest first, with size, checks, review and waiting on', () => {
     view()
     expect(rows('Your open pull requests')).toEqual([
+      ['#421 Cache project metadata', 'acme/api', '5h', '+61 −12', 'failing', 'none yet', 'you', '2h'],
       ['#418 Retry board fetch on 502', 'acme/api', '2d 3h', '+142 −38', 'passing', 'requested', 'sam-lee +1', '1d 6h'],
       ['#409 Split settings', 'acme/api', '4d 1h', '+388 −240', 'running', 'changes asked', 'you', '20h'],
-      ['#421 Cache project metadata', 'acme/api', '5h', '+61 −12', 'failing', 'none yet', 'you', '2h'],
     ])
     expect(screen.getByText('failing')).toHaveClass('bad')
     expect(screen.getByText('changes asked')).toHaveClass('due')
@@ -302,7 +379,7 @@ describe('MetricsView', () => {
   it('names the review state of a draft and an approved pull request, and a dash for no checks', () => {
     const openPulls = [openPull(1, 'A', DAY, 3 * HOUR, { isDraft: true, checks: 'none' }), openPull(2, 'B', DAY, HOUR, { reviewDecision: 'approved' })]
     view({ history: { data: { ...HISTORY, openPulls } } })
-    expect(rows('Your open pull requests').map((r) => [r[4], r[5]])).toEqual([['—', 'draft'], ['passing', 'approved']])
+    expect(rows('Your open pull requests').map((r) => [r[4], r[5]])).toEqual([['passing', 'approved'], ['—', 'draft']])
   })
 
   it('lists review requests oldest first; unanswered says waiting; slow ones amber', () => {

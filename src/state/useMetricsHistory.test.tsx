@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { act, render, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_OPEN_SORT, DEFAULT_REVIEW_SORT } from '../rules/engineering'
 import type { MetricsHistory, WeekRule } from '../domain/types'
 
 const invokeMock = vi.fn()
@@ -185,7 +186,8 @@ describe('useMetricsHistory', () => {
     const refreshed = () => ({ items: [], reviews: [], projects: [], board: { mode: { kind: 'week' } } }) as unknown as RecapData
     const Host = ({ data }: { data: RecapData }) => (
       <MetricsView
-        week={{ data, loading: false, failed: false, load: loadWeek }} history={useMetricsHistory('me', WEEK)} now={NOW} notice={null} cycleView="grid" onCycleView={() => {}} onClose={close}
+        week={{ data, loading: false, failed: false, load: loadWeek }} history={useMetricsHistory('me', WEEK)} now={NOW} notice={null} cycleView="grid" onCycleView={() => {}}
+        openSort={DEFAULT_OPEN_SORT} onOpenSort={() => {}} reviewSort={DEFAULT_REVIEW_SORT} onReviewSort={() => {}} onClose={close}
       />
     )
     const { rerender } = render(<Host data={refreshed()} />)

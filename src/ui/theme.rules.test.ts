@@ -646,6 +646,7 @@ describe('the Metrics charts', () => {
   it('keeps red to failing checks, and shows nothing only on hover', () => {
     const metrics = rules.filter(([sel]) => /\.mt-/.test(sel))
     expect(metrics.filter(([, b]) => /--bad/.test(b)).map(([sel]) => sel)).toEqual(['.mt-pill.bad'])
-    expect(metrics.some(([sel]) => /:hover/.test(sel))).toBe(false)
+    // A header to sort by darkens under the pointer; nothing appears.
+    expect(metrics.filter(([sel]) => /:hover/.test(sel))).toEqual([['.mt-sort:hover', expect.stringMatching(/^\s*color: var\(--tx\);\s*$/)]])
   })
 })

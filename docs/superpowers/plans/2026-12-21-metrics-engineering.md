@@ -248,7 +248,7 @@ counted = state APPROVED or CHANGES_REQUESTED, or COMMENTED with a non-empty bod
   })
   it('colours better green, worse amber, too few grey with "too few to compare"', () => {})
   it('shows every figure once: the weekly totals only in Finished per week', () => {})
-  it('lists open pull requests longest waiting first, with size, checks, review and waiting on', () => {})
+  it('lists open pull requests newest first, with size, checks, review and waiting on', () => {})
   it('lists review requests oldest first; unanswered says waiting; slow ones amber', () => {})
   it('says in the footer what was cut short, after the definitions', () => {})
   it('a new user: dashes, empty charts, no NaN anywhere', () => {
@@ -305,7 +305,7 @@ Approved mockup: `docs/superpowers/specs/assets/2026-12-21-metrics-engineering-m
   - Both views fill the same box, so switching moves nothing else. The screen-reader table (week by bucket counts) is there in both.
   - Preview: `?cycle=map`. Layout checks: both views at every size and theme already used, default and busy histories: inside the panel, same panel height, labels not touching.
 - [ ] **4. Colours.** Chart tokens `--ch-pr` (light #4255CB, dark #4C86F0) and `--ch-iss` (light #0E9384, dark #17A68F), used by Open work by age and Finished per week. In Open work by age the stale buckets keep the two kinds' colours on a pale amber area marked `stale`; totals above each bar. `AgeBucket` already has both counts.
-- [ ] **5. Tables.** Both tables: one line a row; long titles, repositories and names cut with an ellipsis, never wrapped, all columns visible at 820px. Your open pull requests shows exactly 3 rows and scrolls inside its panel for the rest, header fixed, aside `longest waiting first`. Review requests to you shows 4 rows and scrolls the same way. A scroll area only when there is more; it can be reached and scrolled with the keyboard, with its focus ring whole. A count pill beside each title: the full total, `100+` when the open list was cut short. No pill when the list is empty.
+- [ ] **5. Tables.** Both tables: one line a row; long titles, repositories and names cut with an ellipsis, never wrapped, all columns visible at 820px. Your open pull requests shows exactly 3 rows and scrolls inside its panel for the rest, header fixed, newest first; both tables sort by any column (see the design). Review requests to you shows 4 rows and scrolls the same way. A scroll area only when there is more; it can be reached and scrolled with the keyboard, with its focus ring whole. A count pill beside each title: the full total, `100+` when the open list was cut short. No pill when the list is empty.
 - [ ] **6. Preview and layout.** Preview history gains `?history=busy` (one very busy week, two quiet ones, 0 this week; long lists; every number and name invented). Layout checks at the suite's sizes, both themes, for the default and busy histories: panels as before; 3 and 4 rows visible, whole; no wrapped row; strip labels do not touch each other; no text past its panel.
 
 Run: `npx vitest run`, both `tsc`, `npm run test:layout`.

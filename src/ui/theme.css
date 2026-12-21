@@ -63,9 +63,9 @@
   --done-tx: #4F5B6E; --done-mt: #556075;
   /* Metrics' charts, shapes and never text: pull requests, issues, and the stale part of the open work. */
   --ch-pr: #4255CB; --ch-iss: #0E9384; --ch-stale: #D9A441;
-  /* The cycle-time grid's four shades of --ch-pr, faint to full, each with the ink its count reads in at 4.5:1. */
-  --heat-1: #DDE0F6; --heat-2: #B3BBEA; --heat-3: #8490DD; --heat-4: #4255CB;
-  --heat-ink-1: #1B2230; --heat-ink-2: #1B2230; --heat-ink-3: #1B2230; --heat-ink-4: #fff;
+  /* The cycle times' five shades, even steps from faint to --ch-pr, each with the ink a count reads in at 4.5:1. */
+  --heat-1: #D9DDF5; --heat-2: #B3BBEA; --heat-3: #8E99E0; --heat-4: #6877D5; --heat-5: #4255CB;
+  --heat-ink-1: #1B2230; --heat-ink-2: #1B2230; --heat-ink-3: #1B2230; --heat-ink-4: #0B0E15; --heat-ink-5: #fff;
   /* Project colour marks: small squares, never text. */
   --p0: #E0884A; --p1: #4C5FD5; --p2: #2FA39A; --p3: #7A4BC4; --p4: #2C8A57; --p5: #C2508A;
   color-scheme: light;
@@ -93,8 +93,8 @@
   --dim-tx: #959EAF; --dim-mt: #868FA1;
   --done-tx: #B7BFCF; --done-mt: #A9B1C2;
   --ch-pr: #4C86F0; --ch-iss: #17A68F; --ch-stale: #D9A441;
-  --heat-1: #253658; --heat-2: #304E85; --heat-3: #3D67B6; --heat-4: #4C86F0;
-  --heat-ink-1: #F3F5F9; --heat-ink-2: #F3F5F9; --heat-ink-3: #F3F5F9; --heat-ink-4: #0B0E15;
+  --heat-1: #273B60; --heat-2: #304D84; --heat-3: #3A60A8; --heat-4: #4373CC; --heat-5: #4C86F0;
+  --heat-ink-1: #F3F5F9; --heat-ink-2: #F3F5F9; --heat-ink-3: #F3F5F9; --heat-ink-4: #fff; --heat-ink-5: #0B0E15;
   --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
   color-scheme: dark;
 }
@@ -1818,7 +1818,8 @@ html, body, * { scrollbar-width: none; }
 .mt-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
 .mt-cell { min-width: 0; padding: 12px 16px; display: flex; flex-direction: column; }
 /* The charts of a row stand on one line, however long the context above them. */
-.mt-cell .mt-chart { margin-top: auto; padding-top: 8px; }
+.mt-cell .mt-chart { margin-top: auto; }
+.mt-cell .mt-ctx { margin-bottom: 8px; }
 .mt-cell:nth-child(2) { box-shadow: inset 1px 0 var(--line); }
 .mt-cell:nth-child(3) { box-shadow: inset 0 1px var(--line); }
 .mt-cell:nth-child(4) { box-shadow: inset 1px 0 var(--line), inset 0 1px var(--line); }
@@ -1828,6 +1829,20 @@ html, body, * { scrollbar-width: none; }
   .mt-wide { grid-column: span 4; }
   .mt-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mt-cell:nth-child(n + 2) { box-shadow: inset 1px 0 var(--line); }
+  /* The page fits the window. The strip and the open pull requests keep their height; the two rows of charts share the
+     rest, each from the least its labels (or four review requests) need up to 340px, and only outside that does the page
+     scroll, or leave the end of a tall window empty. A row with nothing to draw or list takes just its lines. */
+  .mt-scroll { padding-bottom: 12px; }
+  .mt-grid {
+    --upper: minmax(178px, 178fr); --lower: minmax(213px, 213fr); --upper-most: 284px; --lower-most: 340px; --open: 176px;
+    min-height: min(100%, 200px + var(--open) + var(--upper-most) + var(--lower-most));
+    grid-template-rows: auto var(--upper) auto var(--lower); align-content: start;
+  }
+  .mt-grid:not(.mt-bones, :has(> :nth-child(-n + 3) .mt-legend)) { --upper: auto; --upper-most: 64px; }
+  .mt-grid:not(.mt-bones, :has(> :nth-child(n + 5) :is(.mt-chart, .mt-table))) { --lower: auto; --lower-most: 64px; }
+  .mt-grid:not(.mt-bones, :has(.mt-open)) { --open: 76px; }
+  .mt-half { display: flex; flex-direction: column; }
+  .mt-half .mt-chart { flex: 1 1 0; height: auto; min-height: 0; }
 }
 .mt-cell-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
 .mt-def { font-size: 11px; color: var(--fa); white-space: nowrap; }
@@ -1851,37 +1866,25 @@ html, body, * { scrollbar-width: none; }
 .mt-cycle-l .median { width: 2px; background: var(--tx); }
 .mt-cycle-l .mt-shades { margin-left: auto; }
 .mt-shades i { width: 12px; }
-.mt-chart { position: relative; min-width: 0; margin-top: 8px; }
-.mt-svg { display: block; }
+/* The page gives a chart its room and the drawing lies over it, so a chart never sets the height it is measured by. */
+.mt-chart { position: relative; flex: none; min-width: 0; height: var(--tall); margin-top: 8px; overflow: clip; }
+.mt-svg { position: absolute; top: 0; left: 0; }
 .mt-svg text { font-family: var(--mono); font-size: 11px; fill: var(--fa); }
 .mt-svg .mt-mark { fill: var(--mt); }
 .mt-svg :is(.mt-tick, .mt-row).now { fill: var(--tx); }
 .mt-svg text.stale { fill: var(--due); }
 .mt-grid-line { stroke: var(--line); }
-/* Cycle time as a grid: a cell's shade is its share of the week; none is a pale tile. */
-.mt-heat rect { fill: var(--grp); }
-.mt-heat.heat1 rect { fill: var(--heat-1); }
-.mt-heat.heat2 rect { fill: var(--heat-2); }
-.mt-heat.heat3 rect { fill: var(--heat-3); }
-.mt-heat.heat4 rect { fill: var(--heat-4); }
-.mt-svg .mt-heat.heat1 text { fill: var(--heat-ink-1); }
-.mt-svg .mt-heat.heat2 text { fill: var(--heat-ink-2); }
-.mt-svg .mt-heat.heat3 text { fill: var(--heat-ink-3); }
-.mt-svg .mt-heat.heat4 text { fill: var(--heat-ink-4); }
-.mt-shades .heat1 { background: var(--heat-1); }
-.mt-shades .heat2 { background: var(--heat-2); }
-.mt-shades .heat3 { background: var(--heat-3); }
-.mt-shades .heat4 { background: var(--heat-4); }
-/* And as a map: bands of --ch-pr, each laid over the fainter one, a thin line round it. */
-.mt-band, .mt-shades i { --band: color-mix(in srgb, var(--ch-pr) var(--share), var(--panel)); }
-.band1 { --share: 10%; }
-.band2 { --share: 22%; }
-.band3 { --share: 36%; }
-.band4 { --share: 52%; }
-.band5 { --share: 72%; }
-.band6 { --share: 95%; }
-.mt-band { fill: var(--band); stroke: color-mix(in srgb, var(--ch-pr) 55%, var(--band)); stroke-width: .75px; stroke-linejoin: round; }
-.mt-shades :is(.band1, .band2, .band3, .band4, .band5, .band6) { background: var(--band); }
+/* Cycle time as a grid: a cell's shade is its share of the week; none is a pale tile. As a map the same shades are its
+   bands, each laid over the fainter one with a thin line round it. */
+.heat1 { --heat: var(--heat-1); --ink: var(--heat-ink-1); }
+.heat2 { --heat: var(--heat-2); --ink: var(--heat-ink-2); }
+.heat3 { --heat: var(--heat-3); --ink: var(--heat-ink-3); }
+.heat4 { --heat: var(--heat-4); --ink: var(--heat-ink-4); }
+.heat5 { --heat: var(--heat-5); --ink: var(--heat-ink-5); }
+.mt-heat rect { fill: var(--heat, var(--grp)); }
+.mt-svg .mt-heat text { fill: var(--ink); }
+.mt-shades i { background: var(--heat); }
+.mt-band { fill: var(--heat); stroke: color-mix(in srgb, var(--ch-pr) 55%, var(--heat)); stroke-width: .75px; stroke-linejoin: round; }
 .mt-map-line { stroke: color-mix(in srgb, var(--mt) 18%, transparent); }
 .mt-median { stroke: var(--tx); stroke-width: 2px; stroke-linecap: round; }
 /* Words over the map clear the lines behind them. */
@@ -1903,6 +1906,16 @@ html, body, * { scrollbar-width: none; }
 .mt-table tr:last-child td { border-bottom: 0; }
 .mt-table :is(th, td):first-child { padding-left: 16px; }
 .mt-table :is(th, td):last-child { padding-right: 16px; }
+/* A header sorts: its word on the column's own edge, the arrow's place kept on the inner side. */
+.mt-sort {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; font: inherit; color: inherit;
+  vertical-align: top; cursor: default;
+}
+.r .mt-sort { flex-direction: row-reverse; }
+.mt-sort:hover { color: var(--tx); }
+.mt-sort:focus-visible { outline: none; box-shadow: var(--focus); }
+[aria-sort] .mt-sort { color: var(--tx); }
+.mt-arrow { flex: none; display: flex; width: 12px; height: 12px; }
 .mt-table .r { text-align: right; }
 .mt-table .mono, .mt-num, .mt-repo { font-family: var(--mono); }
 .mt-table .dim, .mt-num, .mt-repo { color: var(--fa); }
@@ -1916,7 +1929,7 @@ html, body, * { scrollbar-width: none; }
 .mt-table .c-for { width: 82px; }
 .mt-reviews .c-who { width: 13%; }
 .mt-reviews .c-asked { width: 102px; }
-.mt-reviews .c-reviewed { width: 88px; }
+.mt-reviews .c-reviewed { width: 98px; }
 .mt-reviews .c-turn { width: 124px; }
 /* In a narrow window the times give up the wider monospace, and names some of their share; with room, a column after
    figures stands off. */
@@ -1938,7 +1951,7 @@ html, body, * { scrollbar-width: none; }
   .mt-roomy { display: none; }
   .mt-reviews :is(th, td) { padding-inline: 4px; }
   .mt-reviews .c-asked { width: 80px; }
-  .mt-reviews .c-reviewed { width: 80px; }
+  .mt-reviews .c-reviewed { width: 91px; }
   .mt-reviews .c-turn { width: 120px; }
 }
 @container metrics (min-width: 1100px) {
@@ -1975,3 +1988,6 @@ html, body, * { scrollbar-width: none; }
 .mt-bones .sk-line { height: 264px; border-radius: var(--r-card); }
 .mt-bones .mt-wide { height: 176px; }
 .mt-bones .strip { height: 164px; }
+@container metrics (min-width: 960px) {
+  .mt-bones .mt-half { height: auto; }
+}

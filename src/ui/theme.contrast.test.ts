@@ -110,8 +110,15 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c(shape), c('panel'))).toBeGreaterThanOrEqual(3)
   })
 
-  it.each([1, 2, 3, 4])("shade %s of Metrics' cycle-time grid carries its count at 4.5:1", (step) => {
+  it.each([1, 2, 3, 4, 5])("shade %s of Metrics' cycle times carries its count at 4.5:1", (step) => {
     expect(ratio(c(`heat-ink-${step}`), c(`heat-${step}`))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it("the cycle times' five shades step evenly from one that shows on the panel to --ch-pr", () => {
+    const against = [1, 2, 3, 4, 5].map((step) => ratio(c(`heat-${step}`), c('panel')))
+    expect(against[0]).toBeGreaterThanOrEqual(1.3)
+    against.slice(1).forEach((r, i) => expect(r / against[i]).toBeGreaterThanOrEqual(1.25))
+    expect(main['heat-5']).toBe(main['ch-pr'])
   })
 
   it('done titles read quieter than open ones', () => {

@@ -27,7 +27,7 @@ describe('CycleChart as a grid', () => {
     expect(cells).toHaveLength(40)
     const filled = cells.filter((c) => c.textContent !== '')
     expect(filled.map((c) => [c.textContent, c.getAttribute('class')])).toEqual([
-      ['1', 'mt-heat heat4'], ['1', 'mt-heat heat4'], ['9', 'mt-heat heat4'], ['1', 'mt-heat heat2'],
+      ['1', 'mt-heat heat5'], ['1', 'mt-heat heat5'], ['9', 'mt-heat heat5'], ['1', 'mt-heat heat2'],
     ])
     expect(cells.filter((c) => c.getAttribute('class') === 'mt-heat')).toHaveLength(36)
   })
@@ -38,7 +38,7 @@ describe('CycleChart as a map', () => {
     const { container } = render(chart(DOTS, 'map'))
     const [w, h] = size(container)
     const bands = [...container.querySelectorAll('path.mt-band')]
-    expect(bands).toHaveLength(6)
+    expect(bands.map((b) => b.getAttribute('class'))).toEqual([1, 2, 3, 4, 5].map((n) => `mt-band heat${n}`))
     for (const band of bands) {
       const points = [...band.getAttribute('d')!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])])
       expect(points.length).toBeGreaterThan(3)
@@ -77,6 +77,15 @@ describe('CycleChart', () => {
     const { container } = render(chart([], view))
     expect(screen.getByText('No pull requests merged in the last 5 weeks')).toBeInTheDocument()
     expect(container.querySelector('svg')).toBeNull()
+  })
+
+  it('has one scale for both views', () => {
+    const { container, rerender } = render(<CycleLegend view="grid" />)
+    const scale = () => container.querySelector('.mt-shades')!.outerHTML
+    const grid = scale()
+    expect([...container.querySelectorAll('.mt-shades i')].map((i) => i.className)).toEqual(['heat1', 'heat2', 'heat3', 'heat4', 'heat5'])
+    rerender(<CycleLegend view="map" />)
+    expect(scale()).toBe(grid)
   })
 
   it('captions each view', () => {

@@ -814,6 +814,34 @@ describe('browsing days', () => {
     }
   })
 
+  it("keeps the sort of Metrics' tables in settings, and shows it again on the way back", () => {
+    settings = EXPANDED
+    HISTORY.openPulls = [{
+      url: 'https://github.com/acme/app/pull/1', repo: 'acme/app', number: 1, title: 'One', createdAt: '2026-12-15T02:00:00Z', updatedAt: '2026-12-15T03:00:00Z',
+      additions: 1, deletions: 0, isDraft: false, checks: 'pass', reviewDecision: null, requestedReviewers: [],
+    }]
+    HISTORY.requests = [{
+      url: 'https://github.com/acme/app/pull/2', repo: 'acme/app', number: 2, title: 'Two', author: 'sam-lee', requestedAt: new Date().toISOString(), reviewedAt: null,
+    }]
+    try {
+      const { rerender } = render(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Size' }))
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, openSort: { column: 'size', dir: 'desc' } })
+      rerender(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Author' }))
+      expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, openSort: { column: 'size', dir: 'desc' }, reviewSort: { column: 'author', dir: 'asc' } })
+      rerender(<App />)
+      fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+      expect(screen.getByRole('columnheader', { name: 'Size' })).toHaveAttribute('aria-sort', 'descending')
+      expect(screen.getByRole('columnheader', { name: 'Author' })).toHaveAttribute('aria-sort', 'ascending')
+    } finally {
+      HISTORY.openPulls = []
+      HISTORY.requests = []
+    }
+  })
+
   it('keeps a past day chosen while Metrics is open', () => {
     browse = { ...browse, day: '2026-12-15' }
     settings = EXPANDED

@@ -5,6 +5,7 @@ import { Brand, Header } from '../ui/Header'
 import { CommandBar } from '../ui/CommandBar'
 import { useViewShortcuts } from '../ui/useViewShortcuts'
 import { Greeting } from '../ui/Greeting'
+import { DEFAULT_OPEN_SORT, DEFAULT_REVIEW_SORT } from '../rules/engineering'
 import { helloFor, pickHello, type Hello } from '../rules/greeting'
 import { preloadScriptFont } from '../ui/fonts'
 import {
@@ -233,6 +234,8 @@ function Preview() {
   const [standupView, setStandupView] = useState<'prompter' | 'cards'>(params.get('standup') === 'cards' ? 'cards' : 'prompter')
   // ?cycle=map: Metrics opens on the cycle-time map.
   const [cycleView, setCycleView] = useState<'grid' | 'map'>(params.get('cycle') === 'map' ? 'map' : 'grid')
+  const [openSort, setOpenSort] = useState(DEFAULT_OPEN_SORT)
+  const [reviewSort, setReviewSort] = useState(DEFAULT_REVIEW_SORT)
   const [folded, setFolded] = useState<RowKind[]>(() => (params.get('folded')?.split(',') ?? []) as RowKind[])
   const [kind, setKind] = useState(params.get('notice'))
   const [updates] = useState(previewUpdates)
@@ -311,7 +314,12 @@ function Preview() {
 
   // Metrics over the whole window, from ?view=metrics or the footer's button; Esc or back returns to the board.
   const app = page === 'metrics'
-    ? <MetricsView week={metricsWeek} history={history} now={today} notice={notice} cycleView={cycleView} onCycleView={setCycleView} onClose={() => setPage('board')} />
+    ? (
+      <MetricsView
+        week={metricsWeek} history={history} now={today} notice={notice} cycleView={cycleView} onCycleView={setCycleView}
+        openSort={openSort} onOpenSort={setOpenSort} reviewSort={reviewSort} onReviewSort={setReviewSort} onClose={() => setPage('board')}
+      />
+    )
     : (
     <main className="app">
       <Header

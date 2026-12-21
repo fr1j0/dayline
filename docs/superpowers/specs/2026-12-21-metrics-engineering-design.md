@@ -78,6 +78,14 @@ weeks", Esc. Footer: when the data was fetched, and one line of definitions ("Me
 over merged pull requests and submitted reviews; usual is the median of your previous 4
 weeks.").
 
+**It fits the window.** From 960 wide and 880 high nothing scrolls but the rows of the two tables. The strip and Your
+open pull requests keep their own height; the two rows of charts share what is left, from the least their labels need
+(the lower one: four whole review requests) up to 284px and 340px. Taller windows leave the end empty; shorter or
+narrower ones scroll, to the last panel and no further. Charts are drawn anew for the room they get, never scaled:
+lettering keeps its size, and a count scale takes fewer marks when low. The room comes from the page's layout alone (the
+drawing lies over it), so a drawing never changes the room it is measured by. Each chart's table for screen readers sits
+in a clipped box: a table alone takes no height and would hang below the page.
+
 Layout on the four-column grid, top to bottom (mockup order):
 
 1. **Instrument strip** (one panel, four cells, spans 4). Each cell: the number, its
@@ -100,12 +108,13 @@ Layout on the four-column grid, top to bottom (mockup order):
      knowable from what we fetch. Its chart is one bar split in active ("N active") and
      stale; none when nothing is open.
 2. **Cycle time per merged PR** (spans 2) — a `Grid | Map` switch in its title line, Grid
-   first; the choice is kept in settings (`cycleView`). Both have a row per week (4 previous
+   first; the choice is kept in settings (`cycleView`). **One scale of five shades** (`--heat-1` to `--heat-5`) serves
+   both, with one legend that does not change with the view. Both have a row per week (4 previous
    + this week, "now"), fill the same box, and share one hidden table of the grid's counts.
    - **Grid**: columns `<15m`, `15m–1h`, `1–4h`, `4–12h`, `12h–1d`, `1–3d`, `3–7d`, `7d+`
-     (lower bound in, upper out); each cell its count, shaded in four fixed steps by its
-     share of the week (under 10%, 20%, 35%, and above), each with an ink of 4.5:1 or more.
-   - **Map**: filled contours, as on a weather map, of how merges are spread over log time,
+     (lower bound in, upper out); each cell its count, shaded in five fixed steps by its
+     share of the week (under 10%, 20%, 30%, 40%, and above), each with an ink of 4.5:1 or more.
+   - **Map**: five filled bands in the same shades, as on a weather map, of how merges are spread over log time,
      blended softly between weeks. Each week is its share curve × √(its count / the busiest
      week's), and its peak is held to that same root times the busiest week's peak, so a few
      merges close together never outshine a busy week. Every merge reaches at least the
@@ -117,7 +126,7 @@ Layout on the four-column grid, top to bottom (mockup order):
    amber area marked "stale".
 4. **Your open pull requests** (spans 4) — table: number + title, repository, age
    (since opened), size (+additions −deletions), checks, review state, waiting on, for
-   (since last activity). Longest waiting first. Three rows show; the rest scroll inside
+   (since last activity). Newest first, until sorted otherwise. Three rows show; the rest scroll inside
    the panel under a fixed head. The total is beside the title (`100+` when the list was
    cut short).
 5. **Finished per week** (spans 2) — 5 stacked bars (PRs merged, issues closed), totals
@@ -127,6 +136,14 @@ Layout on the four-column grid, top to bottom (mockup order):
 6. **Review requests to you** (spans 2) — table for this week and still waiting: pull
    request, author, asked, you reviewed, turnaround; unanswered shows "waiting Xh"; turnaround amber when
    above your usual p90. Four rows show, the rest scroll; the total is beside the title.
+
+**Both tables sort by any column.** Each header is a button: a click sorts by its column, its own way first, another
+turns it round; a small arrow marks the sorted one, its place kept in all, so no header moves. The list goes back to its
+top. Each table's choice is kept in settings (`openSort`, `reviewSort`). First ways: Pull request by number, highest
+first; Repository, Author and Waiting on A–Z, "you" before any name; Age youngest first; Size (added + deleted), For and
+Turnaround largest first (one still waiting counts for how long it has waited); Checks failing, running, passing, none;
+Review changes asked, none yet, requested, draft, approved; Asked oldest first (the default there); You reviewed latest
+first, not reviewed yet last either way. Equals: the newest pull request, or the request asked first, either way round.
 
 In both tables a row is one line: long titles, repositories and names end in an ellipsis,
 and every column shows down to the smallest window. A list that scrolls can be focused and

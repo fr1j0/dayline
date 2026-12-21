@@ -5,8 +5,11 @@ import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'rea
  * focused and scrolled with the keyboard, and a slim mark at its side shows where it stands: drawn over the rows, so it
  * takes no space, as native bars would. With no more rows than that it is a plain table.
  */
-export function ScrollRows({ label, className, count, shown, children }: {
-  label: string; className: string; count: number; shown: number; children: ReactNode
+export function ScrollRows({ label, className, count, shown, order, children }: {
+  label: string; className: string; count: number; shown: number
+  /** What decides the rows' order; the list goes back to its top when it changes. */
+  order: string
+  children: ReactNode
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const mark = useRef<HTMLElement>(null)
@@ -28,6 +31,8 @@ export function ScrollRows({ label, className, count, shown, children }: {
     el.addEventListener('scroll', place, { passive: true })
     return () => el.removeEventListener('scroll', place)
   }, [scrolls, count])
+
+  useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = 0 }, [order])
 
   const table = <table className={`mt-table ${className}`}>{children}</table>
   if (!scrolls) return table

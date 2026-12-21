@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, type ReactNode } from 'react'
 import type { OpenPull } from '../domain/types'
 import {
-  engineeringMetrics, formatDuration, type Change, type EngineeringMetrics, type OpenPullRow, type ReviewRow,
+  engineeringMetrics, formatDuration, nextSort, OPEN_FIRST, REVIEW_FIRST, reviewStage, sortOpenPulls, sortReviews, type Change, type EngineeringMetrics,
+  type OpenColumn, type OpenPullRow, type ReviewColumn, type ReviewRow, type ReviewStage, type Sort, type SortDir,
 } from '../rules/engineering'
 import { clockTime, weekOf } from '../rules/time'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
@@ -112,7 +113,7 @@ function Strip({ m }: { m: EngineeringMetrics }) {
         chart={<StripWeeks title="PR cycle time" weeks={weeks} shown={mergedIn} values={cycle.weeks.map(duration)} />}
       >
         {mergedIn >= 0 && mergedIn < now
-          ? 'median · none merged yet this week'
+          ? <><span className="mt-roomy">median · </span>none merged yet this week</>
           : context([cycle.median === null ? null : 'median', usual(cycle.usual), cycle.p90 === null ? null : <>p90 {fig(formatDuration(cycle.p90))}</>], 'nothing merged yet')}
       </Cell>
       <Cell
@@ -120,10 +121,10 @@ function Strip({ m }: { m: EngineeringMetrics }) {
         chart={<StripWeeks title="Review time" weeks={weeks} shown={reviewedIn} values={review.weeks.map(duration)} />}
       >
         {reviewedIn >= 0 && reviewedIn < now
-          ? 'median · none reviewed yet this week'
+          ? <><span className="mt-roomy">median · </span>none reviewed yet this week</>
           : context([
             review.median === null ? null : 'median', usual(review.usual),
-            review.reviews === 0 ? null : <>{fig(review.reviews)} {review.reviews === 1 ? 'review' : 'reviews'} on {fig(review.pulls)} {review.pulls === 1 ? 'PR' : 'PRs'}</>,
+            review.reviews === 0 ? null : <>{fig(review.reviews)} {review.reviews === 1 ? 'review' : 'reviews'}<span className="mt-roomy"> on {fig(review.pulls)} {review.pulls === 1 ? 'PR' : 'PRs'}</span></>,
           ], 'nothing reviewed yet')}
       </Cell>
       <Cell
@@ -139,12 +140,12 @@ function Strip({ m }: { m: EngineeringMetrics }) {
 
 /** `count`: how many rows the panel's list has, beside its title; left out when it has none. `more`: the list was cut short, so there are more than that. `tool`: a control at the title line's end. */
 function Panel({ title, aside, count = 0, more = false, wide = false, tool, children }: {
-  title: string; aside: ReactNode; count?: number; more?: boolean; wide?: boolean; tool?: ReactNode; children: ReactNode
+  title: string; aside?: ReactNode; count?: number; more?: boolean; wide?: boolean; tool?: ReactNode; children: ReactNode
 }) {
   const id = useId()
   return (
     <section className={`mt-panel ${wide ? 'mt-wide' : 'mt-half'}`} aria-labelledby={id}>
-      <div className="mt-panel-h"><h3 id={id}>{title}</h3>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}<span className="mt-aside">{aside}</span>{tool}</div>
+      <div className="mt-panel-h"><h3 id={id}>{title}</h3>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}{aside && <span className="mt-aside">{aside}</span>}{tool}</div>
       {children}
     </section>
   )
@@ -162,10 +163,9 @@ const CHECKS: Record<OpenPull['checks'], ReactNode> = {
   pass: <span className="mt-pill ok">passing</span>, fail: <span className="mt-pill bad">failing</span>,
   pending: <span className="mt-pill">running</span>, none: NONE,
 }
-function reviewState(p: OpenPull): ReactNode {
-  if (p.reviewDecision === 'approved') return <span className="mt-pill ok">approved</span>
-  if (p.reviewDecision === 'changes_requested') return <span className="mt-pill due">changes asked</span>
-  return <span className="mt-pill">{p.isDraft ? 'draft' : p.requestedReviewers.length > 0 ? 'requested' : 'none yet'}</span>
+const STAGES: Record<ReviewStage, ReactNode> = {
+  approved: <span className="mt-pill ok">approved</span>, changes: <span className="mt-pill due">changes asked</span>,
+  draft: <span className="mt-pill">draft</span>, requested: <span className="mt-pill">requested</span>, none: <span className="mt-pill">none yet</span>,
 }
 const PullTitle = ({ number, title }: { number: number; title: string }) => (
   <td className="mt-pr"><span className="mt-num">#{number}</span> {title}</td>
@@ -175,26 +175,55 @@ const CYCLE_VIEWS: { value: CycleView; name: string }[] = [{ value: 'grid', name
 const OPEN_SHOWN = 3
 const REVIEWS_SHOWN = 4
 
-function OpenPulls({ rows }: { rows: OpenPullRow[] }) {
+interface Heading<C> { column: C; label: string; className?: string }
+interface Sorting<C extends string> { sort: Sort<C>; onSort(sort: Sort<C>): void }
+/** A table's headers, each a button that sorts by its column; the sorted one's arrow has its place in all, so none ever moves. */
+function Headings<C extends string>({ headings, first, sort, onSort }: Sorting<C> & { headings: Heading<C>[]; first: Record<C, SortDir> }) {
+  return (
+    <thead>
+      <tr>
+        {headings.map(({ column, label, className }) => {
+          const dir = sort.column === column ? sort.dir : null
+          return (
+            <th key={column} scope="col" className={className} aria-sort={dir === null ? undefined : dir === 'asc' ? 'ascending' : 'descending'}>
+              <button type="button" className="mt-sort" onClick={() => onSort(nextSort(first, sort, column))}>
+                <span>{label}</span>
+                <i className="mt-arrow">{dir && <Icon name={dir === 'asc' ? 'triangle-up' : 'triangle-down'} size={12} />}</i>
+              </button>
+            </th>
+          )
+        })}
+      </tr>
+    </thead>
+  )
+}
+const orderOf = (sort: Sort<string>) => `${sort.column} ${sort.dir}`
+
+const OPEN_HEADINGS: Heading<OpenColumn>[] = [
+  { column: 'number', label: 'Pull request' }, { column: 'repo', label: 'Repository', className: 'c-repo' }, { column: 'age', label: 'Age', className: 'r c-age' },
+  { column: 'size', label: 'Size', className: 'r c-size' }, { column: 'checks', label: 'Checks', className: 'c-checks' }, { column: 'review', label: 'Review', className: 'c-review' },
+  { column: 'waiting', label: 'Waiting on', className: 'c-who' }, { column: 'for', label: 'For', className: 'r c-for' },
+]
+const REVIEW_HEADINGS: Heading<ReviewColumn>[] = [
+  { column: 'number', label: 'Pull request' }, { column: 'author', label: 'Author', className: 'c-who' }, { column: 'asked', label: 'Asked', className: 'r c-asked' },
+  { column: 'reviewed', label: 'You reviewed', className: 'r c-reviewed' }, { column: 'turnaround', label: 'Turnaround', className: 'r c-turn' },
+]
+
+function OpenPulls({ rows, sort, onSort }: Sorting<OpenColumn> & { rows: OpenPullRow[] }) {
+  const sorted = useMemo(() => sortOpenPulls(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">None open</p>
   return (
-    <ScrollRows label="Your open pull requests, all rows" className="mt-open" count={rows.length} shown={OPEN_SHOWN}>
-      <thead>
-        <tr>
-          <th scope="col">Pull request</th><th scope="col" className="c-repo">Repository</th><th scope="col" className="r c-age">Age</th>
-          <th scope="col" className="r c-size">Size</th><th scope="col" className="c-checks">Checks</th><th scope="col" className="c-review">Review</th>
-          <th scope="col" className="c-who">Waiting on</th><th scope="col" className="r c-for">For</th>
-        </tr>
-      </thead>
+    <ScrollRows label="Your open pull requests, all rows" className="mt-open" count={rows.length} shown={OPEN_SHOWN} order={orderOf(sort)}>
+      <Headings headings={OPEN_HEADINGS} first={OPEN_FIRST} sort={sort} onSort={onSort} />
       <tbody>
-        {rows.map((p) => (
+        {sorted.map((p) => (
           <tr key={p.url}>
             <PullTitle number={p.number} title={p.title} />
             <td className="mt-repo">{p.repo}</td>
             <td className="r mono">{formatDuration(p.ageMs)}</td>
             <td className="r mono"><span className="mt-add">+{p.additions}</span> <span className="mt-del">−{p.deletions}</span></td>
             <td>{CHECKS[p.checks]}</td>
-            <td>{reviewState(p)}</td>
+            <td>{STAGES[reviewStage(p)]}</td>
             <td className="mt-who">{p.waitingOn}</td>
             <td className="r mono">{formatDuration(p.forMs)}</td>
           </tr>
@@ -204,18 +233,14 @@ function OpenPulls({ rows }: { rows: OpenPullRow[] }) {
   )
 }
 
-function ReviewRequests({ rows, weekStart, now }: { rows: ReviewRow[]; weekStart: Date; now: Date }) {
+function ReviewRequests({ rows, weekStart, now, sort, onSort }: Sorting<ReviewColumn> & { rows: ReviewRow[]; weekStart: Date; now: Date }) {
+  const sorted = useMemo(() => sortReviews(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">No review requests this week</p>
   return (
-    <ScrollRows label="Review requests to you, all rows" className="mt-reviews" count={rows.length} shown={REVIEWS_SHOWN}>
-      <thead>
-        <tr>
-          <th scope="col">Pull request</th><th scope="col" className="c-who">Author</th><th scope="col" className="r c-asked">Asked</th>
-          <th scope="col" className="r c-reviewed">You reviewed</th><th scope="col" className="r c-turn">Turnaround</th>
-        </tr>
-      </thead>
+    <ScrollRows label="Review requests to you, all rows" className="mt-reviews" count={rows.length} shown={REVIEWS_SHOWN} order={orderOf(sort)}>
+      <Headings headings={REVIEW_HEADINGS} first={REVIEW_FIRST} sort={sort} onSort={onSort} />
       <tbody>
-        {rows.map((r) => (
+        {sorted.map((r) => (
           <tr key={`${r.url} ${r.requestedAt}`}>
             <PullTitle number={r.number} title={r.title} />
             <td className="mt-who">{r.author}</td>
@@ -236,9 +261,11 @@ function ReviewRequests({ rows, weekStart, now }: { rows: ReviewRow[]; weekStart
  * your own previous four weeks and nobody else's. It takes the whole expanded window, as Settings does; Esc or the back
  * arrow returns to the board. The history comes from GitHub when the page opens; the open work is the board's own.
  */
-export function MetricsView({ week, history, now, notice, cycleView, onCycleView, onClose }: {
+export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, onClose }: {
   week: Week; history: MetricsHistoryState; now: Date; notice: ReadyNotice | null
-  cycleView: CycleView; onCycleView(view: CycleView): void; onClose(): void
+  cycleView: CycleView; onCycleView(view: CycleView): void
+  openSort: Sort<OpenColumn>; onOpenSort(sort: Sort<OpenColumn>): void; reviewSort: Sort<ReviewColumn>; onReviewSort(sort: Sort<ReviewColumn>): void
+  onClose(): void
 }) {
   const { load: loadWeek } = week
   const { load: loadHistory } = history
@@ -298,13 +325,13 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 {m.wip.open > 0 && <Legend items={[['pr', 'pull requests'], ['issue', 'issues'], ['stale', 'stale, 7d+']]} />}
                 <AgeChart buckets={m.wip.buckets} />
               </Panel>
-              <Panel title="Your open pull requests" aside="longest waiting first" count={m.openPulls.length} more={history.data?.truncated.open} wide><OpenPulls rows={m.openPulls} /></Panel>
+              <Panel title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide><OpenPulls rows={m.openPulls} sort={openSort} onSort={onOpenSort} /></Panel>
               <Panel title="Finished per week" aside="a PR that closes an issue counts as the issue">
                 {m.throughput.weeks.some((w) => w.pulls + w.issues > 0) && <Legend items={[['pr', 'PRs merged'], ['issue', 'issues closed']]} />}
                 <WeeksChart weeks={m.throughput.weeks} />
               </Panel>
               <Panel title="Review requests to you" aside="this week and still waiting" count={m.review.rows.length}>
-                <ReviewRequests rows={m.review.rows} weekStart={dateOf(m.weekStart)} now={now} />
+                <ReviewRequests rows={m.review.rows} weekStart={dateOf(m.weekStart)} now={now} sort={reviewSort} onSort={onReviewSort} />
               </Panel>
             </div>
           )

@@ -1,6 +1,7 @@
 import { load } from '@tauri-apps/plugin-store'
 import type { MineSettings, RowKind, StatusMappings, WeekStart } from '../domain/types'
 import { knownSize, type CardSize } from '../rules/cardSize'
+import { DEFAULT_OPEN_SORT, DEFAULT_REVIEW_SORT, OPEN_FIRST, REVIEW_FIRST, type OpenColumn, type ReviewColumn, type Sort, type SortDir } from '../rules/engineering'
 import { knownFilters, knownQuery, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
 import { knownExpandedSize, type WindowSize } from '../rules/windowSize'
 
@@ -39,6 +40,9 @@ export interface Settings {
   standupView: 'prompter' | 'cards'
   /** How Metrics draws the cycle times: a grid of counts (the default) or a map of where they cluster. */
   cycleView: 'grid' | 'map'
+  /** What Metrics' two tables are sorted by. */
+  openSort: Sort<OpenColumn>
+  reviewSort: Sort<ReviewColumn>
   /** The day the week starts on, for the week bar, "this week" and Standup. */
   weekStart: WeekStart
   /** The week bar shows Saturday and Sunday too; today always shows. */
@@ -61,6 +65,8 @@ export const DEFAULT_SETTINGS: Settings = {
   tableHiddenColumns: ['updated'],
   standupView: 'prompter',
   cycleView: 'grid',
+  openSort: DEFAULT_OPEN_SORT,
+  reviewSort: DEFAULT_REVIEW_SORT,
   filterProjectId: null,
   filters: ['mine'],
   query: [],
@@ -110,6 +116,13 @@ function knownUpdates(value: unknown): Settings['updates'] {
   }
 }
 
+/** A stored sort by one of the columns there are, else the default. */
+function knownSort<C extends string>(value: unknown, columns: Record<C, SortDir>, otherwise: Sort<C>): Sort<C> {
+  const { column, dir } = (value ?? {}) as { column?: unknown; dir?: unknown }
+  if (typeof column !== 'string' || !Object.keys(columns).includes(column) || (dir !== 'asc' && dir !== 'desc')) return otherwise
+  return { column: column as C, dir }
+}
+
 const idOrNull = (value: unknown) => (typeof value === 'string' && value ? value : null)
 
 /**
@@ -134,6 +147,8 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     view: stored.view === 'table' ? 'table' : 'board',
     standupView: stored.standupView === 'cards' ? 'cards' : 'prompter',
     cycleView: stored.cycleView === 'map' ? 'map' : 'grid',
+    openSort: knownSort(stored.openSort, OPEN_FIRST, DEFAULT_OPEN_SORT),
+    reviewSort: knownSort(stored.reviewSort, REVIEW_FIRST, DEFAULT_REVIEW_SORT),
     weekStart: stored.weekStart === 'sunday' ? 'sunday' : 'monday',
     showWeekends: stored.showWeekends === true,
     filterProjectId: idOrNull(stored.filterProjectId),

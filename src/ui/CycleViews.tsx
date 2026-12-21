@@ -20,20 +20,21 @@ const DAY = 24 * HOUR
 const MARKS = [[MIN, 15 * MIN, HOUR, 4 * HOUR, DAY, 4 * DAY, 16 * DAY, 60 * DAY, 240 * DAY, 960 * DAY, 3840 * DAY], [5 * MIN, 12 * HOUR, 2 * DAY, 8 * DAY, 30 * DAY]]
 const MARK_ROOM = 44
 
-/** The line over the chart: what it shows, and its scale from few to most. */
+/** The line over the chart: what it shows, and the scale from few to most, one for both views. */
 export function CycleLegend({ view }: { view: CycleView }) {
-  const steps = view === 'grid' ? ['heat1', 'heat2', 'heat3', 'heat4'] : ['band1', 'band2', 'band3', 'band4', 'band6']
   return (
     <div className="mt-legend mt-cycle-l" aria-hidden="true">
       <span>{view === 'grid' ? 'PRs merged, shaded by share of the week' : 'where your merges cluster'}</span>
       {view === 'map' && <span><i className="median" />week's median</span>}
-      <span className="mt-shades">few {steps.map((s) => <i key={s} className={s} />)} most</span>
+      <span className="mt-shades">few {[1, 2, 3, 4, 5].map((n) => <i key={n} className={`heat${n}`} />)} most</span>
     </div>
   )
 }
 
-function Grid({ width, counts, weeks }: { width: number; counts: number[][]; weeks: WeekBar[] }) {
-  const [top, tall, gap] = [6, 29, 3]
+function Grid({ width, height, counts, weeks }: { width: number; height: number; counts: number[][]; weeks: WeekBar[] }) {
+  const top = 2
+  const tall = (height - top - 20) / weeks.length
+  const gap = tall < 20 ? 2 : 3
   const wide = (width - EDGE - LEFT + gap) / CYCLE_BUCKETS.length
   const middle = (c: number) => LEFT + (c + 0.5) * wide - gap / 2
   return (
@@ -54,14 +55,14 @@ function Grid({ width, counts, weeks }: { width: number; counts: number[][]; wee
         )
       })}
       {CYCLE_BUCKETS.map((b, c) => (
-        <text key={b.label} className="mt-tick" x={middle(c)} y={top + weeks.length * tall + 16} textAnchor="middle">{b.label}</text>
+        <text key={b.label} className="mt-tick" x={middle(c)} y={height - 4} textAnchor="middle">{b.label}</text>
       ))}
     </>
   )
 }
 
-function CycleMap({ width, field, medians, weeks }: { width: number; field: CycleField; medians: Cycle['weeks']; weeks: WeekBar[] }) {
-  const [right, top, bottom] = [width - EDGE, 4, 160]
+function CycleMap({ width, height, field, medians, weeks }: { width: number; height: number; field: CycleField; medians: Cycle['weeks']; weeks: WeekBar[] }) {
+  const [right, top, bottom] = [width - EDGE, 0, height - 19]
   // The outlines are the field's; only where they land follows the width.
   const outlines = useMemo(() => LEVELS.map((level) => contours(field.values, field.cols, field.rows, level)), [field])
   const across = (share: number) => LEFT + share * (right - LEFT)
@@ -79,20 +80,22 @@ function CycleMap({ width, field, medians, weeks }: { width: number; field: Cycl
   }
   return (
     <>
-      {outlines.map((shape, i) => <path key={LEVELS[i]} className={`mt-band band${i + 1}`} d={path(shape)} fillRule="evenodd" />)}
+      {outlines.map((shape, i) => <path key={LEVELS[i]} className={`mt-band heat${i + 1}`} d={path(shape)} fillRule="evenodd" />)}
       {marks.map((ms) => (
         <g key={ms}>
           <line className="mt-map-line" x1={x(ms)} x2={x(ms)} y1={top} y2={bottom} />
-          <text className="mt-tick" x={x(ms)} y={bottom + 16} textAnchor="middle">{formatDuration(ms)}</text>
+          <text className="mt-tick" x={x(ms)} y={height - 4} textAnchor="middle">{formatDuration(ms)}</text>
         </g>
       ))}
       {weeks.map((w, i) => {
         const y = down(downWeeks(i))
         const median = medians[i]
+        // A median's mark stays inside its week.
+        const reach = Math.min(12, (down(downWeeks(1)) - down(downWeeks(0))) * 0.34)
         return (
           <g key={w.start}>
             <text className={w.now ? 'mt-row now' : 'mt-row'} x={LEFT - 8} y={y + 4} textAnchor="end">{w.label}</text>
-            {median !== null && <line className="mt-median" x1={x(median)} x2={x(median)} y1={y - 9} y2={y + 9} />}
+            {median !== null && <line className="mt-median" x1={x(median)} x2={x(median)} y1={y - reach} y2={y + reach} />}
             {median === null && w.now && <text className="mt-row mt-over" x={LEFT + 8} y={y + 4}>none merged yet</text>}
           </g>
         )
@@ -109,11 +112,11 @@ export function CycleChart({ cycle, weeks, view }: { cycle: Cycle; weeks: WeekBa
   return (
     <Chart
       height={HEIGHT}
-      draw={(width) => (field
-        ? <CycleMap width={width} field={field} medians={cycle.weeks} weeks={weeks} />
-        : <Grid width={width} counts={counts} weeks={weeks} />)}
-      table={(
-        <table className="vh">
+      draw={(width, height) => (field
+        ? <CycleMap width={width} height={height} field={field} medians={cycle.weeks} weeks={weeks} />
+        : <Grid width={width} height={height} counts={counts} weeks={weeks} />)}
+      values={(
+        <table>
           <caption>Cycle time per merged PR</caption>
           <thead><tr><th scope="col">Week</th>{CYCLE_BUCKETS.map((b) => <th key={b.label} scope="col">{b.label}</th>)}</tr></thead>
           <tbody>{weeks.map((w, r) => <tr key={w.start}><th scope="row">{weekLabel(w)}</th>{counts[r].map((n, c) => <td key={CYCLE_BUCKETS[c].label}>{n}</td>)}</tr>)}</tbody>

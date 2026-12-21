@@ -37,6 +37,25 @@ describe('DEFAULT_SETTINGS', () => {
   })
 })
 
+describe("the sorts of Metrics' two tables", () => {
+  const [byAge, byAsked] = [{ column: 'age', dir: 'asc' }, { column: 'asked', dir: 'asc' }]
+  it('are newest opened and oldest asked first by default, in a file from before them, and for malformed ones', () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ openSort: byAge, reviewSort: byAsked })
+    expect(mergeSettings({ version: 3, theme: 'dark' })).toMatchObject({ openSort: byAge, reviewSort: byAsked, theme: 'dark' })
+    for (const sort of [null, 'number', 3, [], {}, { column: 'number' }, { column: 'colour', dir: 'asc' }, { column: 'number', dir: 'up' }, { column: 'toString', dir: 'asc' }]) {
+      expect(mergeSettings({ openSort: sort, reviewSort: sort })).toMatchObject({ openSort: byAge, reviewSort: byAsked })
+    }
+    // A column of the other table is none of this one's.
+    expect(mergeSettings({ openSort: { column: 'author', dir: 'asc' }, reviewSort: { column: 'size', dir: 'asc' } })).toMatchObject({ openSort: byAge, reviewSort: byAsked })
+  })
+
+  it('come back as they were saved, each its own', async () => {
+    const saved = { openSort: { column: 'size', dir: 'desc' }, reviewSort: { column: 'turnaround', dir: 'asc' } } as const
+    await saveSettings({ ...DEFAULT_SETTINGS, ...saved })
+    expect(await loadSettings()).toMatchObject(saved)
+  })
+})
+
 describe('the cycle-time view', () => {
   it('is the grid by default and in a file from before it, or a malformed one; a stored map stays', async () => {
     expect(DEFAULT_SETTINGS.cycleView).toBe('grid')
