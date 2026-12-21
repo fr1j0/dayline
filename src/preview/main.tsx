@@ -323,7 +323,7 @@ function Preview() {
       <MetricsView
         week={metricsWeek} history={history} now={today} notice={notice} cycleView={cycleView} onCycleView={setCycleView}
         openSort={openSort} onOpenSort={setOpenSort} reviewSort={reviewSort} onReviewSort={setReviewSort}
-        reviewFilter={reviewFilter} onReviewFilter={setReviewFilter} scope={scope} onScope={setScope} onClose={() => setPage('board')}
+        reviewFilter={reviewFilter} onReviewFilter={setReviewFilter} scope={scope} onScope={setScope} onOpen={(url) => console.info('open', url)} onClose={() => setPage('board')}
       />
     )
     : (

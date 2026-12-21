@@ -85,12 +85,12 @@ const GRID = {
   reviewFilter: [] as string[], onReviewFilter: vi.fn(), scope: [] as string[], onScope: vi.fn(),
 }
 const view = (
-  { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void; scope?: string[] } = {},
+  { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void; scope?: string[]; onOpen?(url: string): void } = {},
 ) => {
   const week: Week = { data: DATA, loading: false, failed: false, load: vi.fn(), ...w }
   const history: MetricsHistoryState = { data: HISTORY, loading: false, failed: false, load: vi.fn(), ...h }
   const onClose = vi.fn()
-  const r = render(<MetricsView week={week} history={history} now={NOW} notice={null} {...GRID} onClose={onClose} {...props} />)
+  const r = render(<MetricsView week={week} history={history} now={NOW} notice={null} {...GRID} onClose={onClose} onOpen={vi.fn()} {...props} />)
   return { ...r, week, history, onClose }
 }
 const cell = (name: string) => screen.getByRole('group', { name })
@@ -107,7 +107,7 @@ describe('MetricsView', () => {
 
   it('asks for the history again when the board has new data, not on a plain re-render', () => {
     const { rerender, week, history, onClose } = view()
-    const page = (data: RecapData, now: Date) => <MetricsView week={{ ...week, data }} history={history} now={now} notice={null} {...GRID} onClose={onClose} />
+    const page = (data: RecapData, now: Date) => <MetricsView week={{ ...week, data }} history={history} now={now} notice={null} {...GRID} onClose={onClose} onOpen={vi.fn()} />
     rerender(page(DATA, new Date(NOW.getTime() + MIN)))
     expect(history.load).toHaveBeenCalledTimes(1)
     rerender(page({ ...DATA }, NOW))
@@ -132,7 +132,7 @@ describe('MetricsView', () => {
   it('keeps the page, and where it is scrolled to, while the history is read again', () => {
     const { container, rerender, week, history, onClose } = view()
     const page = (over: Partial<MetricsHistoryState>) => (
-      <MetricsView week={week} history={{ ...history, ...over }} now={NOW} notice={null} {...GRID} onClose={onClose} />
+      <MetricsView week={week} history={{ ...history, ...over }} now={NOW} notice={null} {...GRID} onClose={onClose} onOpen={vi.fn()} />
     )
     const scroll = container.querySelector('.mt-scroll')
     const grid = container.querySelector('.mt-grid')
@@ -237,6 +237,22 @@ describe('MetricsView', () => {
     expect(screen.queryByRole('radiogroup')).toBeNull()
   })
 
+  it.each([['Your open pull requests', 421, 'Cache project metadata'], ['Review requests to you', 374, 'Webhook retries']])('opens a pull request of %s from its number alone', (table, number, title) => {
+    const onOpen = vi.fn()
+    view({ onOpen })
+    const link = within(region(table)).getByRole('button', { name: `Open #${number} ${title} on GitHub` })
+    expect(link).toHaveTextContent(new RegExp(`^#${number}$`))
+    // A button proper, so Enter and Space press it too; the same one as in the board's table.
+    expect(link).toHaveAttribute('type', 'button')
+    expect(link).toHaveClass('rd-link')
+    expect(link).not.toHaveAttribute('title')
+    fireEvent.click(within(region(table)).getByText(title))
+    fireEvent.click(link.closest('tr')!)
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.click(link)
+    expect(onOpen.mock.calls).toEqual([[url(number)]])
+  })
+
   describe('the review requests fill their panel', () => {
     const LIST = 'Review requests to you, all rows'
     const many = (n: number) => ({ ...HISTORY, requests: Array.from({ length: n }, (_, i) => request(i + 1, `R${i}`, 'ria-ng', ago((i + 1) * HOUR), null)) })
@@ -315,7 +331,7 @@ describe('MetricsView', () => {
       return (
         <MetricsView
           week={{ data: DATA, loading: false, failed: false, load: vi.fn() }} history={{ data, loading: false, failed: false, load: vi.fn() }}
-          now={NOW} notice={null} {...GRID} {...{ openSort, onOpenSort, reviewSort, onReviewSort }} onClose={vi.fn()}
+          now={NOW} notice={null} {...GRID} {...{ openSort, onOpenSort, reviewSort, onReviewSort }} onClose={vi.fn()} onOpen={vi.fn()}
         />
       )
     }
@@ -409,7 +425,7 @@ describe('MetricsView', () => {
       return (
         <MetricsView
           week={{ data: DATA, loading: false, failed: false, load: vi.fn() }} history={{ data, loading: false, failed: false, load: vi.fn() }}
-          now={NOW} notice={null} {...GRID} reviewFilter={reviewFilter} onReviewFilter={onReviewFilter} reviewSort={sort} onClose={onClose}
+          now={NOW} notice={null} {...GRID} reviewFilter={reviewFilter} onReviewFilter={onReviewFilter} reviewSort={sort} onClose={onClose} onOpen={vi.fn()}
         />
       )
     }
@@ -547,7 +563,7 @@ describe('MetricsView', () => {
       return (
         <MetricsView
           week={{ data: WEEK_DATA, loading: false, failed: false, load }} history={{ data: history, loading: false, failed: false, load }}
-          now={NOW} notice={null} {...GRID} scope={scope} onScope={onScope} onClose={vi.fn()}
+          now={NOW} notice={null} {...GRID} scope={scope} onScope={onScope} onClose={vi.fn()} onOpen={vi.fn()}
         />
       )
     }
@@ -658,7 +674,7 @@ describe('MetricsView', () => {
         return (
           <MetricsView
             week={{ data: { ...DATA, items: [] }, loading: false, failed: false, load }} history={{ data: EMPTY, loading: false, failed: false, load }}
-            now={NOW} notice={null} {...GRID} scope={scope} onScope={onScope} onClose={vi.fn()}
+            now={NOW} notice={null} {...GRID} scope={scope} onScope={onScope} onClose={vi.fn()} onOpen={vi.fn()}
           />
         )
       }

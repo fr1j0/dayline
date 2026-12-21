@@ -828,6 +828,36 @@ const CHECKS: Check[] = [
         if (cut) problems.push(`the focus ring of ${sel} ${cut}`)
       }
       if (lists.length > 0) problems.push(...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `scrolled to the end: ${p}`))
+      // The numbers open their pull requests. By keyboard each comes into view, its ring whole: in the first and last row
+      // that show, and in the first one hidden, below and then above.
+      const opened: string[] = []
+      page.on('console', (m) => { if (m.text().startsWith('open ')) opened.push(m.text().slice(5)) })
+      for (const table of ['.mt-open', '.mt-reviews']) {
+        const links = page.locator(`${table} .rd-link`)
+        const count = await links.count()
+        const shown = await page.evaluate((t) => {
+          const list = document.querySelector(t)!.closest('.mt-rows-in')
+          if (list) list.scrollTop = 0
+          const end = list?.getBoundingClientRect().bottom ?? Infinity
+          return [...document.querySelectorAll(`${t} tbody tr`)].filter((r) => r.getBoundingClientRect().bottom <= end + 1.5).length
+        }, table)
+        for (const n of [0, shown - 1, Math.min(shown, count - 1), count - 1, 0]) {
+          await links.nth(n).focus()
+          await page.keyboard.press('Shift')
+          const cut = await page.evaluate(([t, n]) => {
+            const el = document.querySelectorAll(`${t} .rd-link`)[n as number]
+            const r = el.getBoundingClientRect()
+            const edges = [el.closest('td')!, el.closest('.mt-rows-in'), document.querySelector('.mt-scroll')!].filter((e) => e !== null).map((e) => e.getBoundingClientRect())
+            const head = el.closest('table')!.querySelector('th')!.getBoundingClientRect().bottom
+            if (getComputedStyle(el).boxShadow === 'none') return 'does not show'
+            if (r.top - 4 < head - 0.5) return 'is under the head'
+            return edges.some((c) => r.left - 4 < c.left || r.right + 4 > c.right || r.top - 4 < c.top - 0.5 || r.bottom + 4 > c.bottom + 0.5) ? 'is cut' : null
+          }, [table, n] as const)
+          if (cut) problems.push(`the focus ring of number ${n + 1} of ${count} in ${table} ${cut}`)
+        }
+        await page.keyboard.press('Enter')
+      }
+      if (opened.length !== 2 || !opened.every((u) => /\/pull\/\d+$/.test(u))) problems.push(`Enter on a number opened ${opened.join() || 'nothing'}`)
       return problems
     },
   }))),

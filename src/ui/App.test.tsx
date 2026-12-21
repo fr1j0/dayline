@@ -814,7 +814,8 @@ describe('browsing days', () => {
     }
   })
 
-  it("keeps the sort of Metrics' tables in settings, and shows it again on the way back", () => {
+  it("keeps the sort of Metrics' tables in settings, and shows it again on the way back", async () => {
+    const { openUrl } = await import('@tauri-apps/plugin-opener')
     settings = EXPANDED
     HISTORY.openPulls = [{
       url: 'https://github.com/acme/app/pull/1', repo: 'acme/app', number: 1, title: 'One', createdAt: '2026-12-15T02:00:00Z',
@@ -826,6 +827,8 @@ describe('browsing days', () => {
     try {
       const { rerender } = render(<App />)
       fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Open #1 One on GitHub' }))
+      expect(openUrl).toHaveBeenLastCalledWith('https://github.com/acme/app/pull/1')
       fireEvent.click(screen.getByRole('button', { name: 'Size' }))
       expect(setSettingsMock).toHaveBeenLastCalledWith({ ...EXPANDED, openSort: { column: 'size', dir: 'desc' } })
       rerender(<App />)

@@ -5,6 +5,7 @@ import { People } from '../board/Card'
 import { Collapse } from '../Collapse'
 import { Icon } from '../Icon'
 import { pullState } from '../panel/CardPeek'
+import { PullLink } from '../PullLink'
 import { useScrollFade } from '../useScrollFade'
 
 const CLOSED: Record<string, string> = { completed: 'Completed', not_planned: 'Closed as not planned', duplicate: 'Closed as a duplicate' }
@@ -93,7 +94,7 @@ export function RowDetail({ item, card, columns, kid, now, kidsOpen, onOpen, onO
                             return (
                               <li key={p.number} className={`pr-${p.state}${st.tone === 'bad' ? ' fail' : ''}`}>
                                 <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={14} />
-                                <button type="button" className="rd-link" aria-label={`Open #${p.number} on GitHub`} onClick={() => onOpen?.(p.url)}>#{p.number}</button>
+                                <PullLink number={p.number} url={p.url} onOpen={onOpen} />
                                 <span className={`rd-st ${st.tone}`}>{st.text}</span>
                               </li>
                             )

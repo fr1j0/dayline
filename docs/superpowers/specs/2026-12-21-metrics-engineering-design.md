@@ -176,6 +176,10 @@ Turnaround largest first (one still waiting counts for how long it has waited); 
 Review changes asked, none yet, requested, draft, approved; Asked latest first; You reviewed latest
 first, not reviewed yet last either way. Equals: the newest pull request, or the request asked first, either way round.
 
+**What leaves the app.** A pull request's number in either table opens it on GitHub, the same underlined number as in the
+details of a row of the board's table (`PullLink`), its name saying the title too. The rest of the row does nothing. By
+keyboard a number in a row out of sight comes into view, clear of the head.
+
 In both tables a row is one line: long titles, repositories and names end in an ellipsis,
 and every column shows down to the smallest window. A list that scrolls can be focused and
 scrolled with the keyboard.

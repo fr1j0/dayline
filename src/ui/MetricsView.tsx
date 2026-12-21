@@ -13,6 +13,7 @@ import { CheckMenu } from './CheckMenu'
 import { CycleChart, CycleLegend, type CycleView } from './CycleViews'
 import { AgeChart, StripSplit, StripWeeks, WeeksChart, type StripWeek } from './EngineeringCharts'
 import { Icon } from './Icon'
+import { PullLink } from './PullLink'
 import { ScrollRows } from './ScrollRows'
 import { Segmented } from './Segmented'
 
@@ -170,8 +171,9 @@ const STAGES: Record<ReviewStage, ReactNode> = {
   approved: <span className="mt-pill ok">approved</span>, changes: <span className="mt-pill due">changes asked</span>,
   draft: <span className="mt-pill">draft</span>, requested: <span className="mt-pill">requested</span>, none: <span className="mt-pill">none yet</span>,
 }
-const PullTitle = ({ number, title }: { number: number; title: string }) => (
-  <td className="mt-pr"><span className="mt-num">#{number}</span> {title}</td>
+type Open = (url: string) => void
+const PullTitle = ({ pull: { number, title, url }, onOpen }: { pull: { number: number; title: string; url: string }; onOpen: Open }) => (
+  <td className="mt-pr"><span className="mt-num"><PullLink number={number} title={title} url={url} onOpen={onOpen} /></span> {title}</td>
 )
 const CYCLE_VIEWS: { value: CycleView; name: string }[] = [{ value: 'grid', name: 'Grid' }, { value: 'map', name: 'Map' }]
 /** How many rows each table shows before it scrolls. */
@@ -218,7 +220,7 @@ const REVIEW_HEADINGS: Heading<ReviewColumn>[] = [
 /** A list's place in its panel: room for so many rows at the least, whatever of them is chosen to show. */
 const Room = ({ rows, children }: { rows: number; children: ReactNode }) => <div className="mt-list" style={{ '--least': rows } as CSSProperties}>{children}</div>
 
-function OpenPulls({ rows, scope, sort, onSort }: Sorting<OpenColumn> & { rows: OpenPullRow[]; scope: Scope }) {
+function OpenPulls({ rows, scope, sort, onSort, onOpen }: Sorting<OpenColumn> & { rows: OpenPullRow[]; scope: Scope; onOpen: Open }) {
   const sorted = useMemo(() => sortOpenPulls(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">None open</p>
   return (
@@ -227,7 +229,7 @@ function OpenPulls({ rows, scope, sort, onSort }: Sorting<OpenColumn> & { rows: 
       <tbody>
         {sorted.map((p) => (
           <tr key={p.url}>
-            <PullTitle number={p.number} title={p.title} />
+            <PullTitle pull={p} onOpen={onOpen} />
             <td className="mt-repo">{p.repo}</td>
             <td className="r mono">{formatDuration(p.ageMs)}</td>
             <td className="r mono"><span className="mt-add">+{p.additions}</span> <span className="mt-del">−{p.deletions}</span></td>
@@ -279,7 +281,7 @@ function ScopeMenu({ groups, scope, onChange }: { groups: ScopeGroup[]; scope: S
   )
 }
 
-function ReviewRequests({ rows, all, chosen, scope, weekStart, now, sort, onSort }: Sorting<ReviewColumn> & { rows: ReviewRow[]; all: ReviewRow[]; chosen: string[]; scope: Scope; weekStart: Date; now: Date }) {
+function ReviewRequests({ rows, all, chosen, scope, weekStart, now, sort, onSort, onOpen }: Sorting<ReviewColumn> & { onOpen: Open; rows: ReviewRow[]; all: ReviewRow[]; chosen: string[]; scope: Scope; weekStart: Date; now: Date }) {
   const sorted = useMemo(() => sortReviews(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">{noRequests(chosen, labelOf(all, chosen))}</p>
   return (
@@ -290,7 +292,7 @@ function ReviewRequests({ rows, all, chosen, scope, weekStart, now, sort, onSort
           <tbody>
             {sorted.map((r, i) => (
               <tr key={`${r.url} ${r.requestedAt}`} style={{ height: height(i) }}>
-                <PullTitle number={r.number} title={r.title} />
+                <PullTitle pull={r} onOpen={onOpen} />
                 <td className="mt-who">{r.author}</td>
                 <td className="r mono dim">{when(r.requestedAt, weekStart)}</td>
                 <td className="r mono dim">{r.reviewedAt === null ? NONE : when(r.reviewedAt, weekStart)}</td>
@@ -311,7 +313,7 @@ function ReviewRequests({ rows, all, chosen, scope, weekStart, now, sort, onSort
  * your own previous four weeks and nobody else's. It takes the whole expanded window, as Settings does; Esc or the back
  * arrow returns to the board. The history comes from GitHub when the page opens; the open work is the board's own.
  */
-export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, reviewFilter, onReviewFilter, scope, onScope, onClose }: {
+export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, reviewFilter, onReviewFilter, scope, onScope, onOpen, onClose }: {
   week: Week; history: MetricsHistoryState; now: Date; notice: ReadyNotice | null
   cycleView: CycleView; onCycleView(view: CycleView): void
   openSort: Sort<OpenColumn> | null; onOpenSort(sort: Sort<OpenColumn> | null): void
@@ -320,6 +322,8 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
   reviewFilter: string[]; onReviewFilter(chosen: string[]): void
   /** The repositories the whole page counts; none for all. */
   scope: Scope; onScope(scope: Scope): void
+  /** Opens a pull request on GitHub: its number in either table, the only ways out. */
+  onOpen(url: string): void
   onClose(): void
 }) {
   const { load: loadWeek } = week
@@ -401,7 +405,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 <AgeChart buckets={m.wip.buckets} />
               </Panel>
               <Panel title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide>
-                <Room rows={Math.min(OPEN_SHOWN, whole!.openPulls.length)}><OpenPulls rows={m.openPulls} scope={scope} sort={openSort} onSort={onOpenSort} /></Room>
+                <Room rows={Math.min(OPEN_SHOWN, whole!.openPulls.length)}><OpenPulls rows={m.openPulls} scope={scope} sort={openSort} onSort={onOpenSort} onOpen={onOpen} /></Room>
               </Panel>
               <Panel title="Finished per week" aside="a PR that closes an issue counts as the issue">
                 {m.throughput.weeks.some((w) => w.pulls + w.issues > 0) && <Legend items={[['pr', 'PRs merged'], ['issue', 'issues closed']]} />}
@@ -414,7 +418,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 <Room rows={Math.min(REVIEWS_SHOWN, whole!.review.rows.length)}>
                   <ReviewRequests
                     rows={reviews} all={requests} scope={scope} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)} now={now}
-                    sort={reviewSort} onSort={onReviewSort}
+                    sort={reviewSort} onSort={onReviewSort} onOpen={onOpen}
                   />
                 </Room>
               </Panel>

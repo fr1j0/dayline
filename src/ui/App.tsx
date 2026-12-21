@@ -392,7 +392,7 @@ export default function App() {
           week={week} history={history} now={metricsAt} notice={state.kind === 'ready' ? state.notice : null}
           cycleView={settings.cycleView} onCycleView={onCycleView}
           openSort={settings.openSort} onOpenSort={onOpenSort} reviewSort={settings.reviewSort} onReviewSort={onReviewSort}
-          reviewFilter={settings.reviewFilter} onReviewFilter={onReviewFilter} scope={settings.metricsScope} onScope={onScope} onClose={closeSettings}
+          reviewFilter={settings.reviewFilter} onReviewFilter={onReviewFilter} scope={settings.metricsScope} onScope={onScope} onOpen={open} onClose={closeSettings}
         />
       )
     }
