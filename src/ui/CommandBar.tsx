@@ -247,7 +247,8 @@ export function CommandBar(props: CommandBarProps) {
     return groups.map((g) => ({
       name: g,
       list: out.filter((s) => s.group === g).map((s, i) => ({ s, i })).sort((a, b) => a.s.score - b.s.score || a.i - b.i)
-        .slice(0, PER_GROUP).map((x) => x.s),
+        // With nothing typed, the Fields group lists every field (it comes last): the bar's way of saying what it can filter.
+        .slice(0, g === 'Fields' && typed === '' ? undefined : PER_GROUP).map((x) => x.s),
     })).filter((g) => g.list.length > 0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, tokens, projects, views, appliedViewId, props.items, props.cards, qctx])

@@ -4,6 +4,7 @@ import { board } from '../preview/fixtures'
 import type { ViewState } from '../state/viewState'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import type { Browse } from '../state/useMyWork'
+import type { ProjectMeta } from '../domain/types'
 import { browseBounds } from '../rules/browse'
 import { SHORTCUTS } from './shortcuts'
 import { pickColumns } from '../rules/today'
@@ -26,7 +27,7 @@ const setSettingsMock = vi.fn((s: Settings) => { settings = s })
 const selectMock = vi.fn()
 const stepMock = vi.fn()
 let browse: Browse
-let projects: { id: string; title: string; colorIndex: number }[] = []
+let projects: ProjectMeta[] = []
 const weekLoadMock = vi.fn()
 let weekItems: typeof weekData.items = []
 let fetching = false
@@ -36,7 +37,7 @@ vi.mock('./signin/SignIn', () => ({
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock,
-    signOut: signOutMock, projects, browse, goTo: [], name: 'Rowan', yourDay,
+    signOut: signOutMock, projects, viewer: 'rowan-k', browse, goTo: [], name: 'Rowan', yourDay,
     week: { data: { items: weekItems, reviews: [], projects: [], board }, loading: false, failed: false, load: weekLoadMock },
     fetching,
   }),
@@ -422,7 +423,10 @@ describe('the command bar', () => {
   })
 
   it('applies a view whose project is gone without it, keeping the rest, and not as edited', () => {
-    projects = [{ id: 'P_app', title: 'Acme App', colorIndex: 0 }]
+    projects = [{
+      id: 'P_app', number: 1, title: 'Acme App', owner: 'acme', url: '', colorIndex: 0, statusFields: [], iteration: null,
+      size: null, estimateFieldName: null, targetDateFieldName: null, priority: null,
+    }]
     const v = { id: 'v1', name: 'Old project', view: 'table' as const, project: 'P_gone', filters: ['bugs' as const] }
     settings = { ...EXPANDED, savedViews: [v] }
     const { unmount } = render(<App />)
