@@ -58,14 +58,14 @@ const SCENE = `
   .scene .dd-x { width: 1100px; height: 720px; box-shadow: var(--sh-window); }
 `
 
-/** Metrics' history from ?history=loading|failed|empty|cut|busy|teams|stale (else the invented one). */
+/** Metrics' history from ?history=loading|failed|empty|cut|busy|teams|stale|nopulls (else the invented one). */
 function previewMetricsHistory(asked: string | null): MetricsHistoryState {
   const state = { data: null, loading: false, failed: false, load() {} }
   if (asked === 'loading') return { ...state, loading: true }
   if (asked === 'failed') return { ...state, failed: true }
   // An earlier history, cut short everywhere, that could not be read again.
   if (asked === 'stale') return { ...state, failed: true, data: { ...busyHistory, truncated: { merged: true, issues: true, requests: true, waiting: true, open: true } } }
-  return { ...state, data: asked === 'empty' ? emptyHistory : asked === 'cut' ? cutHistory : asked === 'busy' ? busyHistory : asked === 'teams' ? teamsHistory : previewHistory }
+  return { ...state, data: asked === 'empty' ? emptyHistory : asked === 'cut' ? cutHistory : asked === 'busy' ? busyHistory : asked === 'teams' ? teamsHistory : asked === 'nopulls' ? { ...busyHistory, openPulls: [] } : previewHistory }
 }
 
 // Invented saved views for ?views=1.

@@ -229,7 +229,7 @@ query OrgTeams($org: String!, $login: String!, $cursor: String) {
 }`
 
 const OPEN = (teams: boolean) => HISTORY_SEARCH(`
-  createdAt updatedAt additions deletions isDraft reviewDecision number title url repository { nameWithOwner }
+  createdAt additions deletions isDraft reviewDecision number title url repository { nameWithOwner }
   ${LAST_COMMIT}
   reviewRequests(first: 100) {
     nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } ... on Mannequin { login }${teams ? ' ... on Team { name }' : ''} } }

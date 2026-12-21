@@ -41,7 +41,7 @@ const openPull = (over: Partial<OpenPull> = {}): OpenPull => {
   n += 1
   return {
     url: `https://github.com/acme/app/pull/${n}`, repo: 'acme/app', number: n, title: `Open ${n}`,
-    createdAt: at('2026-12-10'), updatedAt: at('2026-12-15'), additions: 10, deletions: 2, isDraft: false, checks: 'pass',
+    createdAt: at('2026-12-10'), additions: 10, deletions: 2, isDraft: false, checks: 'pass',
     reviewDecision: null, requestedReviewers: [], ...over,
   }
 }
@@ -212,8 +212,8 @@ describe('engineeringMetrics', () => {
   })
 
   it('open pull request rows carry age since opened and time since activity, newest first', () => {
-    const older = openPull({ createdAt: at('2026-12-10'), updatedAt: at('2026-12-16', 8) })
-    const newer = openPull({ createdAt: at('2026-12-12'), updatedAt: at('2026-12-13', 10) })
+    const older = openPull({ createdAt: at('2026-12-10') })
+    const newer = openPull({ createdAt: at('2026-12-12') })
     const m = engineeringMetrics(history({ openPulls: [older, newer] }), [], now, MONDAY)
     expect(m.openPulls.map((p) => p.url)).toEqual([newer.url, older.url])
     expect(m.openPulls.map((p) => p.ageMs)).toEqual([94 * H, 142 * H])
@@ -221,12 +221,12 @@ describe('engineeringMetrics', () => {
 
   describe('sorting the open pull requests', () => {
     const rows = engineeringMetrics(history({ openPulls: [
-      openPull({ number: 50, repo: 'acme/ui', createdAt: at('2026-12-15'), updatedAt: at('2026-12-16', 9), additions: 5, deletions: 5, checks: 'none', requestedReviewers: ['Zoe-k'] }),
-      openPull({ number: 40, repo: 'acme/api', createdAt: at('2026-12-14'), updatedAt: at('2026-12-14', 13), additions: 1, deletions: 90, checks: 'pass', reviewDecision: 'approved' }),
-      openPull({ number: 30, repo: 'Acme/build', createdAt: at('2026-12-13'), updatedAt: at('2026-12-15'), additions: 40, deletions: 0, checks: 'fail', isDraft: true }),
-      openPull({ number: 20, repo: 'acme/web', createdAt: at('2026-12-11'), updatedAt: at('2026-12-12'), additions: 0, deletions: 0, checks: 'pending', reviewDecision: 'changes_requested' }),
-      openPull({ number: 10, repo: 'acme/docs', createdAt: at('2026-12-12'), updatedAt: at('2026-12-13'), additions: 20, deletions: 0, checks: 'pass', requestedReviewers: ['ria-ng', 'sam-lee'] }),
-      openPull({ number: 5, repo: 'acme/docs', createdAt: at('2026-12-10'), updatedAt: at('2026-12-11'), additions: 20, deletions: 0, checks: 'pass', requestedReviewers: [] }),
+      openPull({ number: 50, repo: 'acme/ui', createdAt: at('2026-12-15'), additions: 5, deletions: 5, checks: 'none', requestedReviewers: ['Zoe-k'] }),
+      openPull({ number: 40, repo: 'acme/api', createdAt: at('2026-12-14'), additions: 1, deletions: 90, checks: 'pass', reviewDecision: 'approved' }),
+      openPull({ number: 30, repo: 'Acme/build', createdAt: at('2026-12-13'), additions: 40, deletions: 0, checks: 'fail', isDraft: true }),
+      openPull({ number: 20, repo: 'acme/web', createdAt: at('2026-12-11'), additions: 0, deletions: 0, checks: 'pending', reviewDecision: 'changes_requested' }),
+      openPull({ number: 10, repo: 'acme/docs', createdAt: at('2026-12-12'), additions: 20, deletions: 0, checks: 'pass', requestedReviewers: ['ria-ng', 'sam-lee'] }),
+      openPull({ number: 5, repo: 'acme/docs', createdAt: at('2026-12-10'), additions: 20, deletions: 0, checks: 'pass', requestedReviewers: [] }),
     ] }), [], now, MONDAY).openPulls
 
     it.each<[OpenColumn, SortDir, number[], number[]]>([
@@ -256,8 +256,8 @@ describe('engineeringMetrics', () => {
     })
 
     it('orders pull requests opened at the same moment by repository, then the highest number', () => {
-      const [createdAt, updatedAt] = [at('2026-12-10'), at('2026-12-11')]
-      const openPulls = ([['acme/ui', 3], ['acme/api', 9], ['acme/api', 12]] as const).map(([repo, number]) => openPull({ repo, number, createdAt, updatedAt }))
+      const createdAt = at('2026-12-10')
+      const openPulls = ([['acme/ui', 3], ['acme/api', 9], ['acme/api', 12]] as const).map(([repo, number]) => openPull({ repo, number, createdAt }))
       expect(engineeringMetrics(history({ openPulls }), [], now, MONDAY).openPulls.map((p) => `${p.repo}#${p.number}`)).toEqual(['acme/api#12', 'acme/api#9', 'acme/ui#3'])
     })
   })

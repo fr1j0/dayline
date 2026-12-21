@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MetricsHistory, WorkItem } from '../domain/types'
-import { inScope, narrowTo, scopeGroups, scopeName, toggleScope } from './scope'
+import { inScope, narrowTo, scopeGroups, scopeName, tidyScope, toggleScope } from './scope'
 
 const T = '2026-12-15T09:00:00Z'
 const pr = (repo: string, n: number) => ({ url: `https://github.com/${repo}/pull/${n}`, repo, number: n, title: `Change ${n}` })
@@ -8,7 +8,7 @@ const merged = (repo: string, n: number) => ({ ...pr(repo, n), createdAt: T, mer
 const issue = (repo: string, n: number) => ({ url: `https://github.com/${repo}/issues/${n}`, closedAt: T, closedReason: 'completed' as const, pullUrls: [] })
 const request = (repo: string, n: number) => ({ ...pr(repo, n), author: 'sam-lee', requestedAt: T, reviewedAt: null, byName: true, teams: [] })
 const openPull = (repo: string, n: number) => ({
-  ...pr(repo, n), createdAt: T, updatedAt: T, additions: 1, deletions: 1, isDraft: false, checks: 'none' as const, reviewDecision: null, requestedReviewers: [],
+  ...pr(repo, n), createdAt: T, additions: 1, deletions: 1, isDraft: false, checks: 'none' as const, reviewDecision: null, requestedReviewers: [],
 })
 const item = (repo: string, n: number, over: Partial<WorkItem> = {}): WorkItem => ({
   id: `${n}`, kind: 'issue', number: n, repo, title: `Item ${n}`, url: `https://github.com/${repo}/issues/${n}`, state: 'open', closedReason: null, closedAt: null, updatedAt: T,
@@ -64,7 +64,16 @@ describe('scopeGroups', () => {
   const seen = (scope: string[] = [], items = ITEMS) => scopeGroups(HISTORY, items, scope).map((g) => [g.owner, g.count, ...g.repos.map((r) => `${r.name} ${r.count}`)])
 
   it('lists owners and their repositories, most first, then A to Z, with those that only have open work', () => {
-    expect(seen()).toEqual([['acme', 6, 'app 5', 'api 1'], ['acme-labs', 3, 'site 3'], ['jo-park', 3, 'notes 3', 'garden 0']])
+    expect(seen()).toEqual([['acme', 7, 'app 6', 'api 1'], ['acme-labs', 4, 'site 4'], ['jo-park', 4, 'notes 3', 'garden 1']])
+  })
+
+  it('counts what the page can show: an open issue, a pull request once, no issue closed as not planned', () => {
+    const none = { ...HISTORY, merged: [], closedIssues: [], requests: [], openPulls: [] }
+    const counts = (history: Partial<MetricsHistory>, items: WorkItem[] = []) => scopeGroups({ ...none, ...history }, items, []).map((g) => [g.owner, g.count])
+    expect(counts({}, [item(APP, 1)])).toEqual([['acme', 1]])
+    expect(counts({ closedIssues: [{ ...issue(APP, 1), closedReason: 'not_planned' }, issue(APP, 2), { ...issue(LABS, 3), closedReason: 'not_planned' }] })).toEqual([['acme', 1]])
+    // On the board too, an open pull request is one all the same.
+    expect(counts({ openPulls: [openPull(APP, 1)] }, [item(APP, 1, { kind: 'pr', reasons: ['created'] })])).toEqual([['acme', 1]])
   })
 
   it('leaves out work that is not yours, or not open', () => {
@@ -73,9 +82,17 @@ describe('scopeGroups', () => {
 
   it('keeps what was chosen and has nothing now, with 0', () => {
     expect(seen(['acme/gone', 'old-club/*', 'former/thing'])).toEqual([
-      ['acme', 6, 'app 5', 'api 1', 'gone 0'], ['acme-labs', 3, 'site 3'], ['jo-park', 3, 'notes 3', 'garden 0'], ['former', 0, 'thing 0'], ['old-club', 0],
+      ['acme', 7, 'app 6', 'api 1', 'gone 0'], ['acme-labs', 4, 'site 4'], ['jo-park', 4, 'notes 3', 'garden 1'], ['former', 0, 'thing 0'], ['old-club', 0],
     ])
     expect(seen(['Acme/APP', 'ACME/*'])).toEqual(seen())
+  })
+})
+
+describe('tidyScope', () => {
+  it('keeps each once whatever its capitals, and no repository beside all of its owner\'s', () => {
+    expect(tidyScope(['Acme/App', 'acme/app', 'jo-park/notes'])).toEqual(['Acme/App', 'jo-park/notes'])
+    expect(tidyScope(['acme/app', 'ACME/*', 'acme/*', 'acme-labs/site'])).toEqual(['ACME/*', 'acme-labs/site'])
+    expect(tidyScope([])).toEqual([])
   })
 })
 

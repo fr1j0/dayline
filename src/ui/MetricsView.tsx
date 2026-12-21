@@ -218,11 +218,11 @@ const REVIEW_HEADINGS: Heading<ReviewColumn>[] = [
 /** A list's place in its panel: room for so many rows at the least, whatever of them is chosen to show. */
 const Room = ({ rows, children }: { rows: number; children: ReactNode }) => <div className="mt-list" style={{ '--least': rows } as CSSProperties}>{children}</div>
 
-function OpenPulls({ rows, sort, onSort }: Sorting<OpenColumn> & { rows: OpenPullRow[] }) {
+function OpenPulls({ rows, scope, sort, onSort }: Sorting<OpenColumn> & { rows: OpenPullRow[]; scope: Scope }) {
   const sorted = useMemo(() => sortOpenPulls(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">None open</p>
   return (
-    <ScrollRows label="Your open pull requests, all rows" className="mt-open" count={rows.length} shown={OPEN_SHOWN} order={orderOf(sort)}>
+    <ScrollRows label="Your open pull requests, all rows" className="mt-open" count={rows.length} shown={OPEN_SHOWN} order={`${orderOf(sort)} ${scope.join()}`}>
       <Headings name="Your open pull requests" unsorted="newest opened first" headings={OPEN_HEADINGS} first={OPEN_FIRST} sort={sort} onSort={onSort} />
       <tbody>
         {sorted.map((p) => (
@@ -270,20 +270,20 @@ function ScopeMenu({ groups, scope, onChange }: { groups: ScopeGroup[]; scope: S
     <CheckMenu
       label="Repositories to count" all="All repositories"
       face={scope.length === 0 ? 'All repositories' : scope.length > 1 ? `${scope.length} selected` : scopeName(scope[0])}
-      items={groups.flatMap((g) => [
-        { key: g.key, label: g.owner, count: g.count, checked: ticked(g.key), group: true },
-        ...g.repos.map((r) => ({ key: r.key, label: r.name, count: r.count, checked: ticked(g.key) || ticked(r.key), inner: true })),
-      ])}
+      items={groups.map((g) => {
+        const inner = g.repos.map((r) => ({ key: r.key, label: r.name, says: `${g.owner}/${r.name}`, count: r.count, checked: ticked(g.key) || ticked(r.key) }))
+        return { key: g.key, label: g.owner, count: g.count, checked: ticked(g.key) || (inner.some((r) => r.checked) && 'mixed'), inner }
+      })}
       onAll={() => onChange([])} onToggle={(key) => onChange(toggleScope(scope, key, groups))}
     />
   )
 }
 
-function ReviewRequests({ rows, all, chosen, weekStart, now, sort, onSort }: Sorting<ReviewColumn> & { rows: ReviewRow[]; all: ReviewRow[]; chosen: string[]; weekStart: Date; now: Date }) {
+function ReviewRequests({ rows, all, chosen, scope, weekStart, now, sort, onSort }: Sorting<ReviewColumn> & { rows: ReviewRow[]; all: ReviewRow[]; chosen: string[]; scope: Scope; weekStart: Date; now: Date }) {
   const sorted = useMemo(() => sortReviews(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">{noRequests(chosen, labelOf(all, chosen))}</p>
   return (
-    <ScrollRows label="Review requests to you, all rows" className="mt-reviews" count={rows.length} shown={REVIEWS_SHOWN} fill order={`${orderOf(sort)} ${chosen.join()}`}>
+    <ScrollRows label="Review requests to you, all rows" className="mt-reviews" count={rows.length} shown={REVIEWS_SHOWN} fill order={`${orderOf(sort)} ${chosen.join()} ${scope.join()}`}>
       {(height) => (
         <>
           <Headings name="Review requests to you" unsorted="newest asked first" headings={REVIEW_HEADINGS} first={REVIEW_FIRST} sort={sort} onSort={onSort} />
@@ -339,12 +339,20 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const m = useMemo(() => {
-    if (!history.data || !week.data) return null
-    // Narrowed before anything is measured, so no measure can miss it.
+  // All of it, and what is chosen of it: narrowed before anything is measured, so no measure can miss it.
+  const [m, whole] = useMemo(() => {
+    if (!history.data || !week.data) return [null, null]
+    const mode = weekOf(week.data.board.mode)
+    const whole = engineeringMetrics(history.data, week.data.items, now, mode)
+    if (scope.length === 0) return [whole, whole]
     const counted = narrowTo(history.data, week.data.items, scope)
-    return engineeringMetrics(counted.history, counted.items, now, weekOf(week.data.board.mode))
+    return [engineeringMetrics(counted.history, counted.items, now, mode), whole]
   }, [history.data, week.data, now, scope])
+  // The page is laid out for all of it, so choosing changes no panel's height: only what is empty even then is compact.
+  const lacks = whole && [
+    whole.cycle.dots.length === 0 && whole.wip.open === 0 && 'mt-no-upper', whole.openPulls.length === 0 && 'mt-no-open',
+    whole.review.rows.length === 0 && whole.throughput.weeks.every((w) => w.pulls + w.issues === 0) && 'mt-no-lower',
+  ].filter(Boolean)
   const groups = useMemo(
     () => (history.data && week.data ? scopeGroups(history.data, week.data.items, scope) : []),
     [history.data, week.data, scope],
@@ -378,7 +386,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
       <div className="mt-scroll">
         {ready
           ? (
-            <div className={scope.length > 0 ? 'mt-grid mt-held' : 'mt-grid'}>
+            <div className={['mt-grid', ...lacks!].join(' ')}>
               <Strip m={m} />
               <Panel
                 title="Cycle time per merged PR"
@@ -393,7 +401,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 <AgeChart buckets={m.wip.buckets} />
               </Panel>
               <Panel title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide>
-                <Room rows={Math.min(OPEN_SHOWN, history.data!.openPulls.length)}><OpenPulls rows={m.openPulls} sort={openSort} onSort={onOpenSort} /></Room>
+                <Room rows={Math.min(OPEN_SHOWN, whole!.openPulls.length)}><OpenPulls rows={m.openPulls} scope={scope} sort={openSort} onSort={onOpenSort} /></Room>
               </Panel>
               <Panel title="Finished per week" aside="a PR that closes an issue counts as the issue">
                 {m.throughput.weeks.some((w) => w.pulls + w.issues > 0) && <Legend items={[['pr', 'PRs merged'], ['issue', 'issues closed']]} />}
@@ -403,9 +411,9 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 title="Review requests to you" count={reviews.length} more={history.data?.truncated.waiting}
                 tool={requests.length > 0 && <ReviewFilter rows={requests} chosen={reviewFilter} onChange={onReviewFilter} />}
               >
-                <Room rows={Math.min(REVIEWS_SHOWN, history.data!.requests.length)}>
+                <Room rows={Math.min(REVIEWS_SHOWN, whole!.review.rows.length)}>
                   <ReviewRequests
-                    rows={reviews} all={requests} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)} now={now}
+                    rows={reviews} all={requests} scope={scope} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)} now={now}
                     sort={reviewSort} onSort={onReviewSort}
                   />
                 </Room>

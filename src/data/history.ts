@@ -210,7 +210,7 @@ function openPull(n: Record<string, any>): OpenPull {
   const commit = (n.commits?.nodes ?? []).filter(Boolean).at(-1)?.commit
   return {
     url: n.url, repo: n.repository.nameWithOwner, number: n.number, title: n.title,
-    createdAt: n.createdAt, updatedAt: n.updatedAt, additions: n.additions ?? 0, deletions: n.deletions ?? 0,
+    createdAt: n.createdAt, additions: n.additions ?? 0, deletions: n.deletions ?? 0,
     isDraft: !!n.isDraft, checks: checks(commit?.statusCheckRollup?.state),
     reviewDecision: decision(n.reviewDecision ?? null),
     requestedReviewers: (n.reviewRequests?.nodes ?? [])

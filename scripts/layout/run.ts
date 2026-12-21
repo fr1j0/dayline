@@ -934,6 +934,27 @@ const CHECKS: Check[] = [
       return problems
     },
   })),
+  // What the repositories chosen leave out changes no panel's height, whatever the page had to show without them.
+  ...([[1280, 1200], [1180, 880], [1280, 1000]] as const).flatMap(([width, height]) => ['', 'empty', 'nopulls', 'busy'].map((history): Check => ({
+    name: `Metrics at ${width}×${height}, history ${history || 'usual'}: every panel as tall with some repositories chosen as with all`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&history=${history}`,
+    run: async (page) => {
+      await resize(page, width, height)
+      const tall = () => page.evaluate(() => [...document.querySelectorAll('.mt-panel')].map((p) => Math.round(p.getBoundingClientRect().height * 2) / 2).join())
+      const [all, url] = [await tall(), page.url()]
+      const problems = await page.evaluate(metricsFit, true)
+      for (const scope of ['acme/*', 'acme/api', 'old-club/*']) {
+        await page.goto(`${url}&scope=${encodeURIComponent(scope)}`)
+        await page.waitForSelector('.mt-foot')
+        await settle(page)
+        const now = await tall()
+        if (now !== all) problems.push(`with "${scope}" the panels are ${now}, not ${all}`)
+        problems.push(...(await page.evaluate(metricsFit, true)).map((p) => `with "${scope}": ${p}`))
+      }
+      return problems
+    },
+  }))),
   // The page with nothing on it, still loading, or failed fits the window too.
   ...(['loading', 'failed', 'empty'] as const).map((history): Check => ({
     name: `Metrics at 1180×880, history ${history}: fits the window, nothing scrolls`,

@@ -1,30 +1,48 @@
-import { useState } from 'react'
+import { useRef } from 'react'
 import { Icon } from './Icon'
 import { MenuButton } from './MenuButton'
 
-/** One thing to tick. `group`: the heading of those after it that are `inner`, ticked for all of them. */
-export interface CheckItem { key: string; label: string; count: number; checked: boolean; group?: boolean; inner?: boolean }
+/** One thing to tick. `inner`: those under it, a group it heads; `mixed` when only some of them are ticked. `says`: its name in full, for a screen reader. */
+export interface CheckItem { key: string; label: string; count: number; checked: boolean | 'mixed'; says?: string; inner?: CheckItem[] }
+
+/** `now` in the order of `before`, group by group: what has gone stays, unticked and with 0; what is new goes last in its group. */
+function keep(before: CheckItem[], now: CheckItem[]): CheckItem[] {
+  const [was, is] = [before, now].map((list) => new Map(list.map((i) => [i.key, i])))
+  return [
+    ...before.map((b): CheckItem => {
+      const n = is.get(b.key) ?? { ...b, count: 0, checked: false, inner: b.inner && [] }
+      return b.inner || n.inner ? { ...n, inner: keep(b.inner ?? [], n.inner ?? []) } : n
+    }),
+    ...now.filter((n) => !was.has(n.key)),
+  ]
+}
 
 function Items({ all, count, items, onAll, onToggle }: { all: string; count?: number; items: CheckItem[]; onAll(): void; onToggle(key: string): void }) {
-  // What it opened with, in that order: ticking moves nothing under the pointer, and takes nothing away under the focus.
-  // What arrives meanwhile goes last.
-  const [opened] = useState(items)
-  const order = new Map(opened.map((i, n) => [i.key, n]))
-  const now = new Set(items.map((i) => i.key))
-  const listed = [...items, ...opened.filter((i) => !now.has(i.key)).map((i) => ({ ...i, count: 0, checked: false }))]
-  const place = (i: CheckItem) => order.get(i.key) ?? Infinity
-  const none = !items.some((i) => i.checked)
-  const row = (i: CheckItem | null) => (
-    <button
-      key={i?.key ?? ''} type="button" role="menuitemcheckbox" aria-checked={i ? i.checked : none} tabIndex={-1}
-      className={`menu-item${i?.group ? ' group' : ''}${i?.inner ? ' inner' : ''}`} onClick={() => (i ? onToggle(i.key) : onAll())}
-    >
-      <span className="tick">{(i ? i.checked : none) && <Icon name="check" size={14} />}</span>
-      <span className="grow">{i?.label ?? all}</span>
-      {(i ? i.count : count) !== undefined && <span className="mt-pick-n">{i ? i.count : count}</span>}
-    </button>
+  // While it is open ticking moves nothing under the pointer, and takes nothing away under the focus.
+  const shown = useRef(items)
+  shown.current = keep(shown.current, items)
+  const none = !items.some((i) => i.checked || i.inner?.some((r) => r.checked))
+  const row = (i: CheckItem | null, className = '') => {
+    const [checked, n] = i ? [i.checked, i.count] : [none, count]
+    return (
+      <button
+        key={i?.key ?? ''} type="button" role="menuitemcheckbox" aria-checked={checked} aria-label={i?.says && `${i.says}, ${i.count}`} tabIndex={-1}
+        className={`menu-item${className}`} onClick={() => (i ? onToggle(i.key) : onAll())}
+      >
+        <span className="tick">{checked && <Icon name={checked === 'mixed' ? 'dash' : 'check'} size={14} />}</span>
+        <span className="grow">{i?.label ?? all}</span>
+        {n !== undefined && <span className="mt-pick-n">{n}</span>}
+      </button>
+    )
+  }
+  return (
+    <>
+      {row(null)}
+      {shown.current.map((i) => (i.inner
+        ? <div key={i.key} role="group" aria-label={i.label}>{row(i, ' group')}{i.inner.map((r) => row(r, ' inner'))}</div>
+        : row(i)))}
+    </>
   )
-  return <>{row(null)}{listed.map((i, n) => ({ i, n })).sort((a, b) => place(a.i) - place(b.i) || a.n - b.n).map(({ i }) => row(i))}</>
 }
 
 /** A quiet button that says what is chosen, and its menu of things to tick: any number of them, with `all` on top for none. It stays open while ticking. */

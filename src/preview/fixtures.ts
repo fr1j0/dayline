@@ -333,15 +333,15 @@ export const previewHistory: MetricsHistory = {
   ],
   openPulls: [
     {
-      url: pullUrl('acme/api', 418), repo: 'acme/api', number: 418, title: 'Retry board fetch on 502', createdAt: hoursAgo(51), updatedAt: hoursAgo(30),
+      url: pullUrl('acme/api', 418), repo: 'acme/api', number: 418, title: 'Retry board fetch on 502', createdAt: hoursAgo(51),
       additions: 142, deletions: 38, isDraft: false, checks: 'pass', reviewDecision: 'review_required', requestedReviewers: ['sam-lee'],
     },
     {
-      url: pullUrl('acme/app', 421), repo: 'acme/app', number: 421, title: 'Cache project metadata between refreshes', createdAt: hoursAgo(5), updatedAt: hoursAgo(2),
+      url: pullUrl('acme/app', 421), repo: 'acme/app', number: 421, title: 'Cache project metadata between refreshes', createdAt: hoursAgo(5),
       additions: 61, deletions: 12, isDraft: false, checks: 'fail', reviewDecision: null, requestedReviewers: [],
     },
     {
-      url: pullUrl('acme/ui', 409), repo: 'acme/ui', number: 409, title: 'Split settings into sections', createdAt: hoursAgo(97), updatedAt: hoursAgo(20),
+      url: pullUrl('acme/ui', 409), repo: 'acme/ui', number: 409, title: 'Split settings into sections', createdAt: hoursAgo(97),
       additions: 388, deletions: 240, isDraft: false, checks: 'pass', reviewDecision: 'changes_requested', requestedReviewers: ['tom-ek'],
     },
   ],
@@ -386,9 +386,9 @@ const busyWeek = (w: number) => {
 const busyWeeks = BUSY_WEEKS.map((_, w) => busyWeek(w))
 
 const busyOpen = (
-  repo: string, number: number, title: string, ageHours: number, idleHours: number, size: [added: number, deleted: number], over: Partial<OpenPull> = {},
+  repo: string, number: number, title: string, ageHours: number, size: [added: number, deleted: number], over: Partial<OpenPull> = {},
 ): OpenPull => ({
-  url: pullUrl(repo, number), repo, number, title, createdAt: hoursAgo(ageHours), updatedAt: hoursAgo(idleHours),
+  url: pullUrl(repo, number), repo, number, title, createdAt: hoursAgo(ageHours),
   additions: size[0], deletions: size[1], isDraft: false, checks: 'pass', reviewDecision: null, requestedReviewers: [], ...over,
 })
 
@@ -415,19 +415,19 @@ export const busyHistory: MetricsHistory = {
     ...askedOfTeams(37, ['acme/platform', 'acme/web-owners', 'acme/checkout-and-payments-reviewers']),
   ],
   openPulls: [
-    busyOpen('acme/storefront', 286, 'Swap the image loader on product pages', 1518, 1391, [94, 37], { checks: 'fail' }),
-    busyOpen('acme/build-pipeline-shared-templates', 5218, 'Split the release workflow into one job per package, with a cache for each', 3183, 991, [14208, 11976], { checks: 'fail' }),
-    busyOpen('acme-labs/docs-site', 874, 'Show the reading time above each article, and keep it out of the printed page', 628, 459, [318, 127], {
+    busyOpen('acme/storefront', 286, 'Swap the image loader on product pages', 1518, [94, 37], { checks: 'fail' }),
+    busyOpen('acme/build-pipeline-shared-templates', 5218, 'Split the release workflow into one job per package, with a cache for each', 3183, [14208, 11976], { checks: 'fail' }),
+    busyOpen('acme-labs/docs-site', 874, 'Show the reading time above each article, and keep it out of the printed page', 628, [318, 127], {
       reviewDecision: 'review_required', requestedReviewers: ['maximiliana-featherstone', 'ria-ng', 'tom-ek'],
     }),
-    busyOpen('acme/api', 733, 'Cursor pagination for the activity feed', 74, 44, [212, 48], { reviewDecision: 'changes_requested' }),
-    busyOpen('acme/ui', 498, 'Select on the new tokens', 70, 41, [388, 240], { requestedReviewers: ['sam-lee'] }),
-    busyOpen('acme/api', 741, 'Rate limit the search endpoint', 31, 26, [140, 22], { isDraft: true }),
-    busyOpen('acme/app', 1420, 'Cache project metadata between refreshes', 52, 22, [61, 12], { checks: 'pending' }),
-    busyOpen('acme/app', 1424, 'Keep the scroll position when the board refreshes', 49, 17, [33, 9], { reviewDecision: 'approved' }),
-    busyOpen('acme/app', 1431, 'Split settings into sections', 22, 9, [301, 188], { requestedReviewers: ['ria-ng'] }),
-    busyOpen('jo-park/dotfiles', 746, 'Log the request id on every retry', 6, 4, [27, 5]),
-    busyOpen('acme/app', 1433, 'Empty state for a new project', 3, 1, [45, 2], { checks: 'none' }),
+    busyOpen('acme/api', 733, 'Cursor pagination for the activity feed', 74, [212, 48], { reviewDecision: 'changes_requested' }),
+    busyOpen('acme/ui', 498, 'Select on the new tokens', 70, [388, 240], { requestedReviewers: ['sam-lee'] }),
+    busyOpen('acme/api', 741, 'Rate limit the search endpoint', 31, [140, 22], { isDraft: true }),
+    busyOpen('acme/app', 1420, 'Cache project metadata between refreshes', 52, [61, 12], { checks: 'pending' }),
+    busyOpen('acme/app', 1424, 'Keep the scroll position when the board refreshes', 49, [33, 9], { reviewDecision: 'approved' }),
+    busyOpen('acme/app', 1431, 'Split settings into sections', 22, [301, 188], { requestedReviewers: ['ria-ng'] }),
+    busyOpen('jo-park/dotfiles', 746, 'Log the request id on every retry', 6, [27, 5]),
+    busyOpen('acme/app', 1433, 'Empty state for a new project', 3, [45, 2], { checks: 'none' }),
   ],
 }
 

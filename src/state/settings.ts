@@ -1,6 +1,7 @@
 import { load } from '@tauri-apps/plugin-store'
 import type { MineSettings, RowKind, StatusMappings, WeekStart } from '../domain/types'
 import { knownSize, type CardSize } from '../rules/cardSize'
+import { tidyScope } from '../rules/scope'
 import { OPEN_FIRST, REVIEW_FIRST, type OpenColumn, type ReviewColumn, type Sort, type SortDir } from '../rules/engineering'
 import { knownFilters, knownQuery, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
 import { knownExpandedSize, type WindowSize } from '../rules/windowSize'
@@ -159,7 +160,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     cycleView: stored.cycleView === 'map' ? 'map' : 'grid',
     openSort: knownSort(stored.openSort, OPEN_FIRST),
     reviewSort: knownSort(stored.reviewSort, REVIEW_FIRST),
-    metricsScope: knownStrings(stored.metricsScope, /^[^\s/*]+\/(\*|[^\s/*]+)$/),
+    metricsScope: tidyScope(knownStrings(stored.metricsScope, /^[^\s/*]+\/(\*|[^\s/*]+)$/)),
     reviewFilter: knownStrings(stored.reviewFilter, /^(me|team|[^\s/]+\/[^\s/]+)$/),
     weekStart: stored.weekStart === 'sunday' ? 'sunday' : 'monday',
     showWeekends: stored.showWeekends === true,

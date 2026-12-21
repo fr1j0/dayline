@@ -13,6 +13,10 @@ const has = (scope: Scope, key: string) => scope.some((k) => same(k, key))
 /** The repository an issue is in, which its address says. */
 const repoOf = (url: string) => new URL(url).pathname.split('/').slice(1, 3).join('/')
 
+/** Each once, whatever its capitals, and no repository beside all of its owner's. */
+export const tidyScope = (scope: Scope): Scope => (
+  scope.filter((k, n) => scope.findIndex((other) => same(other, k)) === n && (k.endsWith('/*') || !has(scope, allOf(k)))))
+
 export const inScope = (repo: string, scope: Scope): boolean => scope.length === 0 || has(scope, repo) || has(scope, allOf(repo))
 
 /** What the page is made of, held to the repositories chosen: every list, before anything is measured. */
@@ -32,8 +36,8 @@ const mostFirst = <T extends { count: number }>(name: (x: T) => string) => (a: T
   b.count - a.count || name(a).localeCompare(name(b), 'en', { sensitivity: 'base' }))
 
 /**
- * What there is to choose from: each owner with anything of yours, and their repositories, most first, counting merged and
- * open pull requests, closed issues and review requests. What was chosen and has nothing now stays, with 0.
+ * What there is to choose from: each owner with anything of yours, and their repositories, most first, counting what the
+ * page can show: merged and open pull requests, issues closed as completed or open, and review requests. What was chosen and has nothing now stays, with 0.
  */
 export function scopeGroups(history: MetricsHistory, items: WorkItem[], scope: Scope): ScopeGroup[] {
   const groups = new Map<string, ScopeGroup & { byName: Map<string, ScopeRepo> }>()
@@ -49,8 +53,9 @@ export function scopeGroups(history: MetricsHistory, items: WorkItem[], scope: S
     one.count += count
   }
   for (const x of [...history.merged, ...history.requests, ...history.openPulls]) add(x.repo, 1)
-  for (const i of history.closedIssues) add(repoOf(i.url), 1)
-  for (const i of openWork(items)) add(i.repo, 0)
+  for (const i of history.closedIssues) if (i.closedReason === 'completed') add(repoOf(i.url), 1)
+  // The history has counted the open pull requests; the board may know of one it does not.
+  for (const i of openWork(items)) add(i.repo, i.kind === 'issue' ? 1 : 0)
   for (const key of scope) add(key, 0)
   return [...groups.values()].map(({ byName, ...group }) => ({ ...group, repos: [...byName.values()].sort(mostFirst((r) => r.name)) }))
     .sort(mostFirst((g) => g.owner))

@@ -817,7 +817,7 @@ describe('browsing days', () => {
   it("keeps the sort of Metrics' tables in settings, and shows it again on the way back", () => {
     settings = EXPANDED
     HISTORY.openPulls = [{
-      url: 'https://github.com/acme/app/pull/1', repo: 'acme/app', number: 1, title: 'One', createdAt: '2026-12-15T02:00:00Z', updatedAt: '2026-12-15T03:00:00Z',
+      url: 'https://github.com/acme/app/pull/1', repo: 'acme/app', number: 1, title: 'One', createdAt: '2026-12-15T02:00:00Z',
       additions: 1, deletions: 0, isDraft: false, checks: 'pass', reviewDecision: null, requestedReviewers: [],
     }]
     HISTORY.requests = [{
@@ -840,7 +840,7 @@ describe('browsing days', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
       expect(screen.getByRole('button', { name: 'Review requests to show: platform' })).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Repositories to count: All repositories' }))
-      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^acme/ }))
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^acme\d/ }))
       expect(setSettingsMock.mock.lastCall![0]).toMatchObject({ metricsScope: ['acme/*'], reviewFilter: ['acme/platform'] })
       rerender(<App />)
       expect(screen.getByRole('button', { name: 'Repositories to count: acme' })).toBeInTheDocument()

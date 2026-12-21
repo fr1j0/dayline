@@ -91,13 +91,16 @@ in a clipped box: a table alone takes no height and would hang below the page.
 
 **Which repositories count.** People keep their own repositories next to their company's; a menu in the header holds the
 page to some: `All repositories`, then each owner with anything in the history or the open work, and under each their
-repositories, with how many merged and open pull requests, closed issues and review requests each has, most first. An
+repositories, with how much of each the page can show, most first: merged and open pull requests, issues open or closed as
+completed, review requests. An owner with only some ticked has a dash. While the menu is open nothing in it moves or goes,
+and a repository that arrives is last among its owner's. An
 owner ticked is all of theirs, later ones too; one repository unticked under it leaves the others, one by one. Several at
 once; the last one off is all. The button says `All repositories`, the one name, or "2 selected". It holds for the whole
 page: the history and the open work are narrowed by one function (`src/rules/scope.ts`) before anything is measured, and
-nothing is fetched again. Kept in settings (`metricsScope`: `owner/*`, `owner/repo`; capitals do not matter); what was
+nothing is fetched again. Kept in settings (`metricsScope`: `owner/*`, `owner/repo`; capitals do not matter, and what an owner covers is dropped); what was
 chosen and has nothing now stays listed, with 0. Nothing left shows the empty states. No panel changes its height with
-the choice: both lists keep the room of all their rows. The footer's notes on lists cut
+the choice: both lists keep the room of the rows all repositories would show, and only a section empty
+even then is compact. Both lists go back to their top. The footer's notes on lists cut
 short stay, as they are about what was read. The board is not touched.
 
 Layout on the four-column grid, top to bottom (mockup order):

@@ -315,7 +315,7 @@ describe('fetchHistory', () => {
   })
 
   it('says the open pull requests were cut after a hundred', async () => {
-    const open = Array.from({ length: 101 }, (_, i) => ({ ...mergedPull(i + 1), updatedAt: day(6) }))
+    const open = Array.from({ length: 101 }, (_, i) => ({ ...mergedPull(i + 1) }))
     const read = async (list: unknown[]) => fetchHistory('tok', VIEWER, '2026-11-23', new Date(), fakeGithub({ open: list }).impl)
     const cut = await read(open)
     expect(cut.openPulls).toHaveLength(100)
@@ -390,7 +390,7 @@ describe('fetchHistory', () => {
     const { impl, calls } = fakeGithub({
       orgs: () => NO_ORG_SCOPE, noTeamScope: new Set(['reviewed', 'requested', 'open']),
       reviewed: Array.from({ length: 30 }, (_, i) => pr([event(day(1)), review(day(2))], { number: 100 + i, url: `u${i}` })), requested: [wait],
-      open: [{ ...mergedPull(5), updatedAt: day(6), reviewRequests: { nodes: [{ requestedReviewer: team }] } }],
+      open: [{ ...mergedPull(5), reviewRequests: { nodes: [{ requestedReviewer: team }] } }],
     })
     const out = await fetchHistory('tok', VIEWER, '2026-11-16', new Date(), impl)
     expect(out.requests).toHaveLength(31)
@@ -475,7 +475,7 @@ describe('fetchHistory', () => {
   it('maps open pull requests with checks, decision and requested reviewers', async () => {
     const { impl } = fakeGithub({
       open: [{
-        __typename: 'PullRequest', createdAt: day(5), updatedAt: day(6), additions: 40, deletions: 3, isDraft: false,
+        __typename: 'PullRequest', createdAt: day(5), additions: 40, deletions: 3, isDraft: false,
         reviewDecision: 'REVIEW_REQUIRED', number: 11, title: 'Add retries', url: 'https://github.com/acme/web/pull/11',
         repository: { nameWithOwner: 'acme/web' },
         commits: { nodes: [{ commit: { committedDate: day(5), statusCheckRollup: { state: 'FAILURE' } } }] },
@@ -484,7 +484,7 @@ describe('fetchHistory', () => {
     })
     const out = await fetchHistory('tok', VIEWER, '2026-11-16', new Date(), impl)
     expect(out.openPulls).toEqual([{
-      url: 'https://github.com/acme/web/pull/11', repo: 'acme/web', number: 11, title: 'Add retries', createdAt: day(5), updatedAt: day(6),
+      url: 'https://github.com/acme/web/pull/11', repo: 'acme/web', number: 11, title: 'Add retries', createdAt: day(5),
       additions: 40, deletions: 3, isDraft: false, checks: 'fail', reviewDecision: 'review_required', requestedReviewers: ['tom-ek', 'platform'],
     }])
   })

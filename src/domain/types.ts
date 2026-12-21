@@ -118,7 +118,7 @@ export interface ReviewRequestRecord {
 }
 /** A pull request of yours that is still open. */
 export interface OpenPull {
-  url: string; repo: string; number: number; title: string; createdAt: string; updatedAt: string
+  url: string; repo: string; number: number; title: string; createdAt: string
   additions: number; deletions: number; isDraft: boolean; checks: ChecksState
   reviewDecision: PullSignal['reviewDecision']; requestedReviewers: string[]
 }

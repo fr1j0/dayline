@@ -44,8 +44,8 @@ const request = (n: number, title: string, author: string, requestedAt: string, 
   url: url(n), repo: 'acme/app', number: n, title, author, requestedAt, byName: true, teams: [],
   reviewedAt: took === null ? null : new Date(Date.parse(requestedAt) + took).toISOString(),
 })
-const openPull = (n: number, title: string, age: number, idle: number, over: Partial<OpenPull> = {}): OpenPull => ({
-  url: url(n), repo: 'acme/api', number: n, title, createdAt: ago(age), updatedAt: ago(idle), additions: 0, deletions: 0,
+const openPull = (n: number, title: string, age: number, over: Partial<OpenPull> = {}): OpenPull => ({
+  url: url(n), repo: 'acme/api', number: n, title, createdAt: ago(age), additions: 0, deletions: 0,
   isDraft: false, checks: 'pass', reviewDecision: null, requestedReviewers: [], ...over,
 })
 // Each earlier week, by its Tuesday: three pull requests of 2d 1h and two issues. This week: three pull requests, one
@@ -70,11 +70,11 @@ const HISTORY: MetricsHistory = {
     request(366, 'Invoice export', 'ria-ng', '2026-12-15T10:12:00+07:00', 190 * MIN),
   ],
   openPulls: [
-    openPull(421, 'Cache project metadata', 5 * HOUR, 2 * HOUR, { additions: 61, deletions: 12, checks: 'fail' }),
-    openPull(418, 'Retry board fetch on 502', 51 * HOUR, 30 * HOUR, {
+    openPull(421, 'Cache project metadata', 5 * HOUR, { additions: 61, deletions: 12, checks: 'fail' }),
+    openPull(418, 'Retry board fetch on 502', 51 * HOUR, {
       additions: 142, deletions: 38, reviewDecision: 'review_required', requestedReviewers: ['sam-lee', 'ria-ng'],
     }),
-    openPull(409, 'Split settings', 97 * HOUR, 20 * HOUR, { additions: 388, deletions: 240, checks: 'pending', reviewDecision: 'changes_requested' }),
+    openPull(409, 'Split settings', 97 * HOUR, { additions: 388, deletions: 240, checks: 'pending', reviewDecision: 'changes_requested' }),
   ],
   truncated: { merged: false, issues: false, requests: false, waiting: false, open: false },
 }
@@ -280,7 +280,29 @@ describe('MetricsView', () => {
       unmount()
       view({ history: { data: many(20) }, scope: ['nobody/*'] })
       expect(least()).toEqual(all)
-      expect(document.querySelector('.mt-grid')).toHaveClass('mt-held')
+    })
+
+    it('keeping no room for what the week does not show', () => {
+      const old = [1, 2, 3, 4, 5].map((n) => request(n, `R${n}`, 'ria-ng', '2026-11-24T09:00:00+07:00', HOUR))
+      for (const scope of [[], ['acme/*']]) {
+        const { unmount } = view({ history: { data: { ...HISTORY, requests: old } }, scope })
+        expect(region('Review requests to you').querySelector<HTMLElement>('.mt-list')!.style.getPropertyValue('--least')).toBe('0')
+        unmount()
+      }
+    })
+
+    it('leaving a section compact only for what the unscoped page lacks', () => {
+      const bare = (data: MetricsHistory, scope: string[], items = OPEN) => {
+        const { unmount } = view({ history: { data }, scope, week: { data: { ...DATA, items } } })
+        const has = [...document.querySelector('.mt-grid')!.classList].filter((c) => c.startsWith('mt-no-'))
+        unmount()
+        return has
+      }
+      for (const scope of [[], ['acme/*'], ['nobody/*']]) {
+        expect(bare(HISTORY, scope)).toEqual([])
+        expect(bare({ ...HISTORY, openPulls: [] }, scope)).toEqual(['mt-no-open'])
+        expect(bare(EMPTY, scope, [])).toEqual(['mt-no-upper', 'mt-no-open', 'mt-no-lower'])
+      }
     })
   })
 
@@ -360,7 +382,7 @@ describe('MetricsView', () => {
 
     it('goes back to the top of the list on a sort, and keeps the sort and the place when the history is read again', () => {
       const data = {
-        ...HISTORY, openPulls: [...HISTORY.openPulls, openPull(1, 'A', 9 * DAY, HOUR)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null)],
+        ...HISTORY, openPulls: [...HISTORY.openPulls, openPull(1, 'A', 9 * DAY)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null)],
       }
       const { rerender } = render(<Sorted data={data} />)
       const lists = [OPEN, REVIEWS].map((name) => screen.getByRole('group', { name: `${name}, all rows` }))
@@ -371,7 +393,7 @@ describe('MetricsView', () => {
         lists[i].scrollTop = 37
       }
       expect(numbers(OPEN)).toEqual(['#421', '#418', '#409', '#1'])
-      rerender(<Sorted data={{ ...data, openPulls: [...data.openPulls, openPull(500, 'B', 10 * DAY, HOUR)] }} />)
+      rerender(<Sorted data={{ ...data, openPulls: [...data.openPulls, openPull(500, 'B', 10 * DAY)] }} />)
       expect(numbers(OPEN)).toEqual(['#500', '#421', '#418', '#409', '#1'])
       expect(lists.map((l) => l.scrollTop)).toEqual([37, 37])
     })
@@ -516,7 +538,7 @@ describe('MetricsView', () => {
     const MIXED: MetricsHistory = {
       ...HISTORY, merged: [...HISTORY.merged, own(merged(900, TUE, HOUR))], closedIssues: [...HISTORY.closedIssues, own(closed(901, TUE))],
       requests: [...HISTORY.requests, { ...own(request(902, 'Mine', 'ria-ng', TUE, null)), byName: false, teams: ['jo-park/friends'] }],
-      openPulls: [...HISTORY.openPulls, own(openPull(903, 'Garden plan', HOUR, HOUR))],
+      openPulls: [...HISTORY.openPulls, own(openPull(903, 'Garden plan', HOUR))],
     }
     const WEEK_DATA: RecapData = { ...DATA, items: [...OPEN, item(904, 30 * DAY, { repo: OWN })] }
     const load = vi.fn()
@@ -563,13 +585,54 @@ describe('MetricsView', () => {
       const names = items().map(([name]) => name!.replace(/\d+$/, ''))
       expect(names).toEqual(['All repositories', 'acme', 'app', 'api', 'jo-park', 'notes'])
       expect(items().map(([, on]) => on)).toEqual(['false', 'true', 'true', 'true', 'false', 'false'])
-      tick(/^app/)
-      expect(items().map(([, on]) => on)).toEqual(['false', 'false', 'false', 'true', 'false', 'false'])
+      tick(/^acme\/app/)
+      expect(items().map(([, on]) => on)).toEqual(['false', 'mixed', 'false', 'true', 'false', 'false'])
       expect(button()).toHaveTextContent(/^acme\/api$/)
-      tick(/^notes/)
+      tick(/^jo-park\/notes/)
       expect(button()).toHaveTextContent(/^2 selected$/)
       tick(/^All repositories/)
       expect(button()).toHaveTextContent(/^All repositories$/)
+    })
+
+    it('groups each owner\'s, says a repository in full, and marks an owner chosen in part', () => {
+      render(<Scoped />)
+      fireEvent.click(button())
+      const menu = within(screen.getByRole('menu'))
+      const groups = menu.getAllByRole('group')
+      expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['acme', 'jo-park'])
+      expect(within(groups[0]).getAllByRole('menuitemcheckbox').map((i) => i.getAttribute('aria-label') ?? i.textContent!.replace(/\d+$/, ''))).toEqual(['acme', expect.stringMatching(/^acme\/app, \d+$/), expect.stringMatching(/^acme\/api, \d+$/)])
+      const owner = within(groups[0]).getAllByRole('menuitemcheckbox')[0]
+      const mark = () => owner.querySelector('.tick')!.innerHTML
+      const off = mark()
+      tick(/^acme\/app/)
+      const part = mark()
+      expect(owner).toHaveAttribute('aria-checked', 'mixed')
+      fireEvent.click(owner)
+      expect(owner).toHaveAttribute('aria-checked', 'true')
+      expect(new Set([off, part, mark()]).size).toBe(3)
+    })
+
+    it('puts what arrives while it is open last among its owner\'s, and a new owner last', () => {
+      const { rerender } = render(<Scoped />)
+      fireEvent.click(button())
+      const more = [['acme/new', 1], ['acme/new', 2], ['acme/new', 3], ['zed/tool', 4]] as const
+      const merges = more.map(([repo, n]) => ({ ...merged(700 + n, TUE, HOUR), repo, url: `https://github.com/${repo}/pull/${n}` }))
+      rerender(<Scoped history={{ ...MIXED, merged: [...merges, ...MIXED.merged] }} />)
+      expect(items().map(([name]) => name!.replace(/\d+$/, ''))).toEqual(['All repositories', 'acme', 'app', 'api', 'new', 'jo-park', 'notes', 'zed', 'tool'])
+      // One gone again keeps its place among them too.
+      rerender(<Scoped history={{ ...MIXED, merged: merges, openPulls: [], requests: [], closedIssues: [] }} />)
+      expect(items().map(([name]) => name!.replace(/\d+$/, ''))).toEqual(['All repositories', 'acme', 'app', 'api', 'new', 'jo-park', 'notes', 'zed', 'tool'])
+    })
+
+    it('goes back to the top of both lists', () => {
+      const openPulls = Array.from({ length: 9 }, (_, i) => openPull(i + 1, 'A', DAY))
+      const requests = Array.from({ length: 9 }, (_, i) => ({ ...request(i + 1, 'B', 'ria-ng', TUE, null), repo: 'acme/api' }))
+      render(<Scoped history={{ ...MIXED, openPulls, requests }} />)
+      const lists = () => ['Your open pull requests', 'Review requests to you'].map((name) => screen.getByRole('group', { name: `${name}, all rows` }))
+      for (const l of lists()) l.scrollTop = 37
+      fireEvent.click(button())
+      tick(/^acme\d/)
+      expect(lists().map((l) => l.scrollTop)).toEqual([0, 0])
     })
 
     it('shows its empty states, and its menu, when nothing is left', () => {
@@ -633,7 +696,7 @@ describe('MetricsView', () => {
     const { unmount, container } = view()
     expect(container.querySelector('.mt-rows')).toBeNull()
     unmount()
-    view(withHistory({ openPulls: [...HISTORY.openPulls, openPull(1, 'A', DAY, HOUR)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null)] }))
+    view(withHistory({ openPulls: [...HISTORY.openPulls, openPull(1, 'A', DAY)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null)] }))
     for (const [name, count, shown] of [['Your open pull requests', 4, '3'], ['Review requests to you', 5, '4']] as const) {
       const scroller = within(region(name)).getByRole('group', { name: `${name}, all rows` })
       expect(scroller).toHaveAttribute('tabindex', '0')
@@ -681,7 +744,7 @@ describe('MetricsView', () => {
   })
 
   it('names the review state of a draft and an approved pull request, and a dash for no checks', () => {
-    const openPulls = [openPull(1, 'A', DAY, 3 * HOUR, { isDraft: true, checks: 'none' }), openPull(2, 'B', DAY, HOUR, { reviewDecision: 'approved' })]
+    const openPulls = [openPull(1, 'A', DAY, { isDraft: true, checks: 'none' }), openPull(2, 'B', DAY, { reviewDecision: 'approved' })]
     view({ history: { data: { ...HISTORY, openPulls } } })
     expect(rows('Your open pull requests').map((r) => [r[4], r[5]])).toEqual([['passing', 'approved'], ['—', 'draft']])
   })

@@ -78,6 +78,7 @@ describe('the repositories Metrics counts', () => {
 
   it('keep what can be read, each once, and come back as they were saved', async () => {
     expect(mergeSettings({ metricsScope: ['acme/*', 4, 'jo-park/notes.md', 'acme/*'] }).metricsScope).toEqual(['acme/*', 'jo-park/notes.md'])
+    expect(mergeSettings({ metricsScope: ['Acme/app', 'acme/APP', 'jo-park/*', 'jo-park/notes'] }).metricsScope).toEqual(['Acme/app', 'jo-park/*'])
     await saveSettings({ ...DEFAULT_SETTINGS, metricsScope: ['jo-park/notes', 'acme/*'] })
     expect((await loadSettings()).metricsScope).toEqual(['jo-park/notes', 'acme/*'])
   })
