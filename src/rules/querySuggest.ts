@@ -119,13 +119,24 @@ function valuesFor(f: Field, cards: Card[], ctx: QueryContext): [string, string?
 
 const iconOf = (f: Field): QuerySuggestion['icon'] =>
   f.role === 'iteration' ? 'iterations' : f.role === 'target' || f.name === 'updated' ? 'calendar' : f.name === 'label' ? 'tag' : f.name === 'assignee' ? 'person' : 'filter'
+/** A field's first three values, beside its name: none of the comparisons (">=@today-7d"). */
+const glimpse = (f: Field, cards: Card[], ctx: QueryContext) => {
+  const values = valuesFor(f, cards, ctx).filter(([v]) => !/^[<>]/.test(v)).slice(0, 3).map(([v]) => v)
+  return values.length > 0 ? values.join(', ') : undefined
+}
 const quote = (v: string) => (/[\s,]/.test(v) ? `"${v}"` : v)
 const shift = (hits: number[], by: number) => hits.map((h) => h + by)
 
-/** Field names for a partial name; a field's values once the text has "field:". Empty for plain words. */
+/**
+ * Every field name when nothing is typed, uncut, so the bar shows what can be filtered; field names for a partial
+ * name; a field's values once the text has "field:". Empty for plain words.
+ */
 export function querySuggestions(input: string, cards: Card[], ctx: QueryContext): QuerySuggestions {
   const text = input.trimStart()
-  if (text === '' || /\s/.test(text.replace(/"[^"]*"?/g, '""'))) return NONE
+  if (text === '') {
+    return { group: 'Fields', list: fieldsOf(ctx).map((f) => ({ insert: `${f.name}:`, label: `${f.name}:`, hits: [], hint: glimpse(f, cards, ctx), icon: iconOf(f), score: 0 })) }
+  }
+  if (/\s/.test(text.replace(/"[^"]*"?/g, '""'))) return NONE
   const negated = text.startsWith('-')
   const body = negated ? text.slice(1) : text
   const minus = negated ? '-' : ''
@@ -141,8 +152,7 @@ export function querySuggestions(input: string, cards: Card[], ctx: QueryContext
       .sort((a, b) => a.m!.score - b.m!.score || a.i - b.i)
     const list: QuerySuggestion[] = []
     for (const { f, m } of matched) {
-      const values = valuesFor(f, cards, ctx).filter(([v]) => !v.startsWith('@') && !/^[<>]/.test(v)).slice(0, 3).map(([v]) => v)
-      list.push({ insert: `${minus}${f.name}:`, label: `${minus}${f.name}:`, hits: shift(m!.hits, minus.length), hint: values.length > 0 ? values.join(', ') : undefined, icon: iconOf(f), score: m!.score })
+      list.push({ insert: `${minus}${f.name}:`, label: `${minus}${f.name}:`, hits: shift(m!.hits, minus.length), hint: glimpse(f, cards, ctx), icon: iconOf(f), score: m!.score })
       if (f.emptyable && !negated) {
         list.push({ insert: `no:${f.name}`, label: `no:${f.name}`, hits: shift(m!.hits, 3), icon: iconOf(f), score: m!.score })
         list.push({ insert: `has:${f.name}`, label: `has:${f.name}`, hits: shift(m!.hits, 4), icon: iconOf(f), score: m!.score })
