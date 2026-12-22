@@ -101,10 +101,11 @@ describe('ParentCard', () => {
     expect(checks.querySelector('svg path')!.getAttribute('d')).toBe(d)
   })
 
-  it('opens a child without opening the parent; the parent only from its GitHub button', () => {
+  it('opens a child on GitHub from its number, without opening the parent; the parent only from its GitHub button', () => {
     const onOpen = vi.fn()
     const { container } = render(<ParentCard card={card(summary())} onOpen={onOpen} size="large" />)
-    fireEvent.click(container.querySelector('.kid')!)
+    fireEvent.click(container.querySelector('.kid .nm')!)
+    expect(container.querySelector('.kid')).toHaveAttribute('aria-expanded', 'false')
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenLastCalledWith('https://github.com/acme/app/issues/202')
     fireEvent.click(screen.getByRole('button', { name: '#1 Component library' }))
@@ -223,5 +224,81 @@ describe('ParentCard sub-issue toggle', () => {
     expect(esc.defaultPrevented).toBe(true)
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
     expect(toggle()).toHaveFocus()
+  })
+})
+
+describe('ParentCard: a sub-issue opens in place', () => {
+  const kid = (n: number) => screen.getByRole('button', { name: new RegExp(`^#${n} `) })
+  const details = (n: number) => screen.queryByRole('region', { name: `Details of #${n} Component ${n}` })
+  const withValues = () => {
+    const s = summary()
+    s.children[2] = {
+      ...s.children[2],
+      item: item(202, {
+        people: [{ login: 'jo-park', avatarUrl: 'data:image/svg+xml,a' }],
+        projectValues: [{
+          projectId: 'P_other', updatedAt: '2026-12-15T10:00:00Z', status: null, iterationId: null, size: null, estimate: null,
+          targetDate: '2026-12-21', priority: null,
+        }],
+      }),
+    }
+    return s
+  }
+  const esc = (from: Element) => {
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    act(() => { from.dispatchEvent(e) })
+    return e
+  }
+
+  it('shows its description, due date and people, and folds them on a second click', async () => {
+    const onOpen = vi.fn()
+    const load = vi.fn(async (id: string) => `About ${id}`)
+    const onCard = vi.fn()
+    render(<div onClick={onCard}><ParentCard card={card(withValues())} onOpen={onOpen} size="large" loadDescription={load} /></div>)
+    expect(load).not.toHaveBeenCalled()
+    fireEvent.click(kid(202))
+    expect(kid(202)).toHaveAttribute('aria-expanded', 'true')
+    expect(await within(details(202)!).findByText('About I_202')).toBeInTheDocument()
+    expect(details(202)).toHaveTextContent(/Due .*21/)
+    expect(details(202)).toHaveTextContent('jo-park')
+    fireEvent.click(kid(202))
+    expect(kid(202)).toHaveAttribute('aria-expanded', 'false')
+    await waitFor(() => expect(details(202)).toBeNull())
+    // Neither the parent's card nor GitHub took a click.
+    expect(onCard).not.toHaveBeenCalled()
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('has one open at a time, and none once the list is folded', async () => {
+    render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
+    fireEvent.click(kid(202))
+    fireEvent.click(kid(205))
+    expect(kid(202)).toHaveAttribute('aria-expanded', 'false')
+    expect(kid(205)).toHaveAttribute('aria-expanded', 'true')
+    const toggle = screen.getByRole('button', { name: 'Sub-issues: 2 of 14 done' })
+    fireEvent.click(toggle)
+    fireEvent.click(toggle)
+    expect(kid(205)).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('offers GitHub inside its details, for the keyboard', () => {
+    const onOpen = vi.fn()
+    render(<ParentCard card={card(summary())} onOpen={onOpen} size="large" />)
+    fireEvent.click(kid(202))
+    fireEvent.click(screen.getByRole('button', { name: 'Open #202 on GitHub' }))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/202')
+  })
+
+  it('folds on Esc before the list does, wherever the focus is, and takes the focus back', () => {
+    render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
+    const toggle = screen.getByRole('button', { name: 'Sub-issues: 2 of 14 done' })
+    fireEvent.click(kid(202))
+    // A click in the app's web view gives a button no focus: the Esc comes from the page.
+    expect(esc(document.body).defaultPrevented).toBe(true)
+    expect(kid(202)).toHaveAttribute('aria-expanded', 'false')
+    expect(kid(202)).toHaveFocus()
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    esc(kid(202))
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
 })

@@ -762,6 +762,11 @@ kbd {
   border: 0; background: none; text-align: left; border-radius: var(--r-xs);
 }
 .kid .nm { margin-right: 0; }
+.kid[aria-expanded=true] .kt { white-space: normal; overflow-wrap: anywhere; }
+/* Its details, under its title: past the lane mark, with no line above. */
+.kid-d > .collapse-in { padding-left: 20px; }
+.kid-d .cdx { margin-top: 0; padding-top: 0; border-top: 0; }
+.kid-gh { display: inline-flex; align-items: center; gap: 4px; margin: 8px 0; font-size: 12px; line-height: 16px; }
 .kid .kt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kid .st { margin-left: auto; }
 .kid.not-mine {
@@ -2042,9 +2047,9 @@ html, body, * { scrollbar-width: none; }
 
 /* A number that opens its issue or pull request on GitHub: the hand, the accent and an underline under the pointer, in
    every view. Where a whole line is the link, the number in it says so. Last, to win over each view's own colours. */
-.rd-link, .cdx-link, .yd .ydp-link, .pr-link, .su-ref, .prl-b, .kid, .su-items a, .nm-open { cursor: pointer; }
+.rd-link, .cdx-link, .yd .ydp-link, .pr-link, .su-ref, .prl-b, .su-items a, .nm-open { cursor: pointer; }
 .rd-link:hover, .cdx-link:hover, .yd .ydp-link:hover, .pr-link:hover, .su-ref:hover,
-.prl-b .nm:hover, .kid .nm:hover, .su-items a .su-n:hover, .nm-open:hover,
+.prl-b .nm:hover, .su-items a .su-n:hover, .nm-open:hover,
 .cd.done .tt .nm-open:hover, .tbl tr.done .tl .nm-open:hover {
   color: var(--ac); text-decoration: underline; text-underline-offset: 2px;
 }

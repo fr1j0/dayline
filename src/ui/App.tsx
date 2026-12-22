@@ -259,9 +259,9 @@ export default function App() {
       if (document.querySelector('header.hd [aria-expanded="true"], .app-ft [aria-expanded="true"]')) return
       if (!showingDays || isTyping(e.target) || inCommandBar(e.target)) return
       if (e.key === 'Escape') {
-        // An open sub-issue list folds on its own Esc first, and so does an open card.
+        // An open sub-issue list folds on its own Esc first, and so does an open card or sub-issue.
         const inSubIssues = e.target instanceof Element && e.target.closest('.kids') !== null
-        const cardOpen = document.querySelector('.board .cd.open') !== null
+        const cardOpen = document.querySelector('.board .cd.open, .board .kid[aria-expanded="true"]') !== null
         if (browsedDay === null || greetingCardOpen() || inSubIssues || cardOpen) return
         e.preventDefault()
         e.stopPropagation()
