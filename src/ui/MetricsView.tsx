@@ -5,7 +5,7 @@ import {
   ME, reviewChoices, reviewsFor, TEAM, toggleIn, type OpenColumn, type OpenPullRow, type ReviewColumn, type ReviewRow, type ReviewStage, type Sort, type SortDir,
 } from '../rules/engineering'
 import { narrowTo, scopeGroups, scopeName, toggleScope, type Scope, type ScopeGroup } from '../rules/scope'
-import { clockTime, rateLimitText, weekOf } from '../rules/time'
+import { clockTime, dateOf, rateLimitText, weekOf } from '../rules/time'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
@@ -21,7 +21,6 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const NONE = '—'
 const NO_ROWS: ReviewRow[] = []
-const dateOf = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d) }
 
 /** "Mon 14 – Wed 16 Dec"; a month on each side when the week crosses one; one day alone on the first. */
 function shortRange(from: Date, to: Date): string {

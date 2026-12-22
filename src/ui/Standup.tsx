@@ -3,6 +3,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { buildScript, sayText, scriptText, type Part, type Ref, type RefKind, type Script, type Topic } from '../rules/recap'
+import { dateOf } from '../rules/time'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { inCommandBar, isTyping } from './CommandBar'
@@ -64,7 +65,6 @@ const colourOf = (c: number | null) => (c === null ? 'var(--fa)' : `var(--p${c})
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric' })
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long' })
 const SHORT_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
-const dateOf = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d) }
 /** "Monday 14 – Wednesday 16 December"; a month on each side when the week crosses one; one day alone on Monday. */
 export function weekRange(monday: string, today: string): string {
   const from = dateOf(monday)
