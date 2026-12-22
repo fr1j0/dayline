@@ -176,8 +176,8 @@ describe('engineeringMetrics', () => {
     expect(m.review.weeks).toEqual([null, null, 72 * H, 2 * H, null])
   })
 
-  it('review rows: oldest asked first, unanswered kept, slow above the earlier p90', () => {
-    // Earlier answered turnarounds 1h, 2h, 3h, 10h: their p90 is 10h.
+  it('review rows: only those still waiting for you, oldest asked first; the answered ones make the review time', () => {
+    // Earlier answered turnarounds 1h, 2h, 3h, 10h.
     const earlierAnswered = [1, 2, 3, 10].map((hours) => request(at('2026-12-08', 9), at('2026-12-08', 9 + hours)))
     const fast = request(at('2026-12-14', 9), at('2026-12-14', 12))
     const slow = request(at('2026-12-15', 9), at('2026-12-16', 9))
@@ -187,11 +187,8 @@ describe('engineeringMetrics', () => {
     const m = engineeringMetrics(history({
       requests: [...earlierAnswered, unanswered, slow, fast, lastFridayStillWaiting, lastFridayAnsweredToday],
     }), [], now, MONDAY)
-    expect(m.review.rows.map((r) => r.url)).toEqual([
-      lastFridayAnsweredToday.url, lastFridayStillWaiting.url, fast.url, slow.url, unanswered.url,
-    ])
-    expect(m.review.rows.map((r) => r.slow)).toEqual([true, false, false, true, false])
-    expect(m.review.rows.map((r) => r.turnaroundMs)).toEqual([66 * H, null, 3 * H, 24 * H, null])
+    expect(m.review.rows.map((r) => r.url)).toEqual([lastFridayStillWaiting.url, unanswered.url])
+    expect(m.review.rows.map((r) => r.waitedMs)).toEqual([lastFridayStillWaiting, unanswered].map((r) => now.getTime() - Date.parse(r.requestedAt)))
     // Answered this week: 66h, 3h, 24h. Usual: median of 1h, 2h, 3h, 10h.
     expect(m.review.median).toBe(24 * H)
     expect(m.review.usual).toBe(2.5 * H)
@@ -263,21 +260,17 @@ describe('engineeringMetrics', () => {
   })
 
   describe('sorting the review requests', () => {
-    const asked = (number: number, author: string, from: string, to: string | null) => ({ ...request(from, to, author), number })
-    // 1 and 4 still wait: for 72 hours and 1 hour.
+    const asked = (number: number, author: string, from: string) => ({ ...request(from, null, author), number })
     const rows = engineeringMetrics(history({ requests: [
-      asked(3, 'ria-ng', at('2026-12-14', 9), at('2026-12-14', 11)), asked(1, 'sam-lee', at('2026-12-13', 10), null), asked(4, 'Ria-ng', at('2026-12-16', 9), null),
-      asked(2, 'tom-ek', at('2026-12-15', 9), at('2026-12-16', 9)), asked(5, 'sam-lee', at('2026-12-15', 10), at('2026-12-15', 12)),
+      asked(3, 'ria-ng', at('2026-12-14', 9)), asked(1, 'sam-lee', at('2026-12-13', 10)), asked(4, 'Ria-ng', at('2026-12-16', 9)),
+      asked(2, 'tom-ek', at('2026-12-15', 9)), asked(5, 'sam-lee', at('2026-12-15', 10)),
     ] }), [], now, MONDAY).review.rows
 
     it.each<[ReviewColumn, SortDir, number[], number[]]>([
       ['number', 'desc', [5, 4, 3, 2, 1], [1, 2, 3, 4, 5]],
       ['author', 'asc', [3, 4, 1, 5, 2], [2, 1, 5, 3, 4]],
       ['asked', 'desc', [4, 5, 2, 3, 1], [1, 3, 2, 5, 4]],
-      // Not reviewed yet stays last both ways.
-      ['reviewed', 'desc', [2, 5, 3, 1, 4], [3, 5, 2, 1, 4]],
-      // One still waiting counts for as long as it has waited.
-      ['turnaround', 'desc', [1, 2, 3, 5, 4], [4, 3, 5, 2, 1]],
+      ['waiting', 'desc', [1, 3, 2, 5, 4], [4, 5, 2, 3, 1]],
     ])('by %s: first %s, then the other way, the oldest asked first among equals', (column, dir, once, twice) => {
       const first = { column, dir }
       expect(REVIEW_FIRST[column]).toBe(dir)
