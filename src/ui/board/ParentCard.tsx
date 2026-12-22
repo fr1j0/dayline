@@ -1,8 +1,12 @@
-import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
-import { Collapse } from '../Collapse'
+import { chooseValues } from '../../rules/projectChoice'
+import { CLOSE_MS, Collapse } from '../Collapse'
+import { escBelongsElsewhere } from '../escape'
 import { Icon } from '../Icon'
+import { reducedMotion } from '../motion'
+import { NumberLink } from '../NumberLink'
 import { Card, CardMeta, CardTitle, LargeFooter, PullLines, SIZE_CLASS, SignalText, cardClass } from './Card'
 import { CardActions } from './CardActions'
 import { CardDetail } from './CardDetail'
@@ -24,20 +28,42 @@ function LaneMark({ lane }: { lane: Lane }) {
   return <span className={`km ${tone}`}><Icon name={icon} size={12} /></span>
 }
 
-function ChildRow({ child, onOpen }: { child: Child; onOpen: (url: string) => void }) {
+/** A sub-issue as the card its details read: its values come from the parent's project first, as in the table. */
+function childCard(parent: CardModel, { item, lane, statusLane }: Child): CardModel {
+  const values = item.projectValues.find((v) => v.projectId === parent.project?.id) ?? chooseValues(item, null).values
+  return {
+    key: `${parent.key}/${item.id}`, item, row: 'work', lane, isBug: false, alsoIn: 0, signal: null, parent: null, statusLane,
+    project: values ? { id: values.projectId, title: '', colorIndex: 0 } : null,
+  }
+}
+
+/** One sub-issue: a click opens its details under it, as a card's does; its number opens it on GitHub. */
+function ChildRow({ child, parent, open, today, onToggle, onOpen, loadDescription }: {
+  child: Child; parent: CardModel; open: boolean; today: Date
+  onToggle(id: string): void; onOpen(url: string): void; loadDescription?(id: string): Promise<string | null>
+}) {
   const { item, lane } = child
   return (
-    <button
-      type="button" className={child.mine ? 'kid' : 'kid not-mine'} data-lane={lane}
-      onClick={(e) => { e.stopPropagation(); onOpen(item.url) }}
-    >
-      <LaneMark lane={lane} />{' '}
-      <span className="nm">#{item.number}</span>{' '}
-      <span className={lane === 'done' ? 'kt dn' : 'kt'}>{item.title}</span>
-      {child.checksFailing && (
-        <span className="st bad"><Icon name="x-circle" size={12} />Checks</span>
-      )}
-    </button>
+    <>
+      <button
+        type="button" className={child.mine ? 'kid' : 'kid not-mine'} data-lane={lane} data-kid={item.id} aria-expanded={open}
+        onClick={(e) => { e.stopPropagation(); onToggle(item.id) }}
+      >
+        <LaneMark lane={lane} />{' '}
+        <NumberLink number={item.number} url={item.url} onOpen={onOpen} />{' '}
+        <span className={lane === 'done' ? 'kt dn' : 'kt'}>{item.title}</span>
+        {child.checksFailing && (
+          <span className="st bad"><Icon name="x-circle" size={12} />Checks</span>
+        )}
+      </button>
+      <Collapse open={open} className="kid-d">
+        <CardDetail card={childCard(parent, child)} today={today} onOpen={onOpen} loadDescription={loadDescription} />
+        {/* The number is the pointer's shortcut only. */}
+        <button type="button" className="cdx-link kid-gh" aria-label={`Open #${item.number} on GitHub`} onClick={() => onOpen(item.url)}>
+          <Icon name="mark-github" size={12} />Open on GitHub
+        </button>
+      </Collapse>
+    </>
   )
 }
 
@@ -55,7 +81,7 @@ function Bar({ s }: { s: ParentSummary }) {
  * A parent issue's card. Small, it is any small card. Medium and Large carry a toggle (the progress bar,
  * "2 of 14 done" and a chevron) that opens and closes the sub-issue list; Medium starts folded, Large open.
  * The toggle, the list and "Show all" / "Show fewer" never open the parent on GitHub; Esc inside the open
- * list folds it and returns focus to the toggle.
+ * list folds it and returns focus to the toggle. A sub-issue opens in place, one at a time; Esc folds that first.
  */
 export function ParentCard({ card, onOpen, size = 'medium', today, glow = false, anchor, expanded, loadDescription }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize; today?: Date
@@ -71,12 +97,36 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
   const [listOpen, setListOpen] = useState(large)
   const [all, setAll] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
+  const kidsRef = useRef<HTMLDivElement>(null)
+  const [kid, setKid] = useState<string | null>(null)
+  const openKid = listOpen && card.parent?.children.some((c) => c.item.id === kid) ? kid : null
+  const toggleKid = (id: string) => setKid(openKid === id ? null : id)
+  useEffect(() => {
+    if (openKid === null) return
+    const row = () => kidsRef.current?.querySelector<HTMLElement>(`[data-kid="${CSS.escape(openKid)}"]`)
+    // On the window, first: a click in the web view leaves a button without focus, so the Esc may come from anywhere.
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || escBelongsElsewhere(e)) return
+      e.preventDefault()
+      e.stopPropagation()
+      setKid(null)
+      row()?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', onKey, true)
+    // Once unfolded, its details come into the column's view, as little as it takes; the row itself stays in it.
+    const t = setTimeout(() => {
+      const behavior = reducedMotion() ? 'auto' : 'smooth'
+      row()?.nextElementSibling?.scrollIntoView?.({ block: 'nearest', behavior })
+    }, CLOSE_MS)
+    return () => { window.removeEventListener('keydown', onKey, true); clearTimeout(t) }
+  }, [openKid])
   // A new size starts from that size's own fold: large opens the list, medium folds it, "Show all" resets.
   const [shownSize, setShownSize] = useState(size)
   if (shownSize !== size) {
     setShownSize(size)
     setListOpen(large)
     setAll(false)
+    setKid(null)
   }
   if (size === 'small') {
     return <Card card={card} onOpen={onOpen} size="small" today={today} glow={glow} anchor={anchor} expanded={expanded} loadDescription={loadDescription} />
@@ -101,6 +151,12 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
   }
   const classes = cardClass(`cd pc ${SIZE_CLASS[size]}${card.lane === 'done' ? ' done' : ''}${expanded ? ' open' : ''}`, card, glow)
   const progress = `${s.done} of ${s.total} done`
+  const childRow = (c: Child) => (
+    <ChildRow
+      key={c.item.id} child={c} parent={card} open={openKid === c.item.id} today={today ?? new Date()}
+      onToggle={toggleKid} onOpen={onOpen} loadDescription={loadDescription}
+    />
+  )
 
   return (
     <article className={classes} data-flip={card.key} data-anchor={anchor} data-peek={card.item.id}>
@@ -110,7 +166,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
       </div>
       <button
         ref={toggleRef} type="button" className="pb-b" aria-expanded={listOpen} aria-label={`Sub-issues: ${progress}`}
-        onClick={(e) => { e.stopPropagation(); setListOpen(!listOpen) }}
+        onClick={(e) => { e.stopPropagation(); setListOpen(!listOpen); setKid(null) }}
       >
         <Bar s={s} /><span className="pb-t">{progress}</span><Icon name="chevron-down" size={12} className="chev" />
       </button>
@@ -134,16 +190,16 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
       {children.length > 0 && (
         <Collapse open={listed}>
           {/* Its own region: a click in it (a gap, Show all) is never a click on the card. */}
-          <div className="kids" onClick={stop} onKeyDown={foldOnEsc}>
-            {first.map((c) => <ChildRow key={c.item.id} child={c} onOpen={onOpen} />)}
+          <div className="kids" ref={kidsRef} onClick={stop} onKeyDown={foldOnEsc}>
+            {first.map(childRow)}
             {rest.length > 0 && (
               <>
                 <Collapse open={all}>
-                  {rest.map((c) => <ChildRow key={c.item.id} child={c} onOpen={onOpen} />)}
+                  {rest.map(childRow)}
                 </Collapse>
                 <button
                   type="button" className="more" aria-expanded={all}
-                  onClick={(e) => { e.stopPropagation(); setAll(!all) }}
+                  onClick={(e) => { e.stopPropagation(); setAll(!all); if (all && rest.some((c) => c.item.id === openKid)) setKid(null) }}
                 >
                   {all ? 'Show fewer' : `Show all ${children.length}`}
                 </button>

@@ -137,6 +137,8 @@ export function BoardView({
     if (open === null) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || escBelongsElsewhere(e)) return
+      // An open sub-issue folds first (ParentCard).
+      if (root.current?.querySelector('.kid[aria-expanded="true"]')) return
       e.preventDefault()
       e.stopPropagation()
       setOpenKey(null)

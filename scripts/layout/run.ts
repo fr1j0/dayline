@@ -1169,6 +1169,37 @@ const CHECKS: Check[] = [
     },
   },
   {
+    // A sub-issue opens in place: its details unfold right under it, inside the card's width, and nothing above moves.
+    name: "A sub-issue's details unfold under it, moving only what is below",
+    view: 'expanded',
+    params: 'size=large&filters=',
+    run: async (page) => {
+      const at = () => page.evaluate(() => {
+        const kid = document.querySelectorAll('.kid')[1]
+        const box = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.right, r.top].map(Math.round) }
+        return { kids: [...document.querySelectorAll('.kid')].slice(0, 3).map(box), list: document.querySelector('.kids')!.getBoundingClientRect().right,
+          details: kid.nextElementSibling!.getBoundingClientRect(), row: kid.getBoundingClientRect().bottom, open: kid.getAttribute('aria-expanded') }
+      })
+      const before = await at()
+      await page.locator('.kid .kt').nth(1).click()
+      await page.waitForSelector('.kid-d.open .cdx')
+      await settle(page)
+      const after = await at()
+      const problems: string[] = []
+      if (after.open !== 'true') problems.push('a click on its title does not open it')
+      const dy = after.kids[0][2] - before.kids[0][2]
+      if (after.kids[1][2] - before.kids[1][2] !== dy) problems.push('the open sub-issue moves against the one above it')
+      if (after.kids.some((k, i) => k[0] !== before.kids[i][0] || k[1] !== before.kids[i][1])) problems.push('the list changes width')
+      if (after.details.height < 40 || Math.abs(after.details.top - after.row) > 1) problems.push('its details are not right under it')
+      if (after.details.right > after.list + 1) problems.push('its details are wider than the list')
+      await page.keyboard.press('Escape')
+      await settle(page)
+      const folded = await at()
+      if (folded.open !== 'false' || folded.kids[2][2] - folded.kids[0][2] !== before.kids[2][2] - before.kids[0][2]) problems.push('Esc does not put the list back')
+      return problems
+    },
+  },
+  {
     // A card opens in place on the board: the lowest card in Next, in the smallest window, unfolds its details and
     // comes into its column's view, whole, nothing over it; a table row's details unfold under it the same way.
     name: "Menus at 820×520: a card's details on the board, and a row's details in the table",
