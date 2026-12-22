@@ -19,6 +19,15 @@ const QUIT_ID: &str = "quit";
 pub const DROPDOWN: &str = "dropdown";
 /// Sent to the dropdown each time it is shown; the page picks a new hello on it.
 pub const DROPDOWN_SHOWN: &str = "dropdown-shown";
+/// Sent to the dropdown every five minutes, shown or not; the page syncs on it when its own timer has not.
+pub const SYNC_BEAT: &str = "sync-beat";
+/// As often as the page's own timer (REFRESH_MS).
+const BEAT_EVERY: Duration = Duration::from_secs(300);
+/// Sent after a beat, every other second for 40 seconds: a hidden page on macOS 13 sleeps again within seconds of an
+/// event, with its sync half done. Measured: a 20-second sync never finished without these, and always did with them.
+pub const STAY_AWAKE: &str = "stay-awake";
+const NUDGES: u32 = 20;
+const NUDGE_EVERY: Duration = Duration::from_secs(2);
 /// Space between the menu bar and the top of the dropdown, in points.
 const GAP: f64 = 6.0;
 /// Space kept clear between the dropdown and the sides and bottom of the work area, in points.
@@ -384,6 +393,24 @@ fn announce_shown<R: Runtime>(app: &AppHandle<R>) {
     let _ = app.emit_to(DROPDOWN, DROPDOWN_SHOWN, ());
 }
 
+/// Keeps the hidden dropdown syncing on macOS 13, which pauses a hidden page's timers and has no setting against it
+/// (from macOS 14 `backgroundThrottling` in tauri.conf.json is that setting). An event wakes the page.
+pub fn start_beat<R: Runtime>(app: &AppHandle<R>) {
+    beat(app.clone(), BEAT_EVERY - NUDGE_EVERY * NUDGES, NUDGE_EVERY);
+}
+
+/// `rest`, then a beat and its nudges, over and over.
+fn beat<R: Runtime>(app: AppHandle<R>, rest: Duration, nudge: Duration) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(rest);
+        let _ = app.emit_to(DROPDOWN, SYNC_BEAT, ());
+        for _ in 0..NUDGES {
+            std::thread::sleep(nudge);
+            let _ = app.emit_to(DROPDOWN, STAY_AWAKE, ());
+        }
+    });
+}
+
 /// Opens the dropdown (never closes it): for launching Dayline again from Finder or Spotlight,
 /// which is the way in when macOS hides the menu-bar icon (behind the notch, or switched off
 /// under System Settings > Menu Bar).
@@ -602,6 +629,28 @@ mod tests {
         announce_shown(app.handle());
         assert_eq!(heard.load(Ordering::SeqCst), 2);
         assert_eq!(elsewhere.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn the_beat_reaches_the_dropdown_again_and_again() {
+        use tauri::Listener;
+
+        let app = tauri::test::mock_app();
+        let dropdown = tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
+        let (tell, told) = std::sync::mpsc::channel();
+        for name in [SYNC_BEAT, STAY_AWAKE] {
+            let tell = tell.clone();
+            dropdown.listen(name, move |_| { let _ = tell.send(name); });
+        }
+
+        beat(app.handle().clone(), Duration::from_millis(10), Duration::from_millis(1));
+        // Each beat, then its nudges, then the next.
+        for _ in 0..2 {
+            assert_eq!(told.recv_timeout(Duration::from_secs(10)), Ok(SYNC_BEAT));
+            for _ in 0..NUDGES {
+                assert_eq!(told.recv_timeout(Duration::from_secs(10)), Ok(STAY_AWAKE));
+            }
+        }
     }
 
     #[test]
