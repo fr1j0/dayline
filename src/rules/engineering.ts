@@ -2,7 +2,7 @@ import type {
   HistoryIssue, HistoryPull, MetricsHistory, OpenPull, ReviewRequestRecord, WeekRule, WorkItem,
 } from '../domain/types'
 import { recapStart } from './recap'
-import { addDays, dayNumber, weekdayOf } from './time'
+import { addDays, dateOf, dayNumber, weekdayOf } from './time'
 
 export type ChangeKind = 'better' | 'worse' | 'same' | 'few' | 'none'
 /** How this week compares with usual: the kind, and the rounded percentage when one can be told. */
@@ -79,10 +79,7 @@ export function compareWith(now: number | null, usual: number | null, better: 'h
 }
 
 /** Local midnight of a YYYY-MM-DD, in ms. */
-export const localMidnight = (date: string): number => {
-  const [y, m, d] = date.split('-').map(Number)
-  return new Date(y, m - 1, d).getTime()
-}
+export const localMidnight = (date: string): number => dateOf(date).getTime()
 
 /** The ISO week number of the week starting on `start` (a Sunday week counts as the Monday after it). */
 function isoWeek(start: string): number {

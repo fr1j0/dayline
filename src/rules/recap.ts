@@ -3,7 +3,7 @@ import { dedupItems } from './board'
 import { weekBarStart } from './browse'
 import { isBug } from './bugs'
 import { chooseValues } from './projectChoice'
-import { addDays, dayNumber, localDate, weekOf } from './time'
+import { addDays, dateOf, dayNumber, localDate, weekOf } from './time'
 
 /**
  * What the weekly recap reads: the fetched items and reviews, which reach back to the week's Monday, and today's
@@ -323,10 +323,7 @@ function namedList(items: WorkItem[], kind: (i: WorkItem) => RefKind, colours: C
 }
 
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
-const weekdayName = (ymd: string) => {
-  const [y, m, d] = ymd.split('-').map(Number)
-  return WEEKDAY.format(new Date(y, m - 1, d))
-}
+const weekdayName = (ymd: string) => WEEKDAY.format(dateOf(ymd))
 
 /**
  * The week so far as a script to read out at the standup, told by day: one topic per day that has something, in

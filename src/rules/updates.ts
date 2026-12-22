@@ -26,14 +26,22 @@ export function isNewer(a: string, b: string): boolean {
   return false
 }
 
-/** The changelog's bullet lines, without the dash or the commit prefix Changesets writes ("34be63a: "). */
+/** The changelog's bullets, each on one line, without the dash or the commit prefix Changesets writes ("34be63a: "). */
 export function notesFrom(body: string | undefined): string[] {
-  return (body ?? '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.startsWith('- '))
-    .map((l) => l.slice(2).replace(/^[0-9a-f]{7,40}: /, '').trim())
-    .filter(Boolean)
+  const notes: string[] = []
+  let open = false
+  for (const line of (body ?? '').split('\n')) {
+    const text = line.trim()
+    if (text.startsWith('- ')) {
+      notes.push(text.slice(2).replace(/^[0-9a-f]{7,40}: /, '').trim())
+      open = true
+    } else if (open && text && /^\s/.test(line)) {
+      notes[notes.length - 1] += ` ${text}`
+    } else {
+      open = false
+    }
+  }
+  return notes.filter(Boolean)
 }
 
 /** What to offer: nothing when nothing was found, or when it is not newer than the version dismissed with Later. */

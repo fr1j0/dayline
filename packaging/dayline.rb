@@ -8,6 +8,7 @@ cask "dayline" do
   desc "Menu-bar view of your GitHub Projects work"
   homepage "https://github.com/fr1j0/dayline"
 
+  auto_updates true
   depends_on macos: :ventura
 
   app "Dayline.app"

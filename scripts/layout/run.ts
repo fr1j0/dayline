@@ -6,7 +6,7 @@
 // To add a scenario: append to SCENARIOS (and its anchors to EXPECTED, if the view is new).
 import type { Browser, Page } from 'playwright-core'
 import {
-  advance, AXES, launch, openPage, resolveBrowser, runStep, servePreview, settle, TOLERANCE, type Allowance, type Move,
+  advance, AXES, drawn, launch, openPage, resolveBrowser, runStep, servePreview, settle, TOLERANCE, type Allowance, type Move,
   type Step,
 } from './harness'
 
@@ -546,7 +546,7 @@ function metricsProblems(wide: boolean): string[] {
   const scroll = box(document.querySelector('.mt-scroll')!)
   const panels = [...document.querySelectorAll('.mt-panel')]
   if (panels.length !== 6) out.push(`${panels.length} panels, not 6`)
-  const name = (p: Element) => p.querySelector('h3')?.textContent ?? p.className
+  const name = (p: Element) => p.querySelector('h2')?.textContent ?? p.className
   const meet = (a: DOMRect, b: DOMRect, room: number) =>
     a.left < b.right + room && b.left < a.right + room && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
   for (const p of panels) {
@@ -826,6 +826,8 @@ const CHECKS: Check[] = [
         ...lists.map((l) => [l, l, '.mt-scroll']),
       ]) {
         await page.focus(sel)
+        // Focus may scroll the page to it, and a key pressed before that is drawn is lost.
+        await drawn(page)
         // The keyboard, so that the ring shows; it also proves the list scrolls with it.
         await page.keyboard.press(lists.includes(sel) ? 'End' : 'Shift')
         if (lists.includes(sel)) {

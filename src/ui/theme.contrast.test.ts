@@ -95,13 +95,13 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
   )
 
   // De-emphasised cards (a browsed day's other work) re-point their text tokens to these, never an opacity overlay.
-  // They count as incidental text: 3:1 on everything a dimmed card, row or pill can put under them.
+  // Still text to read, so 4.5:1 on everything a dimmed card, row or pill can put under them.
   const dimSurfaces: [string, RGBA][] = [
     ...DIM_SURFACES.map((s): [string, RGBA] => [s, c(s)]), ['panel tint', panelBg], ['panel lane', panelLane],
   ]
   it.each(DIM.flatMap((t) => dimSurfaces.map(([s, rgb]): [string, string, RGBA] => [t, s, rgb])))(
-    '--%s is at least 3:1 on %s', (text, _, surface) => {
-      expect(ratio(c(text), surface)).toBeGreaterThanOrEqual(3)
+    'dimmed --%s is at least 4.5:1 on %s', (text, _, surface) => {
+      expect(ratio(c(text), surface)).toBeGreaterThanOrEqual(4.5)
     },
   )
 
@@ -126,7 +126,7 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
   })
 
   it.each(DIM)('--%s reads as dimmed beside full-strength text on a card', (text) => {
-    expect(ratio(c(text), c('card'))).toBeLessThanOrEqual(5)
+    expect(ratio(c(text), c('card'))).toBeLessThanOrEqual(ratio(c('tx'), c('card')) / 2)
     expect(ratio(c('mt'), c('card'))).toBeGreaterThan(ratio(c(text), c('card')))
   })
 

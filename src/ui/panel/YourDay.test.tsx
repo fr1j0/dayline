@@ -287,7 +287,7 @@ describe('YourDay card preview', () => {
     render(<YourDay {...props({ loadDescription })} />)
     const dialog = open('Invite teammates screen')
     expect(loadDescription).toHaveBeenCalledWith('I_401')
-    expect(within(dialog).getByLabelText('Loading the description')).toBeInTheDocument()
+    expect(within(dialog).getByRole('status', { name: 'Loading the description' })).toBeInTheDocument()
     expect(await within(dialog).findByText('Copy for the invite step.')).toBeInTheDocument()
     expect(within(dialog).getByText(/^Due /)).toBeInTheDocument()
   })

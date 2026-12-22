@@ -6,7 +6,8 @@ export const megabytes = (bytes: number) => (bytes / 1024 / 1024).toFixed(1)
 
 /**
  * The update panel, opened from the footer's Update pill: the version and what's new, then Later or Install and
- * restart. While it downloads, how much and Cancel; if it fails, that Dayline is unchanged and Try again.
+ * restart. While it downloads, how much and Cancel; if it fails, that Dayline is unchanged and Try again. Installed but
+ * not restarted, it asks to quit and reopen.
  */
 export function UpdatePanel({ updates, onClose }: { updates: UpdatesControl; onClose(): void }) {
   const { offer, phase, progress } = updates
@@ -16,7 +17,13 @@ export function UpdatePanel({ updates, onClose }: { updates: UpdatesControl; onC
     <div className="menu-update">
       <h2 className="menu-h">Dayline {offer.version}</h2>
       <p className="up-have">you have {offer.current}</p>
-      {phase === 'downloading' ? (
+      {phase === 'installing' ? (
+        <div className="up-body"><p className="up-note" role="status">Installing. Dayline restarts in a moment.</p></div>
+      ) : phase === 'installed' ? (
+        <div className="up-body">
+          <p className="up-note" role="alert">Dayline {offer.version} is installed. Quit and reopen Dayline to use it.</p>
+        </div>
+      ) : phase === 'downloading' ? (
         <div className="up-body">
           <div
             className="up-bar" role="progressbar" aria-label="Downloading the update"
@@ -40,7 +47,7 @@ export function UpdatePanel({ updates, onClose }: { updates: UpdatesControl; onC
           {offer.notes.length > 0 && (
             <>
               <h3 className="up-h">What's new</h3>
-              <ul className="up-notes">{offer.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+              <ul className="up-notes">{offer.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
             </>
           )}
           <div className="up-acts">
