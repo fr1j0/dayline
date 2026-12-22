@@ -22,6 +22,8 @@ import { deriveViewState, type ViewState } from './viewState'
 export const REFRESH_MS = 300_000
 /** The Rust side's own tick, as often: macOS 13 pauses a hidden page's timers, and this wakes it. */
 export const SYNC_BEAT = 'sync-beat'
+/** Sent every other second for a while after a beat: a hidden page sleeps again within seconds, its sync half done. */
+export const STAY_AWAKE = 'stay-awake'
 /** A tick this soon after another is the same one, from the other clock. */
 const SAME_TICK_MS = REFRESH_MS - 30_000
 /** While the window is hidden, the timer syncs only this often: the menu-bar dot stays current for half the cost. */
@@ -409,11 +411,15 @@ export function useMyWork(): {
       refresh()
     }
     const timer = setInterval(tick, REFRESH_MS)
-    let unlisten: (() => void) | null = null
+    const offs: (() => void)[] = []
     let gone = false
-    listen(SYNC_BEAT, tick)
-      .then((off) => { if (gone) off(); else unlisten = off })
-      .catch(() => {}) // outside Tauri the timer alone does it
+    const hear = (event: string, run: () => void) => {
+      listen(event, run)
+        .then((off) => { if (gone) off(); else offs.push(off) })
+        .catch(() => {}) // outside Tauri the timer alone does it
+    }
+    hear(SYNC_BEAT, tick)
+    hear(STAY_AWAKE, () => {}) // its arrival is all it is for
     const onShow = () => {
       if (since(lastGood.current) < FOCUS_FLOOR_MS) return
       refresh()
@@ -422,7 +428,7 @@ export function useMyWork(): {
     window.addEventListener('online', onShow)
     return () => {
       gone = true
-      unlisten?.()
+      offs.forEach((off) => off())
       clearInterval(timer)
       window.removeEventListener('focus', onShow)
       window.removeEventListener('online', onShow)

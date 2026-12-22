@@ -63,7 +63,7 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
   sendNotification: (...a: unknown[]) => sendMock(...a),
 }))
 
-import { REFRESH_MS, SYNC_BEAT, useMyWork } from './useMyWork'
+import { REFRESH_MS, STAY_AWAKE, SYNC_BEAT, useMyWork } from './useMyWork'
 import { DEFAULT_SETTINGS } from './settings'
 import { GithubError, RateLimitError } from '../data/graphql'
 
@@ -199,6 +199,8 @@ describe('useMyWork', () => {
       at(0)
       const { unmount } = renderHook(() => useMyWork())
       await waitFor(() => expect(heard.has(SYNC_BEAT)).toBe(true))
+      // Tauri sends the page only the events it listens for, so it must listen for the ones that keep it awake.
+      await waitFor(() => expect(heard.has(STAY_AWAKE)).toBe(true))
       await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(1))
       await act(settled)
       const timer = intervals.mock.calls.find(([, ms]) => ms === REFRESH_MS)![0] as () => void
@@ -223,6 +225,7 @@ describe('useMyWork', () => {
       expect(fetchMineMock).toHaveBeenCalledTimes(4)
       unmount()
       expect(heard.has(SYNC_BEAT)).toBe(false)
+      expect(heard.has(STAY_AWAKE)).toBe(false)
     } finally {
       vi.useRealTimers()
       intervals.mockRestore()

@@ -23,6 +23,11 @@ pub const DROPDOWN_SHOWN: &str = "dropdown-shown";
 pub const SYNC_BEAT: &str = "sync-beat";
 /// As often as the page's own timer (REFRESH_MS).
 const BEAT_EVERY: Duration = Duration::from_secs(300);
+/// Sent after a beat, every other second for 40 seconds: a hidden page on macOS 13 sleeps again within seconds of an
+/// event, with its sync half done. Measured: a 20-second sync never finished without these, and always did with them.
+pub const STAY_AWAKE: &str = "stay-awake";
+const NUDGES: u32 = 20;
+const NUDGE_EVERY: Duration = Duration::from_secs(2);
 /// Space between the menu bar and the top of the dropdown, in points.
 const GAP: f64 = 6.0;
 /// Space kept clear between the dropdown and the sides and bottom of the work area, in points.
@@ -391,13 +396,18 @@ fn announce_shown<R: Runtime>(app: &AppHandle<R>) {
 /// Keeps the hidden dropdown syncing on macOS 13, which pauses a hidden page's timers and has no setting against it
 /// (from macOS 14 `backgroundThrottling` in tauri.conf.json is that setting). An event wakes the page.
 pub fn start_beat<R: Runtime>(app: &AppHandle<R>) {
-    beat(app.clone(), BEAT_EVERY);
+    beat(app.clone(), BEAT_EVERY - NUDGE_EVERY * NUDGES, NUDGE_EVERY);
 }
 
-fn beat<R: Runtime>(app: AppHandle<R>, every: Duration) {
+/// `rest`, then a beat and its nudges, over and over.
+fn beat<R: Runtime>(app: AppHandle<R>, rest: Duration, nudge: Duration) {
     std::thread::spawn(move || loop {
-        std::thread::sleep(every);
+        std::thread::sleep(rest);
         let _ = app.emit_to(DROPDOWN, SYNC_BEAT, ());
+        for _ in 0..NUDGES {
+            std::thread::sleep(nudge);
+            let _ = app.emit_to(DROPDOWN, STAY_AWAKE, ());
+        }
     });
 }
 
@@ -628,11 +638,18 @@ mod tests {
         let app = tauri::test::mock_app();
         let dropdown = tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
         let (tell, told) = std::sync::mpsc::channel();
-        dropdown.listen(SYNC_BEAT, move |_| { let _ = tell.send(()); });
+        for name in [SYNC_BEAT, STAY_AWAKE] {
+            let tell = tell.clone();
+            dropdown.listen(name, move |_| { let _ = tell.send(name); });
+        }
 
-        beat(app.handle().clone(), Duration::from_millis(10));
-        for _ in 0..3 {
-            told.recv_timeout(Duration::from_secs(10)).expect("a beat");
+        beat(app.handle().clone(), Duration::from_millis(10), Duration::from_millis(1));
+        // Each beat, then its nudges, then the next.
+        for _ in 0..2 {
+            assert_eq!(told.recv_timeout(Duration::from_secs(10)), Ok(SYNC_BEAT));
+            for _ in 0..NUDGES {
+                assert_eq!(told.recv_timeout(Duration::from_secs(10)), Ok(STAY_AWAKE));
+            }
         }
     }
 
