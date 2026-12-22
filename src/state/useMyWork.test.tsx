@@ -214,6 +214,20 @@ describe('useMyWork', () => {
     }
   })
 
+  it.each(['focus', 'online'])('retries on %s right after a failed fetch, but not right after a good one', async (event) => {
+    const hook = await loaded()
+    act(() => { window.dispatchEvent(new Event(event)) })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(fetchMineMock).toHaveBeenCalledTimes(1)
+    // A wake with no network yet: the refresh fails, however fresh the last good one was.
+    fetchMineMock.mockRejectedValueOnce(new TypeError('Load failed'))
+    await act(async () => { await hook.current.refreshNow() })
+    expect(hook.current.state).toMatchObject({ kind: 'ready', notice: { kind: 'offline' } })
+    act(() => { window.dispatchEvent(new Event(event)) })
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(hook.current.state).toMatchObject({ kind: 'ready', notice: null }))
+  })
+
   it('runs a manual refresh in full: within the focus floor, past the cached project fields, and says how it went', async () => {
     const hook = await loaded()
     clearProjectCacheMock.mockClear()

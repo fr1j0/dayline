@@ -21,7 +21,7 @@ import { deriveViewState, type ViewState } from './viewState'
 export const REFRESH_MS = 300_000
 /** While the window is hidden, the timer syncs only this often: the menu-bar dot stays current for half the cost. */
 export const HIDDEN_REFRESH_MS = 600_000
-/** A show (the window takes focus) this soon after the last fetch finished uses the board as it is. */
+/** A show (the window takes focus) this soon after the last good fetch uses the board as it is. */
 export const FOCUS_FLOOR_MS = 180_000
 /** A rate-limited refresh retries this long after the reset, so GitHub has reset by then. */
 const RESET_MARGIN_MS = 1000
@@ -178,8 +178,10 @@ export function useMyWork(): {
   const reachBack = useRef<string | null>(null)
   // Bumped by each sign-out: a fetch started in an older session is dropped when it lands.
   const session = useRef(0)
-  // When the last fetch finished (ms), for the focus floor.
+  // When the last fetch finished (ms), for the timer; and when it was good, for the focus floor
+  // (null after a failed one).
   const lastFinished = useRef<number | null>(null)
+  const lastGood = useRef<number | null>(null)
   // Rate-limited until then (ms): nothing is fetched before it, and a retry is set for it.
   const limitedUntil = useRef<number | null>(null)
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -349,8 +351,10 @@ export function useMyWork(): {
           try {
             await fetchOnce()
             limitedUntil.current = null
+            lastGood.current = Date.now()
             outcome = 'ok'
           } catch (e) {
+            lastGood.current = null
             outcome = e instanceof RateLimitError ? 'paused' : 'failed'
             if (session.current === started) await recordError(e, started)
           }
@@ -381,21 +385,27 @@ export function useMyWork(): {
   useEffect(() => { refresh() }, [refresh])
 
   // Refresh on a timer and each time the dropdown opens (it takes focus), once the initial load is done. A show
-  // within three minutes of the last fetch uses the board as it is. Hidden, the timer skips every other tick: a
+  // within three minutes of the last good fetch uses the board as it is; after a failed one it retries, as it does
+  // when the network comes back. Hidden, the timer skips every other tick: a
   // tick syncs only when the last fetch finished over half a hidden period's worth past the tick before.
   useEffect(() => {
     if (!initialised) return
-    const since = () => (lastFinished.current === null ? Infinity : Date.now() - lastFinished.current)
+    const since = (at: number | null) => (at === null ? Infinity : Date.now() - at)
     const timer = setInterval(() => {
-      if (!document.hasFocus() && since() < HIDDEN_REFRESH_MS - REFRESH_MS / 2) return
+      if (!document.hasFocus() && since(lastFinished.current) < HIDDEN_REFRESH_MS - REFRESH_MS / 2) return
       refresh()
     }, REFRESH_MS)
-    const onFocus = () => {
-      if (since() < FOCUS_FLOOR_MS) return
+    const onShow = () => {
+      if (since(lastGood.current) < FOCUS_FLOOR_MS) return
       refresh()
     }
-    window.addEventListener('focus', onFocus)
-    return () => { clearInterval(timer); window.removeEventListener('focus', onFocus) }
+    window.addEventListener('focus', onShow)
+    window.addEventListener('online', onShow)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', onShow)
+      window.removeEventListener('online', onShow)
+    }
   }, [initialised, refresh])
 
   const signOut = useCallback(async () => {

@@ -15,10 +15,13 @@ export function clearProjectCache(): void {
   projectCache.clear()
 }
 
-async function projectMeta(token: string, id: string, fetchImpl: typeof fetch): Promise<ProjectMeta> {
+/** Null for a project GitHub gives no more (deleted since, or out of the token's reach): its items show without it. */
+async function projectMeta(token: string, id: string, fetchImpl: typeof fetch): Promise<ProjectMeta | null> {
   const kept = projectCache.get(id)
   if (kept && Date.now() - kept.at < PROJECT_CACHE_MS) return kept.meta
-  const meta = normalizeProject(await gql(token, PROJECT_QUERY, { id }, fetchImpl))
+  const raw = await ask<{ node: unknown }>(token, PROJECT_QUERY, { id }, fetchImpl)
+  if (!raw.node) return null
+  const meta = normalizeProject(raw)
   projectCache.set(id, { meta, at: Date.now() })
   return meta
 }
@@ -56,25 +59,7 @@ export function buildSearchQueries(mine: MineSettings, doneSince: string): strin
   return searchPlan(mine, doneSince).map((s) => s.q)
 }
 
-interface SearchPage { search: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: unknown[] } }
-
-async function searchAll(
-  token: string, q: string, query: string, viewer: string, fetchImpl: typeof fetch,
-): Promise<{ search: { nodes: unknown[] } }> {
-  const nodes: unknown[] = []
-  let cursor: string | null = null
-  for (;;) {
-    const page: SearchPage = await gql<SearchPage>(token, query, { q, cursor, viewer }, fetchImpl)
-    nodes.push(...page.search.nodes)
-    if (!page.search.pageInfo.hasNextPage || !page.search.pageInfo.endCursor) break
-    cursor = page.search.pageInfo.endCursor
-  }
-  return { search: { nodes } }
-}
-
-interface ItemsPage {
-  node: { items: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: { content: unknown }[] } } | null
-}
+interface ItemsPage { node: { items: PageOf<{ content: unknown }> } | null }
 
 /** Runs `fn` over `items`, at most `limit` at once, keeping their order: GitHub refuses many heavy requests at once. */
 async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -92,45 +77,65 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) 
 
 /** How many of the whole board's heavy requests run at once. */
 const BOARD_CONCURRENCY = 2
-/** A project page's size, halved each time GitHub finds a page too heavy, down to the smallest. */
+/** A page's size, halved each time GitHub finds a page too heavy, down to the smallest. */
 const PAGE = 50
 const SMALLEST_PAGE = 10
 
-/** GitHub's gateway gave up on a heavy page (502, 504): it usually answers the same page on a second try. */
+/** GitHub's gateway gave up on a heavy request (502, 504): it usually answers the same one on a second try. */
 const gatewayTimeout = (e: unknown) => e instanceof GithubError && (e.status === 502 || e.status === 504)
 
-/** Every item of one project that a filter keeps, page by page, in the search's shape. */
-async function projectItems(
-  token: string, id: string, q: string, viewer: string, fetchImpl: typeof fetch,
-): Promise<{ search: { nodes: unknown[] } }> {
-  const nodes: unknown[] = []
+/** One request, asked once more, as it was, after a gateway timeout. */
+async function ask<T>(token: string, query: string, variables: object, fetchImpl: typeof fetch): Promise<T> {
+  try {
+    return await gql<T>(token, query, variables, fetchImpl)
+  } catch (e) {
+    if (!gatewayTimeout(e)) throw e
+    return gql<T>(token, query, variables, fetchImpl)
+  }
+}
+
+interface PageOf<N> { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: N[] }
+
+/** Every node of a list, page by page; null from `read` ends it. A page too heavy is asked smaller, and the rest at that size. */
+async function allPages<N>(read: (cursor: string | null, first: number) => Promise<PageOf<N> | null>): Promise<N[]> {
+  const nodes: N[] = []
   let cursor: string | null = null
   let first = PAGE
-  const ask = () => gql<ItemsPage>(token, PROJECT_ITEMS_QUERY, { id, q, cursor, viewer, first }, fetchImpl)
   for (;;) {
-    let page: ItemsPage
-    let retried = false
-    for (;;) {
-      try {
-        page = await ask()
-        break
-      } catch (e) {
-        // Too heavy: the same page, smaller, and the rest at that size. A gateway timeout: once more, as it was.
-        if (e instanceof ResourceLimitError && first > SMALLEST_PAGE) first = Math.max(SMALLEST_PAGE, Math.floor(first / 2))
-        else if (gatewayTimeout(e) && !retried) retried = true
-        else throw e
-      }
+    let page: PageOf<N> | null
+    try {
+      page = await read(cursor, first)
+    } catch (e) {
+      if (!(e instanceof ResourceLimitError) || first <= SMALLEST_PAGE) throw e
+      first = Math.max(SMALLEST_PAGE, Math.floor(first / 2))
+      continue
     }
-    if (!page.node) break
-    nodes.push(...page.node.items.nodes.map((n) => n.content))
-    const { hasNextPage, endCursor } = page.node.items.pageInfo
-    if (!hasNextPage || !endCursor) break
-    cursor = endCursor
+    if (!page) return nodes
+    nodes.push(...page.nodes)
+    if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return nodes
+    cursor = page.pageInfo.endCursor
   }
+}
+
+/** Every result of one search. */
+async function searchAll(
+  token: string, q: string, query: string, viewer: string, fetchImpl: typeof fetch,
+): Promise<{ search: { nodes: unknown[] } }> {
+  const nodes = await allPages(async (cursor, first) =>
+    (await ask<{ search: PageOf<unknown> }>(token, query, { q, cursor, viewer, first }, fetchImpl)).search)
   return { search: { nodes } }
 }
 
-interface SubIssuePage { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: unknown[] }
+/** Every item of one project that a filter keeps, in the search's shape. */
+async function projectItems(
+  token: string, id: string, q: string, viewer: string, fetchImpl: typeof fetch,
+): Promise<{ search: { nodes: unknown[] } }> {
+  const nodes = await allPages(async (cursor, first) =>
+    (await ask<ItemsPage>(token, PROJECT_ITEMS_QUERY, { id, q, cursor, viewer, first }, fetchImpl)).node?.items ?? null)
+  return { search: { nodes: nodes.map((n) => n.content) } }
+}
+
+type SubIssuePage = PageOf<unknown>
 interface LightIssue {
   __typename: 'Issue'; id: string
   subIssuesSummary?: { total: number }; parent?: { id: string } | null
@@ -145,7 +150,7 @@ async function completeSubIssues(token: string, parent: ParentNode, fetchImpl: t
   if (!list) return
   let { hasNextPage, endCursor } = list.pageInfo
   while (hasNextPage && endCursor) {
-    const page = await gql<{ node: { subIssues: SubIssuePage } | null }>(
+    const page = await ask<{ node: { subIssues: SubIssuePage } | null }>(
       token, SUB_ISSUES_PAGE_QUERY, { id: parent.id, cursor: endCursor }, fetchImpl,
     )
     if (!page.node) break
@@ -176,7 +181,7 @@ async function hydrateParents(
   // A batch GitHub finds too heavy is split in two, until each part passes or is a single parent.
   const parentsOf = async (ids: string[]): Promise<(ParentNode | null)[]> => {
     try {
-      return (await gql<{ nodes: (ParentNode | null)[] }>(token, PARENTS_QUERY, { ids }, fetchImpl)).nodes
+      return (await ask<{ nodes: (ParentNode | null)[] }>(token, PARENTS_QUERY, { ids }, fetchImpl)).nodes
     } catch (e) {
       if (!(e instanceof ResourceLimitError) || ids.length < 2) throw e
       const half = Math.ceil(ids.length / 2)
@@ -197,12 +202,12 @@ async function hydrateParents(
 }
 
 /** The projects these items are on, each fetched once per call and kept for PROJECT_CACHE_MS. */
-function metasOf(token: string, items: WorkItem[], fetchImpl: typeof fetch): Promise<ProjectMeta[]> {
-  const metas = new Map<string, Promise<ProjectMeta>>()
+async function metasOf(token: string, items: WorkItem[], fetchImpl: typeof fetch): Promise<ProjectMeta[]> {
+  const metas = new Map<string, Promise<ProjectMeta | null>>()
   for (const id of items.flatMap((i) => i.projectValues.map((v) => v.projectId))) {
     if (!metas.has(id)) metas.set(id, projectMeta(token, id, fetchImpl))
   }
-  return Promise.all(metas.values())
+  return (await Promise.all(metas.values())).filter((m) => m !== null)
 }
 
 /**
@@ -229,7 +234,7 @@ export async function fetchMine(
 ): Promise<{
   viewer: string; viewerName: string | null; items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]
 }> {
-  const { viewer: { login: viewer, name } } = await gql<{ viewer: { login: string; name: string | null } }>(
+  const { viewer: { login: viewer, name } } = await ask<{ viewer: { login: string; name: string | null } }>(
     token, VIEWER_QUERY, {}, fetchImpl,
   )
 

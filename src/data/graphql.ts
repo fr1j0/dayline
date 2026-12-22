@@ -60,11 +60,34 @@ function missingScopes(errors: GqlError[]): string[] {
   return [...found]
 }
 
+/** A request with no full answer by then is cancelled: a sync waits for each one, so one that hangs would hold up all. */
+export const REQUEST_TIMEOUT_MS = 30_000
+
 export async function gql<T>(
   token: string, query: string, variables: object, fetchImpl: typeof fetch = fetch,
 ): Promise<T> {
+  const abort = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  // Raced, not only cancelled: the wait ends on time whatever the web view does with the signal.
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('GitHub took too long to answer'))
+      abort.abort()
+    }, REQUEST_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([request<T>(token, query, variables, fetchImpl, abort.signal), late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function request<T>(
+  token: string, query: string, variables: object, fetchImpl: typeof fetch, signal: AbortSignal,
+): Promise<T> {
   const res = await fetchImpl(ENDPOINT, {
     method: 'POST',
+    signal,
     headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, variables }),
   })

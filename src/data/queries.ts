@@ -74,10 +74,10 @@ const ITEM = (myReviews: number) => `
         }
       }`
 
-// One search page.
+// One search page, `first` results at a time (smaller when GitHub finds a page too heavy).
 const SEARCH = (myReviews: number) => `
-query Search($q: String!, $cursor: String, $viewer: String!) {
-  search(type: ISSUE, query: $q, first: 50, after: $cursor) {
+query Search($q: String!, $cursor: String, $viewer: String!, $first: Int!) {
+  search(type: ISSUE, query: $q, first: $first, after: $cursor) {
     pageInfo { hasNextPage endCursor }
     nodes { ${ITEM(myReviews)} }
   }

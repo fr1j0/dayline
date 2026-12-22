@@ -28,6 +28,16 @@ describe('fetchDescription', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2)
   })
 
+  it('forgets a description that lands after the sign-out it was asked before', async () => {
+    let land = () => {}
+    const slow = vi.fn(() => new Promise<Response>((r) => { land = () => r(new Response(JSON.stringify({ data: { node: { bodyText: 'old' } } }))) }))
+    const before = fetchDescription('tok', 'I_4', slow)
+    clearDescriptions()
+    land()
+    await before
+    expect(await fetchDescription('tok2', 'I_4', answer('new'))).toBe('new')
+  })
+
   it('reads a missing node as no description', async () => {
     expect(await fetchDescription('tok', 'I_3', answer(null))).toBe('')
   })
