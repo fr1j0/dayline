@@ -1,7 +1,7 @@
 import type { UpdatesControl } from '../../state/useUpdates'
 import { useEffect, useState } from 'react'
 import type { Lane, MineSettings, ProjectMeta, StatusMappings, WeekStart } from '../../domain/types'
-import { guessLane } from '../../rules/statusMap'
+import { guessLane, laneUnsure } from '../../rules/statusMap'
 import type { Settings } from '../../state/settings'
 import { Icon, type OcticonName } from '../Icon'
 import { Segmented } from '../Segmented'
@@ -168,6 +168,21 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose,
                     {f.options.map((option, oi) => (
                       <div key={option} className="st-row">
                         <span className="pl st-opt">{option}</span>
+                        {laneUnsure(settings.statusMappings, p.id, f.name, option) && (
+                          <span className="st-unsure">
+                            Not sure
+                            <button
+                              type="button" className="st-keep" aria-label={`Keep ${LANES[0].name} for ${option}`}
+                              onClick={(e) => {
+                                // The button goes away: the keyboard goes on from the lane it keeps.
+                                e.currentTarget.closest('.st-row')?.querySelector<HTMLInputElement>('input:checked')?.focus()
+                                onChange({ ...settings, statusMappings: withLane(settings.statusMappings, p.id, f.name, option, 'next') })
+                              }}
+                            >
+                              Keep Next
+                            </button>
+                          </span>
+                        )}
                         <Segmented
                           name={`lane-${pi}-${fi}-${oi}`} label={`${f.name}: ${option}`}
                           options={LANES.map((l) => ({ ...l, tone: LANE_CLASS[l.value] }))}

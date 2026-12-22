@@ -16,7 +16,7 @@ const dayText = (ymd: string) =>
  * An open card's details, in the card itself, under its own lines (the board's answer to a click, as the table's
  * row details are): only what the card does not already say. The start of the description; the due date, unless the
  * card's signal gives it; an issue's pull requests with their state, unless a large card lists them; who is on it and
- * when it changed, that last unless a large card says it. A parent's sub-issues stay in its own list, below.
+ * when it changed, that last unless a large card says it; and that its lane was only guessed, when it was. A parent's sub-issues stay in its own list, below.
  */
 export function CardDetail({ card, size = 'medium', today, onOpen, loadDescription }: {
   card: Card; size?: CardSize; today: Date
@@ -64,6 +64,12 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
             )
           })}
         </ul>
+      )}
+      {card.unsureOf && (
+        <div className="cdx-row cdx-unsure">
+          <Icon name="question" size={12} />
+          <span className="cdx-t">Dayline doesn't know “{card.unsureOf}”, so this is in Next. Choose its lane in Settings.</span>
+        </div>
       )}
       {(who || !large) && (
         <div className="cdx-row cdx-ft">

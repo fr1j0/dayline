@@ -89,6 +89,8 @@ export interface Card {
   requestedBy?: string | null                     // review cards: who asked for the review
   /** The lane the card's project status means on its own (statusLane): its status chip's colour, never the lane's. */
   statusLane?: Lane | null
+  /** The status that put the card in Next only because Dayline does not know its name (laneUnsure). */
+  unsureOf?: string
   /** Set while browsing a past day: 'now' shows work as it is today, not as it was then. */
   dim?: 'now'
 }

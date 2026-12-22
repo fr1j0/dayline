@@ -12,6 +12,11 @@ const PROGRESS = [
 ]
 /** Under way only as "In development" or "Under test": "Ready for development" still waits for someone to begin. */
 const UNDER_WAY = /\b(?:in|under) (?:dev|development|implementation|test)\b/
+/** Work that waits: Next, as any name Dayline does not know is, but these it knows. */
+const WAITING = [
+  'backlog', 'todo', 'do', 'new', 'open', 'ready', 'next', 'planned', 'planning', 'triage', 'queued', 'queue', 'upcoming', 'later', 'inbox',
+  'icebox', 'idea', 'ideas', 'pending', 'waiting', 'blocked', 'hold', 'paused', 'stuck', 'unreviewed',
+]
 /** "To be done" is not done, and an "Active backlog" is a backlog. */
 const NEGATIONS = ['not', 'no', 'needs', 'be', 'backlog']
 
@@ -23,14 +28,20 @@ function isNegated(word: string): boolean {
   return word.startsWith('in') && ['complete', 'completed'].includes(word.slice(2))
 }
 
-export function guessLane(option: string): Lane {
+/** The lane a status name says, or null when Dayline knows none of its words. */
+function readLane(option: string): Lane | null {
   const words = option.toLowerCase().match(/[a-z]+/g) ?? []
   const has = (list: string[]) => words.some((w) => list.includes(w))
   if (words.some(isNegated)) return 'next'
   if (has(DONE) || has(DROPPED) || WONT.test(words.join(' '))) return 'done'
   if (has(DELIVERED)) return has(SHORT_OF_USERS) ? 'progress' : 'done'
   if (has(PROGRESS) || UNDER_WAY.test(words.join(' '))) return 'progress'
-  return 'next'
+  return has(WAITING) ? 'next' : null
+}
+
+/** The lane for a status nobody chose one for: what its name says, else Next. */
+export function guessLane(option: string): Lane {
+  return readLane(option) ?? 'next'
 }
 
 const own = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k)
@@ -41,6 +52,11 @@ function savedLane(m: StatusMappings, projectId: string, field: string, option: 
   if (!own(fields, field)) return undefined
   const options = fields[field]
   return own(options, option) ? options[option] : undefined
+}
+
+/** Whether a status is in Next only because Dayline does not know its name, and no lane was chosen for it. */
+export function laneUnsure(m: StatusMappings, projectId: string, field: string, option: string): boolean {
+  return savedLane(m, projectId, field, option) === undefined && readLane(option) === null
 }
 
 /**

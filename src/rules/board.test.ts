@@ -421,3 +421,29 @@ describe('buildBoard: the status colour stands still', () => {
     expect([of('b').lane, of('b').statusLane]).toEqual(['next', 'next'])
   })
 })
+
+describe('buildBoard: a lane that was guessed', () => {
+  const one = (item: Partial<WorkItem>, mappings = {}) => {
+    const b = buildBoard({
+      items: [mk({ id: 'x', projectValues: [vals({ status: status('Parked') })], ...item })], reviews: [], projects: [meta()],
+      mappings, filterProjectId: null, doneWindowDays: 7, today,
+    })
+    return Object.values(b.cells).flatMap((row) => Object.values(row).flat()).find((c) => c.key === 'x')!
+  }
+
+  it('says so when the status decides the lane and Dayline does not know its name', () => {
+    expect(one({})).toMatchObject({ lane: 'next', unsureOf: 'Parked' })
+  })
+
+  it('says nothing for a known name, or once a lane is chosen', () => {
+    expect(one({ projectValues: [vals({ status: status('Backlog') })] }).unsureOf).toBeUndefined()
+    expect(one({ projectValues: [] }).unsureOf).toBeUndefined()
+    expect(one({}, { p1: { Status: { Parked: 'progress' } } }).unsureOf).toBeUndefined()
+  })
+
+  it('says nothing when something else decides it: a pull request, a closed issue, a parent with sub-issues', () => {
+    expect(one({ kind: 'pr', pulls: [pull()] }).unsureOf).toBeUndefined()
+    expect(one({ state: 'closed', closedReason: 'completed', closedAt: '2026-12-16T01:00:00Z' }).unsureOf).toBeUndefined()
+    expect(one({ subIssues: [mk({ id: 'kid' })], subIssuesTotal: 1 }).unsureOf).toBeUndefined()
+  })
+})
