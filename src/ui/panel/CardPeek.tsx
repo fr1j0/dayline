@@ -4,6 +4,7 @@ import { updatedAgo } from '../../rules/time'
 import { People } from '../board/Card'
 import { Icon, type OcticonName } from '../Icon'
 import { statusTone } from '../../rules/statusTone'
+import { useDescription } from '../useDescription'
 
 /** What the preview shows of one card: the board's card when it has one, else the bare item (Done's finished work). */
 export interface PeekSource { item: WorkItem; card: Card | null }
@@ -71,14 +72,8 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
   const failing = signal?.kind === 'checks_failing' ? item.pulls.find((p) => p.checks === 'fail') ?? null : null
   const ago = updatedAgo(item.updatedAt, now).replace(/^Updated /, '')
   // The description, asked for when the preview opens: a shimmer while it comes, nothing when it is empty or fails.
-  const [description, setDescription] = useState<string | null | 'loading'>(loadDescription ? 'loading' : null)
-  useEffect(() => {
-    if (!loadDescription) return
-    let live = true
-    setDescription('loading')
-    loadDescription(item.id).then((t) => { if (live) setDescription(t?.trim() || null) }, () => { if (live) setDescription(null) })
-    return () => { live = false }
-  }, [item.id, loadDescription])
+  const loaded = useDescription(item.id, loadDescription)
+  const description = loaded.state === 'loaded' ? loaded.text : null
 
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -101,7 +96,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
     if (cardBottom - 8 + h <= room - 8) setTop(cardBottom - 8)
     else if (cardTop + 8 - h >= 8) setTop(cardTop + 8 - h)
     else setTop(Math.max(8, room - 8 - h))
-  }, [cardTop, cardBottom, item.id, description])
+  }, [cardTop, cardBottom, item.id, loaded])
   // Focus goes to the popover itself, so keys (Esc, Tab to its buttons) work in it, and a click draws no focus ring on
   // its first button: WebKit rings a button focused by script, even after a mouse click.
   useEffect(() => { box.current?.focus({ preventScroll: true }) }, [item.id])
@@ -224,10 +219,10 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
             )}
           </div>
         )}
-        {description === 'loading' && (
+        {loaded.state === 'loading' && (
           <div className="ydp-desc loading" aria-label="Loading the description"><i /><i /><i /></div>
         )}
-        {description && description !== 'loading' && <p className="ydp-desc">{description}</p>}
+        {description && <p className="ydp-desc">{description}</p>}
         {facts.length > 0 && (
           <ul className="ydp-facts">
             {facts.map((f) => (

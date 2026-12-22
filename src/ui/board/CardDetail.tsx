@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
 import type { Card } from '../../domain/types'
 import { urgentSignal, type CardSize } from '../../rules/cardSize'
 import { cardValues } from '../../rules/signal'
 import { updatedAgo } from '../../rules/time'
 import { Icon } from '../Icon'
 import { pullState } from '../panel/CardPeek'
+import { missingText, useDescription } from '../useDescription'
 
 const SHOWN_PEOPLE = 3
 
@@ -24,14 +24,8 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
   loadDescription?(id: string): Promise<string | null>
 }) {
   const { item } = card
-  const [description, setDescription] = useState<string | null | 'loading'>(loadDescription ? 'loading' : null)
-  useEffect(() => {
-    if (!loadDescription) return
-    let live = true
-    setDescription('loading')
-    loadDescription(item.id).then((t) => { if (live) setDescription(t?.trim() || null) }, () => { if (live) setDescription(null) })
-    return () => { live = false }
-  }, [item.id, loadDescription])
+  const loaded = useDescription(item.id, loadDescription)
+  const description = loaded.state === 'loaded' ? loaded.text : null
 
   const large = size === 'large'
   const target = cardValues(card)?.targetDate ?? null
@@ -48,9 +42,9 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
   return (
     <div className="cdx" role="region" aria-label={`Details of #${item.number} ${item.title}`}>
       {loadDescription && (
-        description === 'loading'
+        loaded.state === 'loading'
           ? <div className="cdx-shim" aria-label="Loading the description"><i /><i /><i /></div>
-          : <p className={description ? 'cdx-desc' : 'cdx-desc none'}>{description ?? 'No description'}</p>
+          : <p className={description ? 'cdx-desc' : 'cdx-desc none'}>{description ?? missingText(loaded)}</p>
       )}
       {due && (
         <div className="cdx-row"><Icon name="calendar" size={12} /><span className="cdx-t">Due {dayText(due)}</span></div>

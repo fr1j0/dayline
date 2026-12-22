@@ -138,6 +138,13 @@ describe('Header', () => {
     expect(container.querySelector('.notice.bad')).toHaveTextContent("Your token can't read projects.")
   })
 
+  it('offers to sign in with a new token when the project scope is missing, as the collapsed dropdown does', () => {
+    const onSignIn = vi.fn()
+    render(<Header {...props({ notice: { kind: 'scope', missing: ['read:project'] }, onSignIn })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(onSignIn).toHaveBeenCalledTimes(1)
+  })
+
   it('ignores J and K while focus is in the command bar', () => {
     render(<><Header {...props({ bar: <div data-cmdbar=""><button type="button">Token</button></div> })} /><BoardView board={board} onOpen={() => {}} /></>)
     const token = screen.getByRole('button', { name: 'Token' })
