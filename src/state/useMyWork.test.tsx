@@ -714,6 +714,40 @@ describe('useMyWork: quick filters and project scope', () => {
     expect(fetchBoardMock).toHaveBeenCalledTimes(1)
   })
 
+  it('syncs my work each time, and the whole board only every 15 minutes, on Refresh, or further back', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const meta = (id: string) => ({
+        id, number: 1, title: `Project ${id}`, owner: 'acme', url: 'https://github.com/orgs/acme/projects/1', colorIndex: 0,
+        statusFields: [], iteration: null, size: null, estimateFieldName: null, targetDateFieldName: null, priority: null,
+      })
+      const theirs = { ...plainOne, id: 'I_900', number: 900, reasons: [] }
+      const hook = await loaded([failing])
+      fetchBoardMock.mockResolvedValue({ items: [theirs], projects: [meta('P_theirs')] })
+      act(() => hook.current.setSettings({ ...hook.current.settings, expanded: true, filters: [] }))
+      await waitFor(() => expect(cardsOf(hook)).toContain(900))
+      expect(fetchBoardMock).toHaveBeenCalledTimes(1)
+      for (const minutes of [5, 10]) {
+        vi.setSystemTime(Date.now() + 5 * 60_000)
+        await refreshWith(hook, [failing, plainOne])
+        expect(fetchBoardMock, `${minutes} minutes on`).toHaveBeenCalledTimes(1)
+      }
+      // Meanwhile it stays, with its projects, beside my fresh work.
+      expect(cardsOf(hook)).toEqual(expect.arrayContaining([7, 310, 900]))
+      expect(hook.current.projects.map((p) => p.id)).toContain('P_theirs')
+      vi.setSystemTime(Date.now() + 5 * 60_000)
+      await refreshWith(hook, [failing])
+      await waitFor(() => expect(fetchBoardMock).toHaveBeenCalledTimes(2))
+      await act(async () => { await hook.current.refreshNow() })
+      expect(fetchBoardMock).toHaveBeenCalledTimes(3)
+      // Closed work from before what it holds: fetched again at once.
+      act(() => hook.current.setSettings({ ...hook.current.settings, doneWindowDays: 14 }))
+      await waitFor(() => expect(fetchBoardMock).toHaveBeenCalledTimes(4))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('does not fetch the whole board while collapsed, which never shows it, and fetches it on expanding', async () => {
     const hook = await loaded([failing, plainOne])
     act(() => hook.current.setSettings({ ...hook.current.settings, expanded: false, filters: [] }))

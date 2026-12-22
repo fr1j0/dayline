@@ -42,8 +42,16 @@ describe('quick filters', () => {
     expect(matchesFilter(card({}, { reasons: [] }), 'mine', ctx)).toBe(false)
   })
 
-  it('shows the whole board only without Mine', () => {
+  it('shows the whole board only without Mine, or a filter that only my own work can pass', () => {
     expect(wantsWholeBoard(['mine', 'bugs'])).toBe(false)
+    // What the whole board adds has no reason to be mine and is no review: none of it passes these.
+    const theirs = card({}, { reasons: [] })
+    for (const f of ['assigned', 'created', 'review'] as const) {
+      expect(matchesFilter(theirs, f, ctx)).toBe(false)
+      expect(wantsWholeBoard([f])).toBe(false)
+      expect(wantsWholeBoard(['bugs', f])).toBe(false)
+    }
+    expect(wantsWholeBoard(['needsMe'])).toBe(true)
     expect(wantsWholeBoard(['bugs'])).toBe(true)
     expect(wantsWholeBoard([])).toBe(true)
   })
