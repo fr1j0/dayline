@@ -1178,19 +1178,47 @@ const CHECKS: Check[] = [
         const kid = document.querySelectorAll('.kid')[1]
         const box = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.right, r.top].map(Math.round) }
         return { kids: [...document.querySelectorAll('.kid')].slice(0, 3).map(box), list: document.querySelector('.kids')!.getBoundingClientRect().right,
-          details: kid.nextElementSibling!.getBoundingClientRect(), row: kid.getBoundingClientRect().bottom, open: kid.getAttribute('aria-expanded') }
+          details: kid.nextElementSibling!.getBoundingClientRect(), row: kid.getBoundingClientRect().bottom, open: kid.getAttribute('aria-expanded'),
+          number: kid.querySelector('.nm')!.getBoundingClientRect().left, text: kid.nextElementSibling!.querySelector('.cdx')?.getBoundingClientRect().left,
+          // How far its band stops short of the card's two edges, as far as the folds around it let it show.
+          short: (() => {
+            const c = kid.closest('.cd')!.getBoundingClientRect(), b = kid.parentElement!.getBoundingClientRect()
+            let [l, r] = [b.left, b.right]
+            for (let e = kid.parentElement!.parentElement!; !e.classList.contains('cd'); e = e.parentElement!) {
+              if (getComputedStyle(e).overflowX === 'visible') continue
+              const o = e.getBoundingClientRect(); l = Math.max(l, o.left); r = Math.min(r, o.right)
+            }
+            return Math.max(Math.abs(l - c.left), Math.abs(r - c.right))
+          })(),
+          fill: getComputedStyle(kid.parentElement!).backgroundColor, card: getComputedStyle(kid.closest('.cd')!).backgroundColor }
       })
+      // A title of two lines, once it is open.
+      await page.evaluate(() => { document.querySelectorAll('.kid .kt')[1].textContent = 'Page layouts: every screen of the portal, from the shared grid' })
       const before = await at()
+      const gap = before.kids[2][2] - before.kids[1][2]
       await page.locator('.kid .kt').nth(1).click()
       await page.waitForSelector('.kid-d.open .cdx')
       await settle(page)
       const after = await at()
       const problems: string[] = []
+      if (gap > 30) problems.push(`closed sub-issues are ${gap}px apart`)
       if (after.open !== 'true') problems.push('a click on its title does not open it')
       const dy = after.kids[0][2] - before.kids[0][2]
       if (after.kids[1][2] - before.kids[1][2] !== dy) problems.push('the open sub-issue moves against the one above it')
       if (after.kids.some((k, i) => k[0] !== before.kids[i][0] || k[1] !== before.kids[i][1])) problems.push('the list changes width')
       if (after.details.height < 40 || Math.abs(after.details.top - after.row) > 1) problems.push('its details are not right under it')
+      const lines = await page.evaluate(() => {
+        const kid = document.querySelectorAll('.kid')[1]
+        const range = document.createRange(); range.selectNodeContents(kid.querySelector('.kt')!)
+        const middle = (r: DOMRect) => r.top + r.height / 2
+        const rows = [...range.getClientRects()].map(middle)
+        return { count: rows.length, off: ['.km svg', '.nm'].map((s) => Math.abs(middle(kid.querySelector(s)!.getBoundingClientRect()) - rows[0])) }
+      })
+      if (lines.count !== 2) problems.push(`its title takes ${lines.count} lines, not the 2 this check needs`)
+      if (lines.off.some((d) => d > 1.5)) problems.push(`its mark and number are ${lines.off.map((d) => d.toFixed(1)).join(' and ')}px off its title's first line`)
+      if (after.text === undefined || Math.abs(after.text - after.number) > 1) problems.push('its details do not line up with its number')
+      if (after.fill === after.card || after.fill === 'rgba(0, 0, 0, 0)') problems.push('its band is the colour of the card')
+      if (after.short > 1.5) problems.push(`its band stops ${after.short.toFixed(1)}px short of the card's edge`)
       if (after.details.right > after.list + 1) problems.push('its details are wider than the list')
       await page.keyboard.press('Escape')
       await settle(page)

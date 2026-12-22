@@ -37,14 +37,14 @@ function childCard(parent: CardModel, { item, lane, statusLane }: Child): CardMo
   }
 }
 
-/** One sub-issue: a click opens its details under it, as a card's does; its number opens it on GitHub. */
+/** One sub-issue: a click opens its details under it, the two on one band; its number opens it on GitHub. */
 function ChildRow({ child, parent, open, today, onToggle, onOpen, loadDescription }: {
   child: Child; parent: CardModel; open: boolean; today: Date
   onToggle(id: string): void; onOpen(url: string): void; loadDescription?(id: string): Promise<string | null>
 }) {
   const { item, lane } = child
   return (
-    <>
+    <div className={open ? 'kid-w open' : 'kid-w'}>
       <button
         type="button" className={child.mine ? 'kid' : 'kid not-mine'} data-lane={lane} data-kid={item.id} aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); onToggle(item.id) }}
@@ -57,13 +57,9 @@ function ChildRow({ child, parent, open, today, onToggle, onOpen, loadDescriptio
         )}
       </button>
       <Collapse open={open} className="kid-d">
-        <CardDetail card={childCard(parent, child)} today={today} onOpen={onOpen} loadDescription={loadDescription} />
-        {/* The number is the pointer's shortcut only. */}
-        <button type="button" className="cdx-link kid-gh" aria-label={`Open #${item.number} on GitHub`} onClick={() => onOpen(item.url)}>
-          <Icon name="mark-github" size={12} />Open on GitHub
-        </button>
+        <CardDetail card={childCard(parent, child)} today={today} onOpen={onOpen} loadDescription={loadDescription} link />
       </Collapse>
-    </>
+    </div>
   )
 }
 
@@ -188,13 +184,13 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
         </Collapse>
       )}
       {children.length > 0 && (
-        <Collapse open={listed}>
+        <Collapse open={listed} className="kids-fold">
           {/* Its own region: a click in it (a gap, Show all) is never a click on the card. */}
           <div className="kids" ref={kidsRef} onClick={stop} onKeyDown={foldOnEsc}>
             {first.map(childRow)}
             {rest.length > 0 && (
               <>
-                <Collapse open={all}>
+                <Collapse open={all} className="kids-fold">
                   {rest.map(childRow)}
                 </Collapse>
                 <button
