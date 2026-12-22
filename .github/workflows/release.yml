@@ -65,8 +65,10 @@ jobs:
 
       # Signed with the Apple Developer ID and notarized when its five secrets are set (docs/development.md), so macOS opens
       # a new install without the xattr step. With none of them the build is unsigned, as before; with some, it stops.
+      # The repository variable APPLE_SIGNING=off leaves them unused, for when Apple cannot notarize.
       - name: Apple signing
         env:
+          APPLE_SIGNING: ${{ vars.APPLE_SIGNING }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
@@ -77,7 +79,10 @@ jobs:
           for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_P8; do
             if [ -z "${!name}" ]; then missing+=("$name"); fi
           done
-          if [ ${#missing[@]} -eq 5 ]; then
+          if [ "$APPLE_SIGNING" = off ]; then
+            echo "::warning::APPLE_SIGNING is off: this release is not signed with a Developer ID"
+            echo "APPLE_SIGNED=" >> "$GITHUB_ENV"
+          elif [ ${#missing[@]} -eq 5 ]; then
             echo "::warning::The Apple secrets are not set: this release is not signed with a Developer ID"
             echo "APPLE_SIGNED=" >> "$GITHUB_ENV"
           elif [ ${#missing[@]} -gt 0 ]; then
