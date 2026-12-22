@@ -653,10 +653,10 @@ function menuProblems(): string[] {
   return out
 }
 
-/** The window at a size, with the frames drawn that a chart needs to follow it. */
+/** The window at a size, what follows it (the charts) settled. */
 async function resize(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height })
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height] as const)
   await settle(page)
 }
 
