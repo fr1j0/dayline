@@ -1035,6 +1035,29 @@ const CHECKS: Check[] = [
       return problems
     },
   },
+  // Flow with nothing to show, in the smallest window and a large one: its card whole, in the middle, and the page
+  // behind it never makes the window scroll.
+  ...(['rate', 'failed'] as const).flatMap((why) => ([[820, 520], [1240, 900]] as const).map(([width, height]): Check => ({
+    name: `Flow at ${width}×${height}, ${why === 'rate' ? 'GitHub limiting' : 'history failed'}: the card whole and centred, nothing scrolls`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&history=failed${why === 'rate' ? '&notice=rate' : ''}`,
+    run: async (page) => {
+      await page.setViewportSize({ width, height })
+      await settle(page)
+      return page.evaluate((why) => {
+        const problems: string[] = []
+        const host = document.querySelector('.mt-scroll')!
+        const card = document.querySelector('.fw-card')!
+        const [h, c] = [host.getBoundingClientRect(), card.getBoundingClientRect()]
+        if (c.top < h.top + 3.5 || c.bottom > h.bottom - 3.5 || c.left < h.left || c.right > h.right) problems.push('the card is cut off')
+        if (Math.abs((c.left + c.right) / 2 - (h.left + h.right) / 2) > 1) problems.push('the card is not centred')
+        if (host.scrollHeight > host.clientHeight + 1 || host.scrollWidth > host.clientWidth + 1) problems.push('the page scrolls')
+        if (card.scrollWidth > card.clientWidth + 1) problems.push('the card is wider than its box')
+        if ((why === 'rate') !== (document.querySelector('.fw-ring') !== null)) problems.push('the countdown is for the limit only')
+        return problems
+      }, why)
+    },
+  }))),
   // The footer at the smallest window, with each long thing Sync can say beside it: every control whole, inside the
   // line, none over another; the note whole, never cut short.
   ...(['offline', 'rate', 'failed'] as const).map((notice): Check => ({
