@@ -330,9 +330,11 @@ describe('theme.css consistency', () => {
     for (const [link, number] of links) {
       expect(bodyOf(link), link).toMatch(/cursor:\s*pointer/)
       expect(bodyOf(link), link).not.toMatch(/cursor:\s*default/)
-      const hover = bodyOf(`${link}:hover${number}`)
+      const hover = bodyOf(`${link}${number}:hover`)
       expect(hover, link).toMatch(/color:\s*var\(--ac\)/)
       expect(hover, link).toMatch(/text-decoration:\s*underline/)
+      // In a row that opens GitHub as a whole, the number reacts to the pointer on itself, not on the title beside it.
+      if (number) expect(rules.flatMap(([sel]) => sel.split(',').map((x) => x.trim())), link).not.toContain(`${link}:hover${number}`)
     }
   })
 
