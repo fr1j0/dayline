@@ -33,3 +33,20 @@ The last step updates the Homebrew cask in [`fr1j0/homebrew-dayline`](https://gi
 ```sh
 node scripts/render-cask.mjs <version> <sha256> > ../homebrew-dayline/Casks/dayline.rb
 ```
+
+### Signing with an Apple Developer ID
+
+A release is signed and notarized when all five of these secrets are set, and unsigned when none is. With only some, or when the signed app fails macOS's own checks, it stops before publishing.
+
+| Secret | What it holds |
+|---|---|
+| `APPLE_CERTIFICATE` | The Developer ID Application certificate with its private key, exported from Keychain Access as a `.p12`, in base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | The password chosen for that export |
+| `APPLE_API_ISSUER` | The Issuer ID, above the list of keys in App Store Connect (Users and Access, Integrations) |
+| `APPLE_API_KEY` | The Key ID of a team key there with Developer access |
+| `APPLE_API_KEY_P8` | The contents of that key's `.p8` file, which can be downloaded only once |
+
+To release without them for a while, as when Apple refuses to notarize, set the repository variable `APPLE_SIGNING` to
+`off`: the release is unsigned, a pre-release, and says how to open it. Delete the variable to sign again.
+
+After the first signed release, take the `xattr` step out of the README. The Homebrew cask and the release notes leave it out by themselves.
