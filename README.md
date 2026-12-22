@@ -26,10 +26,11 @@ Every issue, pull request and review that's yours, from every project, on one ca
 brew tap fr1j0/dayline
 brew trust fr1j0/dayline
 brew install --cask dayline
-xattr -dr com.apple.quarantine /Applications/Dayline.app
 ```
 
-The last line is there because Dayline isn't signed with an Apple Developer ID yet, and macOS blocks unsigned apps. Prefer a download? Get the `.dmg` from [Releases](https://github.com/fr1j0/dayline/releases), drag Dayline to Applications, then run that same line.
+Prefer a download? Get the `.dmg` from [Releases](https://github.com/fr1j0/dayline/releases) and drag Dayline to Applications. It's signed and notarized by Apple.
+
+Dayline needs macOS 13 or later. On macOS 13 it syncs only while it's open; from macOS 14 it keeps going in the background.
 
 Open Dayline and sign in with your [GitHub token](#your-token). After that, <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>M</kbd> opens it from anywhere.
 
@@ -109,7 +110,6 @@ On a version before 0.9.0, update once with Homebrew to get there:
 
 ```sh
 brew upgrade --cask dayline
-xattr -dr com.apple.quarantine /Applications/Dayline.app
 ```
 
 ## Build it yourself
