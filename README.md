@@ -72,6 +72,15 @@ Prefer rows? <kbd>⌘</kbd> <kbd>2</kbd> turns it into a table you can sort. Cli
 
 <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>S</kbd> turns your week into a script you can read out, with a teleprompter, a timer and a copy button. It's put together from what you closed, merged and reviewed. No AI, nothing made up.
 
+## See how your week flows
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.webp">
+  <img src="docs/images/flow-light.webp" alt="Flow: this week's throughput, pull request cycle time, review time and work in progress, with charts and your open pull requests">
+</picture>
+
+**Flow**, in the footer, shows how much you finished, how long your pull requests and reviews took, and what has gone stale. It compares this week with your own previous four, and with nobody else's.
+
 ## Made for the keyboard
 
 | Keys | |
