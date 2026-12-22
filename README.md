@@ -31,7 +31,7 @@ xattr -dr com.apple.quarantine /Applications/Dayline.app
 
 The last line is there because Dayline isn't signed with an Apple Developer ID yet, and macOS blocks unsigned apps. Prefer a download? Get the `.dmg` from [Releases](https://github.com/fr1j0/dayline/releases), drag Dayline to Applications, then run that same line.
 
-Dayline needs macOS 13 or later. On macOS 13 it syncs only while it's open; from macOS 14 it keeps going in the background.
+Dayline needs macOS 13 or later.
 
 Open Dayline and sign in with your [GitHub token](#your-token). After that, <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>M</kbd> opens it from anywhere.
 

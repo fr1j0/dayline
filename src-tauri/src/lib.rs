@@ -66,6 +66,7 @@ pub fn run() {
         .setup(|app| {
             tray::setup(app.handle())?;
             register_shortcut(app.handle());
+            tray::start_beat(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

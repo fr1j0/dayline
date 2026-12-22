@@ -18,6 +18,11 @@ const fetchMineMock = vi.fn()
 const fetchBoardMock = vi.fn()
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock(...a) }))
+/** What listens for the Rust side's events, by name. */
+const heard = new Map<string, () => void>()
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: async (name: string, run: () => void) => { heard.set(name, run); return () => { if (heard.get(name) === run) heard.delete(name) } },
+}))
 vi.mock('@tauri-apps/plugin-store', () => ({
   load: vi.fn(async (name: string) => {
     if (name === 'settings.json' && gate.settingsLoad) await gate.settingsLoad
@@ -58,7 +63,7 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
   sendNotification: (...a: unknown[]) => sendMock(...a),
 }))
 
-import { REFRESH_MS, useMyWork } from './useMyWork'
+import { REFRESH_MS, SYNC_BEAT, useMyWork } from './useMyWork'
 import { DEFAULT_SETTINGS } from './settings'
 import { GithubError, RateLimitError } from '../data/graphql'
 
@@ -177,6 +182,47 @@ describe('useMyWork', () => {
       vi.setSystemTime(new Date(2026, 11, 16, 10, 15))
       act(() => tick())
       await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
+    } finally {
+      vi.useRealTimers()
+      intervals.mockRestore()
+      focused.mockRestore()
+    }
+  })
+
+  it('syncs on the Rust side\'s beat when macOS has paused the page\'s own timer, and never twice for one tick', async () => {
+    const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    const intervals = vi.spyOn(globalThis, 'setInterval')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const at = (minute: number, second = 0) => vi.setSystemTime(new Date(2026, 11, 16, 10, minute, second))
+    const settled = () => new Promise((r) => setTimeout(r, 20))
+    try {
+      at(0)
+      const { unmount } = renderHook(() => useMyWork())
+      await waitFor(() => expect(heard.has(SYNC_BEAT)).toBe(true))
+      await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(1))
+      await act(settled)
+      const timer = intervals.mock.calls.find(([, ms]) => ms === REFRESH_MS)![0] as () => void
+      const beat = heard.get(SYNC_BEAT)!
+      // Both at once, the timer a little later: one sync.
+      at(5)
+      await act(async () => { beat(); await settled() })
+      at(5, 3)
+      await act(async () => { timer(); await settled() })
+      expect(fetchMineMock).toHaveBeenCalledTimes(2)
+      // The timer is paused from here: the beat alone goes on, on time.
+      at(10)
+      await act(async () => { beat(); await settled() })
+      expect(fetchMineMock).toHaveBeenCalledTimes(3)
+      // Hidden, it keeps the slower pace.
+      focused.mockReturnValue(false)
+      at(15)
+      await act(async () => { beat(); await settled() })
+      expect(fetchMineMock).toHaveBeenCalledTimes(3)
+      at(20)
+      await act(async () => { beat(); await settled() })
+      expect(fetchMineMock).toHaveBeenCalledTimes(4)
+      unmount()
+      expect(heard.has(SYNC_BEAT)).toBe(false)
     } finally {
       vi.useRealTimers()
       intervals.mockRestore()

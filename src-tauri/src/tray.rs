@@ -19,6 +19,10 @@ const QUIT_ID: &str = "quit";
 pub const DROPDOWN: &str = "dropdown";
 /// Sent to the dropdown each time it is shown; the page picks a new hello on it.
 pub const DROPDOWN_SHOWN: &str = "dropdown-shown";
+/// Sent to the dropdown every five minutes, shown or not; the page syncs on it when its own timer has not.
+pub const SYNC_BEAT: &str = "sync-beat";
+/// As often as the page's own timer (REFRESH_MS).
+const BEAT_EVERY: Duration = Duration::from_secs(300);
 /// Space between the menu bar and the top of the dropdown, in points.
 const GAP: f64 = 6.0;
 /// Space kept clear between the dropdown and the sides and bottom of the work area, in points.
@@ -384,6 +388,19 @@ fn announce_shown<R: Runtime>(app: &AppHandle<R>) {
     let _ = app.emit_to(DROPDOWN, DROPDOWN_SHOWN, ());
 }
 
+/// Keeps the hidden dropdown syncing on macOS 13, which pauses a hidden page's timers and has no setting against it
+/// (from macOS 14 `backgroundThrottling` in tauri.conf.json is that setting). An event wakes the page.
+pub fn start_beat<R: Runtime>(app: &AppHandle<R>) {
+    beat(app.clone(), BEAT_EVERY);
+}
+
+fn beat<R: Runtime>(app: AppHandle<R>, every: Duration) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(every);
+        let _ = app.emit_to(DROPDOWN, SYNC_BEAT, ());
+    });
+}
+
 /// Opens the dropdown (never closes it): for launching Dayline again from Finder or Spotlight,
 /// which is the way in when macOS hides the menu-bar icon (behind the notch, or switched off
 /// under System Settings > Menu Bar).
@@ -602,6 +619,21 @@ mod tests {
         announce_shown(app.handle());
         assert_eq!(heard.load(Ordering::SeqCst), 2);
         assert_eq!(elsewhere.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn the_beat_reaches_the_dropdown_again_and_again() {
+        use tauri::Listener;
+
+        let app = tauri::test::mock_app();
+        let dropdown = tauri::WebviewWindowBuilder::new(&app, DROPDOWN, Default::default()).build().unwrap();
+        let (tell, told) = std::sync::mpsc::channel();
+        dropdown.listen(SYNC_BEAT, move |_| { let _ = tell.send(()); });
+
+        beat(app.handle().clone(), Duration::from_millis(10));
+        for _ in 0..3 {
+            told.recv_timeout(Duration::from_secs(10)).expect("a beat");
+        }
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import { clearDescriptions } from '../data/description'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { load } from '@tauri-apps/plugin-store'
 import { clearProjectCache, fetchBoard, fetchMine, projectIdsOf } from '../data/fetchMine'
@@ -19,6 +20,10 @@ import { deriveViewState, type ViewState } from './viewState'
 
 /** The sync timer's tick. While the window is open, every tick syncs. */
 export const REFRESH_MS = 300_000
+/** The Rust side's own tick, as often: macOS 13 pauses a hidden page's timers, and this wakes it. */
+export const SYNC_BEAT = 'sync-beat'
+/** A tick this soon after another is the same one, from the other clock. */
+const SAME_TICK_MS = REFRESH_MS - 30_000
 /** While the window is hidden, the timer syncs only this often: the menu-bar dot stays current for half the cost. */
 export const HIDDEN_REFRESH_MS = 600_000
 /** A show (the window takes focus) this soon after the last good fetch uses the board as it is. */
@@ -395,10 +400,20 @@ export function useMyWork(): {
   useEffect(() => {
     if (!initialised) return
     const since = (at: number | null) => (at === null ? Infinity : Date.now() - at)
-    const timer = setInterval(() => {
+    let ticked: number | null = null
+    // The page's timer and the Rust side's beat both call it; whichever is first counts, and the other is skipped.
+    const tick = () => {
+      if (since(ticked) < SAME_TICK_MS) return
+      ticked = Date.now()
       if (!document.hasFocus() && since(lastFinished.current) < HIDDEN_REFRESH_MS - REFRESH_MS / 2) return
       refresh()
-    }, REFRESH_MS)
+    }
+    const timer = setInterval(tick, REFRESH_MS)
+    let unlisten: (() => void) | null = null
+    let gone = false
+    listen(SYNC_BEAT, tick)
+      .then((off) => { if (gone) off(); else unlisten = off })
+      .catch(() => {}) // outside Tauri the timer alone does it
     const onShow = () => {
       if (since(lastGood.current) < FOCUS_FLOOR_MS) return
       refresh()
@@ -406,6 +421,8 @@ export function useMyWork(): {
     window.addEventListener('focus', onShow)
     window.addEventListener('online', onShow)
     return () => {
+      gone = true
+      unlisten?.()
       clearInterval(timer)
       window.removeEventListener('focus', onShow)
       window.removeEventListener('online', onShow)
