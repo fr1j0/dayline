@@ -762,14 +762,28 @@ kbd {
   border: 0; background: none; text-align: left; border-radius: var(--r-xs);
 }
 .kid .nm { margin-right: 0; }
-.kid[aria-expanded=true] .kt { white-space: normal; overflow-wrap: anywhere; }
-/* Its details, under its title: past the lane mark, with no line above. */
-.kid-d > .collapse-in { padding-left: 20px; }
-.kid-d .cdx { margin-top: 0; padding-top: 0; border-top: 0; }
-.kid-gh { display: inline-flex; align-items: center; gap: 4px; margin: 8px 0; font-size: 12px; line-height: 16px; }
+/* Open, a sub-issue and its details sit on one band across the whole card, in a colour the card has neither at rest nor
+   hovered. The list's folds reach the card's edges to let it; the line that was clicked stays where it was. */
+.pc { --card-pad: 16px; }
+.pc.md { --card-pad: 12px; }
+.pc .kids-fold > .collapse-in, .kid-w { margin-left: calc(-1 * var(--card-pad)); margin-right: calc(-1 * var(--card-pad)); padding-left: var(--card-pad); padding-right: var(--card-pad); }
+.kid-w { transition: background-color var(--fold-ms) var(--ease), margin-bottom var(--fold-ms) var(--ease); }
+.kid-w.open { margin-bottom: 4px; background: var(--grp); }
+/* Its whole title, to be read: never struck through, its mark, number and signal on its first line. */
+.kid[aria-expanded=true] { align-items: flex-start; }
+.kid[aria-expanded=true] .km { height: 1.5em; align-items: center; }
+.kid[aria-expanded=true] .kt {
+  white-space: normal; overflow-wrap: anywhere; color: var(--tx); font-weight: 600; text-decoration: none;
+}
+/* Its details line up with its number: past the fold's 8px of room, the lane mark and the gap. */
+.kid-d > .collapse-in { padding-left: 28px; }
+/* The room under them is theirs, not the fold's: a fold's own padding shows even when it is closed. */
+.kid-d .cdx { margin-top: 0; padding: 0 0 8px; border-top: 0; }
+.kid-d .cdx-ft { padding-top: 8px; border-top: 1px solid var(--track); }
+.cdx .kid-gh { display: inline-flex; align-items: center; gap: 8px; color: var(--mt); }
 .kid .kt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kid .st { margin-left: auto; }
-.kid.not-mine {
+.kid.not-mine:not([aria-expanded=true]) {
   --fa: var(--dim-mt); --ac: var(--dim-mt); --ok: var(--dim-mt); --bad: var(--dim-mt); --lane-doing-ink: var(--dim-mt);
   color: var(--dim-tx);
 }
@@ -777,7 +791,7 @@ kbd {
 .kp { color: var(--lane-doing-ink); }
 .kt2 { color: var(--fa); }
 .kd { color: var(--ok); }
-.kt.dn { color: var(--fa); text-decoration: line-through; }
+.kid:not([aria-expanded=true]) .kt.dn { color: var(--fa); text-decoration: line-through; }
 .more {
   display: inline-block; border: 0; background: none; padding: 0; font-size: 12px; color: var(--ac); font-weight: 500;
   margin-top: 4px; border-radius: var(--r-xs); cursor: default;

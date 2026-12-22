@@ -18,8 +18,10 @@ const dayText = (ymd: string) =>
  * card's signal gives it; an issue's pull requests with their state, unless a large card lists them; who is on it and
  * when it changed, that last unless a large card says it; and that its lane was only guessed, when it was. A parent's sub-issues stay in its own list, below.
  */
-export function CardDetail({ card, size = 'medium', today, onOpen, loadDescription }: {
+export function CardDetail({ card, size = 'medium', today, onOpen, loadDescription, link = false }: {
   card: Card; size?: CardSize; today: Date
+  /** A sub-issue's: they end with a way to GitHub, beside when it changed, and the people take a line of their own. */
+  link?: boolean
   onOpen(url: string): void
   loadDescription?(id: string): Promise<string | null>
 }) {
@@ -71,7 +73,19 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
           <span className="cdx-t">Dayline doesn't know “{card.unsureOf}”, so this is in Next. Choose its lane in Settings.</span>
         </div>
       )}
-      {(who || !large) && (
+      {link && who && (
+        <div className="cdx-row"><Icon name="person" size={12} /><span className="cdx-who cdx-t">{who}</span></div>
+      )}
+      {link && (
+        <div className="cdx-row cdx-ft">
+          {/* The number is the pointer's shortcut only; this is the keyboard's too. */}
+          <button type="button" className="cdx-link kid-gh" aria-label={`Open #${item.number} on GitHub`} onClick={() => onOpen(item.url)}>
+            <Icon name="mark-github" size={12} />Open on GitHub
+          </button>
+          <span className="cdx-upd">{updatedAgo(item.updatedAt, today)}</span>
+        </div>
+      )}
+      {!link && (who || !large) && (
         <div className="cdx-row cdx-ft">
           {who && <span className="cdx-who">{who}</span>}
           {!large && <span className="cdx-upd">{updatedAgo(item.updatedAt, today)}</span>}

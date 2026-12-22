@@ -269,6 +269,21 @@ describe('ParentCard: a sub-issue opens in place', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
+  it('sits on one band with its details, which end in one line: GitHub, and when it changed', () => {
+    render(<ParentCard card={card(withValues())} onOpen={() => {}} size="large" />)
+    expect(kid(202).parentElement).not.toHaveClass('open')
+    fireEvent.click(kid(202))
+    const band = kid(202).parentElement!
+    expect(band).toHaveClass('kid-w', 'open')
+    expect(band).toContainElement(details(202))
+    expect(band.querySelectorAll('.kid')).toHaveLength(1)
+    const foot = within(details(202)!).getByRole('button', { name: 'Open #202 on GitHub' }).closest('.cdx-row')!
+    expect(foot).toHaveTextContent(/^Open on GitHubUpdated /)
+    // The people have a line of their own.
+    expect(foot).not.toHaveTextContent('jo-park')
+    expect(within(details(202)!).getByText('jo-park').closest('.cdx-row')).not.toBe(foot)
+  })
+
   it('has one open at a time, and none once the list is folded', async () => {
     render(<ParentCard card={card(summary())} onOpen={() => {}} size="large" />)
     fireEvent.click(kid(202))
