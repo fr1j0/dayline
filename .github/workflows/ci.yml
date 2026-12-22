@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request takes the place of the run before it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -34,8 +39,9 @@ jobs:
         run: npx changeset status --since=origin/${{ github.base_ref }}
 
   # The app is macOS only, so its Rust side is checked there. The front end is built first: Tauri embeds it at compile time.
+  # On Intel, here and below: GitHub often has no Apple silicon Mac free, and drops a job that waits 15 minutes for one.
   rust:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -59,14 +65,9 @@ jobs:
         working-directory: src-tauri
         run: cargo clippy --locked --all-targets -- -D warnings
 
-  # Nothing moves unless the user moved it (see docs/development.md), one theme and scale to a runner.
+  # Nothing moves unless the user moved it (see docs/development.md).
   layout:
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        theme: [light, dark]
-        scale: [1, 2]
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -76,4 +77,4 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install chromium-headless-shell
       - name: Layout
-        run: npm run test:layout -- --theme=${{ matrix.theme }} --scale=${{ matrix.scale }}
+        run: npm run test:layout
