@@ -78,6 +78,7 @@ export function useMetricsHistory(viewer: string | null, week: WeekRule, paused 
       (result) => { if (current()) { if (result) setData(result); setLoading(false) } },
       () => { if (current()) { setFailed(true); setLoading(false) } },
     )
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewer, weekStart, currentKey, paused])
 
   return { data, loading, failed, load }

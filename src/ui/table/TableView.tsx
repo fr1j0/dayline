@@ -420,7 +420,9 @@ export function TableView({
   }, [pastDay])
 
   // An open row that is no longer drawn (its group folded, its parent's sub-issues hidden, a refresh or filter took
-  // it) is forgotten, so it never comes back on its own and the next Esc is not spent on it.
+  // it) is forgotten, so it never comes back on its own and the next Esc is not spent on it. Any render may do that,
+  // so it looks after each one; with the key gone it sets nothing more.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (openKey && !wrap.current?.querySelector('tr.rd')) setOpenKey(null)
   })

@@ -1,22 +1,32 @@
 import type { Lane, ProjectValues, StatusMappings, WorkItem } from '../domain/types'
 
 const DONE = ['done', 'closed', 'shipped', 'complete', 'completed', 'fixed', 'resolved']
-const PROGRESS = ['progress', 'review', 'reviewing', 'doing', 'wip']
-const NEGATIONS = ['not', 'no', 'needs']
+/** Done, unless the name says where it went short of users ("Deployed to staging"). */
+const DELIVERED = ['merged', 'released', 'deployed', 'verified']
+const SHORT_OF_USERS = ['dev', 'development', 'staging', 'test', 'testing', 'qa', 'uat']
+const PROGRESS = [
+  'progress', 'review', 'reviewing', 'doing', 'wip', 'started', 'active', 'developing', 'implementing', 'coding', 'testing', 'qa',
+]
+/** Under way only as "In development" or "Under test": "Ready for development" still waits for someone to begin. */
+const UNDER_WAY = /\b(?:in|under) (?:dev|development|implementation|test)\b/
+/** "To be done" is not done, and an "Active backlog" is a backlog. */
+const NEGATIONS = ['not', 'no', 'needs', 'be', 'backlog']
 
 // "unreviewed", "unresolved", "incomplete": a negating prefix on a stem. "in" is
 // limited to complete(d) so that "InProgress" is not read as a negation.
 function isNegated(word: string): boolean {
   if (NEGATIONS.includes(word)) return true
-  if (word.startsWith('un') && [...DONE, ...PROGRESS].includes(word.slice(2))) return true
+  if (word.startsWith('un') && [...DONE, ...DELIVERED, ...PROGRESS].includes(word.slice(2))) return true
   return word.startsWith('in') && ['complete', 'completed'].includes(word.slice(2))
 }
 
 export function guessLane(option: string): Lane {
   const words = option.toLowerCase().match(/[a-z]+/g) ?? []
+  const has = (list: string[]) => words.some((w) => list.includes(w))
   if (words.some(isNegated)) return 'next'
-  if (words.some((w) => DONE.includes(w))) return 'done'
-  if (words.some((w) => PROGRESS.includes(w))) return 'progress'
+  if (has(DONE)) return 'done'
+  if (has(DELIVERED)) return has(SHORT_OF_USERS) ? 'progress' : 'done'
+  if (has(PROGRESS) || UNDER_WAY.test(words.join(' '))) return 'progress'
   return 'next'
 }
 

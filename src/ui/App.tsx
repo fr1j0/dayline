@@ -218,6 +218,8 @@ export default function App() {
   // untouched hold still between.
   const weekNow = week.data
   const historyNow = history.data
+  // The three are why it moves on, not what it reads.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const metricsAt = useMemo(() => new Date(), [weekNow, historyNow, view])
   const openMetrics = useCallback(() => setView('metrics'), [])
 

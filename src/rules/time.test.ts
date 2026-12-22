@@ -54,13 +54,13 @@ describe('timeMode', () => {
 describe('inDoneWindow', () => {
   const week = timeMode([], null, wed, 7)
   it('week mode', () => {
-    expect(inDoneWindow('2026-12-10T08:00:00Z', week, wed)).toBe(true)
-    expect(inDoneWindow('2026-12-01T08:00:00Z', week, wed)).toBe(false)
+    expect(inDoneWindow('2026-12-10T08:00:00Z', week)).toBe(true)
+    expect(inDoneWindow('2026-12-01T08:00:00Z', week)).toBe(false)
   })
   it('sprint mode', () => {
     const sprint = timeMode([project('a', true)], 'a', wed, 7)
-    expect(inDoneWindow('2026-12-10T08:00:00Z', sprint, wed)).toBe(true)
-    expect(inDoneWindow('2026-12-05T08:00:00Z', sprint, wed)).toBe(false)
+    expect(inDoneWindow('2026-12-10T08:00:00Z', sprint)).toBe(true)
+    expect(inDoneWindow('2026-12-05T08:00:00Z', sprint)).toBe(false)
   })
 })
 
