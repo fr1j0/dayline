@@ -1,5 +1,6 @@
-# Monthly, one pull request a kind; security fixes come as they are found. Actions are pinned to a commit, so this is
-# also what keeps those current.
+# Monthly, one pull request a kind, and one for each major version, as those may need changes here (no check on a pull
+# request runs the version and release workflows). Security fixes come as they are found. Actions are pinned to a
+# commit, so this is also what keeps those current.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,6 +10,7 @@ updates:
     groups:
       actions:
         patterns: ['*']
+        update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /
     schedule:
