@@ -22,7 +22,7 @@ npm run test:layout   # nothing moves unless the user moved it: anchor rects in 
 cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 ```
 
-CI runs them all on each pull request. `test:layout` runs on macOS only, and wants a machine that is not busy compiling. It builds the dev preview (invented data, no network) and drives it on a fake clock in Chromium's headless shell, at 1x and 2x, in both themes, all four at once (`npm run test:layout -- --theme=dark --scale=2` runs one). It expects the headless shell revision that the pinned `playwright-core` was released with (1248 for 1.64.0): install it once with `npx playwright-core install chromium-headless-shell`, or point `LAYOUT_BROWSER` at a Chromium binary.
+CI runs them all on each pull request, except that the Rust checks and `test:layout` are skipped when no file they depend on changed (`scripts/mac-checks.mjs`). `test:layout` runs on macOS only, and wants a machine that is not busy compiling. It builds the dev preview (invented data, no network) and drives it on a fake clock in Chromium's headless shell, at 1x and 2x, in both themes, all four at once (`npm run test:layout -- --theme=dark --scale=2` runs one). It expects the headless shell revision that the pinned `playwright-core` was released with (1248 for 1.64.0): install it once with `npx playwright-core install chromium-headless-shell`, or point `LAYOUT_BROWSER` at a Chromium binary.
 
 ## Releases
 

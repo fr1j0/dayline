@@ -14,6 +14,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The two Mac jobs run only when a file they depend on changed: Macs are few, and the layout guard takes ten minutes.
+  # If this job fails, both run.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.needed.outputs.rust }}
+      layout: ${{ steps.needed.outputs.layout }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Mac jobs needed
+        id: needed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: git diff --name-only --no-renames "$BASE...HEAD" | node scripts/mac-checks.mjs | tee -a "$GITHUB_OUTPUT"
+
   check:
     runs-on: ubuntu-latest
     steps:
@@ -31,6 +48,8 @@ jobs:
         run: npm run lint
       - name: Tests
         run: npm test
+      - name: Front end
+        run: npm run build
       # Dependabot's own pull requests are left out: they cannot add one.
       # Each pull request says what it changes for the release notes: `npx changeset`, or `npx changeset --empty`
       # when it ships nothing. The Version Packages pull request itself consumes them and needs none.
@@ -41,6 +60,8 @@ jobs:
   # The app is macOS only, so its Rust side is checked there. The front end is built first: Tauri embeds it at compile time.
   # On Intel, here and below: GitHub often has no Apple silicon Mac free, and drops a job that waits 15 minutes for one.
   rust:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,6 +88,8 @@ jobs:
 
   # Nothing moves unless the user moved it (see docs/development.md).
   layout:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.layout != 'false' }}
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
