@@ -61,7 +61,7 @@ function Cell({ title, definition, value, badge, chart, children }: {
   const id = useId()
   return (
     <div className="mt-cell" role="group" aria-labelledby={id}>
-      <div className="mt-cell-h"><h3 id={id}>{title}</h3><span className="mt-def">{definition}</span></div>
+      <div className="mt-cell-h"><h2 id={id}>{title}</h2><span className="mt-def">{definition}</span></div>
       <div className="mt-big"><span className="mt-n">{value}</span>{badge}</div>
       <p className="mt-ctx">{children}</p>
       {chart}
@@ -149,7 +149,7 @@ function Panel({ title, aside, count = 0, more = false, wide = false, held = nul
   const id = useId()
   return (
     <section className={`mt-panel ${wide ? 'mt-wide' : 'mt-half'}${held === null ? '' : ' mt-held'}`} aria-labelledby={id} style={held === null ? undefined : { '--held': `${held}px` } as CSSProperties}>
-      <div className="mt-panel-h"><h3 id={id}>{title}</h3>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}{aside && <span className="mt-aside">{aside}</span>}{tool}</div>
+      <div className="mt-panel-h"><h2 id={id}>{title}</h2>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}{aside && <span className="mt-aside">{aside}</span>}{tool}</div>
       {children}
     </section>
   )

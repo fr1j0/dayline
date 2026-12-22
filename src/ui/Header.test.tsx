@@ -202,9 +202,11 @@ describe('Header: browsing days', () => {
   it('makes each weekday a button, today pressed', () => {
     render(<Header {...props({ browse: browse() })} />)
     expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
-      'Show Monday 14 December', 'Show Tuesday 15 December', 'Show Wednesday 16 December', 'Show Thursday 17 December',
-      'Show Friday 18 December',
+      'Mon 14, show Monday 14 December', 'Tue 15, show Tuesday 15 December', 'Wed 16, show Wednesday 16 December', 'Thu 17, show Thursday 17 December',
+      'Fri 18, show Friday 18 December',
     ])
+    // Voice control goes by the words on the button, so its name holds them.
+    for (const d of days()) expect(d.getAttribute('aria-label')).toContain(d.textContent)
     expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'false'])
   })
 
@@ -212,8 +214,8 @@ describe('Header: browsing days', () => {
     const sunday = browseBounds({ ...board.mode, week: { start: 'sunday', weekends: true } }, today)
     render(<Header {...props({ browse: browse({ bounds: sunday }) })} />)
     expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
-      'Show Sunday 13 December', 'Show Monday 14 December', 'Show Tuesday 15 December', 'Show Wednesday 16 December',
-      'Show Thursday 17 December', 'Show Friday 18 December', 'Show Saturday 19 December',
+      'Sun 13, show Sunday 13 December', 'Mon 14, show Monday 14 December', 'Tue 15, show Tuesday 15 December', 'Wed 16, show Wednesday 16 December',
+      'Thu 17, show Thursday 17 December', 'Fri 18, show Friday 18 December', 'Sat 19, show Saturday 19 December',
     ])
     expect(days().map((d) => d.classList.contains('wknd'))).toEqual([true, false, false, false, false, false, true])
   })
@@ -250,15 +252,15 @@ describe('Header: browsing days', () => {
   it('selects a day, and today as null', () => {
     const onSelect = vi.fn()
     render(<Header {...props({ browse: browse({ onSelect }) })} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Show Tuesday 15 December' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Show Wednesday 16 December' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tue 15, show Tuesday 15 December' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Wed 16, show Wednesday 16 December' }))
     expect(onSelect.mock.calls).toEqual([['2026-12-15'], [null]])
   })
 
   it("shows the browsed day's week", () => {
     render(<Header {...props({ browse: browse({ day: '2026-12-09' }) })} />)
-    expect(days()[0]).toHaveAccessibleName('Show Monday 7 December')
-    expect(screen.getByRole('button', { name: 'Show Wednesday 9 December' })).toHaveAttribute('aria-pressed', 'true')
+    expect(days()[0]).toHaveAccessibleName('Mon 7, show Monday 7 December')
+    expect(screen.getByRole('button', { name: 'Wed 9, show Wednesday 9 December' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('disables days out of reach', () => {
@@ -299,8 +301,8 @@ describe('Header: browsing days', () => {
     const sunday = new Date(2026, 11, 20, 10)
     render(<Header {...props({ today: sunday, browse: browse({ bounds: browseBounds(board.mode, sunday) }) })} />)
     expect(days().map((d) => d.getAttribute('aria-label'))).toEqual([
-      'Show Monday 14 December', 'Show Tuesday 15 December', 'Show Wednesday 16 December', 'Show Thursday 17 December',
-      'Show Friday 18 December', 'Show Sunday 20 December',
+      'Mon 14, show Monday 14 December', 'Tue 15, show Tuesday 15 December', 'Wed 16, show Wednesday 16 December', 'Thu 17, show Thursday 17 December',
+      'Fri 18, show Friday 18 December', 'Sun 20, show Sunday 20 December',
     ])
     expect(days().map((d) => d.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false', 'false', 'true'])
     expect(days().every((d) => !(d as HTMLButtonElement).disabled && !d.hasAttribute('aria-disabled'))).toBe(true)

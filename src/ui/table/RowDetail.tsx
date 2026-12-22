@@ -73,7 +73,7 @@ export function RowDetail({ item, card, columns, kid, now, kidsOpen, onOpen, onO
                 {showDesc && (
                   <Section title="Description" className="rd-desc">
                     <div className="rd-scroll fade-y" ref={fade}>
-                      {loaded.state === 'loading' && <div className="rd-shim" aria-label="Loading the description"><i /><i /><i /></div>}
+                      {loaded.state === 'loading' && <div className="rd-shim" role="status" aria-label="Loading the description"><i /><i /><i /></div>}
                       {loaded.state !== 'loading' && (description ? <p>{description}</p> : <p className="rd-none">{missingText(loaded)}</p>)}
                     </div>
                   </Section>

@@ -40,7 +40,7 @@ describe('CardDetail', () => {
   it('says so while the description loads, and when there is none', async () => {
     let done: (t: string | null) => void = () => {}
     render(<CardDetail card={card()} today={today} onOpen={() => {}} loadDescription={() => new Promise((r) => { done = r })} />)
-    expect(within(detail()).getByLabelText('Loading the description')).toBeInTheDocument()
+    expect(within(detail()).getByRole('status', { name: 'Loading the description' })).toBeInTheDocument()
     done(null)
     await waitFor(() => expect(within(detail()).getByText('No description')).toBeInTheDocument())
   })
