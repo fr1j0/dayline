@@ -180,7 +180,8 @@ function TargetCell({ row, today }: { row: RowData; today: Date }) {
 }
 
 /** The Pull request column: each pull's icon and number, one per line, two at most, then "+N". */
-function PullsCell({ row }: { row: RowData }) {
+/** Its pull requests' numbers, each opening its own on GitHub; the click goes no further, so the row stays as it is. */
+function PullsCell({ row, onOpen }: { row: RowData; onOpen?(url: string): void }) {
   const pulls = rowPulls(row.item)
   if (pulls.length === 0) return DASH
   const more = pulls.length - SHOWN_PULLS
@@ -189,7 +190,12 @@ function PullsCell({ row }: { row: RowData }) {
       {pulls.slice(0, SHOWN_PULLS).map((p) => (
         <span key={p.number} className="pr-line">
           <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={12} className={p.state === 'merged' ? 'i-mrg' : 'i-ok'} />
-          <span className="pr-n">#{p.number}</span>
+          <button
+            type="button" className="pr-n pr-link" aria-label={`Open #${p.number} on GitHub`}
+            onClick={(e) => { e.stopPropagation(); onOpen?.(p.url) }}
+          >
+            #{p.number}
+          </button>
         </span>
       ))}
       {more > 0 && <span className="pr-line pr-more">+{more}</span>}
@@ -233,7 +239,9 @@ function ChecksCell({ row }: { row: RowData }) {
   )
 }
 
-function Cell({ column, row, today }: { column: Exclude<ColumnId, 'title'>; row: RowData; today: Date }) {
+function Cell({ column, row, today, onOpen }: {
+  column: Exclude<ColumnId, 'title'>; row: RowData; today: Date; onOpen?(url: string): void
+}) {
   const v = row.values
   switch (column) {
     case 'project': return row.project ?? <span className="fa">No project</span>
@@ -244,7 +252,7 @@ function Cell({ column, row, today }: { column: Exclude<ColumnId, 'title'>; row:
       return <span className={isHighPriority(v.priority) ? 'pri hi' : 'pri'}>{v.priority}</span>
     }
     case 'target': return <TargetCell row={row} today={today} />
-    case 'prs': return <PullsCell row={row} />
+    case 'prs': return <PullsCell row={row} onOpen={onOpen} />
     case 'checks': return <ChecksCell row={row} />
     case 'updated': return dayLabel(new Date(row.item.updatedAt))
     default: {
@@ -523,7 +531,7 @@ export function TableView({
           ), 'cell ct')}
         </td>
         {columns.filter((c) => c.id !== 'title').map((c) => (
-          <td key={c.id} className={`c-${c.id}`}>{cell(open, enter, <Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} />)}</td>
+          <td key={c.id} className={`c-${c.id}`}>{cell(open, enter, <Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} onOpen={onOpen} />)}</td>
         ))}
       </tr>
     )
