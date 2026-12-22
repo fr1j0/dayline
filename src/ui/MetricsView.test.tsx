@@ -6,6 +6,7 @@ import type { RecapData } from '../rules/recap'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
 import type { OpenColumn, ReviewColumn, Sort } from '../rules/engineering'
+import { rateLimitText } from '../rules/time'
 import { MetricsView } from './MetricsView'
 
 // Invented repos and people. TZ is Asia/Bangkok. Wednesday 16 December 2026, 10:00: the week runs from Monday 14.
@@ -845,6 +846,13 @@ describe('MetricsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(history.load).toHaveBeenCalledTimes(2)
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('says when GitHub rate-limits and there is nothing to show yet, with no Try again', () => {
+    const { container } = view({ history: { data: null }, notice: { kind: 'rate_limited', until: '2026-12-16T05:00:00Z' } })
+    expect(screen.getByRole('alert')).toHaveTextContent(rateLimitText('2026-12-16T05:00:00Z'))
+    expect(container.querySelector('.mt-bones')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('keeps an earlier history on the page when a later load failed, saying so', () => {

@@ -129,7 +129,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
   const {
-    state, settings, setSettings, refresh, refreshNow, signOut, lastUpdated, projects, viewer, browse, goTo, name, yourDay, week,
+    state, settings, setSettings, updateSettings: update, refresh, refreshNow, signOut, lastUpdated, projects, viewer, browse, goTo, name, yourDay, week,
     fetching, settingsLoaded, weekRule,
   } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
@@ -158,7 +158,7 @@ export default function App() {
   const expanded = settings.expanded && !signedOut
   useWindowSize(root, expanded, settings.expandedSize)
   // The size the user drags the expanded dropdown to is kept for the next time it expands.
-  const saveSize = useCallback((expandedSize: WindowSize) => setSettings({ ...settings, expandedSize }), [settings, setSettings])
+  const saveSize = useCallback((expandedSize: WindowSize) => update({ expandedSize }), [update])
   useResizeMemory(expanded, settings.expandedSize, saveSize)
   // It crossfades between Your day and the full app; showing and hiding have no motion.
   useWindowMotion(root, expanded)
@@ -193,10 +193,9 @@ export default function App() {
     invoke('dropdown_show').catch(() => console.warn('Could not open Dayline'))
   }, [signedOut])
 
-  const update = useCallback((patch: Partial<Settings>) => setSettings({ ...settings, ...patch }), [settings, setSettings])
   // New versions of Dayline: Later keeps the version it dismissed, so the pill stays away until a newer one.
   const skipUpdate = useCallback(
-    (skipped: string) => setSettings({ ...settings, updates: { ...settings.updates, skipped } }), [settings, setSettings],
+    (skipped: string) => update((now) => ({ updates: { ...now.updates, skipped } })), [update],
   )
   const updates = useUpdates(settingsLoaded ? settings.updates : null, skipUpdate)
   const toggleExpanded = useCallback(() => {
@@ -208,11 +207,11 @@ export default function App() {
     const token = await invoke<string | null>('token_get')
     return token ? fetchDescription(token, id) : null
   }, [])
-  const togglePinned = useCallback(() => update({ pinned: !settings.pinned }), [settings.pinned, update])
+  const togglePinned = useCallback(() => update((now) => ({ pinned: !now.pinned })), [update])
   // Settings live in the expanded view only.
   const openSettings = useCallback(() => setView('settings'), [])
   // Metrics' last five weeks: read from GitHub only when the page opens, kept in memory for a while after.
-  const history = useMetricsHistory(viewer, weekRule)
+  const history = useMetricsHistory(viewer, weekRule, until !== null)
   // Metrics, like Settings, takes the whole expanded window; Esc there goes back to the board first.
   // Counted as of the latest data: the clock moves on when it opens and whenever the week's data or the history
   // changes (a refresh, the window shown again, a new week), never on a plain re-render, so today and what counts as
@@ -325,26 +324,25 @@ export default function App() {
   }, [shownViews, update])
   // ⌥1 to ⌥9 apply the saved views in order.
   useViewShortcuts(shownViews, onApplyView)
-  const views = settings.savedViews
   const onClearFilters = useCallback(() => update({ filters: [], query: [] }), [update])
   const onSaveView = useCallback((name: string) => {
     const id = `v-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-    update({ savedViews: [...views, { id, name, ...tokens }], appliedViewId: id })
+    update((now) => ({ savedViews: [...now.savedViews, { id, name, ...tokens }], appliedViewId: id }))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [views, settings.view, settings.filterProjectId, settings.filters, settings.query, settings.cardSize, update])
+  }, [settings.view, settings.filterProjectId, settings.filters, settings.query, settings.cardSize, update])
   const editView = (id: string, patch: (v: SavedView) => SavedView) =>
-    update({ savedViews: views.map((v) => (v.id === id ? patch(v) : v)) })
+    update((now) => ({ savedViews: now.savedViews.map((v) => (v.id === id ? patch(v) : v)) }))
   const viewActions = {
     onApply: (id: string) => onApplyView(id),
     onUpdate: (id: string) => editView(id, (v) => ({ ...v, ...tokens, filters: [...tokens.filters] })),
     onRename: (id: string, name: string) => editView(id, (v) => ({ ...v, name })),
-    onDelete: (id: string) => update({
-      savedViews: views.filter((v) => v.id !== id),
-      appliedViewId: settings.appliedViewId === id ? null : settings.appliedViewId,
-      defaultViewId: settings.defaultViewId === id ? null : settings.defaultViewId,
-    }),
+    onDelete: (id: string) => update((now) => ({
+      savedViews: now.savedViews.filter((v) => v.id !== id),
+      appliedViewId: now.appliedViewId === id ? null : now.appliedViewId,
+      defaultViewId: now.defaultViewId === id ? null : now.defaultViewId,
+    })),
     onMakeDefault: (id: string | null) => update({ defaultViewId: id }),
-    onMove: (id: string, dir: -1 | 1) => update({ savedViews: moveView(views, id, dir) }),
+    onMove: (id: string, dir: -1 | 1) => update((now) => ({ savedViews: moveView(now.savedViews, id, dir) })),
   }
   const onFoldedGroupsChange = useCallback((groups: RowKind[]) => update({ foldedGroups: groups }), [update])
   const onCycleView = useCallback((cycleView: Settings['cycleView']) => update({ cycleView }), [update])
