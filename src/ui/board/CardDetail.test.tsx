@@ -45,6 +45,12 @@ describe('CardDetail', () => {
     await waitFor(() => expect(within(detail()).getByText('No description')).toBeInTheDocument())
   })
 
+  it('says the description could not load, not that there is none', async () => {
+    render(<CardDetail card={card()} today={today} onOpen={() => {}} loadDescription={() => Promise.reject(new Error('offline'))} />)
+    expect(await within(detail()).findByText("Couldn't load the description")).toBeInTheDocument()
+    expect(within(detail()).queryByText('No description')).toBeNull()
+  })
+
   it('never repeats the card: no due date its signal already gives, no pulls or "updated" a large card shows, no pulls for a pull request', () => {
     const due: Signal = { kind: 'due_soon', text: 'Due tomorrow' } as Signal
     const { rerender } = render(<CardDetail card={card({ signal: due })} today={today} onOpen={() => {}} />)

@@ -2,7 +2,7 @@
 // no GitHub) through the things that change by themselves, and fails when an anchor moves 0.5px or more. Each
 // scenario runs in both themes at 1x and 2x (Retina). CHECKS measure the page at rest instead (the header's one
 // centre line, the brand's font), in the same themes and scales.
-// All four themes and scales run at once; --theme=light|dark and --scale=1|2 run only those (as CI does).
+// All four themes and scales run at once; --theme=light|dark and --scale=1|2 run only those.
 // To add a scenario: append to SCENARIOS (and its anchors to EXPECTED, if the view is new).
 import type { Browser, Page } from 'playwright-core'
 import {
