@@ -2,6 +2,7 @@
 // no GitHub) through the things that change by themselves, and fails when an anchor moves 0.5px or more. Each
 // scenario runs in both themes at 1x and 2x (Retina). CHECKS measure the page at rest instead (the header's one
 // centre line, the brand's font), in the same themes and scales.
+// All four themes and scales run at once; --theme=light|dark and --scale=1|2 run only those.
 // To add a scenario: append to SCENARIOS (and its anchors to EXPECTED, if the view is new).
 import type { Browser, Page } from 'playwright-core'
 import {
@@ -9,9 +10,18 @@ import {
   type Step,
 } from './harness'
 
-const THEMES = ['light', 'dark'] as const
-const SCALES = [1, 2]
-type Theme = (typeof THEMES)[number]
+type Theme = 'light' | 'dark'
+
+/** The values of a choice to run: the one its flag names, else all. An unknown one stops the run. */
+function chosen<T extends string | number>(flag: string, all: T[]): T[] {
+  const given = process.argv.find((a) => a.startsWith(`--${flag}=`))?.split('=')[1]
+  if (given === undefined) return all
+  const found = all.filter((v) => String(v) === given)
+  if (found.length === 0) throw new Error(`--${flag} is ${all.join(' or ')}, not "${given}"`)
+  return found
+}
+const THEMES = chosen<Theme>('theme', ['light', 'dark'])
+const SCALES = chosen('scale', [1, 2])
 type View = 'expanded' | 'collapsed'
 
 /**
@@ -643,10 +653,10 @@ function menuProblems(): string[] {
   return out
 }
 
-/** The window at a size, with the frames drawn that a chart needs to follow it. */
+/** The window at a size, what follows it (the charts) settled. */
 async function resize(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height })
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height] as const)
   await settle(page)
 }
 
@@ -1193,12 +1203,13 @@ const CHECKS: Check[] = [
       await page.waitForSelector('.rd-in')
       // The fold and the timer that scrolls the details in run on the page's clock; the smooth scroll after on real time.
       await settle(page)
+      // Still alone would not do: a slow machine has not begun to scroll. Never in view, it is measured and told below.
       await page.waitForFunction(() => {
         const w = document.querySelector('.tw-wrap') as HTMLElement & { _last?: number }
-        const same = w._last === w.scrollTop
+        const still = w._last === w.scrollTop
         w._last = w.scrollTop
-        return same
-      }, undefined, { polling: 200, timeout: 3000 })
+        return still && document.querySelector('.rd-in')!.getBoundingClientRect().bottom <= w.getBoundingClientRect().bottom + 1
+      }, undefined, { polling: 200, timeout: 5000 }).catch(() => {})
       const box = await page.evaluate(() => {
         const wrap = document.querySelector('.tw-wrap')!.getBoundingClientRect()
         const d = document.querySelector('.rd-in')!.getBoundingClientRect()
@@ -1313,9 +1324,9 @@ async function main() {
     return
   }
   let server: Awaited<ReturnType<typeof servePreview>> | undefined
-  let browser: Browser | undefined
+  const browsers: Browser[] = []
   const cleanUp = async () => {
-    await browser?.close().catch(() => {})
+    await Promise.all(browsers.map((b) => b.close().catch(() => {})))
     await server?.close().catch(() => {})
   }
   // Ctrl-C closes the browser and the server and removes the built preview, as a finished run does.
@@ -1330,33 +1341,33 @@ async function main() {
   const started = Date.now()
   try {
     server = await servePreview()
-    browser = await launch(executable)
-    for (const scale of SCALES) {
-      for (const theme of THEMES) {
-        for (const scenario of SCENARIOS) {
-          if (interrupted) return
-          const label = `${theme} · ${scale}x · ${scenario.view} · ${scenario.name}`
-          const problems = await runScenario(browser, server.url, scenario, theme, scale)
-          console.log(`${problems.length ? 'FAIL' : 'ok  '} ${label}`)
-          for (const p of problems) console.log(`       ${p}`)
-          failures.push(...problems.map((p) => `${label}: ${p}`))
-        }
-        for (const check of CHECKS) {
-          if (interrupted) return
-          const label = `${theme} · ${scale}x · ${check.view} · ${check.name}`
-          const problems = await runCheck(browser, server.url, check, theme, scale)
-          console.log(`${problems.length ? 'FAIL' : 'ok  '} ${label}`)
-          for (const p of problems) console.log(`       ${p}`)
-          failures.push(...problems.map((p) => `${label}: ${p}`))
-        }
+    const { url } = server
+    await Promise.all(SCALES.flatMap((scale) => THEMES.map(async (theme) => {
+      const browser = await launch(executable)
+      browsers.push(browser)
+      const report = (view: View, name: string, problems: string[]) => {
+        const label = `${theme} · ${scale}x · ${view} · ${name}`
+        // One call, so the runs side by side never split a failure from its problems.
+        console.log([`${problems.length ? 'FAIL' : 'ok  '} ${label}`, ...problems.map((p) => `       ${p}`)].join('\n'))
+        failures.push(...problems.map((p) => `${label}: ${p}`))
       }
-    }
+      for (const scenario of SCENARIOS) {
+        if (interrupted) return
+        report(scenario.view, scenario.name, await runScenario(browser, url, scenario, theme, scale))
+      }
+      for (const check of CHECKS) {
+        if (interrupted) return
+        report(check.view, check.name, await runCheck(browser, url, check, theme, scale))
+      }
+    })))
   } finally {
     await cleanUp()
   }
   const total = SCALES.length * THEMES.length * (SCENARIOS.length + CHECKS.length)
   const took = `${Math.round((Date.now() - started) / 1000)}s`
   if (failures.length) {
+    // Again at the end: with the runs side by side, a failure is far up the log.
+    console.log(`\n${failures.join('\n')}`)
     console.log(`\ntest:layout: ${failures.length} problem(s) across ${total} runs (${took}).`)
     process.exitCode = 1
   } else {
