@@ -1203,13 +1203,12 @@ const CHECKS: Check[] = [
       await page.waitForSelector('.rd-in')
       // The fold and the timer that scrolls the details in run on the page's clock; the smooth scroll after on real time.
       await settle(page)
-      // Still alone would not do: a slow machine has not begun to scroll. Never in view, it is measured and told below.
       await page.waitForFunction(() => {
         const w = document.querySelector('.tw-wrap') as HTMLElement & { _last?: number }
-        const still = w._last === w.scrollTop
+        const same = w._last === w.scrollTop
         w._last = w.scrollTop
-        return still && document.querySelector('.rd-in')!.getBoundingClientRect().bottom <= w.getBoundingClientRect().bottom + 1
-      }, undefined, { polling: 200, timeout: 5000 }).catch(() => {})
+        return same
+      }, undefined, { polling: 200, timeout: 3000 })
       const box = await page.evaluate(() => {
         const wrap = document.querySelector('.tw-wrap')!.getBoundingClientRect()
         const d = document.querySelector('.rd-in')!.getBoundingClientRect()
