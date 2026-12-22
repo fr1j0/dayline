@@ -9,6 +9,7 @@ import { CardActions } from './CardActions'
 import { CardDetail } from './CardDetail'
 import { Collapse } from '../Collapse'
 import { Icon, type OcticonName } from '../Icon'
+import { NumberLink } from '../NumberLink'
 
 const SIGNAL_ICON: Partial<Record<Signal['kind'], OcticonName>> = {
   checks_failing: 'x-circle', overdue: 'alert', due_soon: 'calendar', awaiting_approval: 'clock',
@@ -130,12 +131,12 @@ export function DimNote({ dim }: { dim: CardModel['dim'] }) {
 /**
  * The title is the card's button: J and K focus it, Enter and Space press it,
  * and its text (number and title) is its name. A click anywhere on the card
- * reaches the same handler. A bug shows the bug icon right before its number;
+ * reaches the same handler, but for the number, which opens the item on GitHub. A bug shows the bug icon right before its number;
  * a small card puts its project mark first. A clamped title keeps the whole
  * title in the tooltip.
  */
-export function CardTitle({ number, title, bug = false, dim, project, lines, expanded }: {
-  number: number; title: string; bug?: boolean; dim?: CardModel['dim']
+export function CardTitle({ number, url, onOpen, title, bug = false, dim, project, lines, expanded }: {
+  number: number; url: string; onOpen(url: string): void; title: string; bug?: boolean; dim?: CardModel['dim']
   /** On the board, whether the card is open: the title is the button that opens and folds it. */
   expanded?: boolean
   /** Small cards: the project mark before the number. */
@@ -147,7 +148,7 @@ export function CardTitle({ number, title, bug = false, dim, project, lines, exp
     <>
       {project !== undefined && <span className={markClass(project)} aria-hidden="true" />}
       {bug && <Icon name="bug" size={12} className="i-bad nb" />}
-      <span className="nm">#{number}</span>{' '}{title}<DimNote dim={dim} />
+      <NumberLink number={number} url={url} onOpen={onOpen} />{' '}{title}<DimNote dim={dim} />
     </>
   )
   return (
@@ -259,7 +260,7 @@ export function Card({ card, onOpen, size = 'medium', today, glow = false, ancho
     const signal = urgentSignal(card, now)
     return (
       <article className={cardClass(`cd sm${done}${open}`, card, glow)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
-        <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} project={card.project} lines={1} expanded={expanded} />
+        <CardTitle number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} project={card.project} lines={1} expanded={expanded} />
         {signal && <UrgentText signal={signal} />}
         {detail}
         <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />
@@ -269,7 +270,7 @@ export function Card({ card, onOpen, size = 'medium', today, glow = false, ancho
   const large = size === 'large'
   return (
     <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}${open}`, card, glow)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
-      <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
+      <CardTitle number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
       <CardMeta card={card} />
       {detail}
       {large && <PullLines pulls={item.pulls} onOpen={onOpen} />}
