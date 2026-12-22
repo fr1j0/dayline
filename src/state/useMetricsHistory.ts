@@ -47,7 +47,8 @@ function start(key: string, viewer: string, since: string, now: Date): Promise<M
   return p
 }
 
-export function useMetricsHistory(viewer: string | null, week: WeekRule): MetricsHistoryState {
+/** While `paused` (GitHub rate-limits) nothing is read: `load` waits, and is a new one when the pause ends, so an open page loads then. */
+export function useMetricsHistory(viewer: string | null, week: WeekRule, paused = false): MetricsHistoryState {
   const weekStart = week.start
   const currentKey = viewer ? keyOf(viewer, sinceOf(new Date(), weekStart)) : null
   const [data, setData] = useState<MetricsHistory | null>(() => (currentKey ? cache.get(currentKey)?.data ?? null : null))
@@ -68,6 +69,7 @@ export function useMetricsHistory(viewer: string | null, week: WeekRule): Metric
     const key = keyOf(viewer, since)
     const hit = cache.get(key)
     if (isFresh(hit)) { setData(hit.data); return }
+    if (paused) return
     const p = inflight.get(key) ?? start(key, viewer, since, now)
     const current = () => alive.current && keyRef.current === key
     setLoading(true)
@@ -76,7 +78,8 @@ export function useMetricsHistory(viewer: string | null, week: WeekRule): Metric
       (result) => { if (current()) { if (result) setData(result); setLoading(false) } },
       () => { if (current()) { setFailed(true); setLoading(false) } },
     )
-  }, [viewer, weekStart, currentKey])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewer, weekStart, currentKey, paused])
 
   return { data, loading, failed, load }
 }

@@ -66,7 +66,7 @@ export function timeMode(
   })
 }
 
-export function inDoneWindow(closedAt: string, mode: TimeMode, _today: Date): boolean {
+export function inDoneWindow(closedAt: string, mode: TimeMode): boolean {
   const closed = localDate(new Date(closedAt))
   return closed >= (mode.kind === 'sprint' ? mode.start : mode.doneSince)
 }

@@ -192,6 +192,18 @@ describe('useMyWork', () => {
     expect(fetchMineMock).toHaveBeenCalledTimes(1)
   })
 
+  it('puts each settings update on top of the one before it, with no render between', async () => {
+    const { result: hook } = renderHook(() => useMyWork())
+    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    act(() => {
+      const { updateSettings } = hook.current
+      updateSettings({ theme: 'dark' })
+      updateSettings({ pinned: true })
+      updateSettings((now) => ({ pinned: !now.pinned, view: 'table' }))
+    })
+    expect(hook.current.settings).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark', pinned: false, view: 'table' })
+  })
+
   it('refreshes each time the dropdown opens, unless the last fetch finished under three minutes ago', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
@@ -212,6 +224,20 @@ describe('useMyWork', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it.each(['focus', 'online'])('retries on %s right after a failed fetch, but not right after a good one', async (event) => {
+    const hook = await loaded()
+    act(() => { window.dispatchEvent(new Event(event)) })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(fetchMineMock).toHaveBeenCalledTimes(1)
+    // A wake with no network yet: the refresh fails, however fresh the last good one was.
+    fetchMineMock.mockRejectedValueOnce(new TypeError('Load failed'))
+    await act(async () => { await hook.current.refreshNow() })
+    expect(hook.current.state).toMatchObject({ kind: 'ready', notice: { kind: 'offline' } })
+    act(() => { window.dispatchEvent(new Event(event)) })
+    await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(hook.current.state).toMatchObject({ kind: 'ready', notice: null }))
   })
 
   it('runs a manual refresh in full: within the focus floor, past the cached project fields, and says how it went', async () => {

@@ -111,6 +111,21 @@ describe('useMetricsHistory', () => {
     expect(result.current.data).toEqual(history('one'))
   })
 
+  it('asks GitHub nothing while it rate-limits, and has a new load once that ends', async () => {
+    const { result, rerender } = renderHook(({ paused }) => useMetricsHistory('me', WEEK, paused), { initialProps: { paused: true } })
+    const held = result.current.load
+    act(() => held())
+    await flush()
+    expect(invokeMock).not.toHaveBeenCalled()
+    expect(fetchHistoryMock).not.toHaveBeenCalled()
+    expect(result.current).toMatchObject({ data: null, loading: false, failed: false })
+    rerender({ paused: false })
+    expect(result.current.load).not.toBe(held)
+    act(() => result.current.load())
+    await flush()
+    expect(result.current.data).toEqual(history('one'))
+  })
+
   it('sign-out clears it', async () => {
     const { result } = renderHook(() => useMetricsHistory('me', WEEK))
     act(() => result.current.load())

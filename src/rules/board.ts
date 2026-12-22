@@ -62,9 +62,9 @@ function dedupReviews(reviews: ReviewItem[]): ReviewItem[] {
  * Done work stays while it closed (or, if still open, last changed) inside the
  * window; on a past day, when it did so that day.
  */
-function keepDone(item: WorkItem, mode: TimeMode, today: Date, pastDay: string | null): boolean {
+function keepDone(item: WorkItem, mode: TimeMode, pastDay: string | null): boolean {
   const at = item.closedAt ?? item.updatedAt
-  return pastDay ? finishedOn(at, pastDay) : inDoneWindow(at, mode, today)
+  return pastDay ? finishedOn(at, pastDay) : inDoneWindow(at, mode)
 }
 
 /** Every review I submitted; a cache written before the list was kept has the latest only. */
@@ -150,7 +150,7 @@ export function buildBoard(input: BoardInput): Board {
     if (!choice || laneFor(item, choice.values, mappings) === 'excluded') continue
     const summary = summarizeParent(item, mineIds, mappings, filterProjectId)
     const lane = placeParent(summary)
-    if (lane === 'done' && !keepDone(item, mode, today, pastDay)) continue
+    if (lane === 'done' && !keepDone(item, mode, pastDay)) continue
     candidates.set(item.id, { item, choice, summary, lane })
   }
   const containers = new Map<string, string[]>()
@@ -185,7 +185,7 @@ export function buildBoard(input: BoardInput): Board {
     const choice = valuesOf(item)
     if (!choice) continue
     const lane = laneFor(item, choice.values, mappings)
-    if (lane === 'excluded' || (lane === 'done' && !keepDone(item, mode, today, pastDay))) continue
+    if (lane === 'excluded' || (lane === 'done' && !keepDone(item, mode, pastDay))) continue
     plain.push({ item, choice, lane })
     if (item.kind === 'issue') shown.push(item)
   }
@@ -213,7 +213,7 @@ export function buildBoard(input: BoardInput): Board {
     const key = `review:${review.pr.id}`
     // A review not asked for now shows only while its pull changed inside the window, as the regular
     // search finds it; one fetched further back for an older day stays off today's lanes.
-    const current = review.reviewState === 'requested' || inDoneWindow(review.pr.updatedAt, mode, today)
+    const current = review.reviewState === 'requested' || inDoneWindow(review.pr.updatedAt, mode)
     if (pastDay) {
       // A past day's Done has the reviews submitted that day, whatever has been asked since.
       if (lane !== 'done' && current) push(lane, key)
@@ -221,7 +221,7 @@ export function buildBoard(input: BoardInput): Board {
       continue
     }
     if (!current) continue
-    if (lane === 'done' && !(review.submittedAt && inDoneWindow(review.submittedAt, mode, today))) continue
+    if (lane === 'done' && !(review.submittedAt && inDoneWindow(review.submittedAt, mode))) continue
     push(lane, key)
   }
 

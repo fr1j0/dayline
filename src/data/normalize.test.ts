@@ -4,7 +4,7 @@ import searchReviews from './__fixtures__/search-reviews.json'
 import projectMeta from './__fixtures__/project-meta.json'
 import scopeError from './__fixtures__/scope-error.json'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
-import { GithubError, RateLimitError, ResourceLimitError, TokenScopeError, gql } from './graphql'
+import { GithubError, RateLimitError, REQUEST_TIMEOUT_MS, ResourceLimitError, TokenScopeError, gql } from './graphql'
 import { PROJECT_CACHE_MS, buildSearchQueries, clearProjectCache, fetchBoard, fetchMine, projectIdsOf } from './fetchMine'
 import { REVIEWED_SEARCH_QUERY, SEARCH_QUERY } from './queries'
 
@@ -261,6 +261,30 @@ describe('gql', () => {
     expect(err).toBeInstanceOf(GithubError)
     expect(err.message).toContain('Field x does not exist')
   })
+  it.each([
+    ['never answers', () => new Promise<Response>(() => {})],
+    ['answers but never ends its body', async () => new Response(new ReadableStream())],
+  ])('gives up on a request that %s, and cancels it', async (_what, hang) => {
+    vi.useFakeTimers()
+    try {
+      const f = vi.fn((_url: unknown, _init?: RequestInit) => hang())
+      const err = rejection(gql('tok', 'query {}', {}, f as unknown as typeof fetch))
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS)
+      expect((await err).message).toBe('GitHub took too long to answer')
+      expect(f.mock.calls[0][1]!.signal!.aborted).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it('leaves no timer running once a request is answered', async () => {
+    vi.useFakeTimers()
+    try {
+      await gql('tok', 'query {}', {}, respond({ data: {} }))
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('buildSearchQueries', () => {
@@ -377,6 +401,60 @@ describe('fetchMine', () => {
       return new Response(JSON.stringify({ data: null, errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Resource limits for this query exceeded.' }] }))
     }) as unknown as typeof fetch
     expect(await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', tooSmall).catch((e: Error) => e)).toBeInstanceOf(ResourceLimitError)
+  })
+
+  /** My work with a parent issue and one on two projects, each kind of request failing its first `fails` times with a 502. */
+  const mineWith502 = (failing: string, fails: number) => {
+    let left = fails
+    const none = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] }
+    return vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string)
+      const kind = query.includes('search(') ? 'search' : query.includes('nodes(ids') ? 'parents'
+        : query.includes('subIssues(') ? 'subpage' : query.includes('viewer {') ? 'viewer' : 'project'
+      if (kind === failing && left-- > 0) return new Response('', { status: 502, statusText: 'Bad Gateway' })
+      const data = kind === 'viewer' ? { viewer: { login: 'me', name: null } }
+        : kind === 'search' ? { search: variables.q === 'is:open assignee:@me' ? { ...none, nodes: light.filter((n) => n.id === 'I_30' || n.id === 'I_12') } : none }
+          : kind === 'parents' ? { nodes: variables.ids.map((id: string) => parentsById.get(id) ?? null) }
+            : kind === 'subpage' ? { node: { subIssues: { ...none, nodes: [extraSub] } } }
+              : { node: { ...projectMeta.node, id: variables.id } }
+      return new Response(JSON.stringify({ data }))
+    }) as unknown as typeof fetch
+  }
+  const myWork = { assigned: true, reviews: false, created: false, mentions: false, teamReviews: false }
+
+  it.each(['viewer', 'search', 'parents', 'subpage', 'project'])('asks a %s request of my work once more after a 502', async (kind) => {
+    const out = await fetchMine('tok', myWork, '2026-12-09', mineWith502(kind, 1))
+    expect(out.items.map((i) => i.id)).toEqual(expect.arrayContaining(['I_12', 'I_30']))
+  })
+
+  it('gives up on my work when the second try fails too', async () => {
+    const err = await rejection(fetchMine('tok', myWork, '2026-12-09', mineWith502('viewer', 2)))
+    expect(err.status).toBe(502)
+  })
+
+  it('asks a search of my work GitHub finds too heavy again, smaller, and keeps that size', async () => {
+    const pages: number[] = []
+    const f = vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string)
+      if (query.includes('viewer {')) return new Response(JSON.stringify({ data: { viewer: { login: 'me', name: null } } }))
+      if (variables.q !== 'is:open assignee:@me') return new Response(JSON.stringify({ data: page([], null) }))
+      pages.push(variables.first)
+      if (variables.first > 25) return new Response(JSON.stringify({ data: null, errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Too heavy' }] }))
+      return new Response(JSON.stringify({ data: page([], variables.cursor ? null : 'c1') }))
+    }) as unknown as typeof fetch
+    await fetchMine('tok', myWork, '2026-12-09', f)
+    expect(pages).toEqual([50, 25, 25])
+    expect(SEARCH_QUERY).toContain('first: $first')
+  })
+
+  it('leaves out a project GitHub no longer gives, keeping the work on it', async () => {
+    const serve = mineWith502('none', 0)
+    const f = (async (url: string, init: RequestInit) => (
+      init.body!.toString().includes('query Project(') ? new Response(JSON.stringify({ data: { node: null }, errors: [{ type: 'NOT_FOUND', message: 'Could not resolve' }] }))
+        : serve(url, init))) as unknown as typeof fetch
+    const out = await fetchMine('tok', myWork, '2026-12-09', f)
+    expect(out.items.map((i) => i.id)).toEqual(expect.arrayContaining(['I_12', 'I_30']))
+    expect(out.projects).toEqual([])
   })
 
   it('asks GitHub for at most two pages of the whole board at once', async () => {

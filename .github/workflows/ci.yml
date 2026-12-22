@@ -22,6 +22,8 @@ jobs:
       - run: npm ci
       - name: Type check
         run: npm run typecheck
+      - name: Lint
+        run: npm run lint
       - name: Tests
         run: npm test
       # Dependabot's own pull requests are left out: they cannot add one.
