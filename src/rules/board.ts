@@ -7,7 +7,7 @@ import { isBug } from './bugs'
 import { overdueChild, placeParent, summarizeParent } from './parents'
 import { chooseValues } from './projectChoice'
 import { pickSignal } from './signal'
-import { laneFor, statusLane } from './statusMap'
+import { laneFor, laneUnsure, statusLane } from './statusMap'
 import { inDoneWindow, localDate, timeMode } from './time'
 
 export interface BoardInput {
@@ -128,11 +128,14 @@ export function buildBoard(input: BoardInput): Board {
 
   const place = (item: WorkItem, values: ProjectValues | null, alsoIn: number, lane: Lane, parent: Card['parent']) => {
     const bug = isBug(item)
+    // Only an open issue without sub-issues goes by its status.
+    const by = item.kind === 'issue' && item.state === 'open' && !parent ? values?.status : null
     const own = pickSignal({ item, lane, values, meta: values ? metas.get(values.projectId) ?? null : null, parent, today })
     workCards.push({
       key: item.id, item, row: bug ? 'bugs' : 'work', lane, isBug: bug,
       project: projectTag(values, metas), alsoIn, parent, statusLane: statusLane(values, mappings),
       signal: parent ? parentSignal(parent, own, today) : own,
+      ...(values && by && laneUnsure(mappings, values.projectId, by.fieldName, by.option) && { unsureOf: by.option }),
     })
   }
 

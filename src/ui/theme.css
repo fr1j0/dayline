@@ -582,6 +582,9 @@ kbd {
 .cdx-prs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .cdx-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cdx-t, .cdx-link { color: var(--tx); }
+.cdx-unsure { align-items: flex-start; }
+.cdx-unsure svg { flex: none; margin-top: 2px; }
+.cdx-unsure .cdx-t { min-width: 0; overflow-wrap: anywhere; }
 .cdx-link { padding: 0; border: 0; background: none; font: inherit; border-radius: var(--r-chip); }
 .cdx-link:focus-visible { outline: none; box-shadow: var(--focus); }
 .cdx-st { flex: none; margin-left: auto; white-space: nowrap; }
@@ -1661,6 +1664,11 @@ html, body, * { scrollbar-width: none; }
 .st-ph { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; line-height: 20px; }
 .st-field { margin-top: 8px; font-size: 11px; font-weight: 500; line-height: 16px; color: var(--fa); }
 .st-opt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A status Dayline does not know: said beside its lanes, with a way to keep the guess. */
+.st-unsure { display: flex; flex: none; gap: 8px; margin-left: auto; color: var(--mt); white-space: nowrap; }
+.st-keep { padding: 0; border: 0; background: none; font: inherit; color: var(--ac); border-radius: var(--r-chip); cursor: pointer; }
+.st-keep:hover { text-decoration: underline; }
+.st-keep:focus-visible { outline: none; box-shadow: var(--focus); }
 /* The app's segmented control (Board | Table) over radios; a lane takes its column's wash and ink. */
 .st-seg {
   display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--r-chip); background: var(--pill);

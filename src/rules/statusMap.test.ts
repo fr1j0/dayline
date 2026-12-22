@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProjectValues, PullSignal, StatusMappings, WorkItem } from '../domain/types'
-import { guessLane, laneFor, statusLane } from './statusMap'
+import { guessLane, laneFor, laneUnsure, statusLane } from './statusMap'
 
 const item = (over: Partial<WorkItem> = {}): WorkItem => ({
   id: 'i1', kind: 'issue', number: 1, repo: 'acme/app', title: 't', url: 'u',
@@ -131,5 +131,24 @@ describe('laneFor', () => {
   })
   it('an open issue whose linked PR is merged keeps its status lane', () => {
     expect(laneFor(item({ pulls: [pr('merged')] }), values('Ready'), none)).toBe('next')
+  })
+})
+
+describe('laneUnsure', () => {
+  const at = (option: string, mappings: StatusMappings = {}) => laneUnsure(mappings, 'p1', 'Status', option)
+
+  it.each(['Parked', 'En curso', '進行中', 'Phase 2', 'Someday soon-ish', '🚀'])('is unsure of %s, a name it does not know', (option) => {
+    expect(guessLane(option)).toBe('next')
+    expect(at(option)).toBe(true)
+  })
+
+  it.each([
+    'Backlog', 'Todo', 'To do', 'To-Do', 'New', 'Open', 'Ready', 'Ready for development', 'Triage', 'Up next', 'Planned', 'Blocked', 'On hold',
+    'Not started', 'Unreviewed', 'In progress', 'In review', 'Under test', 'Done', 'Shipped', "Won't do", 'Deployed to staging', 'Cancelled',
+  ])('is sure of %s', (option) => { expect(at(option)).toBe(false) })
+
+  it('is sure once a lane is chosen, even the one it guessed', () => {
+    expect(at('Parked', { p1: { Status: { Parked: 'next' } } })).toBe(false)
+    expect(at('Parked', { p2: { Status: { Parked: 'next' } } })).toBe(true)
   })
 })
