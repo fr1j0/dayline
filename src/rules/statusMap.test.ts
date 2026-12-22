@@ -59,6 +59,22 @@ describe('guessLane whole words and negation', () => {
   })
 })
 
+describe('guessLane on the names teams use', () => {
+  it.each([
+    ['Started'], ['Active'], ['In development'], ['In dev'], ['Developing'], ['Under development'], ['Implementing'], ['Coding'],
+    ['Testing'], ['In testing'], ['In test'], ['QA'], ['In QA'], ['Ready for QA'], ['Ready for review'],
+  ])('%s is progress', (o) => { expect(guessLane(o)).toBe('progress') })
+  it.each([['Merged'], ['Released'], ['Deployed'], ['Verified'], ['Deployed to production'], ['QA done']])('%s is done', (o) => {
+    expect(guessLane(o)).toBe('done')
+  })
+  it.each([['Deployed to staging'], ['Merged to dev'], ['Released to QA'], ['Deployed on UAT']])(
+    '%s is progress: it has not reached users', (o) => { expect(guessLane(o)).toBe('progress') })
+  it.each([
+    ['Ready for development'], ['Selected for development'], ['Ready for dev'], ['Not started'], ['Unstarted'], ['Active backlog'], ['Inactive'],
+    ['To test'], ['Needs testing'], ['Ready to merge'], ['To be deployed'], ['To be done'], ['Unverified'], ['Unreleased'],
+  ])('%s is next: it waits for someone to begin', (o) => { expect(guessLane(o)).toBe('next') })
+})
+
 describe('laneFor', () => {
   it('a closed issue with no reason is done', () => {
     expect(laneFor(item({ state: 'closed', closedReason: null }), values('Ready'), none)).toBe('done')
