@@ -498,6 +498,12 @@ describe("TableView's expanded row", () => {
     expect(text.closest('.rd-desc')).not.toBeNull()
   })
 
+  it('says so while the description loads', () => {
+    render(<TableView board={two()} hidden={[]} onHiddenChange={noop} loadDescription={() => new Promise(() => {})} />)
+    fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
+    expect(within(details(2)!).getByRole('status', { name: 'Loading the description' })).toBeInTheDocument()
+  })
+
   it('says No description when there is none', async () => {
     render(<TableView board={two()} hidden={[]} onHiddenChange={noop} loadDescription={async () => '  '} />)
     fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))

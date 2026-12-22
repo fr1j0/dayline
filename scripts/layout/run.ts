@@ -536,7 +536,7 @@ function metricsProblems(wide: boolean): string[] {
   const scroll = box(document.querySelector('.mt-scroll')!)
   const panels = [...document.querySelectorAll('.mt-panel')]
   if (panels.length !== 6) out.push(`${panels.length} panels, not 6`)
-  const name = (p: Element) => p.querySelector('h3')?.textContent ?? p.className
+  const name = (p: Element) => p.querySelector('h2')?.textContent ?? p.className
   const meet = (a: DOMRect, b: DOMRect, room: number) =>
     a.left < b.right + room && b.left < a.right + room && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
   for (const p of panels) {

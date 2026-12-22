@@ -57,8 +57,8 @@
   --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
   --lane-doing: #F7E8CC; --lane-doing-pill: #FBE5BF; --lane-doing-ink: #875000;
   --lane-done: #DCEEE1; --lane-done-pill: #D3EDDC; --lane-done-ink: #1C6B40;
-  /* A browsed day's other work: its text steps down to these (3:1 at least, checked in theme.contrast.test.ts). */
-  --dim-tx: #6B7588; --dim-mt: #717B8D;
+  /* A browsed day's other work: its text steps down to these (4.5:1 at least, checked in theme.contrast.test.ts). */
+  --dim-tx: #576276; --dim-mt: #5A6579;
   /* Done work's titles and numbers: quieter than the rest, still 4.5:1 everywhere. */
   --done-tx: #4F5B6E; --done-mt: #556075;
   /* Metrics' charts, shapes and never text: pull requests, issues, and the stale part of the open work. */
@@ -90,7 +90,7 @@
   --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
   --lane-doing: #26231B; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
   --lane-done: #17251F; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
-  --dim-tx: #959EAF; --dim-mt: #868FA1;
+  --dim-tx: #9DA5B6; --dim-mt: #99A1B2;
   --done-tx: #B7BFCF; --done-mt: #A9B1C2;
   --ch-pr: #4C86F0; --ch-iss: #17A68F; --ch-stale: #D9A441;
   --heat-1: #273B60; --heat-2: #304D84; --heat-3: #3A60A8; --heat-4: #4373CC; --heat-5: #4C86F0;
@@ -1814,7 +1814,7 @@ html, body, * { scrollbar-width: none; }
 .mt-scroll button { scroll-margin: 8px; }
 .mt-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .mt-panel { min-width: 0; padding-bottom: 12px; border-radius: var(--r-card); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.mt-panel h3 { margin: 0; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx); white-space: nowrap; }
+.mt-panel h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx); white-space: nowrap; }
 .mt-panel-h { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px 0; }
 .mt-aside { margin-left: auto; font-size: 12px; color: var(--fa); text-align: right; }
 .mt-panel-h .st-seg { align-self: center; }

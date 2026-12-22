@@ -220,7 +220,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
           </div>
         )}
         {loaded.state === 'loading' && (
-          <div className="ydp-desc loading" aria-label="Loading the description"><i /><i /><i /></div>
+          <div className="ydp-desc loading" role="status" aria-label="Loading the description"><i /><i /><i /></div>
         )}
         {description && <p className="ydp-desc">{description}</p>}
         {facts.length > 0 && (
