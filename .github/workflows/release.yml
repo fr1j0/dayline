@@ -62,13 +62,48 @@ jobs:
       - name: Front end
         run: npm run build
 
+      # Signed with the Apple Developer ID and notarized when its five secrets are set (docs/development.md), so macOS opens
+      # a new install without the xattr step. With none of them the build is unsigned, as before; with some, it stops.
+      - name: Apple signing
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          missing=()
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_P8; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ ${#missing[@]} -eq 5 ]; then
+            echo "::warning::The Apple secrets are not set: this release is not signed with a Developer ID"
+            echo "APPLE_SIGNED=" >> "$GITHUB_ENV"
+          elif [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Apple signing needs all five secrets. Missing: ${missing[*]}"
+            exit 1
+          else
+            (umask 077 && printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8")
+            echo "APPLE_SIGNED=yes" >> "$GITHUB_ENV"
+          fi
+
       # With the updater key, Tauri also makes the signed archive Dayline installs updates from. Without it the release
       # still builds and publishes, with no in-app update.
       - name: Build
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: |
+          if [ -n "$APPLE_SIGNED" ]; then
+            export APPLE_API_KEY_PATH="$RUNNER_TEMP/apple-api-key.p8"
+          else
+            # Set but empty, Tauri would try to sign with them.
+            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY
+          fi
           # beforeBuildCommand is taken out: the step above built the front end.
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             npx tauri build --target universal-apple-darwin --bundles app,dmg \
@@ -77,6 +112,19 @@ jobs:
             echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set: this release has no in-app update"
             npx tauri build --target universal-apple-darwin --bundles app,dmg --config '{"build":{"beforeBuildCommand":null}}'
           fi
+
+      - name: Remove the Apple key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/apple-api-key.p8"
+
+      # What macOS asks of a download, asked before anything is published.
+      - name: Check the signature
+        if: env.APPLE_SIGNED == 'yes'
+        run: |
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/Dayline.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
 
       - name: Package
         run: |
@@ -109,8 +157,11 @@ jobs:
             echo "With Homebrew: \`brew tap fr1j0/dayline && brew trust fr1j0/dayline && brew install --cask dayline\`."
             echo "Or download \`Dayline_${VERSION}.dmg\` and drag Dayline to Applications."
             echo
-            echo "This build is not signed with an Apple Developer ID yet, so macOS blocks a new install until you run"
-            echo '`xattr -dr com.apple.quarantine /Applications/Dayline.app` once. Dayline 0.9.0 and later update themselves.'
+            if [ -z "$APPLE_SIGNED" ]; then
+              echo "This build is not signed with an Apple Developer ID yet, so macOS blocks a new install until you run"
+              echo '`xattr -dr com.apple.quarantine /Applications/Dayline.app` once.'
+            fi
+            echo "Dayline 0.9.0 and later update themselves."
           } > out/notes.md
           cat out/notes.md
 
