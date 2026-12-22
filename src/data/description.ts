@@ -10,17 +10,21 @@ const QUERY = `query Description($id: ID!) {
 }`
 
 const known = new Map<string, string>()
+// Bumped by each sign-out: a request still on its way then is not remembered.
+let session = 0
 
 export async function fetchDescription(token: string, id: string, fetchImpl: typeof fetch = fetch): Promise<string> {
   const hit = known.get(id)
   if (hit !== undefined) return hit
+  const started = session
   const data = await gql<{ node: { bodyText?: string } | null }>(token, QUERY, { id }, fetchImpl)
   const text = (data.node?.bodyText ?? '').trim()
-  known.set(id, text)
+  if (session === started) known.set(id, text)
   return text
 }
 
 /** Forgets every description: on sign-out. */
 export function clearDescriptions(): void {
+  session += 1
   known.clear()
 }
