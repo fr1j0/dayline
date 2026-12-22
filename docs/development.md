@@ -46,4 +46,4 @@ A release is signed and notarized when all five of these secrets are set, and un
 | `APPLE_API_KEY` | The Key ID of a team key there with Developer access |
 | `APPLE_API_KEY_P8` | The contents of that key's `.p8` file, which can be downloaded only once |
 
-After the first signed release, take the `xattr` step out of the README.
+After the first signed release, take the `xattr` step out of the README. The Homebrew cask and the release notes leave it out by themselves.
