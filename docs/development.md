@@ -46,4 +46,7 @@ A release is signed and notarized when all five of these secrets are set, and un
 | `APPLE_API_KEY` | The Key ID of a team key there with Developer access |
 | `APPLE_API_KEY_P8` | The contents of that key's `.p8` file, which can be downloaded only once |
 
+To release without them for a while, as when Apple refuses to notarize, set the repository variable `APPLE_SIGNING` to
+`off`: the release is unsigned, a pre-release, and says how to open it. Delete the variable to sign again.
+
 After the first signed release, take the `xattr` step out of the README. The Homebrew cask and the release notes leave it out by themselves.
