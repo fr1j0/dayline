@@ -504,6 +504,12 @@ describe("TableView's expanded row", () => {
     expect(await within(details(2)!).findByText('No description')).toBeInTheDocument()
   })
 
+  it('says the description could not load, not that there is none', async () => {
+    render(<TableView board={two()} hidden={[]} onHiddenChange={noop} loadDescription={() => Promise.reject(new Error('offline'))} />)
+    fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
+    expect(await within(details(2)!).findByText("Couldn't load the description")).toBeInTheDocument()
+  })
+
   it('lists its pull requests, each opening on GitHub from its number, failing first', () => {
     const onOpen = vi.fn()
     const pulls = [pull({ number: 7, url: 'u7', checks: 'pass' }), pull({ number: 8, url: 'u8', checks: 'fail' })]

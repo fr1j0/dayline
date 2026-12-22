@@ -267,7 +267,7 @@ export function Header(props: HeaderProps) {
         <div className="notice bad" role="status">
           <Icon name="alert" />
           <span className="msg">{noticeText(notice)}</span>
-          {notice.kind === 'auth' && <button type="button" className="bt" onClick={props.onSignIn}>Sign in</button>}
+          <button type="button" className="bt" onClick={props.onSignIn}>Sign in</button>
         </div>
       )}
     </>
