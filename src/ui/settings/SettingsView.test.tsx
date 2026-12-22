@@ -309,4 +309,26 @@ describe('Settings › Updates', () => {
     show(control({ last: 'available', offer: { version: '0.8.2', current: '0.8.1', notes: [] } }))
     expect(screen.getByText('0.8.2 is available')).toBeInTheDocument()
   })
+
+  it('marks a status it does not know, until a lane is chosen or its guess is kept', () => {
+    const parked = [meta('P_ops', 'Ops', [{ id: 'F1', name: 'Status', options: ['Backlog', 'Parked'] }])]
+    const onChange = vi.fn()
+    const view = (settings: Settings) => (
+      <SettingsView settings={settings} projects={parked} onChange={onChange} onSignOut={async () => {}} onClose={() => {}} onQuit={() => {}} />
+    )
+    const { rerender } = render(view(DEFAULT_SETTINGS))
+    // One mark: Backlog is a name it knows.
+    const keep = screen.getByRole('button', { name: /^Keep / })
+    expect(keep).toHaveAccessibleName('Keep Next for Parked')
+    expect(keep.closest('.st-row')).toHaveTextContent('Not sure')
+    keep.focus()
+    fireEvent.click(keep)
+    const saved: Settings = onChange.mock.calls[0][0]
+    expect(saved.statusMappings).toEqual({ P_ops: { Status: { Parked: 'next' } } })
+    rerender(view(saved))
+    expect(screen.queryByRole('button', { name: /^Keep / })).toBeNull()
+    expect(screen.queryByText('Not sure')).toBeNull()
+    // The button is gone: the keyboard goes on from the lane it kept.
+    expect(within(screen.getByRole('radiogroup', { name: 'Status: Parked' })).getByRole('radio', { name: 'Next' })).toHaveFocus()
+  })
 })

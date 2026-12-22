@@ -76,4 +76,11 @@ describe('CardDetail', () => {
     render(<CardDetail card={card({ lane: 'done' })} today={today} onOpen={() => {}} />)
     expect(within(detail()).queryByText(/^Due /)).toBeNull()
   })
+
+  it('says when the lane was guessed, and where to choose it', () => {
+    const { rerender } = render(<CardDetail card={card({ lane: 'next', unsureOf: 'Parked' })} today={today} onOpen={() => {}} />)
+    expect(detail()).toHaveTextContent('Dayline doesn’t know “Parked”, so this is in Next. Choose its lane in Settings.'.replace(/’/g, "'"))
+    rerender(<CardDetail card={card()} today={today} onOpen={() => {}} />)
+    expect(detail()).not.toHaveTextContent('Choose its lane')
+  })
 })
