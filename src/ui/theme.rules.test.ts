@@ -338,6 +338,14 @@ describe('theme.css consistency', () => {
     }
   })
 
+  it('shows a text button in the accent as a link under the pointer: the hand and an underline', () => {
+    for (const link of ['.more', '.col-empty .lnk', '.rd-all', '.st-keep']) {
+      expect(bodyOf(link), link).toMatch(/cursor:\s*pointer/)
+      expect(bodyOf(link), link).not.toMatch(/cursor:\s*default/)
+      expect(bodyOf(`${link}:hover`), link).toMatch(/text-decoration:\s*underline/)
+    }
+  })
+
   it('sets every count, time and number in tabular figures', () => {
     const tabular = rules.filter(([, b]) => /font-variant-numeric:\s*tabular-nums/.test(b))
       .flatMap(([s]) => s.split(',').map((x) => x.trim()))

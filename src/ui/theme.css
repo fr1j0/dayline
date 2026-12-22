@@ -491,8 +491,7 @@ kbd {
 .done > .ch .cn { color: var(--lane-done-ink); }
 .cc { color: var(--mt); font-size: 12px; }
 .col-empty { margin: 2px 8px; font-size: 12px; color: var(--fa); }
-.col-empty .lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ac); border-radius: var(--r-xs); cursor: default; }
-.col-empty .lnk:hover { text-decoration: underline; }
+.col-empty .lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ac); border-radius: var(--r-xs); }
 /* Under a column's cards: what the filters hide there, counted, quiet. */
 .col-hidden { margin: 8px 8px 2px; font-size: 12px; color: var(--fa); }
 /* A past day: Next and In progress are the board as it is now, and say so in a quiet tag at the heading's end; Done
@@ -794,7 +793,7 @@ kbd {
 .kid:not([aria-expanded=true]) .kt.dn { color: var(--fa); text-decoration: line-through; }
 .more {
   display: inline-block; border: 0; background: none; padding: 0; font-size: 12px; color: var(--ac); font-weight: 500;
-  margin-top: 4px; border-radius: var(--r-xs); cursor: default;
+  margin-top: 4px; border-radius: var(--r-xs);
 }
 
 /* Table */
@@ -938,7 +937,7 @@ kbd {
 .rd-st.bad { color: var(--bad); font-weight: 600; } .rd-st.ok { color: var(--ok); }
 .rd-st.rv { color: var(--rv); } .rd-st.mrg { color: var(--mrg); }
 .rd-sub, .rd-all, .rd-link { border: 0; background: none; padding: 0; }
-.rd-sub, .rd-all { cursor: default; }
+.rd-sub { cursor: default; }
 /* A sub-issue reads like a row's title: its number, then its name, one phrase. */
 .rd-sub { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; margin: 0 -8px; padding: 0 8px; border-radius: var(--r-ctl); color: var(--tx); text-align: left; }
 .rd-sub:hover { background: var(--hover); }
@@ -947,7 +946,6 @@ kbd {
 .rd-bar { display: block; height: 4px; margin: 4px 0; border-radius: var(--r-xs); background: var(--pill); overflow: hidden; }
 .rd-bar i { display: block; height: 100%; background: var(--ok); }
 .rd-all { margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--ac); }
-.rd-all:hover { text-decoration: underline; text-underline-offset: 2px; }
 /* One quiet line closes the details, on the same tint: who, when, where; then the two actions, labelled. */
 .rd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 12px var(--rd-x); font-size: 12px; line-height: 16px; color: var(--fa); }
 .rd-meta .av { width: 20px; height: 20px; }
@@ -1685,8 +1683,7 @@ html, body, * { scrollbar-width: none; }
 .st-opt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A status Dayline does not know: said beside its lanes, with a way to keep the guess. */
 .st-unsure { display: flex; flex: none; gap: 8px; margin-left: auto; color: var(--mt); white-space: nowrap; }
-.st-keep { padding: 0; border: 0; background: none; font: inherit; color: var(--ac); border-radius: var(--r-chip); cursor: pointer; }
-.st-keep:hover { text-decoration: underline; }
+.st-keep { padding: 0; border: 0; background: none; font: inherit; color: var(--ac); border-radius: var(--r-chip); }
 .st-keep:focus-visible { outline: none; box-shadow: var(--focus); }
 /* The app's segmented control (Board | Table) over radios; a lane takes its column's wash and ink. */
 .st-seg {
@@ -2099,3 +2096,6 @@ html, body, * { scrollbar-width: none; }
 .cd.done .tt .nm-open:hover, .tbl tr.done .tl .nm-open:hover {
   color: var(--ac); text-decoration: underline; text-underline-offset: 2px;
 }
+/* A button that is only words in the accent (Show all, Show fewer, Clear filters, Keep Next): the hand and the same underline. */
+.more, .col-empty .lnk, .rd-all, .st-keep { cursor: pointer; }
+.more:hover, .col-empty .lnk:hover, .rd-all:hover, .st-keep:hover { text-decoration: underline; text-underline-offset: 2px; }
