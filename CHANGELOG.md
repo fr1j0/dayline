@@ -1,5 +1,14 @@
 # dayline
 
+## 0.10.3
+
+### Patch Changes
+
+- 94b1279: When Dayline doesn't know a project status, it says so: on the opened card, and beside that status in Settings, where one click keeps its guess.
+- 78de079: A number lights up as a link only when you point at the number itself, not at the title beside it: in a card's sub-issues and pull requests, and in Standup's reviews.
+- 06ad53e: Click a sub-issue on a card to open its details in place, as a card does. Its number opens it on GitHub.
+- f06517b: Dayline keeps syncing and notifying while it is hidden on macOS 13 too.
+
 ## 0.10.2
 
 ### Patch Changes
