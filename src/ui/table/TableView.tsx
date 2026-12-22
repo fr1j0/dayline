@@ -10,6 +10,7 @@ import { dueSignal } from '../../rules/time'
 import { laneName, stepFocus } from '../board/BoardView'
 import { DimNote } from '../board/Card'
 import { Collapse, FOLD_MS, FoldRows } from '../Collapse'
+import { NumberLink } from '../NumberLink'
 import { Icon, type OcticonName } from '../Icon'
 import { usePopoverPlacement } from '../placement'
 import { useScrollFade } from '../useScrollFade'
@@ -507,14 +508,14 @@ export function TableView({
     const classes = ['row', s && 'parent', opts.kid && 'child', isOpen && 'open',
       row.lane === 'done' && 'done', row.dim && 'dim', !open && 'shut'].filter(Boolean).join(' ')
     return (
-      // A click on the row opens its details under it; only Open on GitHub and a pull request's number leave the app.
+      // A click on the row opens its details under it; only Open on GitHub and a number, its own or a pull request's, leave the app.
       <tr key={row.key} className={classes} data-row={row.key} onClick={onRowClick(row.key)}>
         <td className="c-t">
           {cell(open, enter, (
             <>
               <Icon name={icon.name} className={icon.tone} />
               <button type="button" className="tl" data-card="" aria-expanded={isOpen}>
-                <span className="nm">#{row.item.number}</span>{' '}{row.item.title}<DimNote dim={row.dim} />
+                <NumberLink number={row.item.number} url={row.item.url} onOpen={onOpen} />{' '}{row.item.title}<DimNote dim={row.dim} />
               </button>
               {s && s.total > 0 && <ProgressBar s={s} />}
               {/* A chevron beside the progress, so it never reads like a group heading's triangle. */}

@@ -2034,8 +2034,9 @@ html, body, * { scrollbar-width: none; }
 
 /* A number that opens its issue or pull request on GitHub: the hand, the accent and an underline under the pointer, in
    every view. Where a whole line is the link, the number in it says so. Last, to win over each view's own colours. */
-.rd-link, .cdx-link, .yd .ydp-link, .pr-link, .su-ref, .prl-b, .kid, .su-items a { cursor: pointer; }
+.rd-link, .cdx-link, .yd .ydp-link, .pr-link, .su-ref, .prl-b, .kid, .su-items a, .nm-open { cursor: pointer; }
 .rd-link:hover, .cdx-link:hover, .yd .ydp-link:hover, .pr-link:hover, .su-ref:hover,
-.prl-b:hover .nm, .kid:hover .nm, .su-items a:hover .su-n {
+.prl-b:hover .nm, .kid:hover .nm, .su-items a:hover .su-n, .nm-open:hover,
+.cd.done .tt .nm-open:hover, .tbl tr.done .tl .nm-open:hover {
   color: var(--ac); text-decoration: underline; text-underline-offset: 2px;
 }

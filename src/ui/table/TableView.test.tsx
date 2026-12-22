@@ -290,6 +290,15 @@ describe('TableView', () => {
     })
   })
 
+  it("opens a row's issue from its number, without opening the row", () => {
+    const onOpen = vi.fn()
+    const { container } = render(
+      <TableView board={board({ work: { progress: [card(item(7, 'Seven'), 'work', 'progress')] } })} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
+    fireEvent.click(screen.getByText('#7'))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/7')
+    expect(container.querySelector('tr.rd')).toBeNull()
+  })
+
   it('opens a pull request from its number, without opening the row', () => {
     const onOpen = vi.fn()
     const it1 = item(7, 'Has a pull', { pulls: [pull({ number: 525 })] })

@@ -325,7 +325,7 @@ describe('theme.css consistency', () => {
   it('shows a number that opens GitHub as a link under the pointer: the hand, the accent and an underline', () => {
     const links: [link: string, number: string][] = [
       ['.rd-link', ''], ['.cdx-link', ''], ['.yd .ydp-link', ''], ['.pr-link', ''], ['.su-ref', ''],
-      ['.prl-b', ' .nm'], ['.kid', ' .nm'], ['.su-items a', ' .su-n'],
+      ['.prl-b', ' .nm'], ['.kid', ' .nm'], ['.su-items a', ' .su-n'], ['.nm-open', ''],
     ]
     for (const [link, number] of links) {
       expect(bodyOf(link), link).toMatch(/cursor:\s*pointer/)
