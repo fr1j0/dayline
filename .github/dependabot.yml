@@ -17,6 +17,10 @@ updates:
       npm:
         patterns: ['*']
         update-types: [minor, patch]
+    # typescript-eslint does not take TypeScript 7 yet, and the whole npm run fails on it. Take this out when it does.
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: cargo
     directory: /src-tauri
     schedule:
