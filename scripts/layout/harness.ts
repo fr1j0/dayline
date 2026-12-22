@@ -131,7 +131,8 @@ export async function openPage(browser: Browser, url: string, scale: number): Pr
   })
   // Date, timers and frames all run on this clock, so nothing depends on wall time: a step advances it. Installed alone
   // it would go on by itself, and on a slow machine a timer would run while the animation it waits out is held still.
-  await page.clock.install({ time: NOW.getTime() - 1000 })
+  // It starts an hour early, as it cannot be stopped at a time it has passed, and runs until it is.
+  await page.clock.install({ time: NOW.getTime() - 3_600_000 })
   await page.clock.pauseAt(NOW)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
