@@ -1,6 +1,9 @@
 import type { Lane, ProjectValues, StatusMappings, WorkItem } from '../domain/types'
 
 const DONE = ['done', 'closed', 'shipped', 'complete', 'completed', 'fixed', 'resolved']
+/** Dropped: nothing is left to do, so it is out of the way with what is done. */
+const DROPPED = ['cancelled', 'canceled', 'abandoned', 'duplicate']
+const WONT = /\bwon ?t (?:do|fix)\b/
 /** Done, unless the name says where it went short of users ("Deployed to staging"). */
 const DELIVERED = ['merged', 'released', 'deployed', 'verified']
 const SHORT_OF_USERS = ['dev', 'development', 'staging', 'test', 'testing', 'qa', 'uat']
@@ -24,7 +27,7 @@ export function guessLane(option: string): Lane {
   const words = option.toLowerCase().match(/[a-z]+/g) ?? []
   const has = (list: string[]) => words.some((w) => list.includes(w))
   if (words.some(isNegated)) return 'next'
-  if (has(DONE)) return 'done'
+  if (has(DONE) || has(DROPPED) || WONT.test(words.join(' '))) return 'done'
   if (has(DELIVERED)) return has(SHORT_OF_USERS) ? 'progress' : 'done'
   if (has(PROGRESS) || UNDER_WAY.test(words.join(' '))) return 'progress'
   return 'next'

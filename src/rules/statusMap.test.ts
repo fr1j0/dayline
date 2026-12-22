@@ -75,6 +75,13 @@ describe('guessLane on the names teams use', () => {
   ])('%s is next: it waits for someone to begin', (o) => { expect(guessLane(o)).toBe('next') })
 })
 
+describe('guessLane on work that was dropped or is stuck', () => {
+  it.each([['Cancelled'], ['Canceled'], ["Won't do"], ['Won’t fix'], ['Wont do'], ['Abandoned'], ['Duplicate']])('%s is done: nothing is left to do', (o) => {
+    expect(guessLane(o)).toBe('done')
+  })
+  it.each([['Blocked'], ['On hold'], ['Not cancelled'], ['To be cancelled']])('%s is next', (o) => { expect(guessLane(o)).toBe('next') })
+})
+
 describe('laneFor', () => {
   it('a closed issue with no reason is done', () => {
     expect(laneFor(item({ state: 'closed', closedReason: null }), values('Ready'), none)).toBe('done')

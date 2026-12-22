@@ -7,6 +7,7 @@ import { Icon } from '../Icon'
 import { pullState } from '../panel/CardPeek'
 import { PullLink } from '../PullLink'
 import { useScrollFade } from '../useScrollFade'
+import { missingText, useDescription } from '../useDescription'
 
 const CLOSED: Record<string, string> = { completed: 'Completed', not_planned: 'Closed as not planned', duplicate: 'Closed as a duplicate' }
 /** Open sub-issues the details preview before "Show all". */
@@ -34,14 +35,8 @@ export function RowDetail({ item, card, columns, kid, now, kidsOpen, onOpen, onO
   onShowAll(): void
   loadDescription?(id: string): Promise<string | null>
 }) {
-  const [description, setDescription] = useState<string | null | 'loading'>(loadDescription ? 'loading' : null)
-  useEffect(() => {
-    if (!loadDescription) return
-    let live = true
-    setDescription('loading')
-    loadDescription(item.id).then((t) => { if (live) setDescription(t?.trim() || null) }, () => { if (live) setDescription(null) })
-    return () => { live = false }
-  }, [item.id, loadDescription])
+  const loaded = useDescription(item.id, loadDescription)
+  const description = loaded.state === 'loaded' ? loaded.text : null
   const fade = useScrollFade<HTMLDivElement>('y')
 
   const [copied, setCopied] = useState(false)
@@ -78,8 +73,8 @@ export function RowDetail({ item, card, columns, kid, now, kidsOpen, onOpen, onO
                 {showDesc && (
                   <Section title="Description" className="rd-desc">
                     <div className="rd-scroll fade-y" ref={fade}>
-                      {description === 'loading' && <div className="rd-shim" aria-label="Loading the description"><i /><i /><i /></div>}
-                      {description !== 'loading' && (description ? <p>{description}</p> : <p className="rd-none">No description</p>)}
+                      {loaded.state === 'loading' && <div className="rd-shim" aria-label="Loading the description"><i /><i /><i /></div>}
+                      {loaded.state !== 'loading' && (description ? <p>{description}</p> : <p className="rd-none">{missingText(loaded)}</p>)}
                     </div>
                   </Section>
                 )}
