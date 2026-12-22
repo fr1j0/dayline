@@ -43,6 +43,18 @@ describe('Card', () => {
     expect(screen.getByText('Retry button on the export dialog')).toBeInTheDocument()
   })
 
+  it.each(['small', 'medium', 'large'] as const)('%s: its number opens it on GitHub, and only that: the card stays as it is', (size) => {
+    const onOpen = vi.fn()
+    const onCard = vi.fn()
+    render(<div onClick={onCard}><Card card={card()} onOpen={onOpen} size={size} expanded={false} /></div>)
+    fireEvent.click(screen.getByText('#101'))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/101')
+    expect(onCard).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /^#101 Retry button/ }))
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(onCard).toHaveBeenCalledTimes(1)
+  })
+
   it('marks a done card', () => {
     const { container: done } = render(<Card card={card({ lane: 'done' })} onOpen={() => {}} />)
     expect(done.firstElementChild).toHaveClass('done')

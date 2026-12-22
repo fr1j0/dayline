@@ -8,14 +8,19 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request takes the place of the run before it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
           cache: npm
@@ -26,8 +31,50 @@ jobs:
         run: npm run lint
       - name: Tests
         run: npm test
+      # Dependabot's own pull requests are left out: they cannot add one.
       # Each pull request says what it changes for the release notes: `npx changeset`, or `npx changeset --empty`
       # when it ships nothing. The Version Packages pull request itself consumes them and needs none.
       - name: Changeset
-        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
+        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main' && github.event.pull_request.user.login != 'dependabot[bot]'
         run: npx changeset status --since=origin/${{ github.base_ref }}
+
+  # The app is macOS only, so its Rust side is checked there. The front end is built first: Tauri embeds it at compile time.
+  # On Intel, here and below: GitHub often has no Apple silicon Mac free, and drops a job that waits 15 minutes for one.
+  rust:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Front end
+        run: npm run build
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --locked
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+  # Nothing moves unless the user moved it (see docs/development.md).
+  layout:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install chromium-headless-shell
+      - name: Layout
+        run: npm run test:layout

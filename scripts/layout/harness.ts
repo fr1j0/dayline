@@ -129,8 +129,10 @@ export async function openPage(browser: Browser, url: string, scale: number): Pr
     const host = new URL(route.request().url()).hostname
     return host === 'localhost' || host === '127.0.0.1' ? route.continue() : route.abort()
   })
-  // Date, timers and frames all run on this clock, so nothing depends on wall time: a step advances it.
-  await page.clock.install({ time: NOW })
+  // Date, timers and frames all run on this clock, so nothing depends on wall time: a step advances it. Installed alone
+  // it would go on by itself, and on a slow machine a timer would run while the animation it waits out is held still.
+  await page.clock.install({ time: NOW.getTime() - 1000 })
+  await page.clock.pauseAt(NOW)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
@@ -185,10 +187,28 @@ const SETTLE_MS = 400
 const FRAME_MS = 16
 
 /**
+ * Waits until the browser has really drawn, twice: layout done, its observers told, its animation events sent. The
+ * page's own requestAnimationFrame cannot tell, as it runs on the fake clock; a new ResizeObserver first reports
+ * in the browser's next real frame. A slow machine may take a while over one.
+ */
+export async function drawn(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await new Promise<void>((done) => {
+        const observer = new ResizeObserver(() => { observer.disconnect(); done() })
+        observer.observe(document.documentElement)
+      })
+    }
+  })
+}
+
+/**
  * Brings the page to rest: frame by frame over SETTLE_MS of fake time, finishes every animation that ends, so
  * whatever a finished animation starts next runs too.
  */
 export async function settle(page: Page): Promise<void> {
+  // What the last change set off (a chart following its box, an animation) is under way before it is brought to its end.
+  await drawn(page)
   for (let t = 0; t < SETTLE_MS; t += FRAME_MS) {
     await page.evaluate(() => {
       for (const a of document.getAnimations()) {
@@ -198,6 +218,8 @@ export async function settle(page: Page): Promise<void> {
     })
     await advance(page, FRAME_MS)
   }
+  // And told of here, not in the middle of what comes next.
+  await drawn(page)
 }
 
 export interface Move {
