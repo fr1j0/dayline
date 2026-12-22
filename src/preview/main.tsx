@@ -126,14 +126,14 @@ const settingsProjects = projects.map((p, i) => ({
     : [{ id: `F_${i}`, name: 'Status', options: ['Todo', 'Doing', 'Done'] }],
 }))
 
-// A new version, from ?update=: available, downloading or failed offer 0.8.2; latest or failed-check say the last check.
+// A new version, from ?update=: available, downloading, installing, installed or failed offer 0.8.2; latest or failed-check say the last check.
 function previewUpdates(): UpdatesControl | undefined {
   const asked = new URLSearchParams(location.search).get('update')
   if (!asked) return undefined
-  const offered = ['available', 'downloading', 'failed'].includes(asked)
+  const offered = ['available', 'downloading', 'installing', 'installed', 'failed'].includes(asked)
   return {
     offer: offered ? { version: '0.8.2', current: __APP_VERSION__, notes: ['Updates install from inside Dayline.', 'Settings has an Updates section.'] } : null,
-    phase: asked === 'downloading' ? 'downloading' : asked === 'failed' ? 'failed' : 'idle',
+    phase: asked === 'downloading' || asked === 'installing' || asked === 'installed' || asked === 'failed' ? asked : 'idle',
     progress: { done: 4_300_000, total: 10_276_045 },
     last: offered ? 'available' : asked === 'latest' ? 'latest' : 'failed',
     checkNow: () => console.info('check now'), install: () => console.info('install'),

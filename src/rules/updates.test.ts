@@ -19,6 +19,12 @@ describe('notesFrom', () => {
     ])
   })
 
+  it('joins a bullet that wraps onto indented lines, and stops at a heading or a blank line', () => {
+    expect(notesFrom('- 34be63a: Sync recovers\n  by itself.\n- Next one.\n\n  Stray text.\n### Minor Changes')).toEqual([
+      'Sync recovers by itself.', 'Next one.',
+    ])
+  })
+
   it('has no notes for no body or a body without bullets', () => {
     expect(notesFrom(undefined)).toEqual([])
     expect(notesFrom('### Patch Changes')).toEqual([])

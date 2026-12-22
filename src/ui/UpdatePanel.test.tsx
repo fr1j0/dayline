@@ -65,4 +65,24 @@ describe('UpdatePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(u.install).toHaveBeenCalled()
   })
+
+  it('installing: says so, with nothing to cancel', () => {
+    render(<UpdatePanel updates={updates({ phase: 'installing' })} onClose={() => {}} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Installing. Dayline restarts in a moment.')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('installed but not restarted: asks to quit and reopen, and offers no second install', () => {
+    render(<UpdatePanel updates={updates({ phase: 'installed' })} onClose={() => {}} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Dayline 0.8.2 is installed. Quit and reopen Dayline to use it.')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('lists two notes that read the same', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<UpdatePanel updates={updates({ offer: { version: '0.8.2', current: '0.8.1', notes: ['Fixes.', 'Fixes.'] } })} onClose={() => {}} />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
 })

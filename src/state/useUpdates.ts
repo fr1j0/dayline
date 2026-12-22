@@ -16,7 +16,8 @@ export interface UpdaterApi {
   restart(): Promise<void>
 }
 
-export type UpdatePhase = 'idle' | 'downloading' | 'failed'
+/** `installed` is an update put in place that could not restart Dayline: quitting and reopening finishes it. */
+export type UpdatePhase = 'idle' | 'downloading' | 'installing' | 'installed' | 'failed'
 export type LastCheck = 'never' | 'checking' | 'latest' | 'available' | 'failed'
 
 export interface UpdatesControl {
@@ -59,8 +60,10 @@ export const pluginApi: UpdaterApi = {
 /**
  * New versions: checked at launch and every 6 hours when automatic, and on Check now; one check at a time. A failed
  * check is quiet. `prefs` is null until the stored settings load, and nothing is checked on its own before then, so a
- * stored "automatic off" or dismissed version holds from launch. Check now offers even a dismissed version. Install downloads with progress, installs and restarts Dayline; Cancel goes back to the offer, and a
- * download that ends after it installs nothing (the plugin cannot stop one). Later hides that version.
+ * stored "automatic off" or dismissed version holds from launch. Check now offers even a dismissed version. Install downloads with progress, installs and restarts Dayline, and nothing is
+ * checked meanwhile. Cancel goes back to the offer: a download that ends after it installs nothing (the plugin cannot
+ * stop one), and Install takes that same download up again. Once it installs, there is no Cancel. Later hides that
+ * version.
  */
 export function useUpdates(
   prefs: Settings['updates'] | null, onSkip: (version: string) => void, api: UpdaterApi = pluginApi,
@@ -72,11 +75,14 @@ export function useUpdates(
   const found = useRef<FoundUpdate | null>(null)
   const checking = useRef(false)
   const generation = useRef(0)
+  // From Install until Cancel or a failure. A ref, so a check on its timer sees it too.
+  const busy = useRef<'no' | 'downloading' | 'installing'>('no')
+  const download = useRef<{ of: FoundUpdate; ended: Promise<void>; progress: { done: number; total: number | null } } | null>(null)
   const latest = useRef({ api, skipped: prefs?.skipped ?? null })
   latest.current = { api, skipped: prefs?.skipped ?? null }
 
   const check = useCallback((asked: boolean) => {
-    if (checking.current) return
+    if (checking.current || busy.current !== 'no') return
     checking.current = true
     setLast('checking')
     latest.current.api.check().then(
@@ -100,21 +106,41 @@ export function useUpdates(
 
   const install = useCallback(() => {
     const update = found.current
-    if (!update) return
+    if (!update || busy.current !== 'no') return
     const mine = ++generation.current
     const current = () => generation.current === mine
+    busy.current = 'downloading'
     setPhase('downloading')
-    setProgress({ done: 0, total: null })
-    update.download((done, total) => { if (current()) setProgress({ done, total }) })
-      .then(async () => {
-        if (!current()) return
-        await update.install()
-        await latest.current.api.restart()
+    let run = download.current
+    if (run?.of !== update) {
+      const started = { of: update, ended: Promise.resolve(), progress: { done: 0, total: null as number | null } }
+      started.ended = update.download((done, total) => {
+        started.progress = { done, total }
+        if (download.current === started && busy.current === 'downloading') setProgress(started.progress)
       })
-      .catch(() => { if (current()) setPhase('failed') })
+      // A failed download is not one to take up again, cancelled or not.
+      started.ended.catch(() => { if (download.current === started) download.current = null })
+      download.current = run = started
+    }
+    setProgress(run.progress)
+    const go = async () => {
+      await run.ended
+      if (!current()) return
+      busy.current = 'installing'
+      setPhase('installing')
+      await update.install()
+      await latest.current.api.restart().catch(() => setPhase('installed'))
+    }
+    go().catch(() => {
+      if (!current()) return
+      busy.current = 'no'
+      setPhase('failed')
+    })
   }, [])
 
   const cancel = useCallback(() => {
+    if (busy.current === 'installing') return
+    busy.current = 'no'
     generation.current++
     setPhase('idle')
   }, [])
