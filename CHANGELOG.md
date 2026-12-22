@@ -1,5 +1,11 @@
 # dayline
 
+## 0.10.5
+
+### Patch Changes
+
+- 7a9c44e: Flow's "Review requests to you" lists only the reviews still waiting for you, and for how long. One you have reviewed, or whose pull request has merged, no longer shows; your finished reviews still count in Review time.
+
 ## 0.10.4
 
 ### Patch Changes
