@@ -1,12 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Board, Card, Lane, MetricsHistory, OpenPull, ReviewRequestRecord, RowKind, WorkItem } from '../domain/types'
 import type { RecapData } from '../rules/recap'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
 import type { OpenColumn, ReviewColumn, Sort } from '../rules/engineering'
-import { rateLimitText } from '../rules/time'
 import { MetricsView } from './MetricsView'
 
 // Invented repos and people. TZ is Asia/Bangkok. Wednesday 16 December 2026, 10:00: the week runs from Monday 14.
@@ -849,17 +848,44 @@ describe('MetricsView', () => {
   it('offers Try again when history failed, the board untouched', () => {
     const { container, history, onClose } = view({ history: { data: null, failed: true } })
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your last 5 weeks.")
-    expect(container.querySelector('.mt-n, .mt-bones')).toBeNull()
+    expect(container.querySelector('.mt-n, .mt-bones, .fw-ring')).toBeNull()
+    expect(container.querySelector('.fw-page')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(history.load).toHaveBeenCalledTimes(2)
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('says when GitHub rate-limits and there is nothing to show yet, with no Try again', () => {
-    const { container } = view({ history: { data: null }, notice: { kind: 'rate_limited', until: '2026-12-16T05:00:00Z' } })
-    expect(screen.getByRole('alert')).toHaveTextContent(rateLimitText('2026-12-16T05:00:00Z'))
-    expect(container.querySelector('.mt-bones')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  describe('while GitHub rate-limits, with nothing to show yet', () => {
+    const until = '2026-12-16T10:18:00+07:00'
+    const waiting = () => view({ history: { data: null }, notice: { kind: 'rate_limited', until } })
+    beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('says when Flow is back and why, over the page to come, with no Try again', () => {
+      const { container, onClose } = waiting()
+      expect(screen.getByRole('alert')).toHaveTextContent('Flow is back at 10:18')
+      expect(screen.getByRole('alert')).toHaveTextContent(/GitHub limits .* loads by itself/)
+      expect(container.querySelector('.mt-bones')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+      // The page behind is a picture only: nothing in it is read out as a panel of the page.
+      expect(container.querySelector('.fw-page')).toHaveAttribute('aria-hidden', 'true')
+      expect(screen.queryByRole('region')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Back to the board' }))
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('counts the minutes down, outside what is announced', () => {
+      const { container } = waiting()
+      const ring = container.querySelector('.fw-ring')!
+      expect(ring).toHaveTextContent('18min')
+      expect(screen.getByRole('alert')).not.toContainElement(ring as HTMLElement)
+      act(() => { vi.advanceTimersByTime(5 * MIN) })
+      expect(ring).toHaveTextContent('13min')
+      // Past the time, until the first sync after it lands.
+      act(() => { vi.advanceTimersByTime(14 * MIN) })
+      expect(ring).toHaveTextContent('0min')
+      expect(screen.getByRole('alert')).toHaveTextContent('Flow is back any moment')
+    })
   })
 
   it('keeps an earlier history on the page when a later load failed, saying so', () => {

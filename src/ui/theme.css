@@ -2037,6 +2037,38 @@ html, body, * { scrollbar-width: none; }
   font: inherit; font-size: 12px; color: var(--tx); cursor: default;
 }
 .mt-retry:focus-visible { outline: none; box-shadow: var(--focus); }
+/* With nothing to show yet, GitHub limiting or a read failed: the page to come, faded out downwards, under a card that
+   says why. It fills what is left of the window and never scrolls for the page behind. */
+.fw-host { display: flex; }
+.fw { position: relative; flex: 1; min-width: 0; min-height: 296px; display: grid; place-items: center; }
+.fw-page {
+  position: absolute; inset: 0; overflow: hidden; align-content: start; pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 20%, transparent 95%); mask-image: linear-gradient(#000 20%, transparent 95%);
+}
+.fw-page p { margin: 0; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--dim-mt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fw-page .mt-panel:not(.mt-strip) { padding: 12px 16px; }
+.fw-page i { display: block; border-radius: var(--r-xs); background: var(--pill); }
+.fw-cell i { width: 45%; height: 20px; margin-top: 8px; } .fw-cell i + i { width: 75%; height: 8px; margin-top: 12px; }
+.fw-lines i { width: 78%; height: 8px; margin: 12px 0; } .fw-lines i:nth-child(2) { width: 92%; } .fw-lines i:nth-child(3) { width: 64%; }
+.fw-bars { display: flex; align-items: flex-end; gap: 24px; height: 120px; }
+.fw-page .fw-bars i { flex: 1; height: 45%; } .fw-page .fw-bars i:nth-child(2) { height: 70%; } .fw-page .fw-bars i:nth-child(3) { height: 35%; }
+.fw-page .fw-bars i:nth-child(4) { height: 85%; } .fw-page .fw-bars i:nth-child(5) { height: 55%; }
+.fw-curve { display: block; width: 100%; height: 120px; }
+.fw-curve path { fill: none; stroke: var(--track); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.fw-card {
+  position: relative; box-sizing: border-box; width: 440px; max-width: 100%; padding: 24px 32px; border-radius: var(--r-col);
+  display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--pop); box-shadow: var(--sh-pop);
+}
+.fw-card h2 { margin: 12px 0 4px; font-size: 17px; font-weight: 600; line-height: 24px; color: var(--tx); font-variant-numeric: tabular-nums; }
+.fw-card p { margin: 0 0 16px; font-size: 13px; line-height: 20px; color: var(--mt); text-wrap: balance; }
+.fw-mark { display: grid; place-content: center; width: 40px; height: 40px; border-radius: var(--r-pill); color: var(--due); background: var(--pill); }
+.fw-ring { position: relative; width: 96px; height: 96px; }
+.fw-ring svg { display: block; transform: rotate(-90deg); }
+.fw-ring circle { fill: none; stroke: var(--track); stroke-width: 5; stroke-linecap: round; }
+.fw-ring .left { stroke: var(--ac); }
+.fw-ring span { position: absolute; inset: 0; display: grid; place-content: center; font-size: 11px; line-height: 16px; color: var(--mt); }
+.fw-ring b { font-size: 22px; font-weight: 600; line-height: 24px; color: var(--tx); font-variant-numeric: tabular-nums; }
+
 /* While the history loads: the panels to come, at about their sizes. */
 .mt-bones .sk-line { height: 264px; border-radius: var(--r-card); }
 .mt-bones .mt-wide { height: 176px; }

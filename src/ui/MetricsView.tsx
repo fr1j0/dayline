@@ -12,6 +12,7 @@ import type { ReadyNotice } from '../state/viewState'
 import { CheckMenu } from './CheckMenu'
 import { CYCLE_HEIGHT, CycleChart, CycleLegend, type CycleView } from './CycleViews'
 import { AGE_HEIGHT, AgeChart, StripSplit, StripWeeks, WEEKS_HEIGHT, WeeksChart, type StripWeek } from './EngineeringCharts'
+import { FlowWaiting } from './FlowWaiting'
 import { Icon } from './Icon'
 import { PullLink } from './PullLink'
 import { ScrollRows } from './ScrollRows'
@@ -369,13 +370,9 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
   const ready = m !== null
   const failed = !history.loading && (history.failed || (week.failed && !week.data))
   // Paused by GitHub, trying again would do nothing: it loads by itself once the pause ends.
-  const paused = notice?.kind === 'rate_limited' && !history.loading ? <div className="mt-failed" role="alert">{rateLimitText(notice.until)}</div> : null
-  const failure = paused ?? (
-    <div className="mt-failed" role="alert">
-      <span>Couldn't load your last 5 weeks.</span>
-      <button type="button" className="mt-retry" onClick={() => { loadWeek(); loadHistory() }}>Try again</button>
-    </div>
-  )
+  const pausedUntil = notice?.kind === 'rate_limited' && !history.loading ? notice.until : null
+  const waits = !ready && (failed || pausedUntil !== null)
+  const retry = () => { loadWeek(); loadHistory() }
 
   return (
     <main className="metrics">
@@ -388,7 +385,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
         {m && (groups.length > 0 || hadGroups) && <ScopeMenu groups={groups} scope={scope} onChange={onScope} />}
         <kbd aria-hidden="true">Esc</kbd>
       </div>
-      <div className="mt-scroll">
+      <div className={waits ? 'mt-scroll fw-host' : 'mt-scroll'}>
         {ready
           ? (
             <div className={['mt-grid', ...lacks!].join(' ')}>
@@ -425,8 +422,8 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
               </Panel>
             </div>
           )
-          : failed || paused
-            ? failure
+          : waits
+            ? <FlowWaiting until={pausedUntil} onRetry={retry} onClose={onClose} />
             : (
               <div className="mt-grid mt-bones" role="status" aria-label="Loading your week">
                 {['mt-wide strip', 'mt-half', 'mt-half', 'mt-wide', 'mt-half', 'mt-half'].map((c, i) => <i key={i} className={`sk-line ${c}`} aria-hidden="true" />)}
@@ -440,7 +437,13 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
           {notice?.kind === 'offline' && <span>Offline, open work as of {clockTime(notice.since)}.</span>}
           <span>Medians over merged pull requests and submitted reviews; usual is the median of your previous 4 weeks.</span>
           {m.truncated && <span>{m.truncated}</span>}
-          {failed && failure}
+          {failed && (
+            <div className="mt-failed" role="alert">
+              {pausedUntil !== null
+                ? rateLimitText(pausedUntil)
+                : <><span>Couldn't load your last 5 weeks.</span><button type="button" className="mt-retry" onClick={retry}>Try again</button></>}
+            </div>
+          )}
         </footer>
       )}
     </main>
