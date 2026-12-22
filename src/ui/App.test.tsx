@@ -24,6 +24,9 @@ const refreshMock = vi.fn()
 const refreshNowMock = vi.fn(async () => 'ok' as const)
 let settings: Settings = DEFAULT_SETTINGS
 const setSettingsMock = vi.fn((s: Settings) => { settings = s })
+/** As the hook does it: on top of the settings as they are now, whatever the last render showed. */
+const updateSettings = (patch: Partial<Settings> | ((now: Settings) => Partial<Settings>)) =>
+  setSettingsMock({ ...settings, ...(typeof patch === 'function' ? patch(settings) : patch) })
 const selectMock = vi.fn()
 const stepMock = vi.fn()
 let browse: Browse
@@ -51,7 +54,7 @@ const weekOnce = () => {
 }
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
-    state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock,
+    state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock, updateSettings,
     signOut: signOutMock, projects, viewer: 'jo-park', browse, goTo: [], name: 'Rowan', yourDay,
     week: { data: weekOnce(), loading: false, failed: false, load: weekLoadMock },
     fetching, weekRule: { start: settings.weekStart, weekends: settings.showWeekends },
@@ -90,6 +93,29 @@ beforeEach(() => {
     select: selectMock, step: stepMock,
   }
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+})
+
+describe('two settings changed before the next render', () => {
+  it('keeps both', () => {
+    settings = EXPANDED
+    render(<App />)
+    // The mock never re-renders, so the second change is made from the first one's screen.
+    key('=', { metaKey: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Keep open' }))
+    expect(settings).toEqual({ ...EXPANDED, cardSize: 'large', pinned: true })
+  })
+})
+
+describe('Flow while GitHub rate-limits', () => {
+  it('is told of the pause, and of its end', () => {
+    settings = EXPANDED
+    state = { kind: 'ready', board, notice: { kind: 'rate_limited', until: '2026-12-16T05:00:00Z' } }
+    const { rerender } = render(<App />)
+    expect(historyHookMock.mock.lastCall?.[2]).toBe(true)
+    state = { kind: 'ready', board, notice: null }
+    rerender(<App />)
+    expect(historyHookMock.mock.lastCall?.[2]).toBe(false)
+  })
 })
 
 describe('the collapsed dropdown', () => {
@@ -796,7 +822,7 @@ describe('browsing days', () => {
     settings = { ...EXPANDED, weekStart: 'sunday' }
     historyLoadMock.mockClear()
     render(<App />)
-    expect(historyHookMock).toHaveBeenLastCalledWith('jo-park', { start: 'sunday', weekends: settings.showWeekends })
+    expect(historyHookMock).toHaveBeenLastCalledWith('jo-park', { start: 'sunday', weekends: settings.showWeekends }, false)
     expect(historyLoadMock).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
     expect(historyLoadMock).toHaveBeenCalledTimes(1)

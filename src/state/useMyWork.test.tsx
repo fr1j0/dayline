@@ -192,6 +192,18 @@ describe('useMyWork', () => {
     expect(fetchMineMock).toHaveBeenCalledTimes(1)
   })
 
+  it('puts each settings update on top of the one before it, with no render between', async () => {
+    const { result: hook } = renderHook(() => useMyWork())
+    await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+    act(() => {
+      const { updateSettings } = hook.current
+      updateSettings({ theme: 'dark' })
+      updateSettings({ pinned: true })
+      updateSettings((now) => ({ pinned: !now.pinned, view: 'table' }))
+    })
+    expect(hook.current.settings).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark', pinned: false, view: 'table' })
+  })
+
   it('refreshes each time the dropdown opens, unless the last fetch finished under three minutes ago', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {

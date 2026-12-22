@@ -135,8 +135,12 @@ export function goToItems(snap: Pick<Snapshot, 'items' | 'reviews'> | null): GoT
 /** How a refresh went: fetched, failed (the offline notice says so), or held back by GitHub's rate limit. */
 export type RefreshOutcome = 'ok' | 'failed' | 'paused'
 
+export type UpdateSettings = (patch: Partial<Settings> | ((now: Settings) => Partial<Settings>)) => void
+
 export function useMyWork(): {
   state: ViewState; refresh(): void; lastUpdated: string | null; settings: Settings; setSettings(s: Settings): void
+  /** Changes some settings, on top of what they are now rather than what the last render showed. */
+  updateSettings: UpdateSettings
   /** A refresh the user asked for (the button, ⌘R): in full, and how it went. */
   refreshNow(): Promise<RefreshOutcome>
   signOut(): Promise<void>; projects: ProjectMeta[]
@@ -438,6 +442,10 @@ export function useMyWork(): {
     const needsWhole = wantsWholeBoard(s.filters) && s.expanded && !snapshotRef.current?.board
     if (queryChanged || needsWhole) refresh()
   }, [refresh])
+  const updateSettings = useCallback<UpdateSettings>((patch) => {
+    const now = settingsRef.current
+    setSettings({ ...now, ...(typeof patch === 'function' ? patch(now) : patch) })
+  }, [setSettings])
 
   // A scoped project the fetch no longer has is dropped once the fetch lands, keeping the filters.
   useEffect(() => {
@@ -445,8 +453,8 @@ export function useMyWork(): {
     const s = settingsRef.current
     const tokens = { view: s.view, project: s.filterProjectId, filters: s.filters }
     const known = withKnownProject(tokens, snapshot.projects.map((p) => p.id))
-    if (known !== tokens) setSettings({ ...s, filterProjectId: null })
-  }, [snapshot, setSettings])
+    if (known !== tokens) updateSettings({ filterProjectId: null })
+  }, [snapshot, updateSettings])
 
   // The user's week, for every board: its first day, and whether the week bar shows the weekend.
   const weekRule = useMemo<WeekRule>(
@@ -551,7 +559,7 @@ export function useMyWork(): {
   const goTo = useMemo(() => goToItems(snapshot), [snapshot])
 
   return {
-    state, refresh, refreshNow, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, signOut,
+    state, refresh, refreshNow, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, updateSettings, signOut,
     projects: snapshot?.projects ?? [], viewer: snapshot?.viewer ?? '', browse, goTo,
     name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay, week, fetching: loading,
     settingsLoaded: initialised, weekRule,

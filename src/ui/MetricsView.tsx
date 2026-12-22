@@ -5,7 +5,7 @@ import {
   ME, reviewChoices, reviewsFor, TEAM, toggleIn, type OpenColumn, type OpenPullRow, type ReviewColumn, type ReviewRow, type ReviewStage, type Sort, type SortDir,
 } from '../rules/engineering'
 import { narrowTo, scopeGroups, scopeName, toggleScope, type Scope, type ScopeGroup } from '../rules/scope'
-import { clockTime, weekOf } from '../rules/time'
+import { clockTime, rateLimitText, weekOf } from '../rules/time'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
@@ -369,7 +369,9 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
   // Bones only with nothing to show: a history read again keeps the page, and its numbers change when it lands.
   const ready = m !== null
   const failed = !history.loading && (history.failed || (week.failed && !week.data))
-  const failure = (
+  // Paused by GitHub, trying again would do nothing: it loads by itself once the pause ends.
+  const paused = notice?.kind === 'rate_limited' && !history.loading ? <div className="mt-failed" role="alert">{rateLimitText(notice.until)}</div> : null
+  const failure = paused ?? (
     <div className="mt-failed" role="alert">
       <span>Couldn't load your last 5 weeks.</span>
       <button type="button" className="mt-retry" onClick={() => { loadWeek(); loadHistory() }}>Try again</button>
@@ -424,7 +426,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
               </Panel>
             </div>
           )
-          : failed
+          : failed || paused
             ? failure
             : (
               <div className="mt-grid mt-bones" role="status" aria-label="Loading your week">
