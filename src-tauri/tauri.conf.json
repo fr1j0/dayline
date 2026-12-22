@@ -18,6 +18,7 @@
         "width": 540,
         "height": 470,
         "visible": false,
+        "backgroundThrottling": "disabled",
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
