@@ -107,6 +107,17 @@ describe('YourDay header', () => {
 })
 
 describe('YourDay columns', () => {
+  it("opens a card's issue from its number, without its preview", () => {
+    const onOpen = vi.fn()
+    render(<YourDay {...props({ onOpen })} />)
+    const first = allCards()[0]
+    const number = first.querySelector('.yd-n')!
+    fireEvent.click(number)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(onOpen.mock.calls[0][0]).toMatch(new RegExp(`/${number.textContent!.slice(1)}$`))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('shows Next, In progress and Done, each with its lane icon and its total in a count pill', () => {
     render(<YourDay {...props()} />)
     const heads = [...document.querySelectorAll('.yd-col h2')]
