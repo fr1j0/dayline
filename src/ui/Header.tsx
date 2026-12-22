@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
-import { clockTime, isWeekend, rateLimitText } from '../rules/time'
+import { clockTime, dateOf, isWeekend, rateLimitText } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
 import { Icon } from './Icon'
@@ -20,12 +20,6 @@ export function longDate(d: Date): string {
 function shortDate(date: string): string {
   const [, m, d] = date.split('-').map(Number)
   return `${d} ${MONTHS[m - 1].slice(0, 3)}`
-}
-
-/** Local midnight of a YYYY-MM-DD. */
-export function dateOf(day: string): Date {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Date(y, m - 1, d)
 }
 
 /** "Tuesday 15 December" */

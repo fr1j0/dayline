@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 
 import type { Board, Lane, RowKind } from '../../domain/types'
 import { foldSummary, type CardSize } from '../../rules/cardSize'
 import { CLOSE_MS, Collapse } from '../Collapse'
-import { inCommandBar } from '../CommandBar'
+import { inCommandBar, isTyping } from '../CommandBar'
 import { escBelongsElsewhere } from '../escape'
 import { chipDate } from '../Header'
 import { Icon, type OcticonName } from '../Icon'
@@ -46,9 +46,6 @@ export function laneName(lane: Lane, board: Board, doneWindowDays: number): stri
   return doneWindowDays === 7 ? 'Done this week' : `Done in the last ${doneWindowDays} days`
 }
 
-const typing = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
-
 /**
  * J and K step through the `[data-card]` title buttons inside `root`, in the
  * order they appear: down each column, then on to the next. The up and down
@@ -58,7 +55,7 @@ const typing = (t: EventTarget | null) =>
  * aria-expanded too, so the check is scoped to the header.
  */
 export function stepFocus(e: KeyboardEvent, root: HTMLElement | null): void {
-  if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || inCommandBar(e.target)) return
+  if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || inCommandBar(e.target)) return
   if (document.querySelector('header.hd [aria-expanded="true"]')) return
   const key = e.key.toLowerCase()
   const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp'

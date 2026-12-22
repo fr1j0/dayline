@@ -6,7 +6,7 @@ import { statusTone } from '../../rules/statusTone'
 import { isHighPriority } from '../../rules/note'
 import { chooseValues } from '../../rules/projectChoice'
 import { cardValues } from '../../rules/signal'
-import { dueSignal } from '../../rules/time'
+import { dateOf, dueSignal } from '../../rules/time'
 import { laneName, stepFocus } from '../board/BoardView'
 import { DimNote } from '../board/Card'
 import { Collapse, FOLD_MS, FoldRows } from '../Collapse'
@@ -43,10 +43,6 @@ const PRIORITY_ORDER = ['urgent', 'critical', 'highest', 'high', 'medium', 'low'
 /** "Fri 19 Dec" */
 function dayLabel(d: Date): string {
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
-}
-const dateOnly = (ymd: string) => {
-  const [y, m, d] = ymd.split('-').map(Number)
-  return new Date(y, m - 1, d)
 }
 
 /** One table row's facts, for a card or for a parent's sub-issue. */
@@ -175,8 +171,8 @@ function TargetCell({ row, today }: { row: RowData; today: Date }) {
   if (due?.kind === 'overdue') {
     return <span className="dt over"><Icon name="alert" size={12} />Overdue {due.days} {due.days === 1 ? 'day' : 'days'}</span>
   }
-  if (due?.kind === 'due_soon') return <span className="dt soon"><Icon name="calendar" size={12} />{dayLabel(dateOnly(date))}</span>
-  return <span className="dt">{dayLabel(dateOnly(date))}</span>
+  if (due?.kind === 'due_soon') return <span className="dt soon"><Icon name="calendar" size={12} />{dayLabel(dateOf(date))}</span>
+  return <span className="dt">{dayLabel(dateOf(date))}</span>
 }
 
 /** The Pull request column: each pull's icon and number, one per line, two at most, then "+N". */

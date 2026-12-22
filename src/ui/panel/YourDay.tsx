@@ -5,6 +5,7 @@ import {
 } from '../../rules/today'
 import type { ReadyNotice } from '../../state/viewState'
 import { RefreshLine, type RefreshLineState } from '../Footer'
+import { isTyping } from '../CommandBar'
 import { Brand, noticeText } from '../Header'
 import { CardActions } from '../board/CardActions'
 import { CardPeek, type PeekSource } from './CardPeek'
@@ -154,8 +155,7 @@ function useCardKeys(list: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
-      const t = e.target
-      if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      if (isTyping(e.target)) return
       const step = STEP[e.key]
       const el = list.current
       if (!step || !el) return
