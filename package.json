@@ -2,7 +2,7 @@
   "name": "dayline",
   "private": true,
   "license": "Apache-2.0",
-  "version": "0.10.3",
+  "version": "0.10.4",
   "type": "module",
   "scripts": {
     "dev": "vite",

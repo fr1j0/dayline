@@ -1,5 +1,14 @@
 # dayline
 
+## 0.10.4
+
+### Patch Changes
+
+- ed73ee1: Flow no longer opens on an empty window when it cannot load. While GitHub is limiting Dayline, a countdown says when Flow is back; after a failed read, Try again is right there. Both sit over a faded outline of the page.
+- 648b0f6: Dayline uses far less of your hourly GitHub limit, so it no longer pauses itself. Filters that only show your own work no longer download everyone's; when the whole board is shown, other people's items refresh every 15 minutes or when you press Refresh, and your own work every 5 as before.
+- 2afb989: Show all, Show fewer, Clear filters and Keep Next now react like links under the pointer.
+- 183cf10: An open sub-issue on a card is easier to read: it and its details share one band across the card, its whole title shows without the strike-through, and everything lines up.
+
 ## 0.10.3
 
 ### Patch Changes
