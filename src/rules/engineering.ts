@@ -11,8 +11,8 @@ export interface Change { kind: ChangeKind; pct: number | null }
 export interface WeekBar { label: string; start: string; pulls: number; issues: number; now: boolean }
 /** One merged pull request, for the cycle-time chart. */
 export interface CycleDot { week: number; ms: number; url: string }   // week 0 = oldest, 4 = this week
-/** `tookMs`: the turnaround or, still waiting, how long so far. */
-export interface ReviewRow extends ReviewRequestRecord { turnaroundMs: number | null; tookMs: number; slow: boolean }
+/** A request still waiting for you, and for how long. */
+export interface ReviewRow extends ReviewRequestRecord { waitedMs: number }
 export interface OpenPullRow extends OpenPull { ageMs: number; waitingOn: string }
 export interface AgeBucket { label: '<1d' | '1–3d' | '3–7d' | '7–14d' | '14d+'; pulls: number; issues: number; stale: boolean }
 export interface EngineeringMetrics {
@@ -126,12 +126,12 @@ export type SortDir = 'asc' | 'desc'
 /** What a table is sorted by, and which way its values run. */
 export interface Sort<C extends string> { column: C; dir: SortDir }
 export type OpenColumn = 'number' | 'repo' | 'age' | 'size' | 'checks' | 'review' | 'waiting'
-export type ReviewColumn = 'number' | 'author' | 'asked' | 'reviewed' | 'turnaround'
+export type ReviewColumn = 'number' | 'author' | 'asked' | 'waiting'
 /** Each column's own way round: how its header sorts when first clicked. */
 export const OPEN_FIRST: Record<OpenColumn, SortDir> = {
   number: 'desc', repo: 'asc', age: 'asc', size: 'desc', checks: 'asc', review: 'asc', waiting: 'asc',
 }
-export const REVIEW_FIRST: Record<ReviewColumn, SortDir> = { number: 'desc', author: 'asc', asked: 'desc', reviewed: 'desc', turnaround: 'desc' }
+export const REVIEW_FIRST: Record<ReviewColumn, SortDir> = { number: 'desc', author: 'asc', asked: 'desc', waiting: 'desc' }
 
 /** The sort after a click on a column's header: its own way first, then the other, then none. */
 export function nextSort<C extends string>(first: Record<C, SortDir>, now: Sort<C> | null, column: C): Sort<C> | null {
@@ -163,8 +163,7 @@ export const sortOpenPulls = (rows: OpenPullRow[], sort: Sort<OpenColumn> | null
   sortRows(rows, OPEN_VALUE[sort?.column ?? 'age'], sort?.dir ?? 'asc', (a, b) => a.ageMs - b.ageMs || compare(a.repo, b.repo) || b.number - a.number))
 
 const REVIEW_VALUE: Record<ReviewColumn, (r: ReviewRow) => Value> = {
-  number: (r) => r.number, author: (r) => r.author, asked: (r) => time(r.requestedAt),
-  reviewed: (r) => (r.reviewedAt === null ? null : time(r.reviewedAt)), turnaround: (r) => r.tookMs,
+  number: (r) => r.number, author: (r) => r.author, asked: (r) => time(r.requestedAt), waiting: (r) => r.waitedMs,
 }
 /** The review requests by a column, unsorted the one asked last first; the one asked longest ago first among equals. */
 export const sortReviews = (rows: ReviewRow[], sort: Sort<ReviewColumn> | null) => (
@@ -280,14 +279,11 @@ export function engineeringMetrics(history: MetricsHistory | null, open: WorkIte
   const reviewsEarlier = previous(answered, (r) => r.reviewedAt!)
   const reviewNow = median(reviewsNow.map(turnaround))
   const reviewUsual = median(reviewsEarlier.map(turnaround))
-  const slowAbove = p90(reviewsEarlier.map(turnaround))
+  // The list is what still waits for you: only open pull requests can. What you answered is in the figures alone.
   const rows: ReviewRow[] = requests
-    .filter((r) => r.reviewedAt === null || weekIndex(r.requestedAt) === WEEKS - 1 || weekIndex(r.reviewedAt) === WEEKS - 1)
+    .filter((r) => r.reviewedAt === null)
     .sort((a, b) => time(a.requestedAt) - time(b.requestedAt))
-    .map((r) => {
-      const ms = r.reviewedAt === null ? null : turnaround(r)
-      return { ...r, turnaroundMs: ms, tookMs: ms ?? nowMs - time(r.requestedAt), slow: ms !== null && slowAbove !== null && ms > slowAbove }
-    })
+    .map((r) => ({ ...r, waitedMs: nowMs - time(r.requestedAt) }))
 
   // Work in progress: what is yours and open on the board now.
   const mine = openWork(open)

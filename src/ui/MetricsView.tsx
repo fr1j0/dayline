@@ -214,7 +214,7 @@ const OPEN_HEADINGS: Heading<OpenColumn>[] = [
 ]
 const REVIEW_HEADINGS: Heading<ReviewColumn>[] = [
   { column: 'number', label: 'Pull request' }, { column: 'author', label: 'Author', className: 'c-who' }, { column: 'asked', label: 'Asked', className: 'r c-asked' },
-  { column: 'reviewed', label: 'You reviewed', className: 'r c-reviewed' }, { column: 'turnaround', label: 'Turnaround', className: 'r c-turn' },
+  { column: 'waiting', label: 'Waiting', className: 'r c-waited' },
 ]
 
 /** A list's place in its panel: room for so many rows at the least, whatever of them is chosen to show. */
@@ -245,9 +245,9 @@ function OpenPulls({ rows, scope, sort, onSort, onOpen }: Sorting<OpenColumn> & 
 
 /** What the list says when nobody asked, all being chosen or some. */
 function noRequests(chosen: string[], label: string): string {
-  if (chosen.length === 0) return 'No review requests this week'
-  if (chosen.length > 1) return 'No requests to these this week'
-  return chosen[0] === ME ? 'Nobody asked you by name this week' : `No requests to ${chosen[0] === TEAM ? 'a team' : label} this week`
+  if (chosen.length === 0) return 'No open review requests'
+  if (chosen.length > 1) return 'No open requests to these'
+  return chosen[0] === ME ? 'Nobody is asking you by name' : `No open requests to ${chosen[0] === TEAM ? 'a team' : label}`
 }
 /** One choice as the menu calls it. */
 const labelOf = (rows: ReviewRow[], chosen: string[]) => reviewChoices(rows, chosen).find((c) => c.key === chosen[0])?.label ?? ''
@@ -281,7 +281,7 @@ function ScopeMenu({ groups, scope, onChange }: { groups: ScopeGroup[]; scope: S
   )
 }
 
-function ReviewRequests({ rows, all, chosen, scope, weekStart, now, sort, onSort, onOpen }: Sorting<ReviewColumn> & { onOpen: Open; rows: ReviewRow[]; all: ReviewRow[]; chosen: string[]; scope: Scope; weekStart: Date; now: Date }) {
+function ReviewRequests({ rows, all, chosen, scope, weekStart, sort, onSort, onOpen }: Sorting<ReviewColumn> & { onOpen: Open; rows: ReviewRow[]; all: ReviewRow[]; chosen: string[]; scope: Scope; weekStart: Date }) {
   const sorted = useMemo(() => sortReviews(rows, sort), [rows, sort])
   if (rows.length === 0) return <p className="mt-none">{noRequests(chosen, labelOf(all, chosen))}</p>
   return (
@@ -295,10 +295,7 @@ function ReviewRequests({ rows, all, chosen, scope, weekStart, now, sort, onSort
                 <PullTitle pull={r} onOpen={onOpen} />
                 <td className="mt-who">{r.author}</td>
                 <td className="r mono dim">{when(r.requestedAt, weekStart)}</td>
-                <td className="r mono dim">{r.reviewedAt === null ? NONE : when(r.reviewedAt, weekStart)}</td>
-                {r.turnaroundMs === null
-                  ? <td className="r"><span className="mt-pill">waiting {formatDuration(now.getTime() - Date.parse(r.requestedAt))}</span></td>
-                  : <td className={r.slow ? 'r mono slow' : 'r mono'}>{formatDuration(r.turnaroundMs)}</td>}
+                <td className="r mono">{formatDuration(r.waitedMs)}</td>
               </tr>
             ))}
           </tbody>
@@ -415,7 +412,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
               >
                 <Room rows={Math.min(REVIEWS_SHOWN, whole!.review.rows.length)}>
                   <ReviewRequests
-                    rows={reviews} all={requests} scope={scope} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)} now={now}
+                    rows={reviews} all={requests} scope={scope} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)}
                     sort={reviewSort} onSort={onReviewSort} onOpen={onOpen}
                   />
                 </Room>

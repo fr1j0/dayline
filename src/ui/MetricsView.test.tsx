@@ -68,6 +68,7 @@ const HISTORY: MetricsHistory = {
     request(371, 'Drop legacy auth', 'tom-ek', '2026-12-15T16:30:00+07:00', 1005 * MIN),
     request(362, 'Pricing page copy', 'sam-lee', '2026-12-14T09:40:00+07:00', 85 * MIN),
     request(366, 'Invoice export', 'ria-ng', '2026-12-15T10:12:00+07:00', 190 * MIN),
+    request(368, 'Seat limits', 'tom-ek', '2026-12-15T10:00:00+07:00', null), request(365, 'Rate cards', 'ria-ng', '2026-12-11T10:00:00+07:00', null),
   ],
   openPulls: [
     openPull(421, 'Cache project metadata', 5 * HOUR, { additions: 61, deletions: 12, checks: 'fail' }),
@@ -360,7 +361,7 @@ describe('MetricsView', () => {
 
     it.each([
       [OPEN, ['Pull request', 'Repository', 'Age', 'Size', 'Checks', 'Review', 'Waiting on'], 'Your open pull requests, newest opened first'],
-      [REVIEWS, ['Pull request', 'Author', 'Asked', 'You reviewed', 'Turnaround'], 'Review requests to you, newest asked first'],
+      [REVIEWS, ['Pull request', 'Author', 'Asked', 'Waiting'], 'Review requests to you, newest asked first'],
     ])('starts %s unsorted, with no arrow, its order said by its caption alone', (table, names, caption) => {
       render(<Sorted />)
       const headers = () => within(region(table)).getAllByRole('columnheader')
@@ -376,7 +377,7 @@ describe('MetricsView', () => {
       expect(within(region(table)).getByRole('table', { name: `${table}, sorted by ${names[1]}` })).toBeInTheDocument()
     })
 
-    it.each([[OPEN, 'Size', 'Age', ['#409', '#418', '#421'], ['#421', '#418', '#409']], [REVIEWS, 'Turnaround', 'Asked', ['#371', '#366', '#374', '#362'], ['#362', '#374', '#366', '#371']]])(
+    it.each([[OPEN, 'Size', 'Age', ['#409', '#418', '#421'], ['#421', '#418', '#409']], [REVIEWS, 'Waiting', 'Asked', ['#365', '#368', '#374'], ['#374', '#368', '#365']]])(
       'goes through the three steps on %s, and starts another column at its first', (table, name, other, once, twice) => {
         render(<Sorted />)
         const unsorted = numbers(table)
@@ -399,7 +400,7 @@ describe('MetricsView', () => {
 
     it('sorts by the header clicked, the other way when clicked again, each table on its own', () => {
       render(<Sorted />)
-      expect([numbers(OPEN), numbers(REVIEWS)]).toEqual([['#421', '#418', '#409'], ['#374', '#371', '#366', '#362']])
+      expect([numbers(OPEN), numbers(REVIEWS)]).toEqual([['#421', '#418', '#409'], ['#374', '#368', '#365']])
       sortBy(OPEN, 'Size')
       expect(numbers(OPEN)).toEqual(['#409', '#418', '#421'])
       expect(header(OPEN, 'Size')).toHaveAttribute('aria-sort', 'descending')
@@ -407,17 +408,15 @@ describe('MetricsView', () => {
       sortBy(OPEN, 'Size')
       expect(numbers(OPEN)).toEqual(['#421', '#418', '#409'])
       expect(header(OPEN, 'Size')).toHaveAttribute('aria-sort', 'ascending')
-      expect(numbers(REVIEWS)).toEqual(['#374', '#371', '#366', '#362'])
-      sortBy(REVIEWS, 'Turnaround')
-      expect(numbers(REVIEWS)).toEqual(['#371', '#366', '#374', '#362'])
-      sortBy(REVIEWS, 'You reviewed')
-      expect(numbers(REVIEWS)).toEqual(['#371', '#366', '#362', '#374'])
+      expect(numbers(REVIEWS)).toEqual(['#374', '#368', '#365'])
+      sortBy(REVIEWS, 'Waiting')
+      expect(numbers(REVIEWS)).toEqual(['#365', '#368', '#374'])
       expect(header(OPEN, 'Size')).toHaveAttribute('aria-sort', 'ascending')
     })
 
     it('goes back to the top of the list on a sort, and keeps the sort and the place when the history is read again', () => {
       const data = {
-        ...HISTORY, openPulls: [...HISTORY.openPulls, openPull(1, 'A', 9 * DAY)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null)],
+        ...HISTORY, openPulls: [...HISTORY.openPulls, openPull(1, 'A', 9 * DAY)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null), request(3, 'C', 'ria-ng', TUE, null)],
       }
       const { rerender } = render(<Sorted data={data} />)
       const lists = [OPEN, REVIEWS].map((name) => screen.getByRole('group', { name: `${name}, all rows` }))
@@ -499,8 +498,8 @@ describe('MetricsView', () => {
     })
 
     it.each<[string[], string, string]>([
-      [['me'], 'Me', 'Nobody asked you by name this week'], [['acme/docs'], 'docs', 'No requests to docs this week'],
-      [['acme/docs', 'acme/design'], '2 selected', 'No requests to these this week'],
+      [['me'], 'Me', 'Nobody is asking you by name'], [['acme/docs'], 'docs', 'No open requests to docs'],
+      [['acme/docs', 'acme/design'], '2 selected', 'No open requests to these'],
     ])('says who has none for %s, keeping the choice and its menu', (start, label, line) => {
       render(<Chosen start={start} requests={REQUESTS.slice(1)} />)
       expect(within(region(REVIEWS)).getByText(line)).toBeInTheDocument()
@@ -530,16 +529,16 @@ describe('MetricsView', () => {
       const requests = [of(1, 1), of(2, 2, 'acme-labs/web')]
       const { unmount } = render(<Chosen start={['acme/web']} requests={requests} />)
       expect(button()).toHaveTextContent(/^acme\/web$/)
-      expect(within(region(REVIEWS)).getByText('No requests to acme/web this week')).toBeInTheDocument()
+      expect(within(region(REVIEWS)).getByText('No open requests to acme/web')).toBeInTheDocument()
       unmount()
       render(<Chosen start={['team']} requests={requests} />)
       expect(button()).toHaveTextContent(/^A team$/)
-      expect(within(region(REVIEWS)).getByText('No requests to a team this week')).toBeInTheDocument()
+      expect(within(region(REVIEWS)).getByText('No open requests to a team')).toBeInTheDocument()
     })
 
     it('has no menu with no requests at all', () => {
       render(<Chosen requests={[]} start={['me']} />)
-      expect(within(region(REVIEWS)).getByText('No review requests this week')).toBeInTheDocument()
+      expect(within(region(REVIEWS)).getByText('No open review requests')).toBeInTheDocument()
       expect(button()).toBeNull()
     })
 
@@ -547,7 +546,7 @@ describe('MetricsView', () => {
       const requests = [...HISTORY.requests, ...REQUESTS]
       const { unmount } = render(<Chosen requests={requests} waiting />)
       const measured = cell('Review time').textContent
-      expect(pill()).toBe('8+')
+      expect(pill()).toBe('7+')
       open()
       tick(/^platform/)
       expect(pill()).toBe('3+')
@@ -686,7 +685,7 @@ describe('MetricsView', () => {
 
     it('shows its empty states, and its menu, when nothing is left', () => {
       render(<Scoped start={['old-club/*']} />)
-      expect(within(region('Review requests to you')).getByText('No review requests this week')).toBeInTheDocument()
+      expect(within(region('Review requests to you')).getByText('No open review requests')).toBeInTheDocument()
       expect(cell('Throughput')).toHaveTextContent('nothing finished yet')
       fireEvent.click(button())
       expect(items().pop()).toEqual(['old-club0', 'true'])
@@ -729,13 +728,13 @@ describe('MetricsView', () => {
   it('says a cut list of open pull requests has more than it counts', () => {
     view({ history: { data: { ...HISTORY, truncated: { ...HISTORY.truncated, open: true } } } })
     expect(region('Your open pull requests').querySelector('.mt-count')).toHaveTextContent(/^3\+$/)
-    expect(region('Review requests to you').querySelector('.mt-count')).toHaveTextContent(/^4$/)
+    expect(region('Review requests to you').querySelector('.mt-count')).toHaveTextContent(/^3$/)
   })
 
   it('counts each list beside its title, no pill for an empty one', () => {
     const { unmount } = view()
     expect(region('Your open pull requests').querySelector('.mt-count')).toHaveTextContent(/^3$/)
-    expect(region('Review requests to you').querySelector('.mt-count')).toHaveTextContent(/^4$/)
+    expect(region('Review requests to you').querySelector('.mt-count')).toHaveTextContent(/^3$/)
     unmount()
     view({ history: { data: EMPTY } })
     expect(document.querySelector('.mt-count')).toBeNull()
@@ -745,7 +744,7 @@ describe('MetricsView', () => {
     const { unmount, container } = view()
     expect(container.querySelector('.mt-rows')).toBeNull()
     unmount()
-    view(withHistory({ openPulls: [...HISTORY.openPulls, openPull(1, 'A', DAY)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null)] }))
+    view(withHistory({ openPulls: [...HISTORY.openPulls, openPull(1, 'A', DAY)], requests: [...HISTORY.requests, request(2, 'B', 'ria-ng', TUE, null), request(3, 'C', 'ria-ng', TUE, null)] }))
     for (const [name, count, shown] of [['Your open pull requests', 4, '3'], ['Review requests to you', 5, '4']] as const) {
       const scroller = within(region(name)).getByRole('group', { name: `${name}, all rows` })
       expect(scroller).toHaveAttribute('tabindex', '0')
@@ -798,23 +797,19 @@ describe('MetricsView', () => {
     expect(rows('Your open pull requests').map((r) => [r[4], r[5]])).toEqual([['passing', 'approved'], ['—', 'draft']])
   })
 
-  it('lists review requests latest asked first; unanswered says waiting; slow ones amber', () => {
+  it('lists only the review requests still waiting, latest asked first, with how long each has waited', () => {
     view()
     expect(rows('Review requests to you')).toEqual([
-      ['#374 Webhook retries', 'sam-lee', 'Wed 08:00', '—', 'waiting 2h'],
-      ['#371 Drop legacy auth', 'tom-ek', 'Tue 16:30', 'Wed 09:15', '16h 45m'],
-      ['#366 Invoice export', 'ria-ng', 'Tue 10:12', 'Tue 13:22', '3h 10m'],
-      ['#362 Pricing page copy', 'sam-lee', 'Mon 09:40', 'Mon 11:05', '1h 25m'],
+      ['#374 Webhook retries', 'sam-lee', 'Wed 08:00', '2h'],
+      ['#368 Seat limits', 'tom-ek', 'Tue 10:00', '1d'],
+      ['#365 Rate cards', 'ria-ng', '11 Dec 10:00', '5d'],
     ])
-    const table = within(region('Review requests to you'))
-    expect(table.getByText('16h 45m')).toHaveClass('slow')
-    expect(table.getByText('3h 10m')).not.toHaveClass('slow')
   })
 
   it('dates a request from before this week, whose weekday alone would mislead', () => {
     const requests = [request(9, 'Old one', 'tom-ek', '2026-12-09T09:40:00+07:00', null)]
     view({ history: { data: { ...HISTORY, requests } } })
-    expect(rows('Review requests to you')).toEqual([['#9 Old one', 'tom-ek', '9 Dec 09:40', '—', 'waiting 7d']])
+    expect(rows('Review requests to you')).toEqual([['#9 Old one', 'tom-ek', '9 Dec 09:40', '7d']])
   })
 
   it('says in the footer what was cut short, after the definitions', () => {
@@ -839,7 +834,7 @@ describe('MetricsView', () => {
     expect(cell('Work in progress')).toHaveTextContent('nothing open')
     expect(cell('Work in progress').querySelector('svg')).toBeNull()
     expect(container.querySelector('.mt-delta')).toBeNull()
-    for (const text of ['No pull requests merged in the last 5 weeks', 'Nothing open on you', 'None open', 'Nothing finished in the last 5 weeks', 'No review requests this week']) {
+    for (const text of ['No pull requests merged in the last 5 weeks', 'Nothing open on you', 'None open', 'Nothing finished in the last 5 weeks', 'No open review requests']) {
       expect(screen.getByText(text)).toBeInTheDocument()
     }
     expect(document.body.textContent).not.toMatch(/NaN|undefined|null/)

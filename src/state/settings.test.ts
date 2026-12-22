@@ -50,7 +50,7 @@ describe("the sorts of Metrics' two tables", () => {
   })
 
   it('come back as they were saved, each its own, none included', async () => {
-    for (const saved of [{ openSort: { column: 'size', dir: 'desc' }, reviewSort: null }, { openSort: null, reviewSort: { column: 'turnaround', dir: 'asc' } }] as const) {
+    for (const saved of [{ openSort: { column: 'size', dir: 'desc' }, reviewSort: null }, { openSort: null, reviewSort: { column: 'waiting', dir: 'asc' } }] as const) {
       await saveSettings({ ...DEFAULT_SETTINGS, ...saved })
       expect(await loadSettings()).toMatchObject(saved)
     }

@@ -300,7 +300,7 @@ const earlierWeek = (w: number) => {
 }
 const earlier = [0, 1, 2, 3].map(earlierWeek)
 
-// Review requests: the earlier weeks' answered ones (turnarounds with a median of 5h 40m, the slowest 10h), then this week's.
+// Review requests: the earlier weeks' answered ones (turnarounds with a median of 5h 40m, the slowest 10h), then this week's, three still waiting.
 const EARLIER_TURNAROUND_MIN = [120, 200, 260, 320, 360, 420, 480, 600]
 const request = (number: number, title: string, author: string, requestedAt: string, reviewedAt: string | null, ...teams: string[]): ReviewRequestRecord => ({
   url: pullUrl('acme/api', number), repo: 'acme/api', number, title, author, requestedAt, reviewedAt, byName: teams.length === 0, teams,
@@ -330,6 +330,7 @@ export const previewHistory: MetricsHistory = {
     request(366, 'Invoice export', 'ria-ng', at(15, 10, 12), at(15, 13, 22), 'acme/platform'),
     request(371, 'Drop legacy auth', 'tom-ek', at(15, 16, 30), at(16, 9, 15), 'acme/platform', 'acme/web-owners'),
     request(374, 'Webhook retries', 'sam-lee', hoursAgo(2), null),
+    request(368, 'Seat limits per plan', 'tom-ek', at(15, 10, 0), null, 'acme/platform'), request(365, 'Rate cards by region', 'ria-ng', at(11, 10, 0), null),
   ],
   openPulls: [
     {
