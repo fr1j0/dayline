@@ -28,6 +28,11 @@ export const STAY_AWAKE = 'stay-awake'
 const SAME_TICK_MS = REFRESH_MS - 30_000
 /** While the window is hidden, the timer syncs only this often: the menu-bar dot stays current for half the cost. */
 export const HIDDEN_REFRESH_MS = 600_000
+/**
+ * The whole board, everyone's items on my projects, is fetched again only this often: it costs several times what my work
+ * does, and GitHub allows 5,000 points an hour. Refresh always fetches it.
+ */
+export const BOARD_REFRESH_MS = 3 * REFRESH_MS
 /** A show (the window takes focus) this soon after the last good fetch uses the board as it is. */
 export const FOCUS_FLOOR_MS = 180_000
 /** A rate-limited refresh retries this long after the reset, so GitHub has reset by then. */
@@ -48,6 +53,12 @@ export interface Snapshot {
    * work, and never written to the cache. Nothing that counts my work reads it.
    */
   board?: WorkItem[] | null
+}
+
+/** My work's projects, then those only the whole board has. */
+function withProjects(mine: ProjectMeta[], more: ProjectMeta[]): ProjectMeta[] {
+  const known = new Set(mine.map((p) => p.id))
+  return [...mine, ...more.filter((p) => !known.has(p.id))]
 }
 
 /** The day the board shows. Held in memory only: every launch opens on today. */
@@ -195,6 +206,8 @@ export function useMyWork(): {
   const lastGood = useRef<number | null>(null)
   // Rate-limited until then (ms): nothing is fetched before it, and a retry is set for it.
   const limitedUntil = useRef<number | null>(null)
+  // The last good whole board: when, for which projects and how far back, and the projects only it brought.
+  const boardFetch = useRef<{ at: number; key: string; projects: ProjectMeta[] } | null>(null)
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const limited = useCallback(() => limitedUntil.current !== null && Date.now() < limitedUntil.current, [])
   // Set below, once refresh exists; the retry timer calls it.
@@ -260,8 +273,12 @@ export function useMyWork(): {
     const result = await fetchMine(token, s.mine, since)
     // Signed out meanwhile: nothing of it is shown, cached or taken as a baseline.
     if (session.current !== started) return
-    // The whole board fetched last time stays on show until this fetch brings it anew.
-    const next: Snapshot = { ...result, fetchedAt: now.toISOString(), since, board: snapshotRef.current?.board ?? null }
+    // The whole board fetched last time stays on show, its projects too, until a fetch brings it anew.
+    const board = snapshotRef.current?.board ?? null
+    const next: Snapshot = {
+      ...result, projects: board ? withProjects(result.projects, boardFetch.current?.projects ?? []) : result.projects,
+      fetchedAt: now.toISOString(), since, board,
+    }
     snapshotRef.current = next
     setSnapshot(next)
     setLastError(null)
@@ -278,9 +295,14 @@ export function useMyWork(): {
     // Then, while the expanded board shows the whole board, every item of my projects: many pages for a large
     // project. The collapsed dropdown is my work alone, so it never asks GitHub for this.
     if (!wantsWholeBoard(settingsRef.current.filters) || !settingsRef.current.expanded) return
+    const ids = projectIdsOf(result.items, result.reviews)
+    const key = JSON.stringify([[...ids].sort(), since])
+    const last = boardFetch.current
+    // Half a tick early: the tick that is due counts from the end of the last fetch.
+    if (board && last?.key === key && Date.now() - last.at < BOARD_REFRESH_MS - REFRESH_MS / 2) return
     let whole: Awaited<ReturnType<typeof fetchBoard>>
     try {
-      whole = await fetchBoard(token, projectIdsOf(result.items, result.reviews), since, result.viewer)
+      whole = await fetchBoard(token, ids, since, result.viewer)
     } catch (e) {
       // A rate limit pauses every refresh, as for my work; anything else fails the whole board alone.
       if (e instanceof RateLimitError) throw e
@@ -289,10 +311,8 @@ export function useMyWork(): {
     }
     if (session.current !== started || snapshotRef.current !== next) return
     setBoardError(null)
-    const known = new Set(next.projects.map((p) => p.id))
-    const withBoard: Snapshot = {
-      ...next, board: whole.items, projects: [...next.projects, ...whole.projects.filter((p) => !known.has(p.id))],
-    }
+    boardFetch.current = { at: Date.now(), key, projects: whole.projects }
+    const withBoard: Snapshot = { ...next, board: whole.items, projects: withProjects(result.projects, whole.projects) }
     snapshotRef.current = withBoard
     setSnapshot(withBoard)
   }, [notifyChanges, writeCache])
@@ -389,6 +409,7 @@ export function useMyWork(): {
   // focus floor. It says how it went, for the button.
   const refreshNow = useCallback(() => {
     clearProjectCache()
+    boardFetch.current = null
     return run()
   }, [run])
   refreshRef.current = refresh
@@ -446,6 +467,7 @@ export function useMyWork(): {
     retryTimer.current = null
     baseline.current = null
     reachBack.current = null
+    boardFetch.current = null
     setBrowsedDay(null)
     snapshotRef.current = null
     setSnapshot(null)

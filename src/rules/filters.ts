@@ -35,8 +35,10 @@ export interface SavedView extends ViewTokens { id: string; name: string }
 /** All projects, my work, Board. Without Mine, the board shows every item of those projects. */
 export const BUILT_IN_DEFAULT: ViewTokens = { view: 'board', project: null, filters: ['mine'] }
 
-/** The view shows the whole board, not only my work: Mine is not among its filters. */
-export const wantsWholeBoard = (filters: readonly FilterKey[]) => !filters.includes('mine')
+/** Filters only my own work can pass: they read the reasons it is mine, or are my reviews (see matchesFilter). */
+const MY_WORK_ONLY: readonly FilterKey[] = ['mine', 'assigned', 'created', 'review']
+/** The view can show other people's work, so it needs the whole board: a costly fetch, never made for nothing. */
+export const wantsWholeBoard = (filters: readonly FilterKey[]) => !filters.some((f) => MY_WORK_ONLY.includes(f))
 
 export interface FilterContext {
   /** The board's time mode: Due this week follows the sprint when there is one. */

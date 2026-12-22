@@ -103,6 +103,7 @@ export const REVIEWED_SEARCH_QUERY = SEARCH(10)
 
 // Parents with their sub-issues, by id: issues of mine that have sub-issues,
 // and the parents of mine that the searches did not return.
+// 20 sub-issues each, the rest by SUB_ISSUES_PAGE_QUERY: 39 points for 20 parents, not the 93 of 50 each, and few have more.
 export const PARENTS_QUERY = `
 query Parents($ids: [ID!]!) {
   nodes(ids: $ids) {
@@ -110,7 +111,7 @@ query Parents($ids: [ID!]!) {
     ... on Issue {
       ${ISSUE_CORE(5, 20)}
       subIssuesSummary { total }
-      subIssues(first: 50) { pageInfo { hasNextPage endCursor } nodes { ${SUB_ISSUE} } }
+      subIssues(first: 20) { pageInfo { hasNextPage endCursor } nodes { ${SUB_ISSUE} } }
     }
   }
 }`

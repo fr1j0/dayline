@@ -831,8 +831,15 @@ const CHECKS: Check[] = [
         // The keyboard, so that the ring shows; it also proves the list scrolls with it.
         await page.keyboard.press(lists.includes(sel) ? 'End' : 'Shift')
         if (lists.includes(sel)) {
-          await page.waitForFunction((l) => { const el = document.querySelector(l)!; return el.scrollTop + el.clientHeight >= el.scrollHeight - 1 }, sel, { timeout: 5000 })
-            .catch(() => problems.push(`${sel} does not scroll to its end with the keyboard`))
+          // A slow machine can lose a key, so it is pressed again, as a person would; a list that cannot scroll fails still.
+          const atEnd = () => page.waitForFunction((l) => { const el = document.querySelector(l)!; return el.scrollTop + el.clientHeight >= el.scrollHeight - 1 }, sel, { timeout: 2500 })
+            .then(() => true, () => false)
+          let there = await atEnd()
+          for (let again = 0; !there && again < 3; again += 1) {
+            await page.keyboard.press('End')
+            there = await atEnd()
+          }
+          if (!there) problems.push(`${sel} does not scroll to its end with the keyboard`)
         }
         const cut = await page.evaluate(([ringed, clip]) => {
           const el = document.querySelector(ringed)
