@@ -1,5 +1,17 @@
 # dayline
 
+## 0.10.1
+
+### Patch Changes
+
+- 055a17c: Cancelled, Won't do, Won't fix, Abandoned and Duplicate count as done, instead of waiting in Next. A lane you chose in Settings stays as you chose it.
+- 278f892: Dayline keeps syncing and notifying while it is hidden, on macOS 14 and later. macOS used to pause it until it was opened again.
+- 60119c0: macOS says so when it is too old for Dayline, which needs macOS 13 or later, instead of opening it to a page that may not work.
+- 2112d15: Two settings changed in quick succession are both kept. Flow no longer asks GitHub for its history while GitHub's rate limit is reached: it says when it will retry, and loads by itself then.
+- efbea0f: More project statuses land in the right column without being set by hand: In development, Started, Active, Testing and QA count as in progress, and Merged, Released, Deployed and Verified as done, unless they name a stage before users, such as "Deployed to staging". A lane you chose in Settings stays as you chose it.
+- d7ac3da: Syncing recovers by itself. A request GitHub never answers is given up after 30 seconds instead of holding every later sync, a passing GitHub error no longer fails the sync of your work, and after a failed sync Dayline tries again when the network comes back or you open it.
+- b605413: A description that could not load says so, instead of "No description". The expanded view offers Sign in when your token cannot read projects, as the small one does.
+
 ## 0.10.0
 
 ### Minor Changes

@@ -106,7 +106,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
     <article className={classes} data-flip={card.key} data-anchor={anchor} data-peek={card.item.id}>
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
-        <CardTitle number={item.number} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
+        <CardTitle number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
       </div>
       <button
         ref={toggleRef} type="button" className="pb-b" aria-expanded={listOpen} aria-label={`Sub-issues: ${progress}`}
