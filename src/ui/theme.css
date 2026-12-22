@@ -2044,7 +2044,7 @@ html, body, * { scrollbar-width: none; }
    every view. Where a whole line is the link, the number in it says so. Last, to win over each view's own colours. */
 .rd-link, .cdx-link, .yd .ydp-link, .pr-link, .su-ref, .prl-b, .kid, .su-items a, .nm-open { cursor: pointer; }
 .rd-link:hover, .cdx-link:hover, .yd .ydp-link:hover, .pr-link:hover, .su-ref:hover,
-.prl-b:hover .nm, .kid:hover .nm, .su-items a:hover .su-n, .nm-open:hover,
+.prl-b .nm:hover, .kid .nm:hover, .su-items a .su-n:hover, .nm-open:hover,
 .cd.done .tt .nm-open:hover, .tbl tr.done .tl .nm-open:hover {
   color: var(--ac); text-decoration: underline; text-underline-offset: 2px;
 }
