@@ -17,6 +17,7 @@ Checks:
 ```sh
 npm test              # Vitest
 npm run typecheck     # the app, plus the Vite and Vitest configs and the layout guard
+npm run lint          # ESLint: hooks and TypeScript mistakes, no style rules
 npm run test:layout   # nothing moves unless the user moved it: anchor rects in headless Chromium, no screenshots
 cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 ```
