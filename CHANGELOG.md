@@ -1,5 +1,14 @@
 # dayline
 
+## 0.10.2
+
+### Patch Changes
+
+- d660c6d: Quieter text, such as a browsed day's other work and the dates in Flow, is easier to read. Voice control can pick a day by the words on its button, and screen readers say when a description is loading.
+- 1d4802e: Click an issue's or pull request's number, on a card, in the table or anywhere else, to open it on GitHub. Under the pointer it looks like the link it is. A click on the rest of a card still opens it in place.
+- 576b675: The app is about 330 kB smaller: each font ships once.
+- aa11a34: Updating is steadier: Install after Cancel goes on with the same download, and if Dayline can't restart itself it asks you to reopen it. What's new shows whole notes.
+
 ## 0.10.1
 
 ### Patch Changes
