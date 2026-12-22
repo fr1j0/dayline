@@ -2,7 +2,7 @@
   "name": "dayline",
   "private": true,
   "license": "Apache-2.0",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -40,7 +40,7 @@
     "@vitejs/plugin-react": "^6.0.2",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.3.0",
     "playwright-core": "1.64.0",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",

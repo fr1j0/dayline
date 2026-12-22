@@ -5,10 +5,12 @@ import {
 } from '../../rules/today'
 import type { ReadyNotice } from '../../state/viewState'
 import { RefreshLine, type RefreshLineState } from '../Footer'
+import { isTyping } from '../CommandBar'
 import { Brand, noticeText } from '../Header'
 import { CardActions } from '../board/CardActions'
 import { CardPeek, type PeekSource } from './CardPeek'
 import { Icon, type OcticonName } from '../Icon'
+import { NumberLink } from '../NumberLink'
 import { useNow } from '../useNow'
 
 /** A signal's tint and ink, on its pill, and its Octicon. */
@@ -38,8 +40,8 @@ const LANES: { lane: MiniLane; name: string; icon: OcticonName }[] = [
 
 /**
  * One card: type, "#n" and the signal's pill on top, the title below on two lines at most. A failing card is tinted;
- * Done's titles are quieter. Click or Enter shows it on the board, in the app; on hover, two quiet icons open it on
- * GitHub, the one way out, or copy its link.
+ * Done's titles are quieter. Click or Enter shows it on the board, in the app; its number opens it on GitHub, and
+ * on hover two quiet icons do that or copy its link.
  */
 function CardView({ card, first, lane, faded, onOpen, onShow }: {
   card: MiniCard; first: boolean; lane: MiniLane; faded: boolean; onOpen(url: string): void; onShow(id: string): void
@@ -56,7 +58,7 @@ function CardView({ card, first, lane, faded, onOpen, onShow }: {
       >
         <span className="yd-ct">
           <span className={`yd-ti ${type.tone}`} role="img" aria-label={type.label}><Icon name={type.icon} size={12} /></span>
-          <span className="yd-n">#{card.number}</span>
+          <NumberLink number={card.number} url={card.url} onOpen={onOpen} className="yd-n" />
           {card.signal && tone && (
             <span className={`yd-pill ${tone.tone}`}><Icon name={tone.icon} size={12} />{pillText(card.signal)}</span>
           )}
@@ -154,8 +156,7 @@ function useCardKeys(list: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
-      const t = e.target
-      if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      if (isTyping(e.target)) return
       const step = STEP[e.key]
       const el = list.current
       if (!step || !el) return

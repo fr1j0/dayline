@@ -57,8 +57,8 @@
   --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
   --lane-doing: #F7E8CC; --lane-doing-pill: #FBE5BF; --lane-doing-ink: #875000;
   --lane-done: #DCEEE1; --lane-done-pill: #D3EDDC; --lane-done-ink: #1C6B40;
-  /* A browsed day's other work: its text steps down to these (3:1 at least, checked in theme.contrast.test.ts). */
-  --dim-tx: #6B7588; --dim-mt: #717B8D;
+  /* A browsed day's other work: its text steps down to these (4.5:1 at least, checked in theme.contrast.test.ts). */
+  --dim-tx: #576276; --dim-mt: #5A6579;
   /* Done work's titles and numbers: quieter than the rest, still 4.5:1 everywhere. */
   --done-tx: #4F5B6E; --done-mt: #556075;
   /* Metrics' charts, shapes and never text: pull requests, issues, and the stale part of the open work. */
@@ -90,7 +90,7 @@
   --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
   --lane-doing: #26231B; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
   --lane-done: #17251F; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
-  --dim-tx: #959EAF; --dim-mt: #868FA1;
+  --dim-tx: #9DA5B6; --dim-mt: #99A1B2;
   --done-tx: #B7BFCF; --done-mt: #A9B1C2;
   --ch-pr: #4C86F0; --ch-iss: #17A68F; --ch-stale: #D9A441;
   --heat-1: #273B60; --heat-2: #304D84; --heat-3: #3A60A8; --heat-4: #4373CC; --heat-5: #4C86F0;
@@ -582,8 +582,7 @@ kbd {
 .cdx-prs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .cdx-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cdx-t, .cdx-link { color: var(--tx); }
-.cdx-link { padding: 0; border: 0; background: none; font: inherit; border-radius: var(--r-chip); cursor: default; }
-.cdx-link:hover { color: var(--ac); }
+.cdx-link { padding: 0; border: 0; background: none; font: inherit; border-radius: var(--r-chip); }
 .cdx-link:focus-visible { outline: none; box-shadow: var(--focus); }
 .cdx-st { flex: none; margin-left: auto; white-space: nowrap; }
 .cdx-st.bad { color: var(--bad); font-weight: 600; } .cdx-st.ok { color: var(--ok); }
@@ -719,10 +718,9 @@ kbd {
 .prl { list-style: none; margin: 8px 0 0; padding: 4px 0 0; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 2px; }
 .prl-b {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 0; border: 0; background: none; border-radius: var(--r-xs);
-  font-size: 12px; line-height: 18px; color: var(--mt); text-align: left; cursor: default; white-space: nowrap; overflow: hidden;
+  font-size: 12px; line-height: 18px; color: var(--mt); text-align: left; white-space: nowrap; overflow: hidden;
 }
 .prl-b .nm { margin-right: 0; }
-.prl-b:hover .nm { color: var(--tx); }
 .prl-b:focus-visible { outline: none; box-shadow: var(--focus); }
 .lg-ft { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; line-height: 16px; }
 .lbls { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
@@ -758,7 +756,7 @@ kbd {
 .kids { margin-top: 8px; border-top: 1px solid var(--sep); padding-top: 4px; }
 .kid {
   display: flex; gap: 8px; align-items: center; width: 100%; font-size: 13px; padding: 4px 0;
-  border: 0; background: none; text-align: left; border-radius: var(--r-xs); cursor: default;
+  border: 0; background: none; text-align: left; border-radius: var(--r-xs);
 }
 .kid .nm { margin-right: 0; }
 .kid .kt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -917,7 +915,8 @@ kbd {
 .rd-st { flex: none; margin-left: auto; font-size: 12px; color: var(--mt); }
 .rd-st.bad { color: var(--bad); font-weight: 600; } .rd-st.ok { color: var(--ok); }
 .rd-st.rv { color: var(--rv); } .rd-st.mrg { color: var(--mrg); }
-.rd-sub, .rd-all, .rd-link { border: 0; background: none; padding: 0; cursor: default; }
+.rd-sub, .rd-all, .rd-link { border: 0; background: none; padding: 0; }
+.rd-sub, .rd-all { cursor: default; }
 /* A sub-issue reads like a row's title: its number, then its name, one phrase. */
 .rd-sub { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; margin: 0 -8px; padding: 0 8px; border-radius: var(--r-ctl); color: var(--tx); text-align: left; }
 .rd-sub:hover { background: var(--hover); }
@@ -964,6 +963,8 @@ kbd {
 .dt.over { color: var(--bad); font-weight: 600; }
 /* Pull request and Checks: two columns whose lines pair up, one per pull, each the height of a pill. */
 .pr-lines { display: flex; flex-direction: column; }
+.pr-link { border: 0; background: none; padding: 0; font: inherit; color: inherit; border-radius: var(--r-chip); }
+.pr-link:focus-visible { outline: none; box-shadow: var(--focus); }
 .pr-line { display: flex; align-items: center; gap: 4px; height: 22px; color: var(--mt); }
 .pr-more { font-size: 12px; color: var(--fa); }
 /* A checks pill: as tall as the table's other pills, never bold; tinted only when it needs the eye. */
@@ -1814,7 +1815,7 @@ html, body, * { scrollbar-width: none; }
 .mt-scroll button { scroll-margin: 8px; }
 .mt-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .mt-panel { min-width: 0; padding-bottom: 12px; border-radius: var(--r-card); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-.mt-panel h3 { margin: 0; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx); white-space: nowrap; }
+.mt-panel h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx); white-space: nowrap; }
 .mt-panel-h { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px 0; }
 .mt-aside { margin-left: auto; font-size: 12px; color: var(--fa); text-align: right; }
 .mt-panel-h .st-seg { align-self: center; }
@@ -2029,4 +2030,13 @@ html, body, * { scrollbar-width: none; }
 .mt-bones .strip { height: 164px; }
 @container metrics (min-width: 960px) {
   .mt-bones .mt-half { height: auto; }
+}
+
+/* A number that opens its issue or pull request on GitHub: the hand, the accent and an underline under the pointer, in
+   every view. Where a whole line is the link, the number in it says so. Last, to win over each view's own colours. */
+.rd-link, .cdx-link, .yd .ydp-link, .pr-link, .su-ref, .prl-b, .kid, .su-items a, .nm-open { cursor: pointer; }
+.rd-link:hover, .cdx-link:hover, .yd .ydp-link:hover, .pr-link:hover, .su-ref:hover,
+.prl-b:hover .nm, .kid:hover .nm, .su-items a:hover .su-n, .nm-open:hover,
+.cd.done .tt .nm-open:hover, .tbl tr.done .tl .nm-open:hover {
+  color: var(--ac); text-decoration: underline; text-underline-offset: 2px;
 }

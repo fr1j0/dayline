@@ -290,6 +290,25 @@ describe('TableView', () => {
     })
   })
 
+  it("opens a row's issue from its number, without opening the row", () => {
+    const onOpen = vi.fn()
+    const { container } = render(
+      <TableView board={board({ work: { progress: [card(item(7, 'Seven'), 'work', 'progress')] } })} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
+    fireEvent.click(screen.getByText('#7'))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/7')
+    expect(container.querySelector('tr.rd')).toBeNull()
+  })
+
+  it('opens a pull request from its number, without opening the row', () => {
+    const onOpen = vi.fn()
+    const it1 = item(7, 'Has a pull', { pulls: [pull({ number: 525 })] })
+    const { container } = render(
+      <TableView board={board({ work: { progress: [card(it1, 'work', 'progress')] } })} hidden={[]} onHiddenChange={noop} onOpen={onOpen} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open #525 on GitHub' }))
+    expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/pull/525')
+    expect(container.querySelector('tr.rd')).toBeNull()
+  })
+
   it('splits pull requests into two columns, Pull request and Checks, each with its own heading', () => {
     render(<TableView board={board({})} hidden={[]} onHiddenChange={noop} />)
     const heads = screen.getAllByRole('columnheader').map((th) => th.textContent)
@@ -496,6 +515,12 @@ describe("TableView's expanded row", () => {
     expect(loadDescription).toHaveBeenCalledWith('I_2')
     const text = await within(details(2)!).findByText('Inputs and selects for the library.')
     expect(text.closest('.rd-desc')).not.toBeNull()
+  })
+
+  it('says so while the description loads', () => {
+    render(<TableView board={two()} hidden={[]} onHiddenChange={noop} loadDescription={() => new Promise(() => {})} />)
+    fireEvent.click(screen.getByRole('button', { name: '#2 Two' }))
+    expect(within(details(2)!).getByRole('status', { name: 'Loading the description' })).toBeInTheDocument()
   })
 
   it('says No description when there is none', async () => {

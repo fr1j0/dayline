@@ -12,7 +12,7 @@ import type { Settings } from '../state/settings'
 import { useMetricsHistory } from '../state/useMetricsHistory'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
-import { CommandBar, inCommandBar } from './CommandBar'
+import { CommandBar, inCommandBar, isTyping } from './CommandBar'
 import { AppFooter, pausedLabel, pausedUntil, refreshLineState, type RefreshControl } from './Footer'
 import { useRefresh } from './useRefresh'
 import { Greeting, greetingCardOpen, useHello } from './Greeting'
@@ -58,9 +58,6 @@ function open(url: string) {
 }
 const hide = () => { getCurrentWindow().hide().catch(() => console.warn('Could not close Dayline')) }
 const quit = () => { invoke('app_quit').catch(() => console.warn('Could not quit Dayline')) }
-
-const isTyping = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
 /** Inside the table's scroller, or anything else that scrolls sideways: its arrows scroll it. */
 function scrollsSideways(t: EventTarget | null): boolean {

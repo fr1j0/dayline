@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { timeMode, inDoneWindow, dueSignal, localDate, searchSince, updatedAgo, dayNumber, weekdayOf } from './time'
+import { dateOf, timeMode, inDoneWindow, dueSignal, localDate, searchSince, updatedAgo, dayNumber, weekdayOf } from './time'
 import type { ProjectMeta } from '../domain/types'
 
 function project(id: string, withIteration: boolean): ProjectMeta {
@@ -14,6 +14,13 @@ function project(id: string, withIteration: boolean): ProjectMeta {
 }
 
 const wed = new Date(2026, 11, 16, 10, 0)
+
+describe('dateOf', () => {
+  it('is local midnight of the day, and the inverse of localDate', () => {
+    expect(dateOf('2026-01-05')).toEqual(new Date(2026, 0, 5))
+    expect(localDate(dateOf('2026-12-31'))).toBe('2026-12-31')
+  })
+})
 
 describe('localDate', () => {
   it('formats the local calendar date', () => {

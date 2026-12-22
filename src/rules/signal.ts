@@ -1,5 +1,5 @@
 import type { Card, Lane, ParentSummary, ProjectMeta, ProjectValues, PullSignal, Signal, WorkItem } from '../domain/types'
-import { dueSignal } from './time'
+import { dateOf, dueSignal } from './time'
 
 /** The item's open pull request whose checks fail, if any. */
 export function failingOpenPull(item: WorkItem): PullSignal | null {
@@ -32,8 +32,7 @@ export function dueText(kind: 'overdue' | 'due_soon', days: number, targetDate: 
   if (kind === 'overdue') return `Overdue ${days} ${days === 1 ? 'day' : 'days'}`
   if (days === 0) return 'Due today'
   if (days === 1) return 'Due tomorrow'
-  const [y, m, d] = targetDate.split('-').map(Number)
-  return `Due ${WEEKDAYS[new Date(y, m - 1, d).getDay()]}`
+  return `Due ${WEEKDAYS[dateOf(targetDate).getDay()]}`
 }
 
 const MERGED: Signal = { kind: 'merged', text: 'Merged', tone: 'merged' }

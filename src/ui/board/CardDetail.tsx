@@ -43,7 +43,7 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
     <div className="cdx" role="region" aria-label={`Details of #${item.number} ${item.title}`}>
       {loadDescription && (
         loaded.state === 'loading'
-          ? <div className="cdx-shim" aria-label="Loading the description"><i /><i /><i /></div>
+          ? <div className="cdx-shim" role="status" aria-label="Loading the description"><i /><i /><i /></div>
           : <p className={description ? 'cdx-desc' : 'cdx-desc none'}>{description ?? missingText(loaded)}</p>
       )}
       {due && (

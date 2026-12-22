@@ -3,6 +3,12 @@ import type { ProjectMeta, TimeMode, WeekRule } from '../domain/types'
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
 const pad = (n: number) => String(n).padStart(2, '0')
 
+/** Local midnight of a YYYY-MM-DD. */
+export function dateOf(ymd: string): Date {
+  const [y, m, d] = ymd.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
 /** YYYY-MM-DD in the local zone. */
 export function localDate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`

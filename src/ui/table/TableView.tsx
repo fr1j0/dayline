@@ -6,10 +6,11 @@ import { statusTone } from '../../rules/statusTone'
 import { isHighPriority } from '../../rules/note'
 import { chooseValues } from '../../rules/projectChoice'
 import { cardValues } from '../../rules/signal'
-import { dueSignal } from '../../rules/time'
+import { dateOf, dueSignal } from '../../rules/time'
 import { laneName, stepFocus } from '../board/BoardView'
 import { DimNote } from '../board/Card'
 import { Collapse, FOLD_MS, FoldRows } from '../Collapse'
+import { NumberLink } from '../NumberLink'
 import { Icon, type OcticonName } from '../Icon'
 import { usePopoverPlacement } from '../placement'
 import { useScrollFade } from '../useScrollFade'
@@ -43,10 +44,6 @@ const PRIORITY_ORDER = ['urgent', 'critical', 'highest', 'high', 'medium', 'low'
 /** "Fri 19 Dec" */
 function dayLabel(d: Date): string {
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
-}
-const dateOnly = (ymd: string) => {
-  const [y, m, d] = ymd.split('-').map(Number)
-  return new Date(y, m - 1, d)
 }
 
 /** One table row's facts, for a card or for a parent's sub-issue. */
@@ -175,12 +172,13 @@ function TargetCell({ row, today }: { row: RowData; today: Date }) {
   if (due?.kind === 'overdue') {
     return <span className="dt over"><Icon name="alert" size={12} />Overdue {due.days} {due.days === 1 ? 'day' : 'days'}</span>
   }
-  if (due?.kind === 'due_soon') return <span className="dt soon"><Icon name="calendar" size={12} />{dayLabel(dateOnly(date))}</span>
-  return <span className="dt">{dayLabel(dateOnly(date))}</span>
+  if (due?.kind === 'due_soon') return <span className="dt soon"><Icon name="calendar" size={12} />{dayLabel(dateOf(date))}</span>
+  return <span className="dt">{dayLabel(dateOf(date))}</span>
 }
 
 /** The Pull request column: each pull's icon and number, one per line, two at most, then "+N". */
-function PullsCell({ row }: { row: RowData }) {
+/** Its pull requests' numbers, each opening its own on GitHub; the click goes no further, so the row stays as it is. */
+function PullsCell({ row, onOpen }: { row: RowData; onOpen?(url: string): void }) {
   const pulls = rowPulls(row.item)
   if (pulls.length === 0) return DASH
   const more = pulls.length - SHOWN_PULLS
@@ -189,7 +187,12 @@ function PullsCell({ row }: { row: RowData }) {
       {pulls.slice(0, SHOWN_PULLS).map((p) => (
         <span key={p.number} className="pr-line">
           <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={12} className={p.state === 'merged' ? 'i-mrg' : 'i-ok'} />
-          <span className="pr-n">#{p.number}</span>
+          <button
+            type="button" className="pr-n pr-link" aria-label={`Open #${p.number} on GitHub`}
+            onClick={(e) => { e.stopPropagation(); onOpen?.(p.url) }}
+          >
+            #{p.number}
+          </button>
         </span>
       ))}
       {more > 0 && <span className="pr-line pr-more">+{more}</span>}
@@ -233,7 +236,9 @@ function ChecksCell({ row }: { row: RowData }) {
   )
 }
 
-function Cell({ column, row, today }: { column: Exclude<ColumnId, 'title'>; row: RowData; today: Date }) {
+function Cell({ column, row, today, onOpen }: {
+  column: Exclude<ColumnId, 'title'>; row: RowData; today: Date; onOpen?(url: string): void
+}) {
   const v = row.values
   switch (column) {
     case 'project': return row.project ?? <span className="fa">No project</span>
@@ -244,7 +249,7 @@ function Cell({ column, row, today }: { column: Exclude<ColumnId, 'title'>; row:
       return <span className={isHighPriority(v.priority) ? 'pri hi' : 'pri'}>{v.priority}</span>
     }
     case 'target': return <TargetCell row={row} today={today} />
-    case 'prs': return <PullsCell row={row} />
+    case 'prs': return <PullsCell row={row} onOpen={onOpen} />
     case 'checks': return <ChecksCell row={row} />
     case 'updated': return dayLabel(new Date(row.item.updatedAt))
     default: {
@@ -499,14 +504,14 @@ export function TableView({
     const classes = ['row', s && 'parent', opts.kid && 'child', isOpen && 'open',
       row.lane === 'done' && 'done', row.dim && 'dim', !open && 'shut'].filter(Boolean).join(' ')
     return (
-      // A click on the row opens its details under it; only Open on GitHub and a pull request's number leave the app.
+      // A click on the row opens its details under it; only Open on GitHub and a number, its own or a pull request's, leave the app.
       <tr key={row.key} className={classes} data-row={row.key} onClick={onRowClick(row.key)}>
         <td className="c-t">
           {cell(open, enter, (
             <>
               <Icon name={icon.name} className={icon.tone} />
               <button type="button" className="tl" data-card="" aria-expanded={isOpen}>
-                <span className="nm">#{row.item.number}</span>{' '}{row.item.title}<DimNote dim={row.dim} />
+                <NumberLink number={row.item.number} url={row.item.url} onOpen={onOpen} />{' '}{row.item.title}<DimNote dim={row.dim} />
               </button>
               {s && s.total > 0 && <ProgressBar s={s} />}
               {/* A chevron beside the progress, so it never reads like a group heading's triangle. */}
@@ -523,7 +528,7 @@ export function TableView({
           ), 'cell ct')}
         </td>
         {columns.filter((c) => c.id !== 'title').map((c) => (
-          <td key={c.id} className={`c-${c.id}`}>{cell(open, enter, <Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} />)}</td>
+          <td key={c.id} className={`c-${c.id}`}>{cell(open, enter, <Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} onOpen={onOpen} />)}</td>
         ))}
       </tr>
     )

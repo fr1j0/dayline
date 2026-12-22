@@ -546,7 +546,7 @@ function metricsProblems(wide: boolean): string[] {
   const scroll = box(document.querySelector('.mt-scroll')!)
   const panels = [...document.querySelectorAll('.mt-panel')]
   if (panels.length !== 6) out.push(`${panels.length} panels, not 6`)
-  const name = (p: Element) => p.querySelector('h3')?.textContent ?? p.className
+  const name = (p: Element) => p.querySelector('h2')?.textContent ?? p.className
   const meet = (a: DOMRect, b: DOMRect, room: number) =>
     a.left < b.right + room && b.left < a.right + room && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
   for (const p of panels) {
@@ -1203,13 +1203,12 @@ const CHECKS: Check[] = [
       await page.waitForSelector('.rd-in')
       // The fold and the timer that scrolls the details in run on the page's clock; the smooth scroll after on real time.
       await settle(page)
-      // Still alone would not do: a slow machine has not begun to scroll. Never in view, it is measured and told below.
       await page.waitForFunction(() => {
         const w = document.querySelector('.tw-wrap') as HTMLElement & { _last?: number }
-        const still = w._last === w.scrollTop
+        const same = w._last === w.scrollTop
         w._last = w.scrollTop
-        return still && document.querySelector('.rd-in')!.getBoundingClientRect().bottom <= w.getBoundingClientRect().bottom + 1
-      }, undefined, { polling: 200, timeout: 5000 }).catch(() => {})
+        return same
+      }, undefined, { polling: 200, timeout: 3000 })
       const box = await page.evaluate(() => {
         const wrap = document.querySelector('.tw-wrap')!.getBoundingClientRect()
         const d = document.querySelector('.rd-in')!.getBoundingClientRect()

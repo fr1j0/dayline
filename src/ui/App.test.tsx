@@ -777,7 +777,7 @@ describe('the dropdown window', () => {
 describe('browsing days', () => {
   it('has no day browsing in the collapsed dropdown: no chips, and the arrows step nothing', () => {
     render(<App />)
-    expect(screen.queryByRole('button', { name: 'Show Tuesday 15 December' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tue 15, show Tuesday 15 December' })).toBeNull()
     key('ArrowLeft')
     key(']')
     expect(stepMock).not.toHaveBeenCalled()
@@ -898,7 +898,7 @@ describe('browsing days', () => {
   it('chooses a day from the week bar when expanded', () => {
     settings = EXPANDED
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Show Monday 14 December' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mon 14, show Monday 14 December' }))
     expect(selectMock).toHaveBeenCalledWith('2026-12-14')
   })
 

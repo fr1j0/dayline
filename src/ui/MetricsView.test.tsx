@@ -100,6 +100,13 @@ const rows = (name: string) => within(within(region(name)).getByRole('table')).g
   .map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))
 
 describe('MetricsView', () => {
+  it('heads its measures and panels one level under the page', () => {
+    view()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(4)
+    expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([])
+  })
+
   it('loads the week and the history when it opens', () => {
     const { week, history } = view()
     expect(week.load).toHaveBeenCalledTimes(1)

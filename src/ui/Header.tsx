@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { ProjectMeta, TimeMode } from '../domain/types'
 import { browseBounds, browseWeek, canBrowse, dayKind, sprintDays, type BrowseBounds } from '../rules/browse'
-import { clockTime, isWeekend, rateLimitText } from '../rules/time'
+import { clockTime, dateOf, isWeekend, rateLimitText } from '../rules/time'
 import type { ReadyNotice } from '../state/viewState'
 import { Greeting } from './Greeting'
 import { Icon } from './Icon'
@@ -20,12 +20,6 @@ export function longDate(d: Date): string {
 function shortDate(date: string): string {
   const [, m, d] = date.split('-').map(Number)
   return `${d} ${MONTHS[m - 1].slice(0, 3)}`
-}
-
-/** Local midnight of a YYYY-MM-DD. */
-export function dateOf(day: string): Date {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Date(y, m - 1, d)
 }
 
 /** "Tuesday 15 December" */
@@ -118,15 +112,17 @@ export interface BrowseProps {
  * One day of the bar: its bar segment, then its name. Out of reach, it stays but cannot be chosen. A day after
  * today keeps the week's shape but has nothing to show (GitHub keeps no forecast beyond due dates): it is
  * aria-disabled, out of the tab order, and says so in its tooltip, which a natively disabled button may not show.
+ * Its name holds the words it shows, which is what voice control listens for: "Monday 14" lacks "Mon 14".
  */
 function DayButton({ day, label, browse }: { day: string; label: string; browse: BrowseProps }) {
   const { today } = browse.bounds
   const kind = dayKind(day, today)
   const ahead = kind === 'future'
+  const name = dayName(day)
   return (
     <button
       type="button" className={isWeekend(day) ? `day ${kind} wknd` : `day ${kind}`}
-      aria-pressed={(browse.day ?? today) === day} aria-label={`Show ${dayName(day)}`}
+      aria-pressed={(browse.day ?? today) === day} aria-label={name.includes(label) ? `Show ${name}` : `${label}, show ${name}`}
       disabled={!ahead && !canBrowse(day, browse.bounds)}
       aria-disabled={ahead || undefined} tabIndex={ahead ? -1 : undefined} title={ahead ? 'Nothing to show yet' : undefined}
       onClick={ahead ? undefined : () => browse.onSelect(day === today ? null : day)}

@@ -322,6 +322,20 @@ describe('theme.css consistency', () => {
     expect(bodyOf('.svc-sep')).not.toMatch(/opacity/)
   })
 
+  it('shows a number that opens GitHub as a link under the pointer: the hand, the accent and an underline', () => {
+    const links: [link: string, number: string][] = [
+      ['.rd-link', ''], ['.cdx-link', ''], ['.yd .ydp-link', ''], ['.pr-link', ''], ['.su-ref', ''],
+      ['.prl-b', ' .nm'], ['.kid', ' .nm'], ['.su-items a', ' .su-n'], ['.nm-open', ''],
+    ]
+    for (const [link, number] of links) {
+      expect(bodyOf(link), link).toMatch(/cursor:\s*pointer/)
+      expect(bodyOf(link), link).not.toMatch(/cursor:\s*default/)
+      const hover = bodyOf(`${link}:hover${number}`)
+      expect(hover, link).toMatch(/color:\s*var\(--ac\)/)
+      expect(hover, link).toMatch(/text-decoration:\s*underline/)
+    }
+  })
+
   it('sets every count, time and number in tabular figures', () => {
     const tabular = rules.filter(([, b]) => /font-variant-numeric:\s*tabular-nums/.test(b))
       .flatMap(([s]) => s.split(',').map((x) => x.trim()))
