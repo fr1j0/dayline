@@ -10,7 +10,7 @@ import {
 import { tracker, type Landed, type ReadProgress } from './reads'
 
 /** How a search is read: `first` items a page, at most `pages` pages. A search with more is cut and marked truncated. */
-export interface Paging { first: number; pages: number }
+interface Paging { first: number; pages: number }
 /** Finished work, light to read (1 point a page): as far as GitHub's own limit of 1,000 results a search. */
 export const FINISHED_PAGING: Paging = { first: 100, pages: 10 }
 /** What you reviewed comes with heavy timelines, so its pages are smaller (13 points a page, not 51). */
@@ -20,7 +20,7 @@ export const WAITING_PAGING: Paging = { first: 100, pages: 5 }
 export const OPEN_PAGING: Paging = { first: 50, pages: 2 }
 
 // The response shapes of the history queries in queries.ts, as far as they are read here.
-export type Nodes<T> = { nodes?: (T | null)[] | null } | null
+type Nodes<T> = { nodes?: (T | null)[] | null } | null
 /** `slug` or `name` for a team, `login` for anyone else; none for a team GitHub will not name. */
 type RawReviewer = { __typename?: string; login?: string; slug?: string; name?: string } | null
 interface RawEvent {
@@ -40,7 +40,7 @@ interface RawOpen extends RawPull {
   commits?: Nodes<{ commit: { statusCheckRollup: { state: string } | null } }>
   reviewRequests?: Nodes<{ requestedReviewer?: RawReviewer }>
 }
-export const present = <T>(list: Nodes<T> | undefined): T[] => (list?.nodes ?? []).filter((n): n is T => n != null)
+const present = <T>(list: Nodes<T> | undefined): T[] => (list?.nodes ?? []).filter((n): n is T => n != null)
 
 interface SearchPage<N> { search: { issueCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (N | null)[] } }
 
@@ -49,7 +49,7 @@ interface SearchPage<N> { search: { issueCount: number; pageInfo: { hasNextPage:
  * first of them, so once one has, the others ask for nothing more. A token that may not read what `query` asks of teams
  * reads the rest of the search with `noTeams`. `landed` hears of every page.
  */
-export async function searchPages<N>(
+async function searchPages<N>(
   token: string, query: string, q: string, { first, pages }: Paging, run: { failed: boolean }, fetchImpl: typeof fetch, noTeams?: string, landed?: Landed,
 ): Promise<{ nodes: N[]; truncated: boolean }> {
   const nodes: N[] = []
@@ -67,7 +67,7 @@ export async function searchPages<N>(
     read += res.search.nodes.length
     nodes.push(...present(res.search))
     const { hasNextPage, endCursor } = res.search.pageInfo
-    landed?.(present(res.search).length, hasNextPage && endCursor !== null && page < pages && !run.failed)
+    landed?.(hasNextPage && endCursor !== null && page < pages && !run.failed)
     // At its 1,000 results GitHub may say there is no next page: how many it found tells.
     if (!hasNextPage || !endCursor) return { nodes, truncated: res.search.issueCount > read }
     if (page >= pages || run.failed) return { nodes, truncated: true }
@@ -256,7 +256,7 @@ function openPull(n: RawOpen): OpenPull {
 }
 
 /** An instant as GitHub's search takes it: UTC, to the second. */
-export const instant = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z')
+const instant = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z')
 
 /**
  * Each of the weeks from `since` as a search range: its local first midnight to the last second before the next week's,
@@ -269,7 +269,7 @@ export function weekRanges(since: string): string[] {
   })
 }
 
-export const uniqueByUrl = <N extends { url: string }>(nodes: N[]) => [...new Map(nodes.map((n) => [n.url, n])).values()]
+const uniqueByUrl = <N extends { url: string }>(nodes: N[]) => [...new Map(nodes.map((n) => [n.url, n])).values()]
 
 /** The last weeks of finished work, review requests and open pull requests, for the Metrics page. `since` is YYYY-MM-DD. */
 export async function fetchHistory(
@@ -291,7 +291,7 @@ export async function fetchHistory(
     // To you or to a team of yours: code owners are asked as teams.
     searchPages<RawAsked>(token, HISTORY_WAITING_QUERY, `is:pr is:open review-requested:@me -author:@me ${latest}`, WAITING_PAGING, run, fetchImpl, HISTORY_WAITING_NO_TEAMS_QUERY, landed('waiting')),
     searchPages<RawOpen>(token, HISTORY_OPEN_QUERY, `is:pr author:@me is:open ${latest}`, OPEN_PAGING, run, fetchImpl, HISTORY_OPEN_NO_TEAMS_QUERY, landed('open')),
-    yourTeams(token, viewer, fetchImpl).then((read) => { landed('teams')(0, false); return read }),
+    yourTeams(token, viewer, fetchImpl).then((read) => { landed('teams')(false); return read }),
   ])
   const answered = uniqueByUrl(reviewed.nodes).flatMap((n) => resolveRequests(n, viewer, teams))
   // One you reviewed may still be listed as waiting: it is the same request unless it was made again since. That holds for

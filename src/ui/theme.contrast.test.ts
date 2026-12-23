@@ -318,7 +318,7 @@ describe('theme.css opacity', () => {
   // the same fold's first frame for a table row a fold adds (.collapse.open.enter). @keyframes pop-in is a
   // popover's first frame as it opens, and @keyframes su-in Standup's; both end at full opacity.
   const ALLOWED = [
-    '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style', '@keyframes su-in', '@keyframes su-beat', '.ov-row.dim .ov-bar',
+    '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style', '@keyframes su-in', '@keyframes su-beat',
   ]
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
     .filter((m) => /(^|[;\s])opacity:\s*(0?\.\d+|0)\s*(;|$)/.test(m[2]))
