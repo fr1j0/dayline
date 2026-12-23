@@ -1,0 +1,7 @@
+/* StableText: every value a changing label can take, stacked hidden in one cell, so the box keeps the widest
+   and nothing beside it moves. The shown value sits at the start, or the end. */
+.stable { display: inline-grid; }
+.stable > * { grid-area: 1 / 1; white-space: nowrap; }
+.stable-v { visibility: hidden; }
+.stable-shown { justify-self: start; }
+.stable.end > .stable-shown { justify-self: end; }

@@ -1,0 +1,198 @@
+/* The mini board: the brand and expand on top, the "Needs you" line, three columns, and any notice at the foot. */
+.yd-h { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 16px; }
+/* The refresh line lies along the header's foot, over the space above the columns. */
+.yd-h > .rf-line { bottom: -2px; }
+.yd .yd-expand { width: 24px; height: 24px; border-radius: var(--r-ctl); color: var(--fa); }
+/* The brand's x-band centred on the row, as in the expanded header. */
+.yd-h > .yd-brand { text-box: trim-both ex alphabetic; }
+.yd-sp { flex: 1; }
+/* What needs the user, counted by kind, in the pills' tints: each count a toggle that narrows the columns. */
+/* A column's heading and, at its right, its need button: the count in the most urgent need's tint. */
+.yd-colh { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.yd-colh h2 { flex: 1; min-width: 0; }
+.yd .yd-need {
+  /* Centred on the heading's 30px row: 5px clear over the first card and its hover icons. */
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px 0 4px;
+  border-radius: var(--r-pill); font-size: 10.5px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums;
+}
+.yd .yd-need.bad { background: var(--badbg); color: var(--bad); }
+.yd .yd-need.rv { background: var(--rvbg); color: var(--rv); }
+.yd .yd-need.due { background: var(--duebg); color: var(--due); }
+/* Pressed: a ring in its own ink, so the highlighted cards say why. */
+.yd .yd-need[aria-pressed='true'] { box-shadow: inset 0 0 0 1px currentColor; }
+/* At the foot, under the columns: a notice coming or going moves nothing above it. */
+.yd-notice {
+  display: flex; align-items: center; gap: 4px; margin: 4px 8px 0; padding: 4px 12px; border-radius: var(--r-chip);
+  font-size: 11.5px; line-height: 16px; color: var(--mt); background: var(--yd-hov); white-space: nowrap;
+}
+.yd-notice .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.yd .yd-notice-act {
+  flex: none; margin-left: auto; padding: 0 8px; border-radius: var(--r-ctl); font-size: 11.5px; font-weight: 600;
+  line-height: 16px; color: var(--ac);
+}
+.yd .yd-notice-act:hover { background: var(--yd-hov); }
+/* On a screen too short for it all, the columns scroll under the fixed header. The panel's inline padding lives
+   here, inside the scroller, so the cards' edges and their 2px focus ring are not clipped by its overflow. */
+/* 8px from the panel's edge, as the "Needs you" line and the notice: one margin down both sides. */
+.yd-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 4px 8px 0; }
+/* The three columns share one height, the tallest's, so their wells end on one line. */
+.yd-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-items: stretch; }
+/* A column: a subtle well, the lane's mark, name and total on top. */
+.yd-col { display: flex; flex-direction: column; min-width: 0; padding: 0 4px 4px; border-radius: var(--r-card); background: var(--yd-well); }
+.yd-col[data-col=next] { background: var(--yd-next); }
+.yd-col[data-col=progress] { background: var(--yd-progress); }
+.yd-col[data-col=done] { background: var(--yd-done); }
+.yd-col h2 {
+  display: flex; align-items: center; gap: 4px; margin: 0; padding: 8px 4px; font-size: 10.5px; font-weight: 600;
+  line-height: 14px; color: var(--fa);
+}
+/* The column's name and count in the lane's ink, as on the board. */
+.yd-col[data-col=next] h2 { color: var(--lane-next-ink); }
+.yd-col[data-col=progress] h2 { color: var(--lane-doing-ink); }
+.yd-col[data-col=done] h2 { color: var(--lane-done-ink); }
+.yd-col[data-col=next] .yd-count { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.yd-col[data-col=progress] .yd-count { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.yd-col[data-col=done] .yd-count { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.yd-count {
+  padding: 0 4px; border-radius: var(--r-pill); background: var(--yd-pill); color: var(--fa); font-size: 10.5px; line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+/* Each column scrolls by itself, about three and a half cards tall, so the next card peeks out. The 2px padding,
+   given back by the negative margin, keeps the cards' 2px focus ring and edges inside the scroller's clip. */
+.yd .yd-list {
+  display: flex; flex-direction: column; gap: 4px; max-height: 268px; overflow-y: auto; overscroll-behavior: contain;
+  margin: -2px -2px 0; padding: 2px;
+}
+/* A column with a foot line ("121 this week", "3 more") gives its list that line's height (4px + 16px), so every
+   column ends on one line: no blank band under the columns without one. */
+.yd .yd-list:has(~ .yd-more) { max-height: 248px; }
+/* A card: type, number and signal on top, the title below on two lines at most. */
+.yd .yd-card {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border-radius: var(--r-chip);
+  background: var(--card); box-shadow: var(--sh-card); font-size: 11.5px; line-height: 15px; color: var(--tx);
+}
+/* A card's preview, opened by a click: it floats by the card over the columns, so nothing moves; over it when the
+   card sits low. */
+.yd { position: relative; }
+/* The same popover in the expanded view: a see-through layer over the content area, none of the collapsed view's
+   surface (its tint, padding and ring), so every .yd .ydp rule applies as it is. Only the popover takes the pointer. */
+.yd.yd-host {
+  position: absolute; inset: 0; z-index: 20; padding: 0; background: none; box-shadow: none;
+  pointer-events: none;
+}
+.yd.yd-host .ydp { pointer-events: auto; }
+/* The popover takes focus itself when it opens (for its keys); it is plainly there, so it draws no ring of its own. */
+.yd .ydp:focus { outline: none; }
+.yd .ydp {
+  position: absolute; z-index: 5; width: min(300px, calc(100% - 16px)); overflow: hidden; border-radius: var(--r-card);
+  background: var(--pop); box-shadow: var(--sh-pop); color: var(--tx); font-size: 11.5px; line-height: 16px;
+}
+.yd .ydp p { margin: 0; }
+.yd .ydp-in { padding: 12px 12px 8px; }
+.yd .ydp-top { display: flex; align-items: center; gap: 4px; }
+.yd .ydp-id { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.yd .ydp-n { color: var(--fa); font-size: 11px; font-variant-numeric: tabular-nums; }
+.yd .ydp-repo { margin-left: 0; color: var(--fa); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yd .ydp-t { margin-top: 4px !important; font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
+/* The secondary icons: quiet, in the bottom-right corner. */
+.yd .ydp-ic { flex: none; display: flex; gap: 0; }
+.yd .ydp .ca-b { width: 24px; height: 24px; }
+.yd .ydp .ca-b:active { background: var(--yd-pill); }
+.yd .ydp .ca-b[data-tip]:hover::after, .yd .ydp .ca-b + .ca-b[data-tip]:hover::after { top: 50%; translate: 0 -50%; right: calc(100% + 4px); }
+.yd .ydp .ca-b + .ca-b[data-tip]:hover::after { right: calc(100% + 28px); }
+.yd .ydp-sp { flex: 1; }
+.yd .ydp-link { color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.yd .ydp-pj { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--mt); white-space: nowrap; }
+.yd .ydp-pj .pm { width: 8px; height: 8px; }
+.yd .ydp-bar { display: block; flex: 1; height: 4px; border-radius: 2px; background: var(--yd-pill); overflow: hidden; }
+.yd .ydp-bar i { display: block; height: 100%; background: var(--ok); }
+.yd .ydp-sig { display: flex; align-items: center; gap: 4px; margin-top: 8px !important; font-weight: 600; color: var(--mt); }
+.yd .ydp-sig.bad { color: var(--bad); } .ydp-sig.due { color: var(--due); } .ydp-sig.rv { color: var(--rv); }
+.yd .ydp-sig.ok { color: var(--ok); } .ydp-sig.mrg { color: var(--mrg); }
+.yd .ydp-foot { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-top: 1px solid var(--yd-line); }
+.yd .ydp-foot .av { width: 18px; height: 18px; }
+.yd .ydp-ago { font-size: 11px; color: var(--fa); white-space: nowrap; }
+
+/* A: the mini card, enlarged. The same pill and project mark as the cards, a progress line, and a hairline footer. */
+.yd .ydp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.yd .ydp-pill {
+  display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px 0 4px; border-radius: var(--r-pill);
+  background: var(--yd-pill); color: var(--mt); font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.yd .ydp-pill.bad { background: var(--badbg); color: var(--bad); }
+.yd .ydp-pill.rv { background: var(--rvbg); color: var(--rv); }
+.yd .ydp-pill.due { background: var(--duebg); color: var(--due); }
+.yd .ydp-prog { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--mt); white-space: nowrap; }
+
+/* A card's actions in the dropdown sit over its top-right corner, where the pill is, while the pointer is on it. */
+.yd-li { position: relative; }
+.yd .yd-ca { position: absolute; top: 4px; right: 4px; visibility: hidden; background: none; }
+.yd-li:hover .yd-ca { visibility: visible; }
+.yd-li:hover .yd-pill { visibility: hidden; }
+.yd .yd-ca .ca-b { width: 20px; height: 20px; }
+/* Under the pointer, the panel's wash over whatever surface the card has, its tint included. */
+.yd .yd-card:hover { background-image: linear-gradient(var(--yd-hov), var(--yd-hov)); }
+.yd .yd-card.t-bad { background-color: var(--badbg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
+/* Keyboard focus (the arrows, Tab): a 2px accent ring, the card's own edge replaced. */
+.yd .yd-card:focus-visible { box-shadow: 0 0 0 2px var(--ac); }
+.yd-ct { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.yd-ti { display: flex; color: var(--fa); }
+.yd-ti.bad { color: var(--bad); }
+.yd-ti.rv { color: var(--rv); }
+.yd-ti.ok { color: var(--ok); }
+.yd-n { color: var(--fa); font-size: 11px; font-variant-numeric: tabular-nums; }
+.yd-t {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.yd .yd-card.dim .yd-t { color: var(--mt); font-weight: 400; }
+/* A count picked on the "Needs you" line: the other open cards step down in place, still there and still counted.
+   Their inks take the dim pair, as .dim does, never an opacity, so the contrast test sees the real colours; the
+   tints behind a pill, a failing card and a project mark go neutral. */
+.yd .yd-card.faded {
+  --tx: var(--dim-tx); --mt: var(--dim-mt); --fa: var(--dim-mt); --bad: var(--dim-mt); --due: var(--dim-mt);
+  --ok: var(--dim-mt); --rv: var(--dim-mt);
+  --badbg: var(--yd-pill); --rvbg: var(--yd-pill); --duebg: var(--yd-pill);
+  color: var(--tx);
+}
+/* No card face of its own: it sinks into the column, so the highlighted cards stand out. */
+.yd .yd-card.faded { background: none; box-shadow: inset 0 0 0 1px var(--yd-line); }
+.yd .yd-card.faded .pm { background: var(--dim-mt); }
+/* The card's project under its title: the board's colour mark, smaller, and the name, quiet, on one line. */
+.yd-pj {
+  display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 10.5px; line-height: 14px; color: var(--fa);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.yd-pj .pm { width: 6px; height: 6px; }
+.yd-pill {
+  display: inline-flex; align-items: center; gap: 4px; height: 17px; margin-left: auto; padding: 0 8px 0 4px;
+  border-radius: var(--r-pill); font-size: 10.5px; font-weight: 600; line-height: 17px; white-space: nowrap;
+}
+.yd-pill .ic { width: 11px; height: 11px; }
+.yd-pill.bad { background: var(--badbg); color: var(--bad); }
+.yd-pill.rv { background: var(--rvbg); color: var(--rv); }
+.yd-pill.due { background: var(--duebg); color: var(--due); }
+/* The week's count under Done: quiet text that opens the board. */
+.yd .yd-more {
+  /* Pinned to the well's foot: every column's link sits on one line. */
+  align-self: flex-start; margin-top: auto; padding: 4px 4px 0; border-radius: var(--r-ctl); font-size: 10.5px; line-height: 16px;
+  color: var(--fa); font-variant-numeric: tabular-nums;
+}
+.yd .yd-more:hover { color: var(--tx); }
+.yd-none { margin: 0; padding: 4px; font-size: 11px; line-height: 16px; color: var(--fa); }
+.yd-empty { margin: 0; padding: 16px 12px; font-size: 12px; color: var(--mt); }
+.yd-msg { font-size: 12px; color: var(--mt); margin: 8px 16px 0; }
+.yd-err { display: block; color: var(--bad); margin-top: 4px; }
+.yd-act { margin: 8px 16px 4px; }
+/* Loading: three columns of bones shaped like cards. */
+.sk-head { width: 40%; height: 8px; margin: 12px 4px 8px; }
+.sk-mini {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 8px;
+  border-radius: var(--r-chip); background: var(--card); box-shadow: 0 0 0 1px var(--line);
+}
+.sk-mini::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--sk-hi), transparent);
+  animation: sk-sweep var(--t-shimmer) linear infinite;
+}
+.sk-mini .sk-line { height: 8px; }

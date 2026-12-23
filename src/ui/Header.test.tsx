@@ -1,6 +1,4 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
@@ -12,9 +10,10 @@ import { TableView } from './table/TableView'
 import { browseBounds } from '../rules/browse'
 import { Header, noticeText, type HeaderProps } from './Header'
 import { CommandBar } from './CommandBar'
+import { themeSource } from './themeSource'
 
 // Vitest leaves CSS imports empty, so the theme is read from disk.
-const css = readFileSync(join(__dirname, 'theme.css'), 'utf8')
+const css = themeSource()
 
 /** The body of the last rule whose selector list names `selector`, wherever it sits in that list; comments ignored. */
 function lastRule(source: string, selector: string): string | undefined {

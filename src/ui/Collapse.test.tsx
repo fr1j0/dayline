@@ -1,12 +1,11 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { CLOSE_MS, Collapse, FOLD_MS } from './Collapse'
+import { themeSource } from './themeSource'
 
-const css = readFileSync(join(__dirname, 'theme.css'), 'utf8')
+const css = themeSource()
 const reduced = (on: boolean) =>
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: on && q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
 

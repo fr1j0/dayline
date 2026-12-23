@@ -1,0 +1,40 @@
+/* The greeting: "<hello> <name>". The hello is regular weight in accent ink, the name bold in primary
+   text, the same size; they differ by weight and colour, never by font family, so every script renders
+   in the system font its lang picks. */
+.h1 { white-space: nowrap; }
+.h1 { height: 28px; }
+.greet { display: inline; }
+.hello {
+  position: relative; font-style: normal; font-weight: 400; color: var(--ac); letter-spacing: -.01em;
+  border-radius: var(--r-ctl); outline: none; cursor: default;
+}
+.hello:focus-visible { box-shadow: var(--focus); }
+.gname { font-weight: 700; color: var(--tx); }
+/* The word's box. Tall scripts get room for their marks. */
+.hw { display: inline-block; position: relative; white-space: nowrap; vertical-align: baseline; }
+.hw .tall { line-height: 1.25; }
+/* Latin and Cyrillic hellos in Caveat, a little larger so it matches the sans name optically. It shares the
+   name's baseline with no offset: measured, its letters already dip 1-2px below it, as handwriting does. Same
+   accent ink; its strokes are thin, so never lighter. */
+.hw .script {
+  font-family: 'Caveat', cursive; font-weight: 500; font-size: 1.15em; letter-spacing: 0;
+  /* Caveat's tight sidebearing would let "Hola" run into the name. Padding, not margin, so the gap sits inside
+     the word's own box. */
+  padding-inline-end: .15em;
+}
+/* The dictionary card, an overlay that never moves the line: opened by a 300ms hover, focus, or ↓. The word and
+   its language, how to say it, its part of speech, and what it means in the user's own language. */
+.dict {
+  position: absolute; left: -10px; top: calc(100% + 8px); z-index: 30; display: flex; flex-direction: column; gap: 2px;
+  min-width: 240px; padding: 12px 16px; border-radius: var(--r-card); background: var(--pop); box-shadow: var(--sh-pop);
+  font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: normal; color: var(--tx); white-space: nowrap;
+  text-align: left; cursor: default;
+}
+.dict[hidden] { display: none; }
+.dict-h { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+.dict-w { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.dict-l { font-size: 12px; color: var(--mt); }
+.dict-sep { margin: 0 4px; color: var(--fa); }
+.dict-s { color: var(--mt); }
+.dict-pos { font-size: 12px; font-style: italic; font-synthesis: style; color: var(--mt); }
+.dict-m { margin-top: 4px; color: var(--tx); }

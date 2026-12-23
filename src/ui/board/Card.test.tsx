@@ -1,12 +1,11 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import type { Card as CardModel, WorkItem } from '../../domain/types'
 import { Card } from './Card'
+import { themeSource } from '../themeSource'
 
-const css = readFileSync(join(__dirname, '../theme.css'), 'utf8')
+const css = themeSource()
 
 function item(over: Partial<WorkItem> = {}): WorkItem {
   return {

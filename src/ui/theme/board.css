@@ -1,0 +1,92 @@
+/* Relative: a card that leaves fades out where it was, from a stand-in laid over the board (useFlip). */
+.board {
+  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, var(--col-max)));
+  grid-template-rows: minmax(0, 1fr); justify-content: center; gap: 16px;
+}
+/* A column is its fixed title over its own scrolling list, so a long Next never pushes the others away. */
+.col { border-radius: var(--r-col); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.col.next { background: var(--lane-next); }
+.col.doing { background: var(--lane-doing); }
+.col.done { background: var(--lane-done); }
+.ch { display: flex; gap: 8px; align-items: baseline; padding: 8px 8px 0; }
+.col > .ch { flex: none; padding: 8px 16px 4px; }
+.col-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 8px; }
+.cn { font-weight: 600; font-size: 14px; line-height: 20px; margin: 0; }
+.next > .ch .cn { color: var(--lane-next-ink); }
+.doing > .ch .cn { color: var(--lane-doing-ink); }
+.done > .ch .cn { color: var(--lane-done-ink); }
+.cc { color: var(--mt); font-size: 12px; }
+.col-empty { margin: 2px 8px; font-size: 12px; color: var(--fa); }
+.col-empty .lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ac); border-radius: var(--r-xs); }
+/* Under a column's cards: what the filters hide there, counted, quiet. */
+.col-hidden { margin: 8px 8px 2px; font-size: 12px; color: var(--fa); }
+/* A past day: Next and In progress are the board as it is now, and say so in a quiet tag at the heading's end; Done
+   is that day's, outlined in its ink. Neither changes a size, so nothing moves. */
+.now-tag {
+  margin-left: auto; align-self: center; padding: 0 8px; border-radius: var(--r-pill); background: var(--panel);
+  font-size: 11px; font-weight: 600; line-height: 16px; color: var(--mt);
+}
+.gh .now-tag { margin-left: 8px; background: var(--pill); }
+.col.on-day { box-shadow: inset 0 0 0 2px var(--lane-done-ink); }
+/* A group: its heading line (the fold control), then its cards. Folded, it is just the heading. */
+.cg { display: flex; flex-direction: column; }
+/* The cards sit under the heading in their own box, so the fold animates them as one; the gap above them
+   lives inside it and closes with it. */
+.cg-cards { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+/* Room for the cards' shadow and the 4px focus ring inside the fold's clipping box; the same allowance in a
+   parent card's sub-issue list. The padding and negative margin cancel out in layout. */
+.cg .collapse-in, .pc .collapse-in { margin: 0 -8px; padding: 0 8px 4px; }
+.cg .collapse, .pc .collapse { margin-bottom: -4px; }
+/* A table cell's fold: room on every side, as a cell's control can sit against any of its edges. */
+.tbl .collapse-in { margin: -4px -8px; padding: 4px 8px; }
+/* Except past the table's right edge, where that room would make the table scroll sideways by 6px. */
+.tbl td:last-child .collapse-in { margin-right: 0; padding-right: 0; }
+.cgh {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 4px;
+  width: 100%; margin: 2px 0 -2px; padding: 4px 12px; border: 0; border-radius: var(--r-ctl); background: none;
+  font-size: 12px; font-weight: 600; line-height: 16px; color: var(--mt); text-align: left; cursor: default;
+  /* Folding grows the tile around the label: its side padding never changes, so the label never moves sideways;
+     the surface and the height ease in with the fold. */
+  transition: background-color var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease),
+              border-radius var(--t-med) var(--ease), padding var(--t-med) var(--ease), margin var(--t-med) var(--ease);
+}
+/* The icon keeps the group's meaning colour; the label is always plain text ink, a heading and not a warning. */
+.cgh .gi { color: var(--mt); }
+.cgh.bugs .gi { color: var(--bad); }
+.cgh.reviews .gi { color: var(--rv); }
+.cgh .gl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cgh .gn { color: var(--mt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cgh:hover .gn { color: var(--tx); }
+.cgh .gc, .mt-count {
+  margin: 0; padding: 0 4px; min-width: 16px; border-radius: var(--r-pill); background: var(--pill); color: var(--mt);
+  font-size: 11px; font-weight: 600; line-height: 16px; text-align: center;
+}
+.cgh .gf { grid-column: 3; grid-row: 1; color: var(--fa); }
+.cgh:focus-visible { position: relative; z-index: 1; outline: none; box-shadow: var(--focus); }
+/* Folded, the heading becomes a tile on the card surface. One sheet peeks 3px out under it, inset 6px each side,
+   with a 1px edge: drawn as two offset shadows, so it rides the tile's own radius. It is a depth cue, decorative
+   (not a control boundary), and so not held to the 1.5:1 non-text minimum; the tile's own edge carries that. */
+.cg.folded .cgh {
+  margin: 0; padding: 8px 12px; border-radius: var(--r-card); background: var(--card);
+  box-shadow: var(--sh-card), 0 9px 0 -6px var(--card), 0 9px 0 -5px var(--btnb);
+}
+.cg.folded .cgh:hover {
+  background: var(--card-hover);
+  box-shadow: var(--sh-card-hover), 0 9px 0 -6px var(--card-hover), 0 9px 0 -5px var(--btnb);
+}
+.cg.folded .cgh:focus-visible { box-shadow: var(--focus); }
+.cg.folded .cgh .gn { color: var(--tx); }
+/* What the folded cards still need, under the label: each part in its own ink with its icon. */
+.cgh .gsum {
+  grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0;
+  font-size: 12px; font-weight: 500; line-height: 16px;
+}
+.cgh .gsum-i { display: flex; }
+
+/* Cards: one card, two sizes. Hover lifts it and shows where a click goes, pressing nudges it, and the
+   title button's focus rings the whole card. */
+.cd {
+  position: relative; background: var(--card); border-radius: var(--r-card); padding: 12px 16px; box-shadow: var(--sh-card);
+  cursor: default; transition: box-shadow var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.cd:hover { background: var(--card-hover); box-shadow: var(--sh-card-hover); --av-ring: var(--card-hover); }

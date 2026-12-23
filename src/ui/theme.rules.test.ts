@@ -1,10 +1,9 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { themeSource } from './themeSource'
 
 // Vitest leaves CSS imports empty, so the file is read from disk.
-const css = readFileSync(join(__dirname, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = themeSource().replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** Every rule as [selector, body], comments gone; rules inside @media come out with their own selectors. */
 const rules = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]] as const)

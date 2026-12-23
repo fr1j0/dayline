@@ -1,0 +1,133 @@
+@import '@fontsource/instrument-sans/400.css';
+@import '@fontsource/instrument-sans/500.css';
+@import '@fontsource/instrument-sans/600.css';
+@import '@fontsource/instrument-sans/700.css';
+/* Plus Jakarta Sans, for the brand's name only, at 800, in Latin: the name is "Dayline". */
+@import '@fontsource/plus-jakarta-sans/latin-700.css';
+@import '@fontsource/plus-jakarta-sans/latin-800.css';
+/* Caveat, for the hello only, at 500, in the subsets the Latin and Cyrillic hellos need. */
+@import '@fontsource/caveat/latin-500.css';
+@import '@fontsource/caveat/latin-ext-500.css';
+@import '@fontsource/caveat/cyrillic-500.css';
+
+/* Daylight */
+:root {
+  --bg: #EEF1F6; --lane: #E4E8EF; --card: #fff; --card-hover: #fff;
+  /* One shadow scale, soft and Mac-like: a card at rest and lifted, a popover, the window. */
+  --sh-card: 0 0 0 1px rgba(27,34,48,.08), 0 1px 2px rgba(27,34,48,.06);
+  --sh-card-hover: 0 0 0 1px rgba(27,34,48,.10), 0 2px 4px rgba(27,34,48,.06), 0 6px 16px rgba(27,34,48,.09);
+  --sh-window: 0 10px 30px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.18);
+  --tx: #1B2230; --mt: #4F5B6E; --fa: #556075; --btn: #fff; --btnb: #DCE2EB; --ac: #4255CB;
+  --bad: #B42D41; --mrg: #6449C2; --ok: #1A6A3F; --track: #D5DBE5; --due: #7F5600; --sep: #EEF1F6; --pcb: #F8F9FC;
+  --pop: #fff; --sh-pop: 0 8px 24px rgba(27,34,48,.14), 0 0 0 1px rgba(27,34,48,.06); --hover: #F2F4F8;
+  /* The active row in a popover: --hover is too close to --pop in Night shift. */
+  --pop-hover: #EEF1F6;
+  /* A switch: off, a hollow track and knob in --sw-off (3:1 at least on the menu and on a hovered row); on, the
+     accent with a --sw-knob knob (theme.contrast.test.ts). */
+  --sw-off: #768195; --sw-knob: #fff;
+  /* The changed-card pulse: the accent, softened. */
+  --glow: rgba(66,85,203,.28);
+  /* Loading bones and their sweep. */
+  --sk: #E3E8EF; --sk-hi: rgba(255,255,255,.6);
+  /* Tints behind a failing and a running checks pill. */
+  --badbg: #FBEAEC; --duebg: #FBF0D6;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ac);
+  /* One radius scale, nesting outward: window, column, card, chip, a small control inside a chip or row, the
+     smallest (key caps, inline links), and pills. Tiny marks (2-3px) and round avatars are shapes, not the scale. */
+  --r-window: 16px; --r-col: 14px; --r-card: 10px; --r-chip: 8px; --r-ctl: 6px; --r-xs: 4px; --r-key: 5px; --r-pill: 999px;
+  /* Motion: the only durations and curves in the file; motion.ts holds the same numbers (a test checks they
+     match). Fast for hover and press, med for folds, popovers and tokens, slow for layout. */
+  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-glow: 900ms; --t-shimmer: 1600ms;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  /* How long a fold takes: Collapse.tsx's FOLD_MS is MOTION.med. */
+  --fold-ms: var(--t-med);
+  --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
+  /* The day shown's plate in the week bar, 1.5:1 on the header's --bg, and its label's ink on it. */
+  --day-pl: #B8C1EF; --day-ink: #2F40AE;
+  /* A past day's bar in the week bar: the accent at about half strength, "been" (1.4:1 at least, theme.contrast.test.ts). */
+  --day-past: rgba(66,85,203,.45);
+  /* A future day's hollow bar, its 1px ring: 1.6:1 on the header, weaker than the past tint (theme.contrast.test.ts). */
+  --day-future-ring: #B8C0CD;
+  /* Key caps and the size track in the footer, which sits on the window background, where the pill fill vanishes. */
+  --key: #E2E7EF; --keyb: #B4BCC9;
+  /* The same caps on a popover's surface. */
+  --key-pop: #EEF1F6; --keyb-pop: #B4BCC9;
+  --rv: #6F40B8; --rvbg: #F1EAFB;
+  /* Lanes: a soft tint through the column, and the lane's ink on its pills, its name and its legend mark. */
+  --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
+  --lane-doing: #F7E8CC; --lane-doing-pill: #FBE5BF; --lane-doing-ink: #875000;
+  --lane-done: #DCEEE1; --lane-done-pill: #D3EDDC; --lane-done-ink: #1C6B40;
+  /* A browsed day's other work: its text steps down to these (4.5:1 at least, checked in theme.contrast.test.ts). */
+  --dim-tx: #576276; --dim-mt: #5A6579;
+  /* Done work's titles and numbers: quieter than the rest, still 4.5:1 everywhere. */
+  --done-tx: #4F5B6E; --done-mt: #556075;
+  /* Metrics' charts, shapes and never text: pull requests, issues, and the stale part of the open work. */
+  --ch-pr: #4255CB; --ch-iss: #0E9384; --ch-stale: #D9A441;
+  /* The cycle times' five shades, even steps from faint to --ch-pr, each with the ink a count reads in at 4.5:1. */
+  --heat-1: #D9DDF5; --heat-2: #B3BBEA; --heat-3: #8E99E0; --heat-4: #6877D5; --heat-5: #4255CB;
+  --heat-ink-1: #1B2230; --heat-ink-2: #1B2230; --heat-ink-3: #1B2230; --heat-ink-4: #0B0E15; --heat-ink-5: #fff;
+  /* Project colour marks: small squares, never text. */
+  --p0: #E0884A; --p1: #4C5FD5; --p2: #2FA39A; --p3: #7A4BC4; --p4: #2C8A57; --p5: #C2508A;
+  color-scheme: light;
+}
+
+/* Night shift: darkest background, lanes a step up, cards clearly lighter with a 1px edge. Text pairs are checked in theme.contrast.test.ts. */
+[data-theme=dark] {
+  --bg: #0B0E15; --lane: #1A202D; --card: #2F3747; --card-hover: #343D4F;
+  --sh-card: 0 0 0 1px #404A5E; --sh-card-hover: 0 0 0 1px #56627A, 0 6px 16px rgba(0,0,0,.35);
+  --sh-window: 0 10px 30px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10);
+  --tx: #F3F5F9; --mt: #B7BFCF; --fa: #A9B1C2; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
+  --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
+  --pop: #2A3242; --sh-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357; --glow: rgba(140,203,255,.32);
+  --sw-off: #8F99AC; --sw-knob: #0B0E15;
+  --badbg: #43222A; --duebg: #3A2F15;
+  --sk: #3A4357; --sk-hi: rgba(255,255,255,.06);
+  --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
+  --day-pl: #1D3550; --day-ink: #8CCBFF; --day-past: rgba(140,203,255,.5); --day-future-ring: #465066;
+  --key: #2A3244; --keyb: #4A556B; --key-pop: #3A4459; --keyb-pop: #64718A;
+  --rv: #CDB6FF; --rvbg: #33294F;
+  /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
+  --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
+  --lane-doing: #26231B; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
+  --lane-done: #17251F; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
+  --dim-tx: #9DA5B6; --dim-mt: #99A1B2;
+  --done-tx: #B7BFCF; --done-mt: #A9B1C2;
+  --ch-pr: #4C86F0; --ch-iss: #17A68F; --ch-stale: #D9A441;
+  --heat-1: #273B60; --heat-2: #304D84; --heat-3: #3A60A8; --heat-4: #4373CC; --heat-5: #4C86F0;
+  --heat-ink-1: #F3F5F9; --heat-ink-2: #F3F5F9; --heat-ink-3: #F3F5F9; --heat-ink-4: #fff; --heat-ink-5: #0B0E15;
+  --p0: #F0A46E; --p1: #7C8CF0; --p2: #4FC4BA; --p3: #C3A8FF; --p4: #63D69E; --p5: #F08CC0;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+/* Reduced motion: every transition and animation becomes an instant change, here once for the whole app.
+   Motion driven from JS (motion.ts) checks the same preference itself. A pressed card stays put too. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* The refresh line's streak cannot glide: a steady accent line says the same. */
+  .rf-line.busy { background: var(--ac); }
+}
+/* Movement that is decoration, not feedback, exists only when motion is welcome: overriding it under reduce would
+   lose to the plain rules' order or specificity, so it is never declared there at all. */
+@media (prefers-reduced-motion: no-preference) {
+  .cd:hover { transform: translateY(-1px); }
+  /* A switch's knob slides and its track fills; under reduce they change at once. */
+  .sw, .sw i { transition: background-color var(--t-fast) var(--ease), inset-inline-start var(--t-fast) var(--ease); }
+  .cd:active { transform: translateY(0); }
+  .ft-refresh:not([aria-disabled=true]):active { transform: scale(.96); }
+  /* The refresh line's streak: a light accent glint gliding left to right along the line, looping. */
+  .rf-line.busy::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 28%;
+    background: linear-gradient(90deg, transparent, var(--ac), transparent);
+    animation: rf-streak var(--t-shimmer) linear infinite;
+  }
+}
+@keyframes rf-streak { from { transform: translateX(-100%); } to { transform: translateX(360%); } }
+html, body { margin: 0; background: var(--bg); }
+body {
+  font-family: 'Instrument Sans', system-ui, sans-serif; color: var(--tx); text-align: left; line-height: 1.5;
+  -webkit-font-smoothing: antialiased; font-synthesis: none; text-rendering: optimizeLegibility;
+}
+button { font: inherit; color: inherit; }
+
+.ic { flex-shrink: 0; fill: currentColor; }

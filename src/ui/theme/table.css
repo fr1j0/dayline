@@ -1,0 +1,207 @@
+/* Table */
+.table-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+/* The Columns menu: a heading with the count, each column by icon, name and switch (Title locked), then Reset. */
+.cols-menu { width: 232px; }
+.cols-h { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 8px 4px; }
+.cols-t { font-size: 11px; font-weight: 600; line-height: 16px; letter-spacing: .04em; text-transform: uppercase; color: var(--fa); }
+.cols-n { font-size: 11px; line-height: 16px; color: var(--fa); font-variant-numeric: tabular-nums; }
+.col-row { padding: 4px 8px; min-height: 32px; }
+.col-ic, .col-reset .ic { flex: none; color: var(--mt); }
+.hidden-col, .hidden-col .col-ic { color: var(--fa); }
+.col-lock { flex: none; color: var(--fa); }
+.sw {
+  position: relative; flex: none; width: 28px; height: 16px; border-radius: var(--r-pill); background: none;
+  box-shadow: inset 0 0 0 1.5px var(--sw-off);
+}
+.sw i { position: absolute; top: 3px; inset-inline-start: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--sw-off); }
+.sw.on { background: var(--ac); box-shadow: none; }
+.sw.on i { inset-inline-start: 15px; background: var(--sw-knob); }
+.cols-sep { height: 1px; margin: 4px; background: var(--sep); }
+.col-reset { color: var(--mt); }
+.col-reset[aria-disabled=true], .col-reset[aria-disabled=true] .ic { color: var(--fa); }
+.col-reset[aria-disabled=true]:hover { background: none; }
+/* The ring and corners sit on the outer box, so the sideways fade on the scroller never masks them. */
+.tw { background: var(--panel); border-radius: var(--r-col); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.tw-wrap { overflow: auto; min-height: 0; }
+/* Size, Priority and PR take only what they need; the title takes the rest and ends in an ellipsis. */
+.tbl th.h-size, .tbl th.h-priority, .tbl th.h-prs, .tbl th.h-checks { width: 1%; }
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+/* The head stays put while the rows scroll under it (a separate border model, so its line sticks too). */
+.tbl thead th { position: sticky; top: 0; z-index: 1; }
+/* Row heights follow the card size. */
+.tbl.size-small { --row-h: 28px; }
+.tbl.size-medium { --row-h: 36px; }
+.tbl.size-large { --row-h: 44px; }
+.tbl th {
+  background: var(--head); text-align: left; font-weight: 500; font-size: 12px; color: var(--mt); padding: 0;
+  border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.tbl th.sorted { color: var(--tx); }
+.tbl .sort {
+  display: inline-flex; align-items: center; gap: 4px; width: 100%; padding: 8px 12px; border: 0; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: default;
+}
+.tbl .sort:hover { color: var(--tx); }
+.tbl td { padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; color: var(--mt); }
+/* Each body cell's content sits in its own fold (.cell), which carries the padding and the row height (less
+   the 1px line), so a folding row shrinks to nothing. A shut row drops its line too. */
+.tbl tr.row td, .tbl tr.sub-more td { padding: 0; }
+.tbl tr.row .cell { display: flex; align-items: center; min-height: calc(var(--row-h, 36px) - 1px); padding: 0 12px; }
+.tbl tr.shut td { border-bottom-color: transparent; }
+/* The fold clips sideways too; outside the title, cells still take their content's width. */
+.tbl td:not(.c-t) .collapse { grid-template-columns: max-content; }
+/* A row a fold adds grows in from nothing. */
+@starting-style {
+  .collapse.open.enter { grid-template-rows: 0fr; opacity: 0; }
+}
+.tbl tbody tr:last-child td { border-bottom: 0; }
+/* The title cell stays a table cell; its contents lay out in the inner .ct flex box. */
+.tbl td.c-t { color: var(--tx); font-weight: 500; width: 100%; max-width: 0; }
+/* The title never narrows past 200px; on a narrow window the table scrolls sideways instead. */
+.tbl th.h-title { min-width: 200px; }
+.ct { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ct .tl { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+.tbl .tl .nm { margin-right: calc(4px - .197em); }
+.tbl .tl:focus-visible { box-shadow: var(--focus); border-radius: var(--r-xs); }
+.fold {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0;
+  background: none; color: var(--mt); border-radius: var(--r-ctl); cursor: default; flex-shrink: 0; margin-left: -2px;
+}
+.fold:hover { color: var(--tx); }
+.fold:focus-visible, .gt:focus-visible, .tbl .sort:focus-visible, .tbl .more:focus-visible { outline: none; box-shadow: var(--focus); }
+.i-bad { color: var(--bad); }
+.i-ok { color: var(--ok); }
+.i-rv { color: var(--rv); }
+.i-ac { color: var(--ac); }
+.i-mrg { color: var(--mrg); }
+.tbl tr.row:hover td { background: var(--hover); }
+/* Parent rows look like any other row; their open sub-issues sit in a subtle, indented tinted block. */
+.tbl tr.child td, .tbl tr.sub-more td { background: var(--grp); }
+.tbl tr.child td.c-t { font-weight: 400; }
+.tbl tr.child .c-t .cell { padding-left: 32px; }
+.tbl tr.sub-more .cell { padding: 8px 12px 8px 56px; }
+.tbl .more { margin-top: 0; font-size: 12px; }
+/* A row's details (RowDetail), opened by a click on the row. The open row and its details are one surface: a light
+   accent tint (no edge stripe: the shared tint joins them); the open row's title wraps instead of its ellipsis.
+   Inside, the details draw their sections as the popover does (a well, a small heading), sized for the table. */
+.tbl {
+  --rd-tint: color-mix(in srgb, var(--acbg) 55%, var(--panel));
+  --rd-line: color-mix(in srgb, var(--tx) 12%, transparent);
+}
+/* The open row is the block's heading: a deeper tint than its details, and no line under it (a line cut the block from its content). Its pills sit on the panel colour, since the
+   in-progress pill's own fill is that tint. */
+.tbl tr.row.open td, .tbl tr.row.open:hover td { background: var(--acbg); border-bottom-color: transparent; }
+.tbl tr.row.open .pl { background: var(--panel); }
+.tbl tr.row.open .ct .tl { overflow: visible; white-space: normal; }
+.tbl tr.row.open .c-t .cell { padding-top: 4px; padding-bottom: 4px; }
+.tbl tr.rd td { padding: 0; background: var(--rd-tint); white-space: normal; color: var(--tx); }
+/* Clipped while it folds, but not a scroll container (overflow: hidden would be one), so the sticky details inside
+   still follow the table's own sideways scroll. */
+.tbl tr.rd .collapse-in { margin: 0; padding: 0; overflow: clip; }
+/* The details take the table's width and never set it: no width of their own in the column sizing (a fixed-width
+   child of a spanning cell would all go to the Title column, pushing the others out of view). */
+.tbl tr.rd td > .collapse { width: 0; min-width: 100%; }
+/* Its one column as wide as the cell, so the sticky details have the table's width to slide along (a column as
+   wide as its content would leave them none). */
+.tbl tr.rd .collapse { grid-template-columns: minmax(0, 1fr); }
+/* As wide as the table's visible area (--tw-w, measured), so the details stay in view when it scrolls sideways. */
+.rd-in { position: sticky; left: 0; box-sizing: border-box; width: var(--tw-w, 100%); }
+/* The details' text starts under the row's title text: its indent is the cell's 12px, the 14px icon and the 8px gap
+   (a sub-issue row's cell is 32px in). */
+.tbl tr.rd { --rd-x: calc(12px + 14px + 8px); }
+.tbl tr.rd.rd-kid { --rd-x: calc(32px + 14px + 8px); }
+/* No boxes: sections sit on the tint. One alone keeps a reading width; two share the row, a hairline between. */
+.rd-cols { display: grid; grid-template-columns: minmax(0, 640px); padding: 8px 24px 0 var(--rd-x); }
+.rd-cols.two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 24px; }
+/* The hairline between is a 1px background, not a border: a neutral rule, never an edge stripe. */
+.rd-cols.two > .rd-sec + .rd-sec { padding-left: 24px; background: linear-gradient(var(--rd-line), var(--rd-line)) left / 1px 100% no-repeat; }
+.rd-sec { min-width: 0; }
+.rd-work { display: flex; flex-direction: column; gap: 16px; }
+.rd-bh { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.rd-ba { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+/* A long description stops at six lines (6 × 20px) and scrolls inside, so the details never grow past that. */
+.rd-scroll { max-height: 120px; overflow-y: auto; overscroll-behavior: contain; font-size: 13px; line-height: 20px; }
+.rd-scroll p { margin: 0; overflow-wrap: anywhere; }
+.rd-none { color: var(--fa); }
+.rd-shim { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+.rd-shim i { display: block; height: 8px; border-radius: var(--r-pill); background: var(--pill); }
+.rd-shim i:nth-child(2) { width: 90%; } .rd-shim i:nth-child(3) { width: 60%; }
+.rd-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.rd-list li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; line-height: 28px; }
+.rd-list li > .ic:first-child, .rd-sub > .ic:first-child { flex: none; color: var(--fa); }
+.rd-list li.pr-open > .ic:first-child { color: var(--ok); }
+.rd-list li.pr-merged > .ic:first-child { color: var(--mrg); }
+.rd-list li.pr-closed > .ic:first-child, .rd-list li.fail .rd-sub > .ic:first-child { color: var(--bad); }
+.rd-list li.lane-progress .rd-sub > .ic:first-child { color: var(--lane-doing-ink); }
+.rd-list li.lane-next .rd-sub > .ic:first-child { color: var(--lane-next-ink); }
+.rd-link { font-weight: 600; color: var(--tx); text-decoration: underline; text-underline-offset: 2px; }
+.rd-st { flex: none; margin-left: auto; font-size: 12px; color: var(--mt); }
+.rd-st.bad { color: var(--bad); font-weight: 600; } .rd-st.ok { color: var(--ok); }
+.rd-st.rv { color: var(--rv); } .rd-st.mrg { color: var(--mrg); }
+.rd-sub, .rd-all, .rd-link { border: 0; background: none; padding: 0; }
+.rd-sub { cursor: default; }
+/* A sub-issue reads like a row's title: its number, then its name, one phrase. */
+.rd-sub { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; margin: 0 -8px; padding: 0 8px; border-radius: var(--r-ctl); color: var(--tx); text-align: left; }
+.rd-sub:hover { background: var(--hover); }
+.rd-sub .nm { color: var(--mt); }
+.rd-ell { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-bar { display: block; height: 4px; margin: 4px 0; border-radius: var(--r-xs); background: var(--pill); overflow: hidden; }
+.rd-bar i { display: block; height: 100%; background: var(--ok); }
+.rd-all { margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--ac); }
+/* One quiet line closes the details, on the same tint: who, when, where; then the two actions, labelled. */
+.rd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 12px var(--rd-x); font-size: 12px; line-height: 16px; color: var(--fa); }
+.rd-meta .av { width: 20px; height: 20px; }
+.rd-fact + .rd-fact::before { content: '·'; margin-right: 8px; }
+.rd-acts { display: flex; gap: 8px; margin-left: auto; }
+.rd-btn {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid var(--rd-line);
+  border-radius: var(--r-ctl); background: var(--panel); color: var(--mt); font-size: 12px; font-weight: 500; cursor: default;
+}
+.rd-btn:hover { color: var(--tx); }
+.rd-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.rd-sub:focus-visible, .rd-all:focus-visible, .rd-link:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-xs); }
+/* Group headings are section headings: no band, a larger label, a muted count, a hairline below, space above. */
+.tbl tr.gr td { background: none; padding: 24px 0 0; }
+.tbl tbody tr.gr:first-child td { padding-top: 8px; }
+.gh { margin: 0; font: inherit; }
+.gt {
+  display: flex; align-items: center; width: 100%; padding: 4px 12px 8px; border: 0; background: none; font: inherit;
+  font-size: 14px; font-weight: 600; color: var(--tx); text-align: left; cursor: default; border-radius: var(--r-ctl);
+}
+.gt .ic { color: var(--mt); margin-right: 8px; }
+.gc { color: var(--mt); font-weight: 500; font-size: 13px; margin-left: 8px; }
+.pl {
+  display: inline-block; padding: 2px 8px; border-radius: var(--r-pill); font-size: 12px; font-weight: 500;
+  background: var(--pill); color: var(--mt);
+}
+/* A status pill takes the board's colours (statusTone), the same as a card's .spill. */
+.pl.next { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.pl.doing { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.pl.done { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.pl.review { background: var(--rvbg); color: var(--rv); }
+.pri.hi { color: var(--bad); font-weight: 600; }
+.dt { display: inline-flex; align-items: center; gap: 4px; }
+.dt.soon { color: var(--due); font-weight: 500; }
+.dt.over { color: var(--bad); font-weight: 600; }
+/* Pull request and Checks: two columns whose lines pair up, one per pull, each the height of a pill. */
+.pr-lines { display: flex; flex-direction: column; }
+.pr-link { border: 0; background: none; padding: 0; font: inherit; color: inherit; border-radius: var(--r-chip); }
+.pr-link:focus-visible { outline: none; box-shadow: var(--focus); }
+.pr-line { display: flex; align-items: center; gap: 4px; height: 22px; color: var(--mt); }
+.pr-more { font-size: 12px; color: var(--fa); }
+/* A checks pill: as tall as the table's other pills, never bold; tinted only when it needs the eye. */
+.ck {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-pill); font-size: 12px;
+  font-weight: 400; line-height: 18px; color: var(--mt);
+}
+.ck.bad { background: var(--badbg); color: var(--bad); font-weight: 400; }
+.ck.due { background: var(--duebg); color: var(--due); font-weight: 400; }
+.ck.ok { padding-left: 0; }
+.pr-from { gap: 4px; font-size: 12px; }
+.pr-from .av { width: 16px; height: 16px; box-shadow: none; }
+.mb { display: inline-flex; gap: 2px; width: 84px; height: 5px; margin-left: 4px; flex-shrink: 0; }
+.mb i { border-radius: 3px; }
+.mb .d { background: var(--ok); }
+.mb .p { background: var(--ac); }
+.mb .t { background: var(--track); }
+.mbc { color: var(--fa); font-size: 12px; font-weight: 400; margin-left: 1px; }
