@@ -17,7 +17,7 @@ const open = (author: string, over: Partial<TeamOpenPull> = {}): TeamOpenPull =>
   ...pull(author, []), mergedAt: null, isDraft: false, approved: false, pushedAt: ago(40), asked: [], ...over,
 })
 const history = (pulls: TeamPull[], opened: TeamOpenPull[] = []): TeamHistory => ({
-  repo: 'acme/app', since: ago(28 * 24), fetchedAt: ago(0), pulls, open: opened, truncated: false,
+  repo: 'acme/app', since: ago(28 * 24), fetchedAt: ago(0), pulls, open: opened, truncated: false, activity: [],
 })
 const measure = (pulls: TeamPull[], opened: TeamOpenPull[] = []) => teamMetrics(history(pulls, opened), 'jo-park', NOW)
 const short = (pairs: { left: Person; right: Person; gave: number; got: number }[]) => pairs.map((x) => [x.left.login, x.gave, x.got, x.right.login])

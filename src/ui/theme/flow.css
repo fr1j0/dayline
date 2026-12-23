@@ -239,9 +239,19 @@
 .gt-grid > .mt-panel { grid-column: auto; }
 .gt-grid .mt-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .gt-grid .mt-cell:nth-child(n + 2) { box-shadow: inset 1px 0 var(--line); }
+/* With room for both, the hours stand beside the give and take. */
+@container metrics (min-width: 1200px) {
+  .gt-grid { grid-template-columns: minmax(0, 730fr) minmax(0, 482fr); align-items: start; }
+  .gt-grid > .mt-strip { grid-column: 1 / -1; }
+}
 @container metrics (max-width: 959px) { .gt-grid .mt-def { display: none; } }
 .gt-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 132px minmax(0, 212px); align-items: center; gap: 0 4px; }
 .gt-heads, .gt-set { display: grid; grid-template-columns: 148px minmax(0, 1fr); padding: 0 16px; }
+@container metrics (min-width: 1200px) {
+  .gt-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 116px minmax(0, 172px); }
+  .gt-heads, .gt-set { grid-template-columns: 120px minmax(0, 1fr); }
+  .gt-heads h3 { width: 0; }
+}
 .gt-heads { padding-top: 12px; font-size: 12px; line-height: 20px; color: var(--mt); }
 .gt-heads h3 { margin: 0; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; }
 .gt-heads .l { text-align: right; padding-right: 4px; }
@@ -274,3 +284,27 @@
 .gt-more { margin: 8px 16px 0; }
 .gt-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 4px; font-size: 13px; color: var(--mt); }
 .gt-pick p { flex: 1 0 100%; margin: 0; }
+/* When you overlap: each person's usual hours on one scale of hours. Pointing at someone lights the hours you share, from
+   your row down to theirs, in your colour into theirs, and dims everyone else. */
+.ov { --row: 24px; --name: 116px; position: relative; margin: 8px 16px 0; padding: 0; list-style: none; }
+.ov-row { position: relative; display: grid; grid-template-columns: var(--name) minmax(0, 1fr); align-items: center; height: var(--row); border-radius: var(--r-xs); outline: none; }
+.ov-row:focus-visible { box-shadow: var(--focus); }
+.ov-name { min-width: 0; padding-right: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--mt); }
+.ov-row.you .ov-name { font-weight: 600; color: var(--tx); }
+.ov-track { position: relative; height: 100%; }
+.ov-track i { position: absolute; left: calc(100% * var(--from)); width: calc(100% * var(--long)); }
+.ov-bar, .ov-lit { top: 8px; height: 8px; border-radius: var(--r-pill); background: var(--who); }
+.ov-lit { background: color-mix(in srgb, var(--who) 88%, white); box-shadow: 0 0 8px var(--who); }
+.ov-band {
+  bottom: 0; height: calc(var(--row) * var(--rows)); border-radius: var(--r-xs); pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--ch-pr) 34%, transparent), color-mix(in srgb, var(--who) 12%, transparent) 50%, color-mix(in srgb, var(--who) 34%, transparent));
+}
+.ov-bar { transition: opacity var(--t-fast) var(--ease); }
+.ov-row.dim .ov-bar { opacity: .28; }
+.ov-row.dim .ov-name { color: var(--fa); }
+.ov-lines { position: absolute; inset: 0 0 0 var(--name); pointer-events: none; }
+.ov-lines i { position: absolute; top: 0; bottom: 0; left: calc(100% * var(--from)); width: 1px; background: var(--line); }
+.ov-lines i.six { background: color-mix(in srgb, var(--fa) 50%, transparent); }
+.ov-hours { position: relative; height: 16px; margin: 4px 16px 0 132px; font-family: var(--mono); font-size: 11px; line-height: 16px; color: var(--mt); }
+.ov-hour { position: absolute; left: calc(100% * var(--from)); transform: translateX(-50%); }
+.mt-aside.on { font-weight: 600; color: var(--tx); }

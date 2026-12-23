@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { Person, TeamHistory } from '../domain/types'
 import { formatDuration } from '../rules/engineering'
+import { teamHours } from '../rules/hours'
 import { teamMetrics, type TeamMetrics, type TeamPair, type TeamWait } from '../rules/team'
 import { clockTime, rateLimitText } from '../rules/time'
 import { Avatar } from './board/Card'
 import { Cell, fig, Panel } from './FlowPanels'
 import { FlowWaiting } from './FlowWaiting'
+import { TeamHoursPanel } from './TeamHoursPanel'
 
 /** A review that has waited for this long is worth a nudge: past a night between two working days. */
 const LONG_MS = 18 * 3_600_000
@@ -14,10 +16,18 @@ const OTHERS_SHOWN = 4
 const REPOS_OFFERED = 6
 const COLOURS = 6
 
+/** Everyone's colour, by their login in lower case. */
+type Colours = Map<string, number>
 /** What a row needs of the whole: who you are, everyone's colour, and the most there is of anything. */
-interface Shared { viewer: string; colour: Map<string, number>; most: number }
+interface Shared { viewer: string; colour: Colours; most: number }
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-const colourOf = ({ viewer, colour }: Shared, login: string) => (same(login, viewer) ? 'gt-you' : `gt-${(colour.get(login.toLowerCase()) ?? 0) % COLOURS}`)
+const pairsOf = (m: TeamMetrics) => [...m.yours, ...m.others.flatMap((g) => g.pairs)]
+/** Your teammates, those you review with first, each with a colour of their own while there are enough. */
+function coloursOf(logins: string[], viewer: string): Colours {
+  const mates = [...new Set(logins.map((l) => l.toLowerCase()))].filter((l) => !same(l, viewer))
+  return new Map(mates.map((l, i) => [l, i]))
+}
+const colourOf = ({ viewer, colour }: Pick<Shared, 'viewer' | 'colour'>, login: string) => (same(login, viewer) ? 'gt-you' : `gt-${(colour.get(login.toLowerCase()) ?? 0) % COLOURS}`)
 
 function waitText({ author, reviewer, kind, count }: TeamWait, viewer: string): string {
   const whose = same(author, viewer) ? 'yours' : `${author}’s`
@@ -70,14 +80,10 @@ const More = ({ rest, all, onAll }: { rest: number; all: boolean; onAll(all: boo
 )
 
 /** Who reviews whose: a bar each way for every two people, you first, and what waits between them. */
-function GiveAndTake({ m, viewer }: { m: TeamMetrics; viewer: string }) {
+function GiveAndTake({ m, viewer, colour }: { m: TeamMetrics; viewer: string; colour: Colours }) {
   const [allYours, setAllYours] = useState(false)
   const [allOthers, setAllOthers] = useState(false)
-  const shared = useMemo((): Shared => {
-    const everyone = [...m.yours, ...m.others.flatMap((g) => g.pairs)]
-    const logins = [...new Set(everyone.flatMap((p) => [p.right.login, p.left.login]).map((l) => l.toLowerCase()))].filter((l) => !same(l, viewer))
-    return { viewer, colour: new Map(logins.map((l, i) => [l, i])), most: Math.max(1, ...everyone.flatMap((p) => [p.gave, p.got])) }
-  }, [m, viewer])
+  const shared: Shared = { viewer, colour, most: Math.max(1, ...pairsOf(m).flatMap((p) => [p.gave, p.got])) }
   const count = m.others.reduce((sum, g) => sum + g.pairs.length, 0)
   // The first rows across the groups; a group with none of them waits with the rest.
   let room = allOthers ? count : OTHERS_SHOWN
@@ -145,6 +151,12 @@ export function TeamFlow({ repo, repos, viewer, now, fresh, pausedUntil, read, o
   }, [repo, paused, read, fresh, tries])
   const data = loaded !== null && loaded.repo === repo ? loaded.data : null
   const m = useMemo(() => data && teamMetrics(data, viewer, now), [data, viewer, now])
+  const [hours, colour] = useMemo(() => {
+    if (!m || !data) return [[], new Map<string, number>()]
+    const mates = pairsOf(m).flatMap((p) => [p.right.login, p.left.login])
+    const rows = teamHours(data, viewer, mates, now)
+    return [rows, coloursOf([...mates, ...rows.map((r) => r.person.login)], viewer)]
+  }, [m, data, viewer, now])
   const retry = () => setTries((n) => n + 1)
   const broken = failed !== null && failed === repo
 
@@ -175,10 +187,14 @@ export function TeamFlow({ repo, repos, viewer, now, fresh, pausedUntil, read, o
   }
   return (
     <>
-      <div className="mt-scroll"><div className="gt-grid"><Strip m={m} /><GiveAndTake key={repo} m={m} viewer={viewer} /></div></div>
+      <div className="mt-scroll"><div className="gt-grid">
+        <Strip m={m} />
+        <GiveAndTake key={repo} m={m} viewer={viewer} colour={colour} />
+        <TeamHoursPanel rows={hours} viewer={viewer} tone={(login) => colourOf({ viewer, colour }, login)} />
+      </div></div>
       <footer className="mt-foot">
         <span>From GitHub, fetched {clockTime(data.fetchedAt)}.</span>
-        <span>Bots are not counted, and a PR counts once per reviewer. Another look: new commits since that person’s review.</span>
+        <span>Bots are not counted, and a PR counts once per reviewer. Another look: new commits since that person’s review. Usual hours come from when people commit, review and comment.</span>
         {data.truncated && <span>More than GitHub gives at once, so the oldest are missing.</span>}
         {(broken || paused) && (
           <div className="mt-failed" role="alert">

@@ -10,12 +10,13 @@ const WEEK = 7 * 86_400_000
 
 interface RawActor { __typename?: string; login?: string; avatarUrl?: string }
 interface RawTeamPull {
-  url: string; number: number; title: string; mergedAt: string | null; author: RawActor | null
-  reviews?: Nodes<{ state: string; submittedAt: string | null; author: RawActor | null }>; comments?: Nodes<{ author: RawActor | null }>
+  url: string; number: number; title: string; createdAt?: string; mergedAt: string | null; author: RawActor | null
+  commits?: Nodes<{ commit: { authoredDate?: string; committedDate: string; author?: { user: RawActor | null } | null } }>
+  reviews?: Nodes<{ state: string; submittedAt: string | null; author: RawActor | null }>; comments?: Nodes<{ createdAt?: string; author: RawActor | null }>
 }
 interface RawTeamOpen extends RawTeamPull {
   createdAt: string; isDraft?: boolean; reviewDecision?: string | null
-  commits?: Nodes<{ commit: { committedDate: string } }>; reviewRequests?: Nodes<{ requestedReviewer: RawActor | null }>
+  reviewRequests?: Nodes<{ requestedReviewer: RawActor | null }>
   timelineItems?: Nodes<{ createdAt?: string; requestedReviewer?: RawActor | null }>
 }
 
@@ -54,6 +55,25 @@ function teamOpen(n: RawTeamOpen): TeamOpenPull | null {
   }
 }
 
+/** When each person did something on these pull requests, by the time it was written, so a rebase moves nothing. */
+function activityOf(nodes: RawTeamPull[]): TeamHistory['activity'] {
+  const byPerson = new Map<string, { who: Person; at: Set<string> }>()
+  const add = (actor: RawActor | null | undefined, at: string | null | undefined) => {
+    const who = human(actor)
+    if (!who || !at) return
+    const one = byPerson.get(who.login) ?? { who, at: new Set<string>() }
+    byPerson.set(who.login, one)
+    one.at.add(at)
+  }
+  for (const n of nodes) {
+    add(n.author, n.createdAt)
+    for (const { commit } of present(n.commits)) add(commit.author?.user, commit.authoredDate)
+    for (const r of present(n.reviews)) add(r.author, r.submittedAt)
+    for (const c of present(n.comments)) add(c.author, c.createdAt)
+  }
+  return [...byPerson.values()].map(({ who, at }) => ({ who, at: [...at].sort() }))
+}
+
 /** One repository's reviews in the last four weeks, whoever gave them, and what is open now. A search a week, side by side. */
 export async function fetchTeam(token: string, repo: string, now: Date, fetchImpl: typeof fetch = fetch): Promise<TeamHistory> {
   const since = now.getTime() - TEAM_WEEKS * WEEK
@@ -67,10 +87,13 @@ export async function fetchTeam(token: string, repo: string, now: Date, fetchImp
     Promise.all(ranges.map((range) => searchPages<RawTeamPull>(token, TEAM_PULLS_QUERY, `repo:${repo} is:pr updated:${range} sort:updated-desc`, TEAM_PAGING, run, fetchImpl))),
     searchPages<RawTeamOpen>(token, TEAM_OPEN_QUERY, `repo:${repo} is:pr is:open sort:updated-desc`, TEAM_OPEN_PAGING, run, fetchImpl),
   ])
+  const recent = uniqueByUrl(weeks.flatMap((w) => w.nodes))
+  const opened = uniqueByUrl(open.nodes)
   return {
     repo, since: new Date(since).toISOString(), fetchedAt: now.toISOString(),
-    pulls: uniqueByUrl(weeks.flatMap((w) => w.nodes)).map(teamPull).filter((x) => x !== null),
-    open: uniqueByUrl(open.nodes).map(teamOpen).filter((x) => x !== null),
+    pulls: recent.map(teamPull).filter((x) => x !== null),
+    open: opened.map(teamOpen).filter((x) => x !== null),
+    activity: activityOf(uniqueByUrl<RawTeamPull>([...recent, ...opened])),
     truncated: open.truncated || weeks.some((w) => w.truncated),
   }
 }

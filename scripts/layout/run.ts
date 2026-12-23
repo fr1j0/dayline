@@ -688,7 +688,7 @@ function teamProblems(): string[] {
   if (area.scrollWidth > area.clientWidth) out.push('the page scrolls sideways')
   for (const p of document.querySelectorAll('.gt-grid .mt-panel')) {
     const edge = box(p)
-    for (const el of p.querySelectorAll('h2, h3, .mt-aside, .mt-def, .mt-n, .mt-ctx, .gt-heads span, .gt-who, .gt-bar i, .gt-wait, button')) {
+    for (const el of p.querySelectorAll('h2, h3, .mt-aside, .mt-def, .mt-n, .mt-ctx, .gt-heads span, .gt-who, .gt-bar i, .gt-wait, .ov-name, .ov-track i, .ov-hour, button')) {
       const r = box(el)
       if (r.width > 0 && (r.left < edge.left || r.right > edge.right + 0.5 || r.bottom > edge.bottom + 0.5)) out.push(`"${el.textContent || el.className}" leaves its panel`)
     }
@@ -703,6 +703,13 @@ function teamProblems(): string[] {
     if (l.right > r.left + 4.5 || r.right > who.left + 0.5 || who.right > waits.left + 0.5) out.push(`the row of "${row.querySelector('.gt-who')!.textContent}" overlaps itself`)
     for (const bar of row.querySelectorAll('.gt-bar')) if (bar.scrollWidth > bar.clientWidth + 0.5) out.push(`a bar of "${row.querySelector('.gt-who')!.textContent}" does not fit`)
     for (const long of row.querySelectorAll('.gt-wait span:last-child')) if (box(long).right > waits.right + 0.5) out.push(`how long "${long.parentElement!.textContent}" waits is cut`)
+  }
+  const hours = [...document.querySelectorAll('.ov-hour')].map(box)
+  hours.slice(1).forEach((h, i) => { if (h.left < hours[i].right + 2) out.push('two hours of the scale touch') })
+  // A bar starts and ends on the hour lines, and so does what is lit.
+  const lines = [...document.querySelectorAll('.ov-lines i')].map((l) => box(l).left)
+  for (const bar of document.querySelectorAll('.ov-track i')) {
+    for (const edge of [box(bar).left, box(bar).right]) if (!lines.some((l) => Math.abs(l - edge) < 1)) out.push(`a bar ends at ${edge}, on no hour`)
   }
   for (const el of document.querySelectorAll('.mt-head > *')) if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short in the header`)
   return out
@@ -803,7 +810,7 @@ const CHECKS: Check[] = [
   // Flow's Team view, for a usual team and one with long names and big numbers: everything in its panel, one middle line,
   // rows of one height; going there and back moves nothing of the header, and its focus rings are whole.
   ...([[820, 520], [960, 600], [1280, 780], [1440, 900]] as const).flatMap(([width, height]) => (['usual', 'busy'] as const).map((team): Check => ({
-    name: `Flow's Team view at ${width}×${height}, ${team} team: all inside its panels, bars from one line, the header still`,
+    name: `Flow's Team view at ${width}×${height}, ${team} team: all inside its panels, bars from one line, hours on their lines, the header still`,
     view: 'expanded',
     params: `frame=window&view=metrics&scope=acme/app${team === 'busy' ? '&team=busy' : ''}`,
     run: async (page) => {
@@ -824,6 +831,25 @@ const CHECKS: Check[] = [
         return seg !== null && getComputedStyle(seg).boxShadow !== 'none'
       })
       if (!ring) problems.push('the switch shows no focus ring')
+      // Pointing at each teammate moves nothing, and what lights up runs from your row down to theirs.
+      const panels = () => page.evaluate(() => [...document.querySelectorAll('.gt-grid .mt-panel, .ov-row, .ov-bar')].map((p) => {
+        const r = p.getBoundingClientRect()
+        return [r.left, r.top, r.width, r.height].join(' ')
+      }).join())
+      await page.locator('.ov').scrollIntoViewIfNeeded()
+      await page.mouse.move(1, 1)
+      const still = await panels()
+      for (const row of await page.locator('.ov-row:not(.you)').all()) {
+        await row.hover()
+        if (await panels() !== still) problems.push('pointing at a teammate moves the panel')
+        problems.push(...(await page.evaluate(teamProblems)).map((p) => `pointed at: ${p}`), ...await page.evaluate(() => {
+          const band = document.querySelector('.ov-band')?.getBoundingClientRect()
+          if (!band) return []
+          const [you, them] = ['.ov-row.you', '.ov-row:hover'].map((q) => document.querySelector(q)!.getBoundingClientRect())
+          return Math.abs(band.top - you.top) > 0.5 || Math.abs(band.bottom - them.bottom) > 0.5 ? ['the lit hours do not run from your row to theirs'] : []
+        }))
+      }
+      await page.mouse.move(1, 1)
       for (const more of await page.locator('.gt-more').all()) await more.click()
       await settle(page)
       problems.push(...(await page.evaluate(teamProblems)).map((p) => `all shown: ${p}`))

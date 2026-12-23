@@ -18,14 +18,14 @@ export function Cell({ title, definition, value, badge, chart, children }: {
 /** A figure within a line of words. */
 export const fig = (text: string | number) => <b className="mt-fig">{text}</b>
 
-/** `count`: how many rows the panel's list has, beside its title; left out when it has none. `more`: the list was cut short, so there are more than that. `tool`: a control at the title line's end. `held`: the height of the chart it keeps room for, drawn or not. */
-export function Panel({ title, aside, count = 0, more = false, wide = false, held = null, tool, children }: {
-  title: string; aside?: ReactNode; count?: number; more?: boolean; wide?: boolean; held?: number | null; tool?: ReactNode; children: ReactNode
+/** `count`: how many rows the panel's list has, beside its title; left out when it has none. `more`: the list was cut short, so there are more than that. `tool`: a control at the title line's end. `held`: the height of the chart it keeps room for, drawn or not. `strong`: the aside says something about what is pointed at. */
+export function Panel({ title, aside, count = 0, more = false, wide = false, held = null, strong = false, tool, children }: {
+  title: string; aside?: ReactNode; count?: number; more?: boolean; wide?: boolean; held?: number | null; strong?: boolean; tool?: ReactNode; children: ReactNode
 }) {
   const id = useId()
   return (
     <section className={`mt-panel ${wide ? 'mt-wide' : 'mt-half'}${held === null ? '' : ' mt-held'}`} aria-labelledby={id} style={held === null ? undefined : { '--held': `${held}px` } as CSSProperties}>
-      <div className="mt-panel-h"><h2 id={id}>{title}</h2>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}{aside && <span className="mt-aside">{aside}</span>}{tool}</div>
+      <div className="mt-panel-h"><h2 id={id}>{title}</h2>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}{aside && <span className={strong ? 'mt-aside on' : 'mt-aside'}>{aside}</span>}{tool}</div>
       {children}
     </section>
   )

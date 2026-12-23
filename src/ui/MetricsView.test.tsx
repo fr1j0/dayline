@@ -84,7 +84,7 @@ const EMPTY: MetricsHistory = { ...HISTORY, merged: [], closedIssues: [], reques
 const GRID = {
   cycleView: 'grid' as const, onCycleView: vi.fn(), openSort: null, onOpenSort: vi.fn(), reviewSort: null, onReviewSort: vi.fn(),
   reviewFilter: [] as string[], onReviewFilter: vi.fn(), scope: [] as string[], onScope: vi.fn(),
-  viewer: 'jo-park', readTeam: vi.fn(async (repo: string) => ({ repo, since: '2026-11-18T03:00:00Z', fetchedAt: '2026-12-16T09:50:00+07:00', pulls: [], open: [], truncated: false })),
+  viewer: 'jo-park', readTeam: vi.fn(async (repo: string) => ({ repo, since: '2026-11-18T03:00:00Z', fetchedAt: '2026-12-16T09:50:00+07:00', pulls: [], open: [], activity: [], truncated: false })),
 }
 const view = (
   { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void; scope?: string[]; onOpen?(url: string): void } = {},
