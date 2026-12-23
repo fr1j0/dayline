@@ -12,6 +12,7 @@ import { CardPeek, type PeekSource } from './CardPeek'
 import { Icon, type OcticonName } from '../Icon'
 import { NumberLink } from '../NumberLink'
 import { useNow } from '../useNow'
+import { useEscape } from '../escape'
 
 /** A signal's tint and ink, on its pill, and its Octicon. */
 const TONE: Record<TodaySignal['kind'], { tone: 'bad' | 'rv' | 'due'; icon: OcticonName }> = {
@@ -344,9 +345,9 @@ export function YourDay({
     setPeek(null)
     if (id) list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
   }, [peek])
+  useEscape('peek', peek !== null, close)
   useEffect(() => {
     if (!peek) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }
     const onDown = (e: MouseEvent) => {
       const t = e.target as Element | null
       if (t?.closest('.ydp') || t?.closest(`[data-row="${CSS.escape(peek.id)}"]`)) return
@@ -354,11 +355,9 @@ export function YourDay({
     }
     const onScroll = () => setPeek(null)
     const scrollers = [...(list.current?.querySelectorAll('.yd-list') ?? [])]
-    window.addEventListener('keydown', onKey, true)
     document.addEventListener('mousedown', onDown, true)
     scrollers.forEach((el) => el.addEventListener('scroll', onScroll))
     return () => {
-      window.removeEventListener('keydown', onKey, true)
       document.removeEventListener('mousedown', onDown, true)
       scrollers.forEach((el) => el.removeEventListener('scroll', onScroll))
     }

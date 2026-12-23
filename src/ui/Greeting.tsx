@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useOnShow } from './useOnShow'
 import { helloMeaning, isRightToLeft, isTall, pickHello, type Hello } from '../rules/greeting'
+import { useEscape } from './escape'
 
 const CARD_DELAY_MS = 300
 const systemLanguage = () => (typeof navigator === 'undefined' ? 'en' : navigator.language)
@@ -114,19 +115,7 @@ function Greeted({ hello, name, userLanguage = systemLanguage() }: GreetingProps
     }
   }
 
-  // Esc closes an open card first, wherever focus is: this listens on the document, before the app's
-  // window listener, which skips a handled Esc; the day-browsing capture listener checks greetingCardOpen.
-  useEffect(() => {
-    if (!card) return
-    const onEsc = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      e.preventDefault()
-      e.stopPropagation()
-      setCard(false)
-    }
-    document.addEventListener('keydown', onEsc)
-    return () => document.removeEventListener('keydown', onEsc)
-  }, [card])
+  useEscape('greeting', card, () => setCard(false))
 
   const word = wordProps(hello)
 

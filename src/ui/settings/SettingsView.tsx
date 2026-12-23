@@ -6,6 +6,7 @@ import type { Settings } from '../../state/settings'
 import { Icon, type OcticonName } from '../Icon'
 import { Segmented } from '../Segmented'
 import { useScrollFade } from '../useScrollFade'
+import { useEscape } from '../escape'
 
 const LANES: { value: Lane; name: string }[] = [
   { value: 'next', name: 'Next' }, { value: 'progress', name: 'In progress' }, { value: 'done', name: 'Done' },
@@ -107,17 +108,7 @@ export interface SettingsViewProps {
 }
 
 export function SettingsView({ settings, projects, onChange, onSignOut, onClose, onQuit, updates }: SettingsViewProps) {
-  useEffect(() => {
-    // Esc goes back to the board, and is marked handled: the app's own Esc (close the window) skips a handled one.
-    // Without the mark it would close the window too, as the board's re-render lands between the two listeners.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      e.preventDefault()
-      onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEscape('page', true, onClose)
 
   const fade = useScrollFade<HTMLDivElement>()
   const [signOutError, setSignOutError] = useState(false)
