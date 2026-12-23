@@ -1,5 +1,11 @@
 # dayline
 
+## 0.11.0
+
+### Minor Changes
+
+- bf65bf0: While Flow loads, a small card shows how far it is and what it is reading from GitHub, instead of empty boxes.
+
 ## 0.10.6
 
 ### Patch Changes
