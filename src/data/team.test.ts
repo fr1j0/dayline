@@ -78,4 +78,13 @@ describe('fetchTeam', () => {
   it('says when GitHub found more than it gave', async () => {
     expect((await github([pr(1)], [], 1400).read()).truncated).toBe(true)
   })
+
+  it('keeps when each person did something: opened, committed, reviewed and commented, bots left out', async () => {
+    const commit = (login: string | null, day: number, type?: string) => ({ commit: { authoredDate: at(day), committedDate: at(28), author: { user: login && who(login, type) } } })
+    const { activity } = await github([pr(1, {
+      createdAt: at(1), commits: { nodes: [commit('ana', 2), commit('ana', 2), commit(null, 3), commit('ci', 3, 'Bot')] },
+      reviews: { nodes: [review('ben')] }, comments: { nodes: [{ author: who('ben'), createdAt: at(12) }] },
+    })]).read()
+    expect(activity).toEqual([{ who: person('ana'), at: [at(1), at(2)] }, { who: person('ben'), at: [at(10), at(12)] }])
+  })
 })

@@ -478,8 +478,16 @@ export function teamHistory(repo: string, kind: string | null): TeamHistory {
     reviews: [{ by: person(who), at: hoursAgo(hours + 5), state: 'dismissed' }], pushedAt: hoursAgo(hours), discussed: true,
   })
   const reviews = kind === 'busy' ? BUSY_TEAM : TEAM_REVIEWS
+  // Usual hours in the time zone of whoever looks: nearby, a few hours behind, and half a day away in the busy team.
+  const works = (login: string, from: number, to: number) => ({
+    who: person(login), at: Array.from({ length: 10 }, (_, d) => Array.from({ length: to - from }, (_, h) => new Date(2026, 11, 15 - d, from + h, 5).toISOString())).flat(),
+  })
   return {
     repo, since: hoursAgo(28 * 24), fetchedAt: at(16, 9, 12), truncated: kind === 'busy',
+    activity: kind === 'empty' ? [] : [
+      works('jo-park', 9, 18), works('tom-ek', 9, 18), works('dev-rao', 10, 19), works('sam-lee', 12, 21), works('finn-oy', 13, 22), works('cleo-tan', 14, 23), works('ana-ruiz', 15, 24),
+      ...(kind === 'busy' ? [works('maximiliana-featherstone', 21, 30), works('mate-1', 8, 17), works('mate-2', 11, 20)] : []),
+    ],
     pulls: kind === 'empty' ? [] : [
       ...reviews.flatMap(([by, author, n]) => Array.from({ length: n }, () => pull(author, by))),
       ...Array.from({ length: 40 }, (_, i) => pull(i % 2 ? 'ana-ruiz' : 'jo-park', null)),

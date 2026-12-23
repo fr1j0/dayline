@@ -147,4 +147,6 @@ export interface TeamOpenPull extends TeamPull {
 /** What Flow's Team view reads: one repository's pull requests since `since`, and all that are open. */
 export interface TeamHistory {
   repo: string; since: string; fetchedAt: string; pulls: TeamPull[]; open: TeamOpenPull[]; truncated: boolean
+  /** When each person opened, committed, reviewed or commented, in order: what their usual hours are worked out from. */
+  activity: { who: Person; at: string[] }[]
 }
