@@ -236,13 +236,14 @@
    on one scale; whose side it is stands once at the left, a bracket over their rows. */
 .mt-head > .st-seg { align-self: center; }
 .gt-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.gt-grid > .mt-panel { grid-column: auto; }
+.gt-grid .mt-panel { grid-column: auto; }
+.gt-beside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .gt-grid .mt-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .gt-grid .mt-cell:nth-child(n + 2) { box-shadow: inset 1px 0 var(--line); }
 /* With room for both, the hours stand beside the give and take. */
 @container metrics (min-width: 1200px) {
   .gt-grid { grid-template-columns: minmax(0, 730fr) minmax(0, 482fr); align-items: start; }
-  .gt-grid > .mt-strip { grid-column: 1 / -1; }
+  .gt-grid > .mt-panel.mt-strip { grid-column: 1 / -1; }
 }
 @container metrics (max-width: 959px) { .gt-grid .mt-def { display: none; } }
 .gt-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 132px minmax(0, 212px); align-items: center; gap: 0 4px; }
@@ -308,3 +309,23 @@
 .ov-hours { position: relative; height: 16px; margin: 4px 16px 0 132px; font-family: var(--mono); font-size: 11px; line-height: 16px; color: var(--mt); }
 .ov-hour { position: absolute; left: calc(100% * var(--from)); transform: translateX(-50%); }
 .mt-aside.on { font-weight: 600; color: var(--tx); }
+/* Merged without a teammate: all that merged as one bar, its parts named under it, then those their author merged. */
+.al-bar { display: flex; gap: 2px; height: 12px; margin: 12px 16px 0; }
+.al-bar i { flex: var(--n) 0 0; min-width: 4px; border-radius: 2px; }
+.al-with { background: color-mix(in srgb, var(--ch-pr) 55%, var(--panel)); }
+.al-bot { background: color-mix(in srgb, var(--mt) 55%, var(--panel)); }
+.al-author { background: var(--ch-stale); }
+.al-other { background: color-mix(in srgb, var(--mt) 25%, var(--panel)); }
+.al-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 8px 16px 0; list-style: none; font-size: 12px; line-height: 16px; color: var(--mt); }
+.al-key li { display: flex; align-items: center; white-space: pre; }
+.al-key i { margin-right: 4px; width: 8px; height: 8px; border-radius: 2px; }
+.al-list { width: calc(100% - 32px); margin: 12px 16px 0; border-collapse: collapse; table-layout: fixed; font-size: 12px; line-height: 20px; color: var(--tx); }
+.al-list caption { text-align: left; font-weight: 600; line-height: 20px; color: var(--mt); }
+.al-list td { height: 28px; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-list col.who { width: 104px; }
+.al-list col.n { width: 92px; }
+.al-list td.who { padding-right: 12px; color: var(--mt); }
+.al-list td.n { text-align: right; color: var(--mt); font-variant-numeric: tabular-nums; }
+.al-list .t > span { display: flex; gap: 4px; }
+.al-list .t > span > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.al-list .rd-link { flex: none; font: inherit; font-family: var(--mono); color: var(--fa); }

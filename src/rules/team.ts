@@ -15,6 +15,8 @@ export interface TeamMetrics {
   merged: number
   /** Of those merged, the ones another person reviewed or commented on. */
   together: number
+  /** The rest, by who merged them: how many a bot and someone else did, and those their own author did, biggest first. */
+  alone: { bot: number; other: number; author: TeamPull[] }
   /** You and each teammate, busiest first, with you on the left. */
   yours: TeamPair[]
   /** The other pairs, each once, under the busier of the two. */
@@ -110,8 +112,13 @@ export function teamMetrics(history: TeamHistory, viewer: string, now: Date): Te
   const isYou = (p: Person) => idOf(p.login) === idOf(viewer)
   const all = [...pairs.values()]
   const merged = pulls.filter((p) => p.mergedAt !== null && Date.parse(p.mergedAt) >= since)
+  const alone = merged.filter((p) => !p.discussed)
   return {
     reviews, people: people.size, waiting, merged: merged.length, together: merged.filter((p) => p.discussed).length,
+    alone: {
+      bot: alone.filter((p) => p.mergedBy === 'bot').length, other: alone.filter((p) => p.mergedBy === 'other').length,
+      author: alone.filter((p) => p.mergedBy === 'author').sort((a, b) => b.lines - a.lines || b.number - a.number),
+    },
     yours: all.filter((p) => isYou(p.left) || isYou(p.right)).map((p) => (isYou(p.left) ? p : turned(p))).sort(busiest),
     others: grouped(all.filter((p) => !isYou(p.left) && !isYou(p.right))),
   }

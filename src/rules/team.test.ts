@@ -11,7 +11,7 @@ const review = (by: string, hours = 30, state: TeamReview['state'] = 'approved')
 let n = 0
 const pull = (author: string, by: string[], over: Partial<TeamPull> = {}): TeamPull => {
   n += 1
-  return { url: `https://github.com/acme/app/pull/${n}`, number: n, title: `Change ${n}`, author: p(author), mergedAt: ago(24), reviews: by.map((b) => review(b)), discussed: by.length > 0, ...over }
+  return { url: `https://github.com/acme/app/pull/${n}`, number: n, title: `Change ${n}`, author: p(author), mergedAt: ago(24), reviews: by.map((b) => review(b)), discussed: by.length > 0, mergedBy: 'bot', lines: 10, ...over }
 }
 const open = (author: string, over: Partial<TeamOpenPull> = {}): TeamOpenPull => ({
   ...pull(author, []), mergedAt: null, isDraft: false, approved: false, pushedAt: ago(40), asked: [], ...over,
@@ -62,6 +62,15 @@ describe('teamMetrics', () => {
       pull('ana', ['ben'], { mergedAt: null }), pull('ana', ['ben'], { mergedAt: ago(29 * 24) }),
     ])
     expect(m).toMatchObject({ merged: 3, together: 2 })
+  })
+
+  it('tells apart how the others were merged, and lists those merged by their own author, biggest first', () => {
+    const own = (lines: number, over: Partial<TeamPull> = {}) => pull('ana', [], { mergedBy: 'author', lines, ...over })
+    const m = measure([
+      own(12), own(640), own(90), own(5000, { discussed: true }), own(700, { mergedAt: ago(29 * 24) }), pull('ben', []), pull('ben', [], { mergedBy: 'other' }), pull('ben', ['ana'], { mergedBy: 'author' }),
+    ])
+    expect(m).toMatchObject({ merged: 7, together: 2, alone: { bot: 1, other: 1 } })
+    expect(m.alone.author.map((x) => x.lines)).toEqual([640, 90, 12])
   })
 
   describe('what waits now', () => {

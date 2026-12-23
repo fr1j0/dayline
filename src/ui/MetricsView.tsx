@@ -364,7 +364,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
         ? (
           <TeamFlow
             repo={teamRepo} repos={repos} viewer={viewer} now={now} fresh={week.data} read={readTeam}
-            pausedUntil={notice?.kind === 'rate_limited' ? notice.until : null} onRepo={(repo) => onScope([repo])} onClose={onClose}
+            pausedUntil={notice?.kind === 'rate_limited' ? notice.until : null} onRepo={(repo) => onScope([repo])} onOpen={onOpen} onClose={onClose}
           />
         )
         : (

@@ -688,7 +688,7 @@ function teamProblems(): string[] {
   if (area.scrollWidth > area.clientWidth) out.push('the page scrolls sideways')
   for (const p of document.querySelectorAll('.gt-grid .mt-panel')) {
     const edge = box(p)
-    for (const el of p.querySelectorAll('h2, h3, .mt-aside, .mt-def, .mt-n, .mt-ctx, .gt-heads span, .gt-who, .gt-bar i, .gt-wait, .ov-name, .ov-track i, .ov-hour, button')) {
+    for (const el of p.querySelectorAll('h2, h3, .mt-aside, .mt-def, .mt-n, .mt-ctx, .gt-heads span, .gt-who, .gt-bar i, .gt-wait, .ov-name, .ov-track i, .ov-hour, .al-bar i, .al-key li, .al-list td, button')) {
       const r = box(el)
       if (r.width > 0 && (r.left < edge.left || r.right > edge.right + 0.5 || r.bottom > edge.bottom + 0.5)) out.push(`"${el.textContent || el.className}" leaves its panel`)
     }
@@ -704,6 +704,9 @@ function teamProblems(): string[] {
     for (const bar of row.querySelectorAll('.gt-bar')) if (bar.scrollWidth > bar.clientWidth + 0.5) out.push(`a bar of "${row.querySelector('.gt-who')!.textContent}" does not fit`)
     for (const long of row.querySelectorAll('.gt-wait span:last-child')) if (box(long).right > waits.right + 0.5) out.push(`how long "${long.parentElement!.textContent}" waits is cut`)
   }
+  for (const row of document.querySelectorAll('.al-list tbody tr')) if (Math.abs(box(row).height - 28) > 0.5) out.push(`"${row.textContent}" is not one line`)
+  for (const n of document.querySelectorAll('.al-list .n, .al-list .rd-link')) if (n.scrollWidth > n.clientWidth + 0.5) out.push(`"${n.textContent}" is cut short`)
+  for (const t of document.querySelectorAll('.al-list .t')) if (box(t).width < 0.4 * box(t.closest('table')!).width) out.push(`the title "${t.textContent}" has no room`)
   const hours = [...document.querySelectorAll('.ov-hour')].map(box)
   hours.slice(1).forEach((h, i) => { if (h.left < hours[i].right + 2) out.push('two hours of the scale touch') })
   // A bar starts and ends on the hour lines, and so does what is lit.

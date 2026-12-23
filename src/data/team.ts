@@ -7,9 +7,13 @@ import { TEAM_OPEN_QUERY, TEAM_PULLS_QUERY } from './queries'
 const TEAM_PAGING: Paging = { first: 50, pages: 20 }
 const TEAM_OPEN_PAGING: Paging = { first: 50, pages: 4 }
 const WEEK = 7 * 86_400_000
+/** Pages of one search come one after another, so the weeks are read in halves, side by side: a busy week no longer holds up all. */
+const HALF = WEEK / 2
+const HALVES = TEAM_WEEKS * 2
 
 interface RawActor { __typename?: string; login?: string; avatarUrl?: string }
 interface RawTeamPull {
+  additions?: number; deletions?: number; mergedBy?: RawActor | null
   url: string; number: number; title: string; createdAt?: string; mergedAt: string | null; author: RawActor | null
   commits?: Nodes<{ commit: { authoredDate?: string; committedDate: string; author?: { user: RawActor | null } | null } }>
   reviews?: Nodes<{ state: string; submittedAt: string | null; author: RawActor | null }>; comments?: Nodes<{ createdAt?: string; author: RawActor | null }>
@@ -20,9 +24,10 @@ interface RawTeamOpen extends RawTeamPull {
   timelineItems?: Nodes<{ createdAt?: string; requestedReviewer?: RawActor | null }>
 }
 
+const isBot = (actor: RawActor | null | undefined) => actor?.__typename === 'Bot' || !!actor?.login?.endsWith('[bot]')
 /** Someone with an account; null for a bot, a team and an account deleted since. */
 function human(actor: RawActor | null | undefined): Person | null {
-  if (!actor?.login || actor.__typename === 'Bot' || actor.login.endsWith('[bot]')) return null
+  if (!actor?.login || isBot(actor)) return null
   return { login: actor.login, avatarUrl: actor.avatarUrl ?? '' }
 }
 
@@ -40,6 +45,7 @@ function teamPull(n: RawTeamPull): TeamPull | null {
   return {
     url: n.url, number: n.number, title: n.title, author, mergedAt: n.mergedAt, reviews,
     discussed: others.some((who) => who !== null && who.login !== author.login),
+    mergedBy: isBot(n.mergedBy) ? 'bot' : n.mergedBy?.login === author.login ? 'author' : 'other', lines: (n.additions ?? 0) + (n.deletions ?? 0),
   }
 }
 
@@ -74,26 +80,26 @@ function activityOf(nodes: RawTeamPull[]): TeamHistory['activity'] {
   return [...byPerson.values()].map(({ who, at }) => ({ who, at: [...at].sort() }))
 }
 
-/** One repository's reviews in the last four weeks, whoever gave them, and what is open now. A search a week, side by side. */
+/** One repository's reviews in the last four weeks, whoever gave them, and what is open now. A search for each half week, side by side. */
 export async function fetchTeam(token: string, repo: string, now: Date, fetchImpl: typeof fetch = fetch): Promise<TeamHistory> {
   const since = now.getTime() - TEAM_WEEKS * WEEK
   const run = { failed: false }
-  const ranges = Array.from({ length: TEAM_WEEKS }, (_, k) => {
-    const from = since + k * WEEK
+  const ranges = Array.from({ length: HALVES }, (_, k) => {
+    const from = since + k * HALF
     // The last has no end: what changes while it is read counts too.
-    return k === TEAM_WEEKS - 1 ? `>=${instant(from)}` : `${instant(from)}..${instant(from + WEEK - 1000)}`
+    return k === HALVES - 1 ? `>=${instant(from)}` : `${instant(from)}..${instant(from + HALF - 1000)}`
   })
-  const [weeks, open] = await Promise.all([
+  const [halves, open] = await Promise.all([
     Promise.all(ranges.map((range) => searchPages<RawTeamPull>(token, TEAM_PULLS_QUERY, `repo:${repo} is:pr updated:${range} sort:updated-desc`, TEAM_PAGING, run, fetchImpl))),
     searchPages<RawTeamOpen>(token, TEAM_OPEN_QUERY, `repo:${repo} is:pr is:open sort:updated-desc`, TEAM_OPEN_PAGING, run, fetchImpl),
   ])
-  const recent = uniqueByUrl(weeks.flatMap((w) => w.nodes))
+  const recent = uniqueByUrl(halves.flatMap((w) => w.nodes))
   const opened = uniqueByUrl(open.nodes)
   return {
     repo, since: new Date(since).toISOString(), fetchedAt: now.toISOString(),
     pulls: recent.map(teamPull).filter((x) => x !== null),
     open: opened.map(teamOpen).filter((x) => x !== null),
     activity: activityOf(uniqueByUrl<RawTeamPull>([...recent, ...opened])),
-    truncated: open.truncated || weeks.some((w) => w.truncated),
+    truncated: open.truncated || halves.some((w) => w.truncated),
   }
 }

@@ -10,7 +10,7 @@ const p = (login: string): Person => ({ login, avatarUrl: `https://avatars.githu
 let n = 0
 const pull = (author: string, by: string[]): TeamPull => {
   n += 1
-  return { url: `https://github.com/acme/app/pull/${n}`, number: n, title: `Change ${n}`, author: p(author), mergedAt: ago(24), reviews: by.map((b) => ({ by: p(b), at: ago(30), state: 'approved' })), discussed: by.length > 0 }
+  return { url: `https://github.com/acme/app/pull/${n}`, number: n, title: `Change ${n}`, author: p(author), mergedAt: ago(24), reviews: by.map((b) => ({ by: p(b), at: ago(30), state: 'approved' })), discussed: by.length > 0, mergedBy: 'bot', lines: 10 }
 }
 const open = (author: string, over: Partial<TeamOpenPull> = {}): TeamOpenPull => ({ ...pull(author, []), mergedAt: null, isDraft: false, approved: false, pushedAt: ago(40), asked: [], ...over })
 /** Ten days of work from one hour to another. */
@@ -25,7 +25,7 @@ const TEAM: TeamHistory = {
 }
 const many = (count: number): TeamHistory => ({ ...TEAM, open: [], pulls: Array.from({ length: count }, (_, i) => pull('jo-park', [`mate-${i}`])) })
 const show = async (over: Partial<Parameters<typeof TeamFlow>[0]> = {}, team: TeamHistory = TEAM) => {
-  const props = { repo: 'acme/app', repos: ['acme/app', 'acme/api'], viewer: 'jo-park', now: NOW, fresh: 1 as unknown, pausedUntil: null, read: vi.fn(async () => team), onRepo: vi.fn(), onClose: vi.fn(), ...over }
+  const props = { repo: 'acme/app', repos: ['acme/app', 'acme/api'], viewer: 'jo-park', now: NOW, fresh: 1 as unknown, pausedUntil: null, read: vi.fn(async () => team), onRepo: vi.fn(), onOpen: vi.fn(), onClose: vi.fn(), ...over }
   const r = render(<TeamFlow {...props} />)
   await act(async () => {})
   return { ...r, props, again: async (more: Partial<typeof props>) => { r.rerender(<TeamFlow {...props} {...more} />); await act(async () => {}) } }
@@ -124,6 +124,47 @@ describe('TeamFlow', () => {
     expect(foot).toHaveTextContent('From GitHub, fetched 09:42.')
     expect(foot).toHaveTextContent('Bots are not counted')
     expect(foot).toHaveTextContent('More than GitHub gives at once, so the oldest are missing.')
+  })
+
+  describe('Merged without a teammate', () => {
+    const panel = () => screen.getByRole('region', { name: 'Merged without a teammate' })
+    const own = (author: string, lines: number): TeamPull => ({ ...pull(author, []), mergedBy: 'author', lines })
+    const alone = (pulls: TeamPull[]) => ({ ...TEAM, pulls })
+
+    it('says how many were, and how they were merged', async () => {
+      await show({}, alone([pull('ana', ['ben']), pull('ana', []), own('jo-park', 20)]))
+      expect(panel().querySelector('.mt-aside')).toHaveTextContent('2 of 3 PRs')
+      expect([...panel().querySelectorAll('.al-key li')].map((k) => k.textContent)).toEqual(['1 with a teammate', '1 by a bot', '1 by their author'])
+    })
+
+    it('names someone else who merged one only when there is one', async () => {
+      await show({}, alone([{ ...pull('ana', []), mergedBy: 'other' }]))
+      expect([...panel().querySelectorAll('.al-key li')].map((k) => k.textContent)).toEqual(['0 with a teammate', '0 by a bot', '0 by their author', '1 by someone else'])
+    })
+
+    it('lists those merged by their author, biggest first, three until asked for the rest', async () => {
+      await show({}, alone([own('ana', 5), own('jo-park', 640), own('ben', 90), own('ana', 1)]))
+      const rows = () => within(panel()).getAllByRole('row').slice(1).map((r) => r.lastElementChild!.textContent)
+      expect(rows()).toEqual(['640 lines', '90 lines', '5 lines'])
+      expect(within(panel()).getByText('You')).toBeInTheDocument()
+      fireEvent.click(within(panel()).getByRole('button', { name: '1 more' }))
+      expect(rows()).toEqual(['640 lines', '90 lines', '5 lines', '1 line'])
+    })
+
+    it('opens one on GitHub from its number', async () => {
+      const mine = own('ana', 5)
+      const { props } = await show({}, alone([mine]))
+      fireEvent.click(within(panel()).getByRole('button', { name: `Open #${mine.number} ${mine.title} on GitHub` }))
+      expect(props.onOpen).toHaveBeenCalledWith(mine.url)
+    })
+
+    it('says so when a teammate looked at every one, and when none merged', async () => {
+      const { unmount } = await show({}, alone([pull('ana', ['ben'])]))
+      expect(within(panel()).getByText('A teammate looked at every one')).toBeInTheDocument()
+      unmount()
+      await show({}, alone([]))
+      expect(within(panel()).getByText('Nothing merged in the last 4 weeks')).toBeInTheDocument()
+    })
   })
 
   describe('When you overlap', () => {
