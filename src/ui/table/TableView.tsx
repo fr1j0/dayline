@@ -14,7 +14,7 @@ import { NumberLink } from '../NumberLink'
 import { Icon, type OcticonName } from '../Icon'
 import { usePopoverPlacement } from '../placement'
 import { useScrollFade } from '../useScrollFade'
-import { escBelongsElsewhere } from '../escape'
+import { useEscape } from '../escape'
 import { RowDetail } from './RowDetail'
 import { DEFAULT_SETTINGS } from '../../state/settings'
 
@@ -432,21 +432,12 @@ export function TableView({
     if (openKey && !wrap.current?.querySelector('tr.rd')) setOpenKey(null)
   })
 
-  // Esc shuts the open details, focus back on the row's title; it goes no further (the window stays). An Esc meant
-  // for a field, a menu or a panel is left to it.
-  useEffect(() => {
-    if (!openKey) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || escBelongsElsewhere(e) || !wrap.current?.querySelector('tr.rd')) return
-      e.preventDefault()
-      e.stopPropagation()
-      const title = wrap.current?.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(openKey)}"] [data-card]`)
-      setOpenKey(null)
-      title?.focus({ preventScroll: true })
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [openKey])
+  // Esc shuts the open details, focus back on the row's title.
+  useEscape('card', openKey !== null, () => {
+    const title = wrap.current?.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(openKey!)}"] [data-card]`)
+    setOpenKey(null)
+    title?.focus({ preventScroll: true })
+  })
   // Opened details come into view once they have unfolded (a row near the bottom, or a sub-issue opened from its
   // parent's details), the row itself kept in view above them.
   useEffect(() => {

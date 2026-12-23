@@ -594,6 +594,19 @@ describe('details in the expanded view', () => {
     key('Escape')
     expect(selectMock).toHaveBeenCalledWith(null)
   })
+
+  it('on a past day, Esc folds an open table row first too', () => {
+    browse = { ...browse, day: '2026-12-15' }
+    settings = { ...EXPANDED, view: 'table' }
+    render(<App />)
+    fireEvent.click(document.querySelector<HTMLElement>('.tw tr.row')!.querySelector('td:last-child')!)
+    expect(screen.getByRole('region', { name: /^Details of #/ })).toBeInTheDocument()
+    key('Escape')
+    expect(screen.queryByRole('region', { name: /^Details of #/ })).toBeNull()
+    expect(selectMock).not.toHaveBeenCalledWith(null)
+    key('Escape')
+    expect(selectMock).toHaveBeenCalledWith(null)
+  })
 })
 
 describe('GitHub filters in the command bar', () => {

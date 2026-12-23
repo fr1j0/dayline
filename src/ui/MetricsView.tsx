@@ -17,6 +17,7 @@ import { Icon } from './Icon'
 import { PullLink } from './PullLink'
 import { ScrollRows } from './ScrollRows'
 import { Segmented } from './Segmented'
+import { useEscape } from './escape'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -329,16 +330,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
   // Again with each change of the board's data, so a page left open never sets today's counts against an old history;
   // a history read in the last 30 minutes is served from memory.
   useEffect(() => { loadHistory() }, [loadHistory, week.data])
-  useEffect(() => {
-    // Esc goes back to the board, marked handled, so the app's own Esc (hide the window) skips it.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      e.preventDefault()
-      onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEscape('page', true, onClose)
 
   // All of it, and what is chosen of it: narrowed before anything is measured, so no measure can miss it.
   const [m, whole] = useMemo(() => {

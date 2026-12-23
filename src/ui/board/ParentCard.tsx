@@ -3,7 +3,7 @@ import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
 import { chooseValues } from '../../rules/projectChoice'
 import { CLOSE_MS, Collapse } from '../Collapse'
-import { escBelongsElsewhere } from '../escape'
+import { useEscape } from '../escape'
 import { Icon } from '../Icon'
 import { reducedMotion } from '../motion'
 import { NumberLink } from '../NumberLink'
@@ -97,24 +97,19 @@ export function ParentCard({ card, onOpen, size = 'medium', today, glow = false,
   const [kid, setKid] = useState<string | null>(null)
   const openKid = listOpen && card.parent?.children.some((c) => c.item.id === kid) ? kid : null
   const toggleKid = (id: string) => setKid(openKid === id ? null : id)
+  const kidRow = (id: string) => kidsRef.current?.querySelector<HTMLElement>(`[data-kid="${CSS.escape(id)}"]`)
+  useEscape('subIssue', openKid !== null, () => {
+    setKid(null)
+    kidRow(openKid!)?.focus({ preventScroll: true })
+  })
   useEffect(() => {
     if (openKid === null) return
-    const row = () => kidsRef.current?.querySelector<HTMLElement>(`[data-kid="${CSS.escape(openKid)}"]`)
-    // On the window, first: a click in the web view leaves a button without focus, so the Esc may come from anywhere.
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape' || escBelongsElsewhere(e)) return
-      e.preventDefault()
-      e.stopPropagation()
-      setKid(null)
-      row()?.focus({ preventScroll: true })
-    }
-    window.addEventListener('keydown', onKey, true)
     // Once unfolded, its details come into the column's view, as little as it takes; the row itself stays in it.
     const t = setTimeout(() => {
       const behavior = reducedMotion() ? 'auto' : 'smooth'
-      row()?.nextElementSibling?.scrollIntoView?.({ block: 'nearest', behavior })
+      kidRow(openKid)?.nextElementSibling?.scrollIntoView?.({ block: 'nearest', behavior })
     }, CLOSE_MS)
-    return () => { window.removeEventListener('keydown', onKey, true); clearTimeout(t) }
+    return () => clearTimeout(t)
   }, [openKid])
   // A new size starts from that size's own fold: large opens the list, medium folds it, "Show all" resets.
   const [shownSize, setShownSize] = useState(size)

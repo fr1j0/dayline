@@ -3,7 +3,7 @@ import type { Board, Lane, RowKind } from '../../domain/types'
 import { foldSummary, type CardSize } from '../../rules/cardSize'
 import { CLOSE_MS, Collapse } from '../Collapse'
 import { inCommandBar, isTyping } from '../CommandBar'
-import { escBelongsElsewhere } from '../escape'
+import { useEscape } from '../escape'
 import { chipDate } from '../Header'
 import { Icon, type OcticonName } from '../Icon'
 import { reducedMotion } from '../motion'
@@ -133,20 +133,10 @@ export function BoardView({
     const key = article.dataset.flip!
     setOpenKey(open === key ? null : key)
   }
-  useEffect(() => {
-    if (open === null) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || escBelongsElsewhere(e)) return
-      // An open sub-issue folds first (ParentCard).
-      if (root.current?.querySelector('.kid[aria-expanded="true"]')) return
-      e.preventDefault()
-      e.stopPropagation()
-      setOpenKey(null)
-      root.current?.querySelector<HTMLElement>(`article[data-flip="${CSS.escape(open)}"] [data-card]`)?.focus({ preventScroll: true })
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [open])
+  useEscape('card', open !== null, () => {
+    setOpenKey(null)
+    root.current?.querySelector<HTMLElement>(`article[data-flip="${CSS.escape(open!)}"] [data-card]`)?.focus({ preventScroll: true })
+  })
   // Once it has unfolded, the open card comes into its column's view, as little as it takes.
   useEffect(() => {
     if (open === null) return

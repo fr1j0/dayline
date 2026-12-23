@@ -15,7 +15,8 @@ import { BoardView } from './board/BoardView'
 import { CommandBar, inCommandBar, isTyping } from './CommandBar'
 import { AppFooter, pausedLabel, pausedUntil, refreshLineState, type RefreshControl } from './Footer'
 import { useRefresh } from './useRefresh'
-import { Greeting, greetingCardOpen, useHello } from './Greeting'
+import { escapeLayerOpen, useEscape } from './escape'
+import { Greeting, useHello } from './Greeting'
 import { useViewShortcuts } from './useViewShortcuts'
 import { Brand, Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
@@ -220,8 +221,7 @@ export default function App() {
   const metricsAt = useMemo(() => new Date(), [weekNow, historyNow, view])
   const openMetrics = useCallback(() => setView('metrics'), [])
 
-  // Esc closes the dropdown, pinned or not; in settings it goes back to the board first (SettingsView does that).
-  // E expands or collapses; Cmd+Q quits.
+  // E expands or collapses; Cmd+Q quits. Esc closes the dropdown, pinned or not, once nothing above it is open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return
@@ -232,23 +232,19 @@ export default function App() {
         // The webview would reload the page otherwise.
         e.preventDefault()
         if (!signedOut) runRefresh()
-      } else if (e.key === 'Escape') {
-        if (!(expanded && (view === 'settings' || view === 'metrics'))) hide()
       } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)
         // An open Standup keeps the window as it is.
-        && !inCommandBar(e.target) && !signedOut && !document.querySelector('.su')) {
+        && !inCommandBar(e.target) && !signedOut && !escapeLayerOpen('standup')) {
         e.preventDefault()
         toggleExpanded()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [expanded, view, signedOut, toggleExpanded, runRefresh])
+  }, [signedOut, toggleExpanded, runRefresh])
+  useEscape('window', true, () => { hide() })
 
-  // Browsing days, while the expanded board shows. Esc goes back to today before closing the dropdown
-  // (an open greeting card takes Esc before both),
-  // so this listens first, on the window's capture phase; settings, metrics, a text field and an open header menu
-  // keep their own Esc. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls
+  // Browsing days, while the expanded board shows. Esc goes back to today before closing the dropdown. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls
   // sideways under them (the table).
   const { day: browsedDay, select: selectDay, step: stepDay } = browse
   const showingDays = !signedOut && expanded && view === 'board'
@@ -258,16 +254,6 @@ export default function App() {
       // An open header menu or the footer's Standup keeps its own keys.
       if (document.querySelector('header.hd [aria-expanded="true"], .app-ft [aria-expanded="true"]')) return
       if (!showingDays || isTyping(e.target) || inCommandBar(e.target)) return
-      if (e.key === 'Escape') {
-        // An open sub-issue list folds on its own Esc first, and so does an open card or sub-issue.
-        const inSubIssues = e.target instanceof Element && e.target.closest('.kids') !== null
-        const cardOpen = document.querySelector('.board .cd.open, .board .kid[aria-expanded="true"]') !== null
-        if (browsedDay === null || greetingCardOpen() || inSubIssues || cardOpen) return
-        e.preventDefault()
-        e.stopPropagation()
-        selectDay(null)
-        return
-      }
       const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
       const dir = e.key === 'ArrowLeft' || e.key === '[' ? -1 : e.key === 'ArrowRight' || e.key === ']' ? 1 : 0
       if (dir === 0 || (arrow && scrollsSideways(e.target))) return
@@ -276,7 +262,12 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [signedOut, showingDays, browsedDay, selectDay, stepDay])
+  }, [signedOut, showingDays, stepDay])
+  useEscape('day', showingDays && browsedDay !== null, (e) => {
+    // An open list of sub-issues folds first, on its own Esc.
+    if (e.target instanceof Element && e.target.closest('.kids')) return false
+    selectDay(null)
+  })
   // A day change shows the new day at once, with no slide: moving the board read as a glitch (decided 2026-12-19).
   const content = useRef<HTMLDivElement>(null)
   // Board and Table crossfade into each other rather than snap.

@@ -12,6 +12,7 @@ import { Icon, type OcticonName } from './Icon'
 import { reducedMotion } from './motion'
 import { StableText } from './StableText'
 import { DONE_MS } from './useRefresh'
+import { useEscape } from './escape'
 
 /** The two ways to read the script: all of it scrolling past a reading line (the default), or one topic at a time. */
 export type StandupView = 'prompter' | 'cards'
@@ -240,20 +241,9 @@ export function Standup({ week, notice, view, onView, onOpen }: {
     return () => document.removeEventListener('keydown', onKey)
   }, [show])
 
-  // Open, the sheet takes the focus, so the keys work at once. Esc closes it wherever the focus is, before anything
-  // else hears it (the window's capture phase).
-  useEffect(() => {
-    if (!open) return
-    sheet.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      e.stopPropagation()
-      close()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [open, close])
+  // Open, the sheet takes the focus, so the keys work at once.
+  useEffect(() => { if (open) sheet.current?.focus() }, [open])
+  useEscape('standup', open, close)
 
   /** How far through the current topic the reader is, 0 to 1: the progress bar's current segment fills to it. */
   const fill = (share: number) => progress.current?.style.setProperty('--fill', String(Math.min(Math.max(share, 0), 1)))
