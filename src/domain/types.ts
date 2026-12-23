@@ -139,6 +139,10 @@ export interface TeamReview { by: Person; at: string; state: 'approved' | 'chang
 /** Someone's pull request in the team's repository; none by a bot. `discussed`: another person reviewed it or commented on it. */
 export interface TeamPull {
   url: string; number: number; title: string; author: Person; mergedAt: string | null; reviews: TeamReview[]; discussed: boolean
+  /** Who merged it, once it is; `other` for anyone but its author and bots. */
+  mergedBy: 'author' | 'bot' | 'other'
+  /** Added and deleted. */
+  lines: number
 }
 /** One still open: who was asked by name, since when, and its newest commit. `approved`: nothing more is needed. */
 export interface TeamOpenPull extends TeamPull {

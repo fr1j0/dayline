@@ -7,6 +7,7 @@ import { clockTime, rateLimitText } from '../rules/time'
 import { Avatar } from './board/Card'
 import { Cell, fig, Panel } from './FlowPanels'
 import { FlowWaiting } from './FlowWaiting'
+import { MergedAlone } from './MergedAlone'
 import { TeamHoursPanel } from './TeamHoursPanel'
 
 /** A review that has waited for this long is worth a nudge: past a night between two working days. */
@@ -134,9 +135,9 @@ function Strip({ m }: { m: TeamMetrics }) {
  * take between them, so it ranks nobody and times nobody. `fresh` changes when the board's data does, and it is read
  * again then (from memory for ten minutes); while GitHub limits reading (`pausedUntil`) it waits.
  */
-export function TeamFlow({ repo, repos, viewer, now, fresh, pausedUntil, read, onRepo, onClose }: {
+export function TeamFlow({ repo, repos, viewer, now, fresh, pausedUntil, read, onRepo, onOpen, onClose }: {
   repo: string | null; repos: string[]; viewer: string; now: Date; fresh: unknown; pausedUntil: string | null
-  read(repo: string): Promise<TeamHistory>; onRepo(repo: string): void; onClose(): void
+  read(repo: string): Promise<TeamHistory>; onRepo(repo: string): void; onOpen(url: string): void; onClose(): void
 }) {
   const [loaded, setLoaded] = useState<{ repo: string; data: TeamHistory } | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -190,7 +191,10 @@ export function TeamFlow({ repo, repos, viewer, now, fresh, pausedUntil, read, o
       <div className="mt-scroll"><div className="gt-grid">
         <Strip m={m} />
         <GiveAndTake key={repo} m={m} viewer={viewer} colour={colour} />
-        <TeamHoursPanel rows={hours} viewer={viewer} tone={(login) => colourOf({ viewer, colour }, login)} />
+        <div className="gt-beside">
+          <TeamHoursPanel rows={hours} viewer={viewer} tone={(login) => colourOf({ viewer, colour }, login)} />
+          <MergedAlone key={repo} m={m} viewer={viewer} onOpen={onOpen} />
+        </div>
       </div></div>
       <footer className="mt-foot">
         <span>From GitHub, fetched {clockTime(data.fetchedAt)}.</span>

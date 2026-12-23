@@ -242,7 +242,7 @@ export const HISTORY_OPEN_NO_TEAMS_QUERY = OPEN(false)
 // comments, which would cost 25 times as much: a page is about 2 points.
 const ACTOR = '__typename login avatarUrl(size: 64)'
 const TEAM_PULL = `
-  number title url createdAt mergedAt author { ${ACTOR} }
+  number title url createdAt mergedAt additions deletions author { ${ACTOR} } mergedBy { ${ACTOR} }
   commits(last: 30) { nodes { commit { authoredDate committedDate author { user { ${ACTOR} } } } } }
   reviews(last: 50) { nodes { state submittedAt author { ${ACTOR} } } }
   comments(last: 50) { nodes { createdAt author { ${ACTOR} } } }`

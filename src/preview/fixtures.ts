@@ -468,7 +468,7 @@ export function teamHistory(repo: string, kind: string | null): TeamHistory {
     number += 1
     return {
       url: pullUrl(repo, number), number, title: `Change ${number}`, author: person(author), mergedAt: hoursAgo(30), discussed,
-      reviews: by === null ? [] : [{ by: person(by), at: hoursAgo(40), state: 'approved' }],
+      reviews: by === null ? [] : [{ by: person(by), at: hoursAgo(40), state: 'approved' }], mergedBy: 'bot', lines: 40,
     }
   }
   const open = (author: string, over: Partial<TeamOpenPull>): TeamOpenPull => (
@@ -490,7 +490,13 @@ export function teamHistory(repo: string, kind: string | null): TeamHistory {
     ],
     pulls: kind === 'empty' ? [] : [
       ...reviews.flatMap(([by, author, n]) => Array.from({ length: n }, () => pull(author, by))),
-      ...Array.from({ length: 40 }, (_, i) => pull(i % 2 ? 'ana-ruiz' : 'jo-park', null)),
+      ...Array.from({ length: 31 }, (_, i) => pull(i % 2 ? 'ana-ruiz' : 'jo-park', null)),
+      ...([
+        ['ana-ruiz', 'Rewrite the export job', 640], ['dev-rao', 'Add the pricing table', 212], ['jo-park', 'Move the date helpers', 180], ['sam-lee', 'Sort invoices by due date', 95],
+        ['tom-ek', 'Empty state for reports', 40], ['dev-rao', 'Rename the billing flag', 22], ['ana-ruiz', 'Pin the test database', 12], ['jo-park', 'Bump the build image', 6], ['jo-park', 'Fix a typo in the guide', 1],
+        ...(kind === 'busy' ? [['maximiliana-featherstone', 'Split the release workflow into one job per package, with a cache for each of them', 128406] as const] : []),
+      ] as const).map(([author, title, lines]): TeamPull => ({ ...pull(author, null), title, lines, mergedBy: 'author' })),
+      ...(kind === 'busy' ? [{ ...pull('mate-1', null), mergedBy: 'other' as const }] : []),
     ],
     open: kind === 'empty' ? [] : [
       again('jo-park', 'ana-ruiz', 20), asked('sam-lee', 'jo-park', 3), asked('tom-ek', 'dev-rao', 1), open('jo-park', {}), open('cleo-tan', {}),

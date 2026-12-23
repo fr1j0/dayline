@@ -29,23 +29,26 @@ function github(recent: object[], open: object[] = [], count?: number) {
 }
 
 describe('fetchTeam', () => {
-  it('reads the last four weeks of one repository, a search a week, and all that is open', async () => {
+  it('reads the last four weeks of one repository, a search for each half week, and all that is open', async () => {
     const { asked, read } = github([])
     const team = await read()
-    expect(asked).toHaveLength(5)
+    expect(asked).toHaveLength(9)
     expect(asked.every((q) => q.startsWith('repo:acme/app is:pr '))).toBe(true)
     expect(asked.filter((q) => q.includes('is:open'))).toHaveLength(1)
     expect(team).toMatchObject({ repo: 'acme/app', since: '2026-11-18T03:00:00.000Z', fetchedAt: NOW.toISOString(), truncated: false })
     // Next to one another, from the first moment to after the last.
     const ranges = asked.filter((q) => q.includes('updated:')).map((q) => /updated:(\S+)/.exec(q)![1])
-    expect(ranges).toEqual(['2026-11-18T03:00:00Z..2026-11-25T02:59:59Z', '2026-11-25T03:00:00Z..2026-12-02T02:59:59Z', '2026-12-02T03:00:00Z..2026-12-09T02:59:59Z', '>=2026-12-09T03:00:00Z'])
+    expect(ranges.slice(0, 2)).toEqual(['2026-11-18T03:00:00Z..2026-11-21T14:59:59Z', '2026-11-21T15:00:00Z..2026-11-25T02:59:59Z'])
+    expect(ranges).toHaveLength(8)
+    ranges.slice(1).forEach((r, i) => expect(Date.parse(r.replace('>=', '').split('..')[0])).toBe(Date.parse(ranges[i].split('..')[1]) + 1000))
+    expect(ranges[7]).toBe('>=2026-12-12T15:00:00Z')
   })
 
   it('keeps the reviews people gave, and leaves out bots, reviews not sent and deleted accounts', async () => {
     const reviews = { nodes: [review('ben'), review('ci', 'APPROVED', 'Bot'), review('ci[bot]'), { ...review('cleo', 'PENDING'), submittedAt: null }, { ...review('x'), author: null }, review('dev', 'DISMISSED')] }
     const [one] = (await github([pr(1, { reviews })]).read()).pulls
     expect(one).toEqual({
-      url: 'https://github.com/acme/app/pull/1', number: 1, title: 'Change 1', author: person('ana'), mergedAt: at(11), discussed: true,
+      url: 'https://github.com/acme/app/pull/1', number: 1, title: 'Change 1', author: person('ana'), mergedAt: at(11), discussed: true, mergedBy: 'other', lines: 0,
       reviews: [{ by: person('ben'), at: at(10), state: 'approved' }, { by: person('dev'), at: at(10), state: 'dismissed' }],
     })
   })
@@ -86,5 +89,13 @@ describe('fetchTeam', () => {
       reviews: { nodes: [review('ben')] }, comments: { nodes: [{ author: who('ben'), createdAt: at(12) }] },
     })]).read()
     expect(activity).toEqual([{ who: person('ana'), at: [at(1), at(2)] }, { who: person('ben'), at: [at(10), at(12)] }])
+  })
+
+  it('knows who merged one, the author, a bot or someone else, and how big it is', async () => {
+    const { pulls } = await github([
+      pr(1, { mergedBy: who('ana'), additions: 30, deletions: 12 }), pr(2, { mergedBy: who('ci', 'Bot') }), pr(3, { mergedBy: who('ben') }), pr(4, { mergedBy: null }),
+    ]).read()
+    expect(pulls.map((x) => x.mergedBy)).toEqual(['author', 'bot', 'other', 'other'])
+    expect(pulls[0].lines).toBe(42)
   })
 })
