@@ -35,7 +35,9 @@ jobs:
     needs: check
     # From main only: a manual run from another branch must never sign and publish an update everyone is offered.
     if: needs.check.outputs.new == 'true' && github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    # Intel, as in ci.yml: GitHub often has no Apple silicon Mac free, and drops a job that waits 15 minutes for one. It builds for
+    # both. On macOS 26, whose SDK decides how macOS draws the app: an older one would change its look.
+    runs-on: macos-26-intel
     permissions:
       contents: write
       id-token: write
