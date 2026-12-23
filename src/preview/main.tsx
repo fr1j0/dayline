@@ -32,7 +32,7 @@ import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
 import { splitQuery } from '../rules/query'
 import {
-  board, boardFor, busyHistory, busyItems, cutHistory, emptyHistory, filterProjects, metricsItems, previewHistory, projects, refreshedBoard, teamsHistory, today, weekData,
+  board, boardFor, busyHistory, busyItems, cutHistory, emptyHistory, filterProjects, metricsItems, previewHistory, projects, refreshedBoard, teamHistory, teamsHistory, today, weekData,
 } from './fixtures'
 import '../ui/theme.css'
 
@@ -224,6 +224,13 @@ function CollapsedPreview({ board: shown, notice, refresh, fetching, onExpand }:
   )
 }
 
+/** Flow's Team view, invented too: ?team=busy|empty|loading|failed. */
+const readPreviewTeam = (repo: string) => {
+  const kind = new URLSearchParams(location.search).get('team')
+  if (kind === 'failed') return Promise.reject(new Error('preview'))
+  return kind === 'loading' ? new Promise<never>(() => {}) : Promise.resolve(teamHistory(repo, kind))
+}
+
 // Dev-only preview with invented data: /preview.html, ?view=table|settings|metrics, ?history=loading|failed|empty|cut|busy and ?cycle=map (Metrics), ?theme=light|dark (else System),
 // ?notice=offline|scope|auth|rate|failed, ?project=P_app, ?filters=needsMe,bugs, ?views=1&applied=v1&default=v4, ?hello=th (a language), ?ui=es (the user's language), ?sheet=greetings, ?folded=bugs,reviews, ?size=small|medium|large, ?day=past|YYYY-MM-DD, ?week=loading. ?dropdown=collapsed|expanded shows the dropdown in its scene;
 // expanded combines with ?view=table; ?frame=window draws the expanded window filling the page, as the app's own
@@ -323,7 +330,7 @@ function Preview() {
       <MetricsView
         week={metricsWeek} history={history} now={today} notice={notice} cycleView={cycleView} onCycleView={setCycleView}
         openSort={openSort} onOpenSort={setOpenSort} reviewSort={reviewSort} onReviewSort={setReviewSort}
-        reviewFilter={reviewFilter} onReviewFilter={setReviewFilter} scope={scope} onScope={setScope} onOpen={(url) => console.info('open', url)} onClose={() => setPage('board')}
+        reviewFilter={reviewFilter} onReviewFilter={setReviewFilter} scope={scope} onScope={setScope} viewer="jo-park" readTeam={readPreviewTeam} onOpen={(url) => console.info('open', url)} onClose={() => setPage('board')}
       />
     )
     : (

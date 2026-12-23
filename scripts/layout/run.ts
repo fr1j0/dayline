@@ -680,6 +680,34 @@ function metricsFit(fits: boolean): string[] {
   return out
 }
 
+/** What is wrong with Flow's Team view; runs in the page. */
+function teamProblems(): string[] {
+  const out: string[] = []
+  const box = (el: Element) => el.getBoundingClientRect()
+  const area = document.querySelector('.mt-scroll')!
+  if (area.scrollWidth > area.clientWidth) out.push('the page scrolls sideways')
+  for (const p of document.querySelectorAll('.gt-grid .mt-panel')) {
+    const edge = box(p)
+    for (const el of p.querySelectorAll('h2, h3, .mt-aside, .mt-def, .mt-n, .mt-ctx, .gt-heads span, .gt-who, .gt-bar i, .gt-wait, button')) {
+      const r = box(el)
+      if (r.width > 0 && (r.left < edge.left || r.right > edge.right + 0.5 || r.bottom > edge.bottom + 0.5)) out.push(`"${el.textContent || el.className}" leaves its panel`)
+    }
+  }
+  const numbers = [...document.querySelectorAll('.gt-grid .mt-cell .mt-n')].map((n) => Math.round(box(n).top))
+  if (numbers.length !== 3 || new Set(numbers).size !== 1) out.push(`the strip's numbers stand at ${numbers.join()}`)
+  const middles = new Set([...document.querySelectorAll('.gt-bar.r')].map((b) => Math.round(box(b).left * 2)))
+  if (middles.size !== 1) out.push('the bars do not share one middle line')
+  for (const row of document.querySelectorAll('.gt-pair')) {
+    const [l, r, who, waits] = ['.gt-bar.l', '.gt-bar.r', '.gt-who', '.gt-waits'].map((s) => box(row.querySelector(s)!))
+    if (Math.abs(box(row).height - 40) > 0.5) out.push(`the row of "${row.querySelector('.gt-who')!.textContent}" is ${box(row).height}px tall`)
+    if (l.right > r.left + 4.5 || r.right > who.left + 0.5 || who.right > waits.left + 0.5) out.push(`the row of "${row.querySelector('.gt-who')!.textContent}" overlaps itself`)
+    for (const bar of row.querySelectorAll('.gt-bar')) if (bar.scrollWidth > bar.clientWidth + 0.5) out.push(`a bar of "${row.querySelector('.gt-who')!.textContent}" does not fit`)
+    for (const long of row.querySelectorAll('.gt-wait span:last-child')) if (box(long).right > waits.right + 0.5) out.push(`how long "${long.parentElement!.textContent}" waits is cut`)
+  }
+  for (const el of document.querySelectorAll('.mt-head > *')) if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short in the header`)
+  return out
+}
+
 /** Where the two tables' headers stand, and what is wrong with them: each whole in its column, its word on its column's own edge. */
 function metricsHeaders(): { at: string; problems: string[] } {
   const problems: string[] = []
@@ -772,6 +800,39 @@ const CHECKS: Check[] = [
       return problems
     },
   })),
+  // Flow's Team view, for a usual team and one with long names and big numbers: everything in its panel, one middle line,
+  // rows of one height; going there and back moves nothing of the header, and its focus rings are whole.
+  ...([[820, 520], [960, 600], [1280, 780], [1440, 900]] as const).flatMap(([width, height]) => (['usual', 'busy'] as const).map((team): Check => ({
+    name: `Flow's Team view at ${width}×${height}, ${team} team: all inside its panels, bars from one line, the header still`,
+    view: 'expanded',
+    params: `frame=window&view=metrics&scope=acme/app${team === 'busy' ? '&team=busy' : ''}`,
+    run: async (page) => {
+      await resize(page, width, height)
+      const header = () => page.evaluate(() => ['h1', '.st-back', '.st-seg', '.mt-pick', 'kbd'].map((sel) => {
+        const r = document.querySelector(`.mt-head ${sel}`)!.getBoundingClientRect()
+        return [r.left, r.top, r.width, r.height].join(' ')
+      }).join())
+      const before = await header()
+      await page.click('.mt-head .seg:nth-child(2)')
+      await page.waitForSelector('.gt-pair')
+      await settle(page)
+      const problems = await page.evaluate(teamProblems)
+      if (await header() !== before) problems.push('the switch moves the header')
+      await page.keyboard.press('Shift')
+      const ring = await page.evaluate(() => {
+        const seg = document.querySelector('.mt-head .seg:has(:focus-visible)')
+        return seg !== null && getComputedStyle(seg).boxShadow !== 'none'
+      })
+      if (!ring) problems.push('the switch shows no focus ring')
+      for (const more of await page.locator('.gt-more').all()) await more.click()
+      await settle(page)
+      problems.push(...(await page.evaluate(teamProblems)).map((p) => `all shown: ${p}`))
+      await page.click('.mt-head .seg:nth-child(1)')
+      await page.waitForSelector('.mt-open')
+      if (await header() !== before) problems.push('the way back moves the header')
+      return problems
+    },
+  }))),
   // Metrics over the whole window, at the smallest window, short ones, and ones it fits without scrolling (from 960 by 880), for a usual account and a busy one with
   // long names and lists: the six panels inside the page, none over another, the strip in one row from 960px (two rows
   // below), and from there the spans on the four columns. Every table row one line, 3 and 4 of them showing, whole; no
@@ -820,7 +881,7 @@ const CHECKS: Check[] = [
       // A focus ring reaches 4px out: it must stay inside what clips it. A list's rows stay whole once scrolled to the end.
       const lists = account === 'busy' ? ['.mt-wide .mt-rows-in', '.mt-half .mt-rows-in'] : []
       for (const [sel, ringed, clip] of [
-        ['.st-back', '.st-back', '.metrics'], ['.st-seg input:checked', '.st-seg .seg:has(:focus-visible)', '.mt-scroll'],
+        ['.st-back', '.st-back', '.metrics'], ['.mt-panel .st-seg input:checked', '.mt-panel .st-seg .seg:has(:focus-visible)', '.mt-scroll'],
         ...['.mt-open th:first-child', '.mt-open th:last-child', '.mt-reviews th:first-child', '.mt-reviews th:last-child'].map((th) => [`${th} button`, `${th} button`, th]),
         ['.mt-panel .mt-pick', '.mt-panel .mt-pick', '.mt-scroll'], ['.mt-head .mt-pick', '.mt-head .mt-pick', '.metrics'],
         ...lists.map((l) => [l, l, '.mt-scroll']),

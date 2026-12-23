@@ -218,7 +218,7 @@ describe('useMetricsHistory', () => {
     const NOBODY: string[] = []
     const Host = ({ data }: { data: RecapData }) => (
       <MetricsView
-        week={{ data, loading: false, failed: false, load: loadWeek }} history={useMetricsHistory('me', WEEK)} now={NOW} notice={null} cycleView="grid" onCycleView={() => {}}
+        week={{ data, loading: false, failed: false, load: loadWeek }} history={useMetricsHistory('me', WEEK)} now={NOW} notice={null} viewer="me" readTeam={vi.fn()} cycleView="grid" onCycleView={() => {}}
         openSort={null} onOpenSort={() => {}} reviewSort={null} onReviewSort={() => {}} reviewFilter={NOBODY} onReviewFilter={() => {}} scope={NOBODY} onScope={() => {}} onOpen={() => {}} onClose={close}
       />
     )

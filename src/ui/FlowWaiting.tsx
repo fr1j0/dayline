@@ -51,7 +51,7 @@ function Countdown({ minutes }: { minutes: number }) {
  * it counts down and offers the board, as trying again would do nothing and the page loads by itself; after a failed
  * read it offers Try again.
  */
-export function FlowWaiting({ until, onRetry, onClose }: { until: string | null; onRetry(): void; onClose(): void }) {
+export function FlowWaiting({ until, what = 'your last 5 weeks', onRetry, onClose }: { until: string | null; what?: string; onRetry(): void; onClose(): void }) {
   const now = useNow()
   const minutes = until === null ? 0 : Math.max(0, Math.ceil((Date.parse(until) - now.getTime()) / MINUTE))
   return (
@@ -63,7 +63,7 @@ export function FlowWaiting({ until, onRetry, onClose }: { until: string | null;
           <h2>{until === null ? "Flow couldn't load" : minutes > 0 ? `Flow is back at ${clockTime(until)}` : 'Flow is back any moment'}</h2>
           <p>
             {until === null
-              ? "Couldn't load your last 5 weeks. Your board is not affected."
+              ? `Couldn't load ${what}. Your board is not affected.`
               : "GitHub limits how much Dayline can read, and that's used up for now. This page loads by itself when it can."}
           </p>
         </div>

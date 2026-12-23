@@ -80,7 +80,7 @@ Prefer rows? <kbd>⌘</kbd> <kbd>2</kbd> turns it into a table you can sort. Cli
   <img src="docs/images/flow-light.webp" alt="Flow: this week's throughput, pull request cycle time, review time and work in progress, with charts and your open pull requests">
 </picture>
 
-**Flow**, in the footer, shows how much you finished, how long your pull requests and reviews took, and what has gone stale. It compares this week with your own previous four, and with nobody else's.
+**Flow**, in the footer, shows how much you finished, how long your pull requests and reviews took, and what has gone stale. It compares this week with your own previous four, and with nobody else's. Switch it to **Team** to see how you and your teammates review each other in one repository, and what waits for a review now: it ranks nobody.
 
 ## Made for the keyboard
 

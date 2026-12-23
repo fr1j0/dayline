@@ -1,6 +1,5 @@
 import type {
-  Board, BoardDay, Card, HistoryIssue, HistoryPull, Lane, MetricsHistory, OpenPull, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, ReviewItem, ReviewRequestRecord, Signal, WorkItem,
-} from '../domain/types'
+  Board, BoardDay, Card, HistoryIssue, HistoryPull, Lane, MetricsHistory, OpenPull, ParentSummary, Person, ProjectMeta, ProjectValues, PullSignal, ReviewItem, ReviewRequestRecord, Signal, WorkItem, TeamHistory, TeamOpenPull, TeamPull } from '../domain/types'
 import type { RecapData } from '../rules/recap'
 
 // Invented data for the dev preview. Repos, titles and logins are made up.
@@ -451,3 +450,43 @@ export const busyItems: WorkItem[] = ([
 ] as const).flatMap(([count, idle, kind], g) => Array.from({ length: count }, (_, k) => item(3000 + g * 50 + k, `Open work ${g + 1}.${k + 1}`, {
   kind, reasons: [kind === 'pr' ? 'created' : 'assigned'], updatedAt: hoursAgo(idle + k),
 })))
+
+// Flow's Team view: [reviewer, author, how many]. Someone who reviews little is there too. All invented.
+const TEAM_REVIEWS: [string, string, number][] = [
+  ['jo-park', 'ana-ruiz', 14], ['ana-ruiz', 'jo-park', 22], ['jo-park', 'sam-lee', 11], ['sam-lee', 'jo-park', 19], ['jo-park', 'cleo-tan', 6],
+  ['finn-oy', 'jo-park', 3], ['dev-rao', 'jo-park', 2], ['ana-ruiz', 'sam-lee', 5], ['sam-lee', 'ana-ruiz', 6], ['ana-ruiz', 'cleo-tan', 3],
+  ['dev-rao', 'tom-ek', 4], ['cleo-tan', 'dev-rao', 2],
+]
+const BUSY_TEAM: [string, string, number][] = [
+  ...TEAM_REVIEWS, ['jo-park', 'maximiliana-featherstone', 128], ['maximiliana-featherstone', 'jo-park', 104],
+  ...Array.from({ length: 6 }, (_, i): [string, string, number] => [`mate-${i + 1}`, 'jo-park', i + 1]),
+  ...Array.from({ length: 5 }, (_, i): [string, string, number] => [`mate-${i + 1}`, 'bartholomew-worthington-smythe', i + 1]),
+]
+export function teamHistory(repo: string, kind: string | null): TeamHistory {
+  let number = 600
+  const pull = (author: string, by: string | null, discussed = by !== null): TeamPull => {
+    number += 1
+    return {
+      url: pullUrl(repo, number), number, title: `Change ${number}`, author: person(author), mergedAt: hoursAgo(30), discussed,
+      reviews: by === null ? [] : [{ by: person(by), at: hoursAgo(40), state: 'approved' }],
+    }
+  }
+  const open = (author: string, over: Partial<TeamOpenPull>): TeamOpenPull => (
+    { ...pull(author, null), mergedAt: null, isDraft: false, approved: false, pushedAt: hoursAgo(50), asked: [], ...over })
+  const asked = (author: string, who: string, hours: number) => open(author, { asked: [{ who: person(who), at: hoursAgo(hours) }] })
+  const again = (author: string, who: string, hours: number) => open(author, {
+    reviews: [{ by: person(who), at: hoursAgo(hours + 5), state: 'dismissed' }], pushedAt: hoursAgo(hours), discussed: true,
+  })
+  const reviews = kind === 'busy' ? BUSY_TEAM : TEAM_REVIEWS
+  return {
+    repo, since: hoursAgo(28 * 24), fetchedAt: at(16, 9, 12), truncated: kind === 'busy',
+    pulls: kind === 'empty' ? [] : [
+      ...reviews.flatMap(([by, author, n]) => Array.from({ length: n }, () => pull(author, by))),
+      ...Array.from({ length: 40 }, (_, i) => pull(i % 2 ? 'ana-ruiz' : 'jo-park', null)),
+    ],
+    open: kind === 'empty' ? [] : [
+      again('jo-park', 'ana-ruiz', 20), asked('sam-lee', 'jo-park', 3), asked('tom-ek', 'dev-rao', 1), open('jo-park', {}), open('cleo-tan', {}),
+      ...(kind === 'busy' ? [asked('jo-park', 'maximiliana-featherstone', 300), again('maximiliana-featherstone', 'jo-park', 2)] : []),
+    ],
+  }
+}

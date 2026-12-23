@@ -133,3 +133,18 @@ export interface MetricsHistory {
   /** Your teams could not be read for the moment, so any team counts as yours: worth reading again soon. */
   teamsLater?: boolean
 }
+
+/** A person's review of a pull request, bots left out. */
+export interface TeamReview { by: Person; at: string; state: 'approved' | 'changes' | 'commented' | 'dismissed' }
+/** Someone's pull request in the team's repository; none by a bot. `discussed`: another person reviewed it or commented on it. */
+export interface TeamPull {
+  url: string; number: number; title: string; author: Person; mergedAt: string | null; reviews: TeamReview[]; discussed: boolean
+}
+/** One still open: who was asked by name, since when, and its newest commit. `approved`: nothing more is needed. */
+export interface TeamOpenPull extends TeamPull {
+  isDraft: boolean; approved: boolean; pushedAt: string | null; asked: { who: Person; at: string }[]
+}
+/** What Flow's Team view reads: one repository's pull requests since `since`, and all that are open. */
+export interface TeamHistory {
+  repo: string; since: string; fetchedAt: string; pulls: TeamPull[]; open: TeamOpenPull[]; truncated: boolean
+}
