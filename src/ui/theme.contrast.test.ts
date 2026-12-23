@@ -2,9 +2,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { themeSource } from './themeSource'
 
 // Vitest leaves CSS imports empty, so the file is read from disk.
-const css = readFileSync(join(__dirname, 'theme.css'), 'utf8')
+const css = themeSource()
 
 /** The custom properties of the first rule whose selector is exactly `selector`. */
 function tokens(selector: string): Record<string, string> {

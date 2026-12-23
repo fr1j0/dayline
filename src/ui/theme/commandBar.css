@@ -1,0 +1,158 @@
+/* The command bar: the current tokens, then "Filter or jump to…", the Board | Table switch, the star and ⌘K. */
+.cmd-wrap { position: relative; margin-top: 12px; }
+.cmd {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 12px; border-radius: var(--r-card);
+  background: var(--btn); border: 1px solid var(--btnb); cursor: text;
+}
+/* The ring marks the bar in use; the shortcuts list, open from the bar's end, is not the bar. */
+.cmd:focus-within { box-shadow: var(--focus); }
+.cmd-i { color: var(--fa); margin-right: 2px; }
+.naming .cmd-i { color: var(--ac); }
+.toks {
+  display: flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1; overflow: hidden;
+  /* Room for the focus ring inside the clip, given back outside so nothing moves. */
+  padding: 4px; margin: -4px;
+}
+.toks:empty { display: none; }
+.tok {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 8px; border-radius: var(--r-chip);
+  background: var(--pill); box-shadow: inset 0 0 0 1px var(--btnb); font-size: 13px; font-weight: 500; line-height: 18px;
+  white-space: nowrap; color: var(--tx); cursor: default;
+}
+.tok .ic { color: var(--mt); }
+.tok.saved { background: var(--acbg); box-shadow: none; color: var(--ac); }
+.tok.saved .ic { color: var(--ac); }
+.tok-x {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0;
+  border-radius: var(--r-ctl); background: none; color: var(--mt); cursor: default;
+}
+.tok .tok-x .ic { color: inherit; }
+.tok-x:hover { background: var(--hover); color: var(--tx); }
+/* A GitHub filter chip: focusable, to edit (Enter) or remove (Delete), with the app's one focus ring. */
+.tok.q:focus-visible { outline: none; box-shadow: var(--focus); }
+/* One Dayline can't apply: kept, not applied. A warning, not an error: no fill, a dashed amber edge, the alert icon. */
+.tok.q-off { background: transparent; box-shadow: none; outline: 1px dashed var(--due); outline-offset: -1px; }
+.tok.q-off > .ic { color: var(--due); }
+/* The applied saved view: one chip, its name cut short past 200px, a dot when its filters moved on. */
+.svc-wrap { gap: 0; padding: 0 4px 0 0; }
+.svc {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 200px; height: 26px; padding: 0 4px 0 8px; border: 0;
+  border-radius: var(--r-chip); background: none; font: inherit; color: inherit; cursor: default;
+}
+.svc-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.svc-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ac); }
+.svc-chev { flex: none; }
+.svc-wrap:has(.svc[aria-expanded=true]) { background: color-mix(in srgb, var(--ac) 18%, var(--acbg)); }
+.svc:focus-visible { outline: none; box-shadow: var(--focus); }
+/* Its panel, under the chip: the view's filters (wrapping, never scrolling sideways), then the views to switch to. */
+.menu.svc-pop { position: fixed; z-index: 30; width: 300px; padding: 0 0 4px; }
+.menu.svc-pop:focus { outline: none; }
+.svc-h { display: flex; align-items: baseline; gap: 8px; padding: 12px 12px 8px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.svc-h .grow { flex: 1; min-width: 0; }
+.svc-ed { font-weight: 500; color: var(--ac); }
+/* The panel's top row: the applied view's own ··· at its end, its menu under it. */
+.svc-top { position: relative; align-items: center; padding-right: 8px; }
+.svc-top .svc-more { margin-right: 0; visibility: visible; }
+.svc-fs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
+.tok.added { box-shadow: inset 0 0 0 1px var(--ac); }
+.svc-acts { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
+.svc-act {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-ctl);
+  background: none; font: inherit; font-size: 12px; font-weight: 500; color: var(--mt); cursor: default;
+}
+.svc-act:hover { background: var(--pop-hover); color: var(--tx); }
+.svc-act.main { background: var(--acbg); color: var(--ac); font-weight: 600; }
+.svc-sep { height: 1px; margin: 0 0 4px; background: var(--btnb); }
+.svc-list { list-style: none; margin: 0; padding: 0 4px; }
+.svc-row { position: relative; display: flex; align-items: center; border-radius: var(--r-ctl); }
+.svc-row:hover, .svc-row:focus-within { background: var(--pop-hover); }
+.svc-go {
+  display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 8px; border: 0; background: none;
+  font: inherit; font-size: 13px; text-align: left; color: var(--tx); cursor: default;
+}
+.svc-go .ic { color: var(--fa); }
+.svc-go .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svc-def { font-size: 11px; color: var(--fa); }
+.svc-go kbd { font-size: 11px; color: var(--fa); }
+.svc-more {
+  display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 4px; border: 0;
+  border-radius: var(--r-ctl); background: none; color: var(--mt); visibility: hidden; cursor: default;
+}
+.svc-row:hover .svc-more, .svc-row:focus-within .svc-more, .svc-more[aria-expanded=true] { visibility: visible; }
+.svc-more:hover { background: var(--hover); color: var(--tx); }
+.svc-go:focus-visible, .svc-more:focus-visible, .svc-act:focus-visible { outline: none; box-shadow: var(--focus); }
+.svc-name { flex: 1; min-width: 0; margin: 4px; padding: 4px 8px; border: 0; border-radius: var(--r-ctl); font: inherit; font-size: 13px; color: var(--tx); background: var(--btn); box-shadow: inset 0 0 0 1px var(--ac); outline: none; }
+.menu.svc-menu { position: fixed; width: 200px; z-index: 31; }
+.cmd-in {
+  flex: 1; min-width: 120px; border: 0; outline: none; background: none; font: inherit; font-size: 14px; line-height: 20px;
+  padding: 8px 4px; color: var(--tx);
+}
+.cmd-in::placeholder { color: var(--fa); }
+/* Board | Table: a two-part switch, both always showing, the current one raised on a card plate. */
+.cmd-seg {
+  display: inline-flex; flex-shrink: 0; gap: 2px; padding: 2px; border-radius: var(--r-chip); background: var(--pill);
+  box-shadow: inset 0 0 0 1px var(--btnb);
+}
+.seg {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 0; border-radius: var(--r-ctl);
+  background: none; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--mt); cursor: default;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.seg:hover { color: var(--tx); }
+.seg-on { background: var(--card); color: var(--tx); box-shadow: var(--sh-card); }
+.cmd-star { flex-shrink: 0; }
+/* The active view's own tools, after the Board | Table switch: the table's Columns icon. Hidden while a view is
+   being named, as the switch is; kept mounted so the tools never fall back to a row of their own. */
+.cmd-tools.off > * { display: none; }
+.cmd-tools > .filter { flex-shrink: 0; }
+.cmd-k { flex-shrink: 0; margin: 0 4px 0 2px; }
+.cmd-hint { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding-right: 8px; font-size: 12px; color: var(--fa); }
+.tok-x:focus-visible, .seg:focus-visible { outline: none; box-shadow: var(--focus); }
+/* A focused segment, size or choice paints over the one beside it, so its ring is whole. */
+.seg:focus-visible, .ft-size button:focus-visible, .st-seg .seg:has(input:focus-visible) { position: relative; z-index: 1; }
+.cmd-pop {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; width: 420px;
+  background: var(--pop); border-radius: var(--r-card); box-shadow: var(--sh-pop);
+}
+/* Capped by its placement on a short window, the list gives way and scrolls. */
+.cmd-list { position: relative; max-height: 420px; min-height: 0; overflow: auto; padding: 4px; }
+/* The active option's plate: one, sliding between options as the arrows or the pointer move. The options sit
+   over it (positioned, later in order). */
+.sg-hl {
+  position: absolute; left: 6px; right: 6px; top: 0; border-radius: var(--r-chip); background: var(--pop-hover);
+  pointer-events: none; transition: transform var(--t-fast) var(--ease), height var(--t-fast) var(--ease);
+}
+.sg + .sg { border-top: 1px solid var(--sep); margin-top: 4px; padding-top: 4px; }
+.sg-h { padding: 4px 8px 2px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--fa); }
+.sg-o {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--r-chip); font-size: 13px; line-height: 18px;
+  color: var(--tx); cursor: default;
+}
+.sg-o .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-o mark { background: none; color: var(--ac); font-weight: 600; }
+.sg-i { color: var(--mt); }
+.sg-ck { color: var(--ac); }
+.sg-hint { flex-shrink: 0; font-size: 12px; color: var(--fa); }
+.sg-empty { padding: 8px 8px; font-size: 13px; color: var(--fa); }
+.sg-why { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; line-height: 16px; color: var(--mt); }
+.sg-why > .ic { flex: none; color: var(--due); }
+.sg-why b { color: var(--tx); font-weight: 500; }
+.sg-f {
+  display: flex; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--sep); font-size: 12px; color: var(--fa);
+}
+.sg-f span { display: inline-flex; align-items: center; gap: 4px; }
+
+.menu-item:disabled { color: var(--fa); }
+.menu-item:disabled:hover { background: none; }
+.menu-item.danger { color: var(--bad); }
+
+/* One popover motion: the suggestion list, menus, chip menus and the dictionary card unfold from where they
+   open (a slight vertical scale and a fade, --t-med), and go at once. */
+.cmd-pop, .menu, .dict { animation: pop-in var(--t-med) var(--ease); transform-origin: top left; }
+/* Popovers placed against their trigger (placement.ts): each opens on the trigger's start edge, below it, flipping
+   to the end edge or upward when the window has no room, and unfolds from the corner it opens at. */
+[data-pop-x=start][data-pop-y=below] { transform-origin: top left; }
+[data-pop-x=end][data-pop-y=below] { transform-origin: top right; }
+[data-pop-x=start][data-pop-y=above] { transform-origin: bottom left; }
+[data-pop-x=end][data-pop-y=above] { transform-origin: bottom right; }
+@keyframes pop-in { from { opacity: 0; transform: scaleY(.96); } }

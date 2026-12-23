@@ -1,0 +1,133 @@
+/* Window */
+/* --col-max: a board column at most, a 460px card plus its list's 8px sides. --frame-max: the board at most,
+   three such columns and their two 16px gaps; the header, banners and footer line up with it. */
+.app {
+  --col-max: 476px; --frame-max: calc(3 * var(--col-max) + 2 * 16px);
+  padding: 16px 24px 24px; min-height: 100vh;
+}
+/* Visually hidden, still read by screen readers. */
+.vh {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; border: 0;
+}
+
+/* Header: one line (brand, greeting and date, week bar, window controls), then the command bar, then
+   the saved view chips with the table's tools. */
+.hd { margin-bottom: 16px; }
+.hd-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
+/* One optical centre line, from the fonts' own metrics. Each text item's box is trimmed to its x-height band (the
+   top at the font's x-height, the bottom on its alphabetic baseline), so the row's align-items: center lands the
+   centre of every x-band, the brand's (13px), the greeting's (22px) and the date's (14px), on the same line as the
+   centres of the mark, the divider, the week bar and the controls. Each baseline then sits half its own x-height
+   (.5ex) below that line: the brand's and the date's within half a pixel of each other, the greeting's lower by
+   half the difference of the x-heights, which is what puts the three x-bands on one centre. */
+.hd-row > .brand, .hd-row > .h1, .hd-row > .hdate { text-box: trim-both ex alphabetic; }
+/* The brand, the same in the dropdown (.yd-brand) and here: a heavy name in Plus Jakarta Sans 800 at 14px, and a
+   small mark in accent, 13px, its strokes thickened by half a unit to match the name's stems. The mark centres on
+   the name's capitals, as a logo does: vertical-align lifts its bottom by half the font's cap height (.745em, from
+   its metrics) less half its own 13px. The word's box stays trimmed to its x-band, so the name sits on the line. */
+.brand, .yd-brand {
+  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 14px; font-weight: 800;
+  line-height: 20px; letter-spacing: -.02em; white-space: nowrap; flex-shrink: 0;
+}
+.brand .ic, .yd-brand .ic {
+  width: 13px; height: 13px; margin-inline-end: 6px; color: var(--ac); vertical-align: calc(.3725em - 6.5px);
+  overflow: visible; stroke: currentColor; stroke-width: .5px; stroke-linejoin: round;
+}
+/* The divider, centred by the row on the same line, with 4px more room on each side than the row's gap. */
+.brand-rule { width: 1px; height: 22px; margin-inline: 4px; background: var(--btnb); flex-shrink: 0; }
+.h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; margin: 0; flex-shrink: 0; }
+/* The greeting's box is its x-band (above), not the 28px line a heading elsewhere keeps. */
+.hd-row > .h1 { height: auto; }
+/* The date takes the room the line leaves, so on a narrow window it gives way first: it truncates, then, once
+   too little of it would show, it hides. The greeting, week and controls keep their size. Its box is trimmed to
+   the x-band, so it clips (for the ellipsis) a padding box an em taller on each side, the extra cancelled by the
+   margins: the ascenders and descenders show and the row keeps its height. */
+.hdate {
+  flex: 1 1 0; container: hdate / inline-size; color: var(--mt); font-size: 14px; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; padding-block: 1em; margin-block: -1em;
+}
+@container hdate (max-width: 80px) { .hdate-t { display: none; } }
+.hd-row > .week, .hd-row > .sprint { margin-left: auto; flex-shrink: 0; }
+.week { position: relative; display: flex; gap: 2px; }
+/* The day shown's soft accent plate: one, under the days, gliding to the day chosen (Header.tsx). */
+.day-mark {
+  position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--r-chip); background: var(--day-pl);
+  pointer-events: none; transition: transform var(--t-slow) var(--ease);
+}
+/* Each day is a button: its bar, then its name. The day shown gets a soft accent plate. A past day's bar is the
+   accent softened (--day-past), a day been; today's is the solid accent; a future day's is hollow, a 1px ring
+   (--day-future-ring), a day to come. Sprint days follow the same rules. A day after today cannot be chosen
+   (aria-disabled): its name in --fa, no hover. */
+.day {
+  position: relative; display: flex; flex-direction: column; gap: 4px; width: 52px; padding: 4px 8px 4px;
+  border: 0; border-radius: var(--r-chip); background: none; font-size: 11px; line-height: 14px; color: var(--fa);
+  text-align: left; cursor: default;
+}
+.day i { height: 4px; border-radius: 2px; background: var(--track); }
+.day.past i { background: var(--day-past); }
+.day.past span { color: var(--mt); }
+.day.future i { background: none; box-shadow: inset 0 0 0 1px var(--day-future-ring); }
+.day.today i { background: var(--ac); }
+/* A weekend day: the working days' blues, its bar hatched (a day been, today or one to come, each in its own ink),
+   outlined in the same ink so the stripes read as a bar, set a little apart from the working days on either side. No colour of its own: red or amber would read as an
+   error or a warning. */
+.day.wknd i {
+  background: repeating-linear-gradient(135deg, var(--wk-ink) 0 3px, transparent 3px 6px);
+  box-shadow: inset 0 0 0 1px var(--wk-ink); --wk-ink: var(--track);
+}
+.day.wknd.past i { --wk-ink: var(--day-past); }
+.day.wknd.today i { --wk-ink: var(--ac); }
+.day.wknd.future i { --wk-ink: var(--day-future-ring); }
+.week > .day:not(.wknd) + .day.wknd, .week > .day.wknd + .day:not(.wknd) { margin-left: 4px; }
+.day.today span { color: var(--tx); font-weight: 600; }
+.day:not(:disabled):not([aria-disabled=true]):not([aria-pressed=true]):hover { background: var(--hover); }
+.day[aria-pressed=true] span { color: var(--day-ink); font-weight: 600; }
+.day:disabled span, .day[aria-disabled=true] span { color: var(--fa); }
+.day:disabled i { opacity: .5; }
+.day:focus-visible { outline: none; box-shadow: var(--focus); }
+.sprint { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--fa); }
+.sprint .day { width: 30px; text-align: center; padding: 4px 4px 2px; }
+.sprint-dates { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 0 4px; line-height: 14px; }
+.sprint-name { color: var(--mt); font-weight: 500; }
+/* Window controls: borderless icon buttons that read as chrome, theme and the gear first, then pin and
+   collapse after a hairline. */
+.wc { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.wc-rule { width: 1px; height: 18px; background: var(--btnb); margin: 0 8px; }
+.ib {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--r-chip); background: none; color: var(--mt); cursor: default;
+}
+.ib:hover, .ib[aria-expanded=true] { background: var(--hover); color: var(--tx); }
+.ib[aria-pressed=true] { background: var(--acbg); color: var(--ac); }
+.ib:focus-visible { outline: none; box-shadow: var(--focus); }
+.tools { display: flex; gap: 8px; align-items: center; }
+.slot { display: contents; }
+/* The keys worth knowing, in the settings menu. */
+/* The keys worth knowing: a row of 28px each, so the 20px caps stand apart, and a caps column wide enough for the
+   widest pair. Their popover is wider than the other menus, so the longest line keeps clear of its edge. */
+.menu:has(.menu-shortcuts) { width: 320px; }
+.menu-h { margin: 0; padding: 8px 8px 4px; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx); }
+.menu-shortcuts .menu-keys { margin: 0; border: 0; padding-top: 4px; }
+.menu:focus-visible { outline: none; }
+.menu-keys { list-style: none; margin: 4px 0; padding: 8px; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep); }
+.menu-keys li { display: flex; align-items: center; gap: 12px; min-height: 28px; font-size: 12px; line-height: 16px; color: var(--mt); }
+.menu-keys .keys { display: inline-flex; gap: 4px; width: 76px; flex-shrink: 0; }
+/* Key caps: one style everywhere, a fill and a 1px edge from --key and --keyb. Surfaces whose own colour
+   would swallow the cap (popovers) re-point those two. */
+kbd {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px;
+  border-radius: var(--r-key); background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb);
+  font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; color: var(--mt); white-space: nowrap;
+}
+.menu, .cmd-pop, .dict { --key: var(--key-pop); --keyb: var(--keyb-pop); }
+.menu-item kbd { margin-left: auto; }
+
+.bt {
+  display: inline-flex; align-items: center; gap: 4px; font-weight: 500; font-size: 13px; line-height: 18px;
+  padding: 8px 12px; border-radius: var(--r-chip); background: var(--btn); border: 1px solid var(--btnb); color: var(--tx);
+  cursor: default;
+}
+.bt:hover { background: var(--hover); }
+.bt:focus-visible, .kid:focus-visible, .more:focus-visible,
+.menu-item:focus-visible, .lnk:focus-visible { outline: none; box-shadow: var(--focus); }

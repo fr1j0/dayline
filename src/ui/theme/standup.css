@@ -1,0 +1,170 @@
+/* Standup: the week as a script to read out, over the whole expanded window (its frame, rounded corners included).
+   Teleprompter: the week strip, then every topic rising past a reading line, the one on it lit in its project's colour
+   and set large, the read ones faded. Cards: one topic at a time, its items under it. Play rises or turns it on its own;
+   numbers are chips that open their item. */
+.wk { display: inline-flex; }
+.su { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); outline: none; animation: su-in var(--t-med) var(--ease); }
+/* Four bands, each across the whole window, their content in one centred column (.su-w): the header and the controls
+   on the panel, each with a hairline toward the script; the summary on a tinted band; the script on the window. */
+.su-w { width: 100%; max-width: 880px; margin-inline: auto; padding-inline: 28px; }
+.su-band { flex: none; }
+/* The header sits on the window, as Settings' and Metrics' do; the week's mix below keeps its band. */
+.su-top { background: transparent; }
+.su-sum { background: var(--head); border-bottom: 1px solid var(--line); }
+.su-body { flex: 1; min-height: 0; display: flex; }
+.su-main { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+.su-f { background: var(--panel); border-top: 1px solid var(--line); }
+@keyframes su-in { from { opacity: 0; } }
+/* The bar on top: a segment per topic in its colour, the read ones full, the current one filling as it is read. */
+/* How far through the week: a segment per day above the controls, read ones full, the current one filling. */
+.su-prog { display: flex; gap: 4px; padding-top: 12px; }
+.su-prog i { flex: 1; height: 4px; border-radius: 2px; background: var(--track); }
+.su-prog i.done { background: var(--ac); }
+.su-prog i.now { background: linear-gradient(90deg, var(--ac) calc(var(--fill, 0) * 100%), var(--track) 0); }
+.su-h { display: flex; align-items: center; gap: 8px; padding-block: 20px 12px; }
+.su-hl { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+/* The page title, as every page draws it (.h1); the teleprompter's own type stays below. */
+.su-t { margin: 0; color: var(--tx); }
+/* A page's dates beside its title, as Metrics draws them. */
+.su-range { margin: 0; font-size: 14px; line-height: 20px; color: var(--mt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The clock: how long the standup has run, a red dot breathing beside it while motion is welcome. */
+.su-live {
+  display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; margin-inline-end: 8px; border-radius: var(--r-pill);
+  background: var(--panel); box-shadow: var(--sh-card); font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx); font-variant-numeric: tabular-nums;
+}
+.su-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--mt); }
+/* Started: the dot turns red and breathes, as a recording light. */
+.su-live.on i { background: var(--bad); }
+@media (prefers-reduced-motion: no-preference) { .su-live.on i { animation: su-beat var(--t-shimmer) var(--ease) infinite; } }
+@keyframes su-beat { 50% { opacity: .35; } }
+.su-seg {
+  display: inline-flex; gap: 2px; padding: 2px; margin-inline-end: 8px; border-radius: var(--r-chip); background: var(--pill);
+  box-shadow: inset 0 0 0 1px var(--btnb);
+}
+.su-copy.done { color: var(--ok); }
+.su-note { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; color: var(--mt); }
+.su-note.bad { color: var(--bad); }
+.su-bones { flex: 1; display: flex; flex-direction: column; gap: 12px; padding-top: 16px; }
+/* The summary: where the week went (one bar split by project, a legend with each count), then the four totals in
+   cells divided by hairlines, the dividers running the band's height. */
+.su-sumi { display: flex; align-items: stretch; }
+.su-mix { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding-block: 12px; padding-inline-end: 24px; }
+.su-bar { display: flex; gap: 2px; height: 8px; border-radius: var(--r-xs); overflow: hidden; }
+.su-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 16px; color: var(--mt); }
+.su-leg li { display: inline-flex; align-items: center; gap: 8px; }
+.su-leg b { font-weight: 600; color: var(--tx); font-variant-numeric: tabular-nums; }
+.su-tot { display: flex; margin: 0; }
+.su-tot div { display: flex; flex-direction: column; justify-content: center; padding: 12px 20px; border-inline-start: 1px solid var(--line); }
+.su-tot div:last-child { padding-inline-end: 0; }
+.su-tot dd {
+  margin: 0; font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 28px;
+  font-weight: 800; color: var(--tx); font-variant-numeric: tabular-nums;
+}
+.su-tot dt { order: 1; font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap; }
+/* The script scrolls under a fade at its bottom edge, its bar hidden; each day's heading stays pinned at its top while
+   the day is read, the next pushing it away. Room below the last day lets each reach the reading line, a third of the
+   way down; inline room keeps the lit day's ring and glow inside the scroller. */
+.su-script {
+  position: relative; flex: 1; min-height: 0; overflow-y: auto; padding-inline: 24px; margin-inline: -24px; scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 48px), transparent);
+}
+.su-script::-webkit-scrollbar { display: none; }
+.su-script::after { content: ''; display: block; height: 65%; }
+.su-topic { padding-bottom: 8px; cursor: default; }
+.su-dh {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 -24px; padding: 12px 24px 8px;
+  background: var(--bg); font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 14px;
+  font-weight: 800; line-height: 20px; color: var(--tx);
+}
+.su-dh span { font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--mt); }
+.su-dh::after { content: ''; flex: 1; order: 1; height: 1px; background: var(--line); }
+/* The day's count by kind sits at the end of the heading's line, after the hairline. The text keeps 4px below the
+   heading, so the lit day's ring and glow clear the pinned heading that paints over them. */
+.su-dh .su-tally { order: 2; }
+.su-topic.read .su-dh { color: var(--mt); }
+.su-mk { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; }
+/* Every day is set alike, so the day being read changes no line break when it lights: only its ink, tint and ring
+   change, fading in. The ring is always there, transparent until lit, so it fades rather than appears. */
+.su-say {
+  margin: 4px 0 0; padding: 12px 20px; border-radius: var(--r-card); overflow-wrap: anywhere;
+  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 32px; font-weight: 700;
+  letter-spacing: -.01em; color: var(--mt);
+  box-shadow: 0 0 0 1px transparent, 0 4px 12px transparent;
+  transition: color var(--t-slow) var(--ease), background-color var(--t-slow) var(--ease), box-shadow var(--t-slow) var(--ease);
+}
+.su-topic:not(.cur) .su-say:hover { background: var(--hover); }
+.su-say b { font-weight: 800; color: inherit; }
+.su-topic.read .su-say { color: var(--fa); }
+.su-topic.cur .su-say {
+  background: color-mix(in srgb, var(--ac) 9%, var(--panel)); color: var(--tx);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac) 35%, transparent), 0 4px 12px color-mix(in srgb, var(--ac) 14%, transparent);
+}
+.su.cards .su-big {
+  font-family: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif; font-size: 22px; line-height: 32px; font-weight: 700;
+  letter-spacing: -.01em; color: var(--tx);
+}
+.su-ref {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; margin-inline: 2px; border-radius: var(--r-xs);
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--btnb); font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 12px; font-weight: 500; line-height: 20px; letter-spacing: 0; color: var(--tx); text-decoration: none;
+  white-space: nowrap; vertical-align: 2px; font-variant-numeric: tabular-nums;
+}
+.su-topic.cur .su-ref, .su.cards .su-ref { font-size: 14px; line-height: 24px; vertical-align: 4px; }
+.su-ref:hover { box-shadow: inset 0 0 0 1px var(--ac); }
+.su-ref:focus-visible, .su-items a:focus-visible { outline: none; box-shadow: var(--focus); }
+.su .k-bad { color: var(--bad); } .su .k-ok { color: var(--ok); } .su .k-mrg { color: var(--mrg); }
+.su .k-fa { color: var(--fa); } .su .k-doing { color: var(--lane-doing-ink); }
+/* A card: the topic in its colour's tint, its items under it, room around for its ring. */
+.su-card {
+  flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 24px 32px; margin-bottom: 16px;
+  border-radius: var(--r-col); background: var(--panel); box-shadow: var(--sh-card);
+}
+/* Centred while it fits; a day longer than the card starts at its heading and scrolls, never cut at the top as
+   justify-content: center would. */
+.su-card > :first-child { margin-top: auto; }
+.su-card > :last-child { margin-bottom: auto; }
+.su-card-top { display: flex; align-items: center; gap: 8px; }
+.su-card-top .su-dh { position: static; flex: 1; margin: 0; padding: 0; background: none; }
+.su-count { margin-inline-start: auto; font-size: 12px; line-height: 16px; color: var(--mt); font-variant-numeric: tabular-nums; }
+.su-big { margin: 0; overflow-wrap: anywhere; }
+.su-big b { font-weight: 800; }
+.su-items {
+  list-style: none; margin: 12px 0 0; padding: 4px; border-radius: var(--r-card); background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.su-items a {
+  display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: var(--r-ctl); font-size: 13px; line-height: 20px;
+  color: var(--tx); text-decoration: none;
+}
+.su-items a:hover { background: var(--hover); }
+.su-it { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.su-n { color: var(--mt); font-variant-numeric: tabular-nums; }
+/* The transport: play or pause, the speed, the keys; then where it is, or what comes next. */
+.su-fi { display: flex; align-items: center; gap: 12px; padding-block: 12px; }
+.su-play {
+  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 50%;
+  background: var(--ac); color: var(--bg); cursor: default;
+}
+.su-play:focus-visible { outline: none; box-shadow: var(--focus); }
+.su-play[aria-disabled=true] { background: var(--track); color: var(--fa); }
+.su-speed {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px; border-radius: var(--r-pill); background: var(--panel);
+  box-shadow: var(--sh-card);
+}
+.su-speed .ib { border-radius: 50%; }
+.su-speed .su-x {
+  min-width: 40px; text-align: center; font-size: 13px; font-weight: 600; line-height: 20px; color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+.su-next { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--mt); }
+.su-next b { font-weight: 600; color: var(--tx); }
+.su-sp { flex: 1; }
+.su-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: var(--mt); white-space: nowrap; }
+.su-hint kbd {
+  padding: 0 4px; border-radius: var(--r-xs); background: var(--key); box-shadow: inset 0 0 0 1px var(--keyb); font: inherit;
+  font-size: 11px; color: var(--tx);
+}
+.su .bt { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; font-size: 12px; }
+.su .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); }
+.su .bt.primary:hover { background: var(--ac); }
+.su .bt[aria-disabled=true] { background: var(--btn); border-color: var(--btnb); color: var(--fa); }

@@ -1,0 +1,65 @@
+/* The menu-bar dropdown, Dayline's only window. The page is transparent so the window's vibrancy shows
+   through "Your day"; the expanded app and sign-in sit on the theme's background, with the window's corners. */
+html.dropdown-page, html.dropdown-page body { background: transparent; }
+html.dropdown-page body { overflow: hidden; }
+/* No system scroll bar anywhere: whatever scrolls, now or later, scrolls without one, so a bar never takes
+   space or shifts the content. Where it matters the edge with more content fades instead (useScrollFade
+   sets the classes). The window may be shrunk to fit a small screen; the content then scrolls inside it. */
+html, body, * { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.dd { max-height: 100vh; overflow: auto; }
+/* The measured content box; the view a size change leaves fades out over it (useWindowMotion). */
+.dd-root { position: relative; }
+/* The window's frame fades only for the sign-in sheet. Over the dropdown it would fade the panel itself to
+   transparent, and the desktop would show through its foot as a dark band: the dropdown scrolls inside itself. */
+.dd:has(.yd).more-below, .dd:has(.yd).more-above { -webkit-mask-image: none; mask-image: none; }
+.more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+.more-above { -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent); }
+.more-above.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); }
+.more-left.more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.dd-sheet { background: var(--bg); border-radius: var(--r-window); }
+.dd-sheet .center { min-height: 0; }
+/* Radii nest from the scale in :root: the window 16 (the vibrancy's own corner), columns 14, cards 10. */
+.dd-x { position: relative; height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: var(--r-window); overflow: hidden; }
+.dd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.dd-body .app, .dd-body .settings { min-height: 0; }
+.dd-body .center { min-height: 100%; }
+/* The expanded view is a fixed frame: header, command bar, chips, banners and footer stay put, and only
+   the content area's own scrollers move (each board column's list, or the table's rows). */
+.dd-x .app { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 16px 24px 0; }
+.dd-x .app > * { flex: none; }
+.dd-x .app > .content { flex: 1; min-height: 0; }
+/* On a large window the header and banners keep to the board's width, centred, so the brand and the controls
+   sit over the board's edges rather than the window's. */
+.dd-x .app > .hd, .dd-x .app > .notice { width: 100%; max-width: var(--frame-max); margin-inline: auto; }
+/* Positioned: the Board/Table crossfade lays the old view over it as a ghost. */
+.content { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.content > .board { flex: 1; min-height: 0; }
+.content > .tw { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* Both axes fade on the table's one scroller: two mask layers, intersected. The top fade starts under the
+   sticky head, so the head never fades. */
+/* A row scrolled into view (opened details, J/K) stops below the sticky head, not under it. */
+.tw-wrap { scroll-padding-top: var(--hh, 0px); }
+.tw > .tw-wrap.fade-xy {
+  --hh: 0px; --f-t: #000; --f-b: #000; --f-l: #000; --f-r: #000;
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 var(--hh), var(--f-t) var(--hh), #000 calc(var(--hh) + 24px), #000 calc(100% - 24px), var(--f-b)),
+    linear-gradient(to right, var(--f-l), #000 24px, #000 calc(100% - 24px), var(--f-r));
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 var(--hh), var(--f-t) var(--hh), #000 calc(var(--hh) + 24px), #000 calc(100% - 24px), var(--f-b)),
+    linear-gradient(to right, var(--f-l), #000 24px, #000 calc(100% - 24px), var(--f-r));
+  mask-composite: intersect;
+}
+.tw > .tw-wrap.more-above { --f-t: transparent; }
+.tw > .tw-wrap.more-below { --f-b: transparent; }
+.tw > .tw-wrap.more-left { --f-l: transparent; }
+.tw > .tw-wrap.more-right { --f-r: transparent; }

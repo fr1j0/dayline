@@ -1,0 +1,231 @@
+/* An open card (a click on it, on the board): a 1px accent edge, and its details under its own lines. */
+.cd.open, .cd.open:hover { box-shadow: 0 0 0 1px var(--ac), var(--sh-card); }
+.cd.sm.open { flex-wrap: wrap; }
+.cd.sm > .cdx-fold { flex-basis: 100%; }
+.cd.sm.open .cd-ca { top: 4px; translate: none; }
+.cdx {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--sep);
+  font-size: 12px; line-height: 16px; color: var(--mt);
+}
+.cdx-desc { margin: 0; color: var(--tx); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.cdx-desc.none { color: var(--mt); }
+.cdx-shim { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+.cdx-shim i { display: block; height: 8px; border-radius: var(--r-pill); background: var(--pill); }
+.cdx-shim i:nth-child(2) { width: 90%; } .cdx-shim i:nth-child(3) { width: 60%; }
+.cdx-prs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cdx-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cdx-t, .cdx-link { color: var(--tx); }
+.cdx-unsure { align-items: flex-start; }
+.cdx-unsure svg { flex: none; margin-top: 2px; }
+.cdx-unsure .cdx-t { min-width: 0; overflow-wrap: anywhere; }
+.cdx-link { padding: 0; border: 0; background: none; font: inherit; border-radius: var(--r-chip); }
+.cdx-link:focus-visible { outline: none; box-shadow: var(--focus); }
+.cdx-st { flex: none; margin-left: auto; white-space: nowrap; }
+.cdx-st.bad { color: var(--bad); font-weight: 600; } .cdx-st.ok { color: var(--ok); }
+.cdx-st.rv { color: var(--rv); } .cdx-st.mrg { color: var(--mrg); }
+.cdx-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cdx-upd { flex: none; margin-left: auto; }
+.cd:active { box-shadow: var(--sh-card); }
+/* The title button is the focus target; the ring goes round the whole card. */
+.tl {
+  display: inline; border: 0; background: none; padding: 0; margin: 0; font: inherit; line-height: inherit;
+  color: inherit; text-align: left; cursor: default; outline: none;
+}
+.cd:has(.tl:focus-visible) { box-shadow: var(--focus); }
+/* Changed since the last refresh: one soft accent pulse round the card, then its own edge again. */
+.cd.glow { animation: card-glow var(--t-glow) var(--ease) 1; }
+@keyframes card-glow { 35% { box-shadow: var(--sh-card), 0 0 0 4px var(--glow); } }
+/* A card's quiet actions, open on GitHub and copy link: in its top-right corner, shown only under the pointer. Nothing
+   grows or moves; they appear in place. */
+.ca { display: flex; gap: 2px; padding: 1px; border-radius: var(--r-ctl); background: var(--card); z-index: 1; }
+.ca-b {
+  position: relative; display: grid; place-items: center; width: 22px; height: 22px; border: 0; padding: 0;
+  border-radius: var(--r-ctl); background: none; color: var(--fa); cursor: default;
+}
+.ca-b:hover { background: var(--hover); color: var(--tx); }
+/* The second icon's tooltip clears the first. */
+.ca-b + .ca-b[data-tip]:hover::after { right: calc(100% + 26px); }
+/* The tooltip: to the left of the icons, on the card's top row, so it covers no title. */
+.ca-b[data-tip]:hover::after {
+  content: attr(data-tip); position: absolute; top: 50%; translate: 0 -50%; right: calc(100% + 4px); z-index: 3; padding: 2px 8px;
+  border-radius: var(--r-ctl); background: var(--tx); color: var(--card); font-size: 11px; font-weight: 500;
+  line-height: 16px; white-space: nowrap; pointer-events: none;
+}
+.cd-ca { position: absolute; top: 8px; right: 8px; visibility: hidden; background: var(--card-hover); }
+.cd:hover .cd-ca, .cd:focus-within .cd-ca { visibility: visible; }
+.cd-ca .ca-b:focus-visible { outline: none; box-shadow: var(--focus); }
+/* A card picked in the dropdown: ringed in the accent for a moment once the board shows it. */
+/* Done titles step down to the done pair, in colour, never by opacity. */
+.cd.done .tt, .tbl tr.done .tl { color: var(--done-tx); }
+.cd.done .tt .nm, .tbl tr.done .tl .nm { color: var(--done-mt); }
+/* A past day is about what was finished on it: its Done cards keep full strength. */
+.past-day { --done-tx: var(--tx); --done-mt: var(--fa); }
+/* De-emphasised for the browsed day: every text and mark token steps down to the dim pair, so the
+   contrast test sees the real colours. Photos go grey. */
+.dim {
+  --tx: var(--dim-tx); --mt: var(--dim-mt); --fa: var(--dim-mt); --bad: var(--dim-mt); --due: var(--dim-mt);
+  --ok: var(--dim-mt); --mrg: var(--dim-mt); --rv: var(--dim-mt); --ac: var(--dim-mt);
+  --lane-next-ink: var(--dim-mt); --lane-doing-ink: var(--dim-mt); --lane-done-ink: var(--dim-mt);
+  --done-tx: var(--dim-tx); --done-mt: var(--dim-mt);
+  color: var(--tx);
+}
+.dim .av { filter: grayscale(1); opacity: .55; }
+/* A bug is marked by its icon before the number, never by a coloured edge. */
+.tl .nb { margin-right: 4px; vertical-align: -1px; }
+.tt { font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; padding-right: 16px; }
+.nm { color: var(--fa); font-weight: 400; margin-right: 8px; }
+/* The real space after the number (0.197em in Instrument Sans) plus this margin keep the 6px gap. */
+.tl .nm { margin-right: calc(4px - .197em); }
+/* The meta row: the project (and a pill worth showing) on the left; the signal and the people right. */
+.ft {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 8px; margin-top: 8px;
+  font-size: 12px; line-height: 16px; min-height: 20px;
+}
+/* When the row is too narrow, the right side drops to a line of its own rather than cutting the project. */
+.ft-l { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.ft-r { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
+.spill {
+  display: inline-block; flex-shrink: 0; max-width: 110px; padding: 1px 8px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.spill.next { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.spill.doing { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.spill.done { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.spill.review { background: var(--rvbg); color: var(--rv); }
+.avs { display: inline-flex; align-items: center; flex-shrink: 0; }
+.av {
+  width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--track);
+  box-shadow: 0 0 0 1.5px var(--av-ring, var(--card));
+}
+/* An overlap, not spacing: little enough to keep whole initials. */
+.av + .av { margin-left: -3px; }
+/* Initials stand in for a photo: the hue's tint behind, the hue itself for the letters (AA pairs). */
+.av-x { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; letter-spacing: -.02em; }
+.av-x.h0 { background: var(--lane-next-pill); color: var(--lane-next-ink); }
+.av-x.h1 { background: var(--lane-doing-pill); color: var(--lane-doing-ink); }
+.av-x.h2 { background: var(--lane-done-pill); color: var(--lane-done-ink); }
+.av-x.h3 { background: var(--acbg); color: var(--ac); }
+.av-x.h4 { background: var(--rvbg); color: var(--rv); }
+.av-more { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--mt); }
+.pj { display: inline-flex; align-items: center; gap: 4px; color: var(--mt); min-width: 0; }
+.pj-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.also { color: var(--fa); flex-shrink: 0; white-space: nowrap; }
+/* The project's square colour mark, the same on cards and in the legend. */
+.pm { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; background: var(--track); }
+.pm.c0 { background: var(--p0); } .pm.c1 { background: var(--p1); } .pm.c2 { background: var(--p2); }
+.pm.c3 { background: var(--p3); } .pm.c4 { background: var(--p4); } .pm.c5 { background: var(--p5); }
+.st { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }
+.sts { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.muted { color: var(--mt); }
+.bad { color: var(--bad); font-weight: 600; }
+.merged { color: var(--mrg); }
+.ok { color: var(--ok); }
+.due { color: var(--due); font-weight: 500; }
+.tc.l2 { -webkit-line-clamp: 2; line-clamp: 2; }
+/* The board's three card sizes. Clamped titles keep the whole title in their tooltip. */
+.cd.sm .tl, .cd.md .tl, .cd.lg .tl { display: block; width: 100%; }
+.cd.sm .tc, .cd.md .tc, .cd.lg .tc { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.tc.l4 { -webkit-line-clamp: 4; line-clamp: 4; }
+/* Small: one line, 34px (an 18px line in 8px padding): mark, bug icon, number, the title cut with an ellipsis, then one signal. */
+.cd.sm { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 8px 12px; }
+.cd.sm .tt { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 18px; padding-right: 0; }
+.cd.sm .tc.l1 { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.cd.sm .pm { margin-right: 4px; vertical-align: 1px; }
+.cd.sm .st { font-size: 12px; line-height: 16px; }
+.rv { color: var(--rv); }
+/* Medium, the default: tighter than the large card. One meta line, the project name giving way first. */
+.cd.md { padding: 8px 12px; }
+.cd.md .tt { font-size: 13px; line-height: 17px; padding-right: 16px; }
+.cd.md .ft { flex-wrap: nowrap; margin-top: 2px; min-height: 18px; }
+/* A narrow medium card keeps the project's colour mark and drops its name (it stays in the tooltip) rather
+   than show a lone "A…". The meta's left side is a size container, so it takes what the right side leaves;
+   the name goes once that space can't hold a readable piece of it beside the pill and "+N projects".
+   Container conditions cannot read custom properties, so the thresholds are numbers, built up at 12px:
+   72 is the mark and its gap (14) plus about seven characters of name with the ellipsis (58); 150 adds a
+   status pill as long as "In review" with its gap (78); 210 adds "+1 project" with its gap (60). */
+.cd.md .ft-l { container: meta / inline-size; }
+@container meta (max-width: 72px) { .pj-n { display: none; } }
+@container meta (max-width: 150px) { .ft-l:is(:has(.spill), :has(.also)) .pj-n { display: none; } }
+@container meta (max-width: 210px) { .ft-l:has(.spill):has(.also) .pj-n { display: none; } }
+.cd.md .av { width: 18px; height: 18px; }
+.cd.md .cd-ca { top: 4px; right: 4px; }
+.cd.sm .cd-ca { top: 50%; right: 4px; translate: 0 -50%; }
+/* Large: the title on up to four lines, the pull requests, then labels and when it last changed. */
+.prl { list-style: none; margin: 8px 0 0; padding: 4px 0 0; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 2px; }
+.prl-b {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 0; border: 0; background: none; border-radius: var(--r-xs);
+  font-size: 12px; line-height: 18px; color: var(--mt); text-align: left; white-space: nowrap; overflow: hidden;
+}
+.prl-b .nm { margin-right: 0; }
+.prl-b:focus-visible { outline: none; box-shadow: var(--focus); }
+.lg-ft { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; line-height: 16px; }
+.lbls { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.lbl { padding: 1px 8px; border-radius: var(--r-pill); background: var(--pill); color: var(--mt); white-space: nowrap; }
+.lbl-more { color: var(--mt); }
+.cd-upd { margin-left: auto; color: var(--mt); white-space: nowrap; }
+/* The space between cards follows the size. */
+.board.size-small .cg-cards { gap: 4px; padding-top: 4px; }
+.board.size-medium .cg-cards, .board.size-medium .col-list { gap: 8px; }
+.board.size-medium .cg-cards { padding-top: 4px; }
+
+/* Parent card */
+.pc { background: var(--pcb); --av-ring: var(--pcb); }
+.ph { display: flex; gap: 8px; }
+.pi { color: var(--ac); margin-top: 2px; }
+.pb { display: flex; gap: 2px; height: 4px; margin-top: 8px; padding: 4px 0; box-sizing: content-box; }
+.pb i { border-radius: 3px; }
+.pb .d { background: var(--ok); }
+.pb .p { background: var(--ac); }
+.pb .t { background: var(--track); }
+.pc .ft { margin-top: 8px; }
+/* Medium folds the sub-issues into the bar and its count; the bar is the button that opens them. */
+.pb-b {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 4px; padding: 2px 0; border: 0;
+  background: none; border-radius: var(--r-xs); font-size: 12px; line-height: 16px; color: var(--mt); cursor: default;
+}
+.pb-b .pb { flex: 1; margin-top: 0; }
+.pb-b:hover .pb-t { color: var(--tx); }
+.pb-b:focus-visible { outline: none; box-shadow: var(--focus); }
+.pb-t { white-space: nowrap; }
+.pc.md .ft { margin-top: 4px; }
+.pc.md .kids { margin-top: 4px; padding-top: 4px; }
+.kids { margin-top: 8px; border-top: 1px solid var(--sep); padding-top: 4px; }
+.kid {
+  display: flex; gap: 8px; align-items: center; width: 100%; font-size: 13px; padding: 4px 0;
+  border: 0; background: none; text-align: left; border-radius: var(--r-xs);
+}
+.kid .nm { margin-right: 0; }
+/* Open, a sub-issue and its details sit on one band across the whole card, in a colour the card has neither at rest nor
+   hovered. The list's folds reach the card's edges to let it; the line that was clicked stays where it was. */
+.pc { --card-pad: 16px; }
+.pc.md { --card-pad: 12px; }
+.pc .kids-fold > .collapse-in, .kid-w { margin-left: calc(-1 * var(--card-pad)); margin-right: calc(-1 * var(--card-pad)); padding-left: var(--card-pad); padding-right: var(--card-pad); }
+.kid-w { transition: background-color var(--fold-ms) var(--ease), margin-bottom var(--fold-ms) var(--ease); }
+.kid-w.open { margin-bottom: 4px; background: var(--grp); }
+/* Its whole title, to be read: never struck through, its mark, number and signal on its first line. */
+.kid[aria-expanded=true] { align-items: flex-start; }
+.kid[aria-expanded=true] .km { height: 1.5em; align-items: center; }
+.kid[aria-expanded=true] .kt {
+  white-space: normal; overflow-wrap: anywhere; color: var(--tx); font-weight: 600; text-decoration: none;
+}
+/* Its details line up with its number: past the fold's 8px of room, the lane mark and the gap. */
+.kid-d > .collapse-in { padding-left: 28px; }
+/* The room under them is theirs, not the fold's: a fold's own padding shows even when it is closed. */
+.kid-d .cdx { margin-top: 0; padding: 0 0 8px; border-top: 0; }
+.kid-d .cdx-ft { padding-top: 8px; border-top: 1px solid var(--track); }
+.cdx .kid-gh { display: inline-flex; align-items: center; gap: 8px; color: var(--mt); }
+.kid .kt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kid .st { margin-left: auto; }
+.kid.not-mine:not([aria-expanded=true]) {
+  --fa: var(--dim-mt); --ac: var(--dim-mt); --ok: var(--dim-mt); --bad: var(--dim-mt); --lane-doing-ink: var(--dim-mt);
+  color: var(--dim-tx);
+}
+.km { display: inline-flex; }
+.kp { color: var(--lane-doing-ink); }
+.kt2 { color: var(--fa); }
+.kd { color: var(--ok); }
+.kid:not([aria-expanded=true]) .kt.dn { color: var(--fa); text-decoration: line-through; }
+.more {
+  display: inline-block; border: 0; background: none; padding: 0; font-size: 12px; color: var(--ac); font-weight: 500;
+  margin-top: 4px; border-radius: var(--r-xs);
+}

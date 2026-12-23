@@ -1,0 +1,47 @@
+/* Header and table menus: .filter anchors the popover (the settings menu, the table's column menus) */
+.filter { position: relative; }
+.menu {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 10; width: 260px; padding: 4px; overflow-y: auto;
+  background: var(--pop); border-radius: var(--r-card); box-shadow: var(--sh-pop);
+}
+.menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left;
+  font-size: 13px; padding: 8px 8px; border-radius: var(--r-ctl); cursor: default;
+}
+.menu-item:hover, .menu-item.active { background: var(--pop-hover); }
+.menu-item .tick { width: 14px; color: var(--ac); display: inline-flex; }
+.menu-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Folding: one motion for everything that folds. The row's height eases from nothing to its content while
+   the wrapper fades; at rest it is fully opaque. The chevron turns with it. */
+.collapse {
+  display: grid; grid-template-rows: 0fr; opacity: 0; min-width: 0;
+  transition: grid-template-rows var(--fold-ms) var(--ease), opacity var(--fold-ms) var(--ease);
+}
+.collapse.open { grid-template-rows: 1fr; opacity: 1; }
+.collapse-in { min-height: 0; overflow: hidden; min-width: 0; }
+.chev { transition: transform var(--fold-ms) var(--ease); }
+[aria-expanded=false] .chev { transform: rotate(-90deg); }
+
+/* Counts, times and numbers keep their width as they change. */
+.cc, .gc, .nm, .pr-n, .ft-note, .day span, .sprint-dates, .av-more, .cd-upd, .mbc, .pb-t, .dt, .also, .hdate,
+.lbl-more { font-variant-numeric: tabular-nums; }
+
+/* Notices */
+.notice {
+  display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; padding: 8px 12px; border-radius: var(--r-card);
+  font-size: 13px; background: var(--lane); color: var(--mt);
+}
+.notice.bad { color: var(--bad); font-weight: 500; }
+.notice .msg { flex: 1; }
+.notice .bt { padding: 4px 12px; font-size: 12px; }
+/* The day being browsed: which day, what it holds, and the way back. */
+/* The day chip: a past day, first in the command bar, its clock in the accent. Loading, its words dim; failed, the
+   warning ink, and a retry before its ×. */
+.day-tok > .ic:first-child { color: var(--ac); }
+.day-tok[aria-busy=true] { color: var(--mt); }
+.day-tok.bad, .day-tok.bad > .ic:first-child { color: var(--bad); }
+
+/* The board: three tinted columns, edge to edge, each listing its cards in groups. No row gutter. The columns
+   share the width up to --col-max, a 460px card plus the list's 8px sides; past that the board centres and the
+   rest goes to its sides, so a large window never stretches cards. */

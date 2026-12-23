@@ -1,0 +1,39 @@
+/* Loading: bones shaped like the real cards, a low-contrast sweep crossing each slowly. */
+.sk-card {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; border-radius: var(--r-card);
+  background: var(--card); box-shadow: var(--sh-card);
+}
+.sk-card.md { padding: 8px 12px 8px; }
+.sk-card::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--sk-hi), transparent);
+  animation: sk-sweep var(--t-shimmer) linear infinite;
+}
+@keyframes sk-sweep { to { transform: translateX(100%); } }
+.sk-line { display: block; height: 10px; border-radius: var(--r-xs); background: var(--sk); }
+.sk-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.sk-mark { width: 8px; height: 8px; border-radius: 2px; background: var(--sk); }
+.sk-short { width: 72px; height: 8px; }
+.sk-av { width: 18px; height: 18px; border-radius: 50%; background: var(--sk); margin-left: auto; }
+.sk-board .col-list { overflow: hidden; }
+
+/* Full-window states */
+.center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 28px; }
+.panel { width: 420px; background: var(--card); border-radius: var(--r-col); box-shadow: var(--sh-card); padding: 28px; }
+.panel h1 { font-size: 22px; font-weight: 600; letter-spacing: -.015em; margin: 0; }
+.panel p { color: var(--mt); font-size: 13px; line-height: 1.5; margin: 8px 0 0; }
+.panel .bt.primary { background: var(--ac); border-color: var(--ac); color: var(--bg); justify-content: center; }
+.panel .bt.wide { width: 100%; justify-content: center; margin-top: 20px; }
+.panel .or { display: flex; align-items: center; gap: 8px; color: var(--fa); font-size: 12px; margin: 16px 0 12px; }
+.panel .or::before, .panel .or::after { content: ''; flex: 1; height: 1px; background: var(--sep); }
+.panel label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+.panel input {
+  width: 100%; font: inherit; font-size: 13px; padding: 8px 12px; border-radius: var(--r-chip); border: 1px solid var(--btnb);
+  background: var(--btn); color: var(--tx); outline: none;
+}
+.panel input:focus-visible { box-shadow: var(--focus); }
+.panel .row { display: flex; gap: 8px; }
+.panel .row input { flex: 1; }
+.panel .hint { font-size: 12px; color: var(--fa); margin-top: 8px; line-height: 1.45; }
+.panel .err { display: flex; gap: 8px; align-items: flex-start; color: var(--bad); font-size: 13px; margin-top: 12px; }
+.panel .err .ic { margin-top: 2px; }

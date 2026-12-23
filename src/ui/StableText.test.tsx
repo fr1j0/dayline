@@ -1,11 +1,10 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { StableText } from './StableText'
+import { themeSource } from './themeSource'
 
-const css = readFileSync(join(__dirname, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = themeSource().replace(/\/\*[\s\S]*?\*\//g, '')
 const bodyOf = (selector: string) => [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)]
   .filter((m) => m[1].split(',').map((x) => x.trim()).includes(selector)).map((m) => m[2]).join(';')
 

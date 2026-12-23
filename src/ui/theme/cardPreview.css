@@ -1,0 +1,86 @@
+/* The preview's sections: a header strip, the body with boxed sections, and a footer, set apart by hairlines. */
+.yd .ydp-head { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--yd-line); background: var(--yd-hov); }
+.yd .ydp-box { margin-top: 8px; padding: 8px; border-radius: var(--r-chip); background: var(--yd-well); }
+.yd .ydp-bh { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 10.5px; font-weight: 600; line-height: 14px; color: var(--fa); }
+.yd .ydp-ba { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+.yd .ydp-list { display: flex; flex-direction: column; gap: 4px; }
+.yd .ydp-list li { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--tx); }
+.yd .ydp-list li > .ic:first-child { flex: none; color: var(--fa); }
+.yd .ydp-st { color: var(--mt); } .ydp-st.bad { color: var(--bad); font-weight: 600; } .ydp-st.ok { color: var(--ok); }
+.yd .ydp-st.rv { color: var(--rv); } .ydp-st.mrg { color: var(--mrg); }
+.yd .ydp-ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yd .ydp-more { color: var(--fa) !important; font-size: 11px; padding-left: 20px; }
+.yd .ydp-box .ydp-bar { margin: 4px 0 8px; }
+.yd .ydp-label { padding: 0 8px; border-radius: var(--r-pill); background: var(--yd-pill); font-size: 11px; line-height: 20px; color: var(--mt); }
+.yd .ydp-extra { margin-top: 8px !important; font-size: 11px; color: var(--fa); }
+.yd .ydp-link { font-weight: 600; color: var(--tx); }
+.yd .ydp { max-height: calc(100% - 16px); display: flex; flex-direction: column; }
+.yd .ydp-in { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.yd .ydp-kind { font-size: 11px; font-weight: 600; color: var(--mt); white-space: nowrap; }
+.yd .ydp-list li.bad > .ic:first-child { color: var(--bad); }
+.yd .ydp-list li .ydp-st { flex: none; margin-left: auto; }
+/* The preview's icons carry meaning in colour: a sub-issue in its column's ink, a pull request by its state, people in
+   the accent; anything failing in red. */
+.yd .ydp-list li.lane-progress > .ic:first-child { color: var(--lane-doing-ink); }
+.yd .ydp-list li.lane-next > .ic:first-child { color: var(--lane-next-ink); }
+.yd .ydp-list li.pr-open > .ic:first-child { color: var(--ok); }
+.yd .ydp-list li.pr-merged > .ic:first-child { color: var(--mrg); }
+.yd .ydp-list li.pr-closed > .ic:first-child { color: var(--bad); }
+.yd .ydp-list li.who > .ic:first-child { color: var(--ac); }
+.yd .ydp-list li.bad > .ic:first-child { color: var(--bad); }
+.yd .ydp-head .yd-ti.ok { color: var(--ok); }
+.yd .ydp-head .yd-ti.mrg { color: var(--mrg); }
+/* The project sits at the header's right end; it gives way (ellipsis) before the kind and number do. */
+.yd .ydp-head .ydp-pj { margin-left: auto; padding-left: 8px; font-size: 11px; overflow: hidden; }
+.yd .ydp-head .ydp-pj > :last-child, .yd .ydp-head .ydp-pj { text-overflow: ellipsis; }
+.yd .ydp-head .ydp-repo { flex: 0 1 auto; }
+/* The plan as icon chips: a soft tile each, its icon in the fact's colour. */
+.yd .ydp-facts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.yd .ydp-fact {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 4px; border-radius: var(--r-chip);
+  background: var(--yd-well); box-shadow: inset 0 0 0 1px var(--yd-line); font-size: 11px; font-weight: 500; color: var(--tx);
+  white-space: nowrap;
+}
+.yd .ydp-fact .ic { color: var(--fa); }
+.yd .ydp-fact.tone-next .ic { color: var(--lane-next-ink); } .ydp-fact.tone-doing .ic { color: var(--lane-doing-ink); }
+.yd .ydp-fact.tone-done .ic { color: var(--lane-done-ink); } .ydp-fact.tone-review .ic { color: var(--rv); }
+.yd .ydp-fact.bad { background: var(--badbg); box-shadow: none; color: var(--bad); } .ydp-fact.bad .ic { color: var(--bad); }
+.yd .ydp-fact.due { background: var(--duebg); box-shadow: none; color: var(--due); } .ydp-fact.due .ic { color: var(--due); }
+.yd .ydp-fact.muted { color: var(--mt); }
+/* Eye candy, still quiet: status tinted in its column's colour; priority as signal bars; size as a badge. */
+.yd .ydp-fact.tone-next { background: var(--lane-next-pill); box-shadow: none; color: var(--lane-next-ink); }
+.yd .ydp-fact.tone-doing { background: var(--lane-doing-pill); box-shadow: none; color: var(--lane-doing-ink); }
+.yd .ydp-fact.tone-done { background: var(--lane-done-pill); box-shadow: none; color: var(--lane-done-ink); }
+.yd .ydp-fact.tone-review { background: var(--rvbg); box-shadow: none; color: var(--rv); }
+.yd .ydp-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; margin-right: 2px; }
+.yd .ydp-bars i { display: block; width: 3px; border-radius: 2px; background: currentColor; opacity: 1; }
+.yd .ydp-bars i:nth-child(1) { height: 5px; } .ydp-bars i:nth-child(2) { height: 8px; } .ydp-bars i:nth-child(3) { height: 11px; }
+.yd .ydp-bars i:not(.on) { background: var(--yd-pill); }
+.yd .ydp-badge {
+  display: inline-grid; place-items: center; min-width: 18px; height: 16px; margin-left: 2px; padding: 0 4px;
+  border-radius: var(--r-pill); background: var(--yd-pill); color: var(--tx); font-size: 10.5px; font-weight: 700;
+}
+/* Fewer pills: the plan reads as plain coloured icons and words, one quiet line, no tiles. */
+.yd .ydp-facts { gap: 4px 12px; }
+.yd .ydp-fact, .yd .ydp-fact.bad, .yd .ydp-fact.due, .yd .ydp-fact.tone-next, .yd .ydp-fact.tone-doing, .yd .ydp-fact.tone-done,
+.yd .ydp-fact.tone-review {
+  height: auto; padding: 0; background: none; box-shadow: none;
+}
+.yd .ydp-fact.tone-next, .yd .ydp-fact.tone-doing, .yd .ydp-fact.tone-done, .yd .ydp-fact.tone-review { color: var(--tx); }
+.yd .ydp-fact.tone-next .ic { color: var(--lane-next-ink); } .yd .ydp-fact.tone-doing .ic { color: var(--lane-doing-ink); }
+.yd .ydp-fact.tone-done .ic { color: var(--lane-done-ink); } .yd .ydp-fact.tone-review .ic { color: var(--rv); }
+/* The description: up to four lines of plain text, then the rest is on GitHub. A shimmer of three lines while it comes. */
+.yd .ydp-desc {
+  margin-top: 8px !important; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 12px; line-height: 18px; color: var(--mt); white-space: pre-line;
+}
+.yd .ydp-desc.loading { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.yd .ydp-desc.loading i { display: block; height: 8px; border-radius: var(--r-pill); background: var(--yd-pill); }
+.yd .ydp-desc.loading i:nth-child(2) { width: 90%; } .yd .ydp-desc.loading i:nth-child(3) { width: 60%; }
+/* Smaller type throughout the preview: the title at 12, body and lists at 11, the description and quiet text at 10.5. */
+.yd .ydp { font-size: 11px; line-height: 16px; }
+.yd .ydp-t { font-size: 12px; line-height: 16px; }
+.yd .ydp-pill, .yd .ydp-list li, .yd .ydp-fact { font-size: 11px; line-height: 16px; }
+.yd .ydp-pill { height: 20px; }
+.yd .ydp-desc { font-size: 10.5px; line-height: 16px; }
+.yd .ydp-kind, .yd .ydp-repo, .yd .ydp-head .ydp-pj, .yd .ydp-ago, .yd .ydp-more, .yd .ydp-extra { font-size: 10.5px; }
