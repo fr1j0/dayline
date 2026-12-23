@@ -15,6 +15,7 @@ import { Icon } from '../ui/Icon'
 import type { UpdatesControl } from '../state/useUpdates'
 import { AppFooter, pausedLabel, pausedUntil, refreshLineState, type RefreshControl } from '../ui/Footer'
 import { useRefresh } from '../ui/useRefresh'
+import { setReadProgress, YOURS } from '../state/readProgress'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { RefreshOutcome } from '../state/sync'
 import { knownSize } from '../rules/cardSize'
@@ -61,7 +62,10 @@ const SCENE = `
 /** Metrics' history from ?history=loading|failed|empty|cut|busy|teams|stale|nopulls (else the invented one). */
 function previewMetricsHistory(asked: string | null): MetricsHistoryState {
   const state = { data: null, loading: false, failed: false, load() {} }
-  if (asked === 'loading') return { ...state, loading: true }
+  if (asked === 'loading') {
+    setReadProgress(YOURS, { part: 8 / 12, waiting: ['reviews'], found: 214 })
+    return { ...state, loading: true }
+  }
   if (asked === 'failed') return { ...state, failed: true }
   // An earlier history, cut short everywhere, that could not be read again.
   if (asked === 'stale') return { ...state, failed: true, data: { ...busyHistory, truncated: { merged: true, issues: true, requests: true, waiting: true, open: true } } }
@@ -228,7 +232,11 @@ function CollapsedPreview({ board: shown, notice, refresh, fetching, onExpand }:
 const readPreviewTeam = (repo: string) => {
   const kind = new URLSearchParams(location.search).get('team')
   if (kind === 'failed') return Promise.reject(new Error('preview'))
-  return kind === 'loading' ? new Promise<never>(() => {}) : Promise.resolve(teamHistory(repo, kind))
+  if (kind === 'loading') {
+    setReadProgress(repo, { part: 9 / 13, waiting: ['team'], found: 310 })
+    return new Promise<never>(() => {})
+  }
+  return Promise.resolve(teamHistory(repo, kind))
 }
 
 // Dev-only preview with invented data: /preview.html, ?view=table|settings|metrics, ?history=loading|failed|empty|cut|busy and ?cycle=map (Metrics), ?theme=light|dark (else System),

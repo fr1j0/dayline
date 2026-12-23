@@ -10,6 +10,7 @@ vi.mock('../data/history', () => ({ fetchHistory: (...a: unknown[]) => fetchHist
 
 import type { RecapData } from '../rules/recap'
 import { MetricsView } from '../ui/MetricsView'
+import { useReadProgress, YOURS } from './readProgress'
 import { clearMetricsHistory, HISTORY_CACHE_MS, TEAMS_CACHE_MS, useMetricsHistory, type MetricsHistoryState } from './useMetricsHistory'
 
 const WEEK: WeekRule = { start: 'monday', weekends: false }
@@ -41,7 +42,7 @@ describe('useMetricsHistory', () => {
     act(() => result.current.load())
     await flush()
     expect(fetchHistoryMock).toHaveBeenCalledTimes(1)
-    expect(fetchHistoryMock).toHaveBeenCalledWith('tok', 'me', '2026-11-16', expect.any(Date))
+    expect(fetchHistoryMock).toHaveBeenCalledWith('tok', 'me', '2026-11-16', expect.any(Date), undefined, expect.any(Function))
     expect(result.current.data).toEqual(history('one'))
     expect(result.current.loading).toBe(false)
     await act(async () => { vi.advanceTimersByTime(HISTORY_CACHE_MS - 1000) })
@@ -80,6 +81,20 @@ describe('useMetricsHistory', () => {
     await act(async () => { vi.advanceTimersByTime(TEAMS_CACHE_MS + 1000) })
     await load()
     expect(fetchHistoryMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('tells how far the read is, until sign-out', async () => {
+    const half = { part: .5, waiting: [], found: 4 }
+    fetchHistoryMock.mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() => ({ history: useMetricsHistory('me', WEEK), progress: useReadProgress(YOURS) }))
+    act(() => result.current.history.load())
+    await flush()
+    const tell = fetchHistoryMock.mock.calls[0][5] as (p: object) => void
+    act(() => tell(half))
+    expect(result.current.progress).toEqual(half)
+    act(clearMetricsHistory)
+    act(() => tell(half))
+    expect(result.current.progress).toBeNull()
   })
 
   it('never runs two fetches at once', async () => {

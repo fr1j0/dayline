@@ -6,6 +6,7 @@ import {
 } from '../rules/engineering'
 import { narrowTo, scopeGroups, scopeName, toggleScope, type Scope, type ScopeGroup } from '../rules/scope'
 import { clockTime, dateOf, rateLimitText, weekOf } from '../rules/time'
+import { YOURS } from '../state/readProgress'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
@@ -13,7 +14,7 @@ import { CheckMenu } from './CheckMenu'
 import { CYCLE_HEIGHT, CycleChart, CycleLegend, type CycleView } from './CycleViews'
 import { AGE_HEIGHT, AgeChart, StripSplit, StripWeeks, WEEKS_HEIGHT, WeeksChart, type StripWeek } from './EngineeringCharts'
 import { Cell, fig, Panel } from './FlowPanels'
-import { FlowWaiting } from './FlowWaiting'
+import { FlowLoading, FlowWaiting } from './FlowWaiting'
 import { Icon } from './Icon'
 import { PullLink } from './PullLink'
 import { ScrollRows } from './ScrollRows'
@@ -336,7 +337,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
   const teamRepo = scope.length === 1 && !scope[0].endsWith('/*') ? scope[0] : scope.length === 0 && repos.length === 1 ? repos[0] : null
   const requests = m?.review.rows ?? NO_ROWS
   const reviews = useMemo(() => reviewsFor(requests, reviewFilter), [requests, reviewFilter])
-  // Bones only with nothing to show: a history read again keeps the page, and its numbers change when it lands.
+  // How far it is only with nothing to show: a history read again keeps the page, and its numbers change when it lands.
   const ready = m !== null
   const failed = !history.loading && (history.failed || (week.failed && !week.data))
   // Paused by GitHub, trying again would do nothing: it loads by itself once the pause ends.
@@ -369,7 +370,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
         )
         : (
           <>
-            <div className={waits ? 'mt-scroll fw-host' : 'mt-scroll'}>
+            <div className={ready ? 'mt-scroll' : 'mt-scroll fw-host'}>
               {ready
                 ? (
                   <div className={['mt-grid', ...lacks!].join(' ')}>
@@ -408,11 +409,7 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 )
                 : waits
                   ? <FlowWaiting until={pausedUntil} onRetry={retry} onClose={onClose} />
-                  : (
-                    <div className="mt-grid mt-bones" role="status" aria-label="Loading your week">
-                      {['mt-wide strip', 'mt-half', 'mt-half', 'mt-wide', 'mt-half', 'mt-half'].map((c, i) => <i key={i} className={`sk-line ${c}`} aria-hidden="true" />)}
-                    </div>
-                  )}
+                  : <FlowLoading read={YOURS} board={history.data !== null} />}
             </div>
             {/* Under the page, outside what scrolls: where the numbers come from and what they mean. */}
             {ready && (

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ReadProgress } from './reads'
 import { FINISHED_PAGING, REQUESTS_PAGING, WAITING_PAGING, fetchHistory, resolveRequests, waitingRequest, weekRanges } from './history'
 import { HISTORY_ISSUES_QUERY, HISTORY_MERGED_QUERY, HISTORY_OPEN_QUERY, HISTORY_REQUESTS_QUERY, HISTORY_WAITING_QUERY } from './queries'
 
@@ -258,6 +259,15 @@ describe('fetchHistory', () => {
       open: 'is:pr author:@me is:open sort:updated-desc',
     })
     expect(out.since).toBe('2026-11-23')
+  })
+
+  it('tells how far it is with every answer, a page that follows and your teams too', async () => {
+    const said: ReadProgress[] = []
+    const { impl } = fakeGithub({ merged: Array.from({ length: 101 }, (_, i) => mergedPull(i + 1)) })
+    await fetchHistory('tok', VIEWER, '2026-11-23', new Date('2026-12-21T09:00:00Z'), impl, (p) => said.push(p))
+    // Five weeks, one with a second page, four other searches and your teams.
+    expect(said).toHaveLength(11)
+    expect(said[said.length - 1]).toEqual({ part: 1, waiting: [], found: 101 })
   })
 
   it('asks for the login of every kind of requested reviewer that has one', () => {

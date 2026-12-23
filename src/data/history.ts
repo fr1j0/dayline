@@ -7,6 +7,7 @@ import {
   HISTORY_ISSUES_QUERY, HISTORY_MERGED_QUERY, HISTORY_OPEN_NO_TEAMS_QUERY, HISTORY_OPEN_QUERY, HISTORY_REQUESTS_NO_TEAMS_QUERY, HISTORY_REQUESTS_QUERY,
   HISTORY_WAITING_NO_TEAMS_QUERY, HISTORY_WAITING_QUERY, ORG_TEAMS_QUERY, VIEWER_TEAMS_QUERY,
 } from './queries'
+import { tracker, type Landed, type ReadProgress } from './reads'
 
 /** How a search is read: `first` items a page, at most `pages` pages. A search with more is cut and marked truncated. */
 export interface Paging { first: number; pages: number }
@@ -46,10 +47,10 @@ interface SearchPage<N> { search: { issueCount: number; pageInfo: { hasNextPage:
 /**
  * Reads one search to its end or its cap. `run` is shared by the searches of one load: the whole load fails with the
  * first of them, so once one has, the others ask for nothing more. A token that may not read what `query` asks of teams
- * reads the rest of the search with `noTeams`.
+ * reads the rest of the search with `noTeams`. `landed` hears of every page.
  */
 export async function searchPages<N>(
-  token: string, query: string, q: string, { first, pages }: Paging, run: { failed: boolean }, fetchImpl: typeof fetch, noTeams?: string,
+  token: string, query: string, q: string, { first, pages }: Paging, run: { failed: boolean }, fetchImpl: typeof fetch, noTeams?: string, landed?: Landed,
 ): Promise<{ nodes: N[]; truncated: boolean }> {
   const nodes: N[] = []
   let read = 0
@@ -66,6 +67,7 @@ export async function searchPages<N>(
     read += res.search.nodes.length
     nodes.push(...present(res.search))
     const { hasNextPage, endCursor } = res.search.pageInfo
+    landed?.(present(res.search).length, hasNextPage && endCursor !== null && page < pages && !run.failed)
     // At its 1,000 results GitHub may say there is no next page: how many it found tells.
     if (!hasNextPage || !endCursor) return { nodes, truncated: res.search.issueCount > read }
     if (page >= pages || run.failed) return { nodes, truncated: true }
@@ -271,23 +273,25 @@ export const uniqueByUrl = <N extends { url: string }>(nodes: N[]) => [...new Ma
 
 /** The last weeks of finished work, review requests and open pull requests, for the Metrics page. `since` is YYYY-MM-DD. */
 export async function fetchHistory(
-  token: string, viewer: string, since: string, now: Date, fetchImpl: typeof fetch = fetch,
+  token: string, viewer: string, since: string, now: Date, fetchImpl: typeof fetch = fetch, tell?: (p: ReadProgress) => void,
 ): Promise<MetricsHistory> {
   // GitHub reads a bare date as UTC midnight, the rules as local: from the day before, no first hours are missed east of
   // UTC, and the rules drop what is earlier. Latest activity first, so a cap cuts the oldest.
   const from = addDays(since, -1)
   const latest = 'sort:updated-desc'
   const run = { failed: false }
+  const ranges = weekRanges(since)
+  const landed = tracker([...ranges.map(() => 'merged' as const), 'issues', 'reviews', 'waiting', 'open', 'teams'], tell)
   const [weeks, issues, reviewed, waiting, open, { teams, later }] = await Promise.all([
     // A search a week: one busy week never pushes the others out of the results.
-    Promise.all(weekRanges(since).map((range) =>
-      searchPages<RawMerged>(token, HISTORY_MERGED_QUERY, `is:pr author:@me is:merged merged:${range} ${latest}`, FINISHED_PAGING, run, fetchImpl))),
-    searchPages<RawIssue>(token, HISTORY_ISSUES_QUERY, `is:issue assignee:@me is:closed closed:>=${from} ${latest}`, FINISHED_PAGING, run, fetchImpl),
-    searchPages<RawAsked>(token, HISTORY_REQUESTS_QUERY, `is:pr reviewed-by:@me -author:@me updated:>=${from} ${latest}`, REQUESTS_PAGING, run, fetchImpl, HISTORY_REQUESTS_NO_TEAMS_QUERY),
+    Promise.all(ranges.map((range) =>
+      searchPages<RawMerged>(token, HISTORY_MERGED_QUERY, `is:pr author:@me is:merged merged:${range} ${latest}`, FINISHED_PAGING, run, fetchImpl, undefined, landed('merged')))),
+    searchPages<RawIssue>(token, HISTORY_ISSUES_QUERY, `is:issue assignee:@me is:closed closed:>=${from} ${latest}`, FINISHED_PAGING, run, fetchImpl, undefined, landed('issues')),
+    searchPages<RawAsked>(token, HISTORY_REQUESTS_QUERY, `is:pr reviewed-by:@me -author:@me updated:>=${from} ${latest}`, REQUESTS_PAGING, run, fetchImpl, HISTORY_REQUESTS_NO_TEAMS_QUERY, landed('reviews')),
     // To you or to a team of yours: code owners are asked as teams.
-    searchPages<RawAsked>(token, HISTORY_WAITING_QUERY, `is:pr is:open review-requested:@me -author:@me ${latest}`, WAITING_PAGING, run, fetchImpl, HISTORY_WAITING_NO_TEAMS_QUERY),
-    searchPages<RawOpen>(token, HISTORY_OPEN_QUERY, `is:pr author:@me is:open ${latest}`, OPEN_PAGING, run, fetchImpl, HISTORY_OPEN_NO_TEAMS_QUERY),
-    yourTeams(token, viewer, fetchImpl),
+    searchPages<RawAsked>(token, HISTORY_WAITING_QUERY, `is:pr is:open review-requested:@me -author:@me ${latest}`, WAITING_PAGING, run, fetchImpl, HISTORY_WAITING_NO_TEAMS_QUERY, landed('waiting')),
+    searchPages<RawOpen>(token, HISTORY_OPEN_QUERY, `is:pr author:@me is:open ${latest}`, OPEN_PAGING, run, fetchImpl, HISTORY_OPEN_NO_TEAMS_QUERY, landed('open')),
+    yourTeams(token, viewer, fetchImpl).then((read) => { landed('teams')(0, false); return read }),
   ])
   const answered = uniqueByUrl(reviewed.nodes).flatMap((n) => resolveRequests(n, viewer, teams))
   // One you reviewed may still be listed as waiting: it is the same request unless it was made again since. That holds for

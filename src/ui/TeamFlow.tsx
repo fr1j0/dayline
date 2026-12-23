@@ -6,7 +6,7 @@ import { teamMetrics, type TeamMetrics, type TeamPair, type TeamWait } from '../
 import { clockTime, rateLimitText } from '../rules/time'
 import { Avatar } from './board/Card'
 import { Cell, fig, Panel } from './FlowPanels'
-import { FlowWaiting } from './FlowWaiting'
+import { FlowLoading, FlowWaiting } from './FlowWaiting'
 import { MergedAlone } from './MergedAlone'
 import { TeamHoursPanel } from './TeamHoursPanel'
 
@@ -176,15 +176,11 @@ export function TeamFlow({ repo, repos, viewer, now, fresh, pausedUntil, read, o
     )
   }
   if (!m || !data) {
-    return paused || broken
-      ? <div className="mt-scroll fw-host"><FlowWaiting until={pausedUntil} what="your team's reviews" onRetry={retry} onClose={onClose} /></div>
-      : (
-        <div className="mt-scroll">
-          <div className="mt-grid mt-bones" role="status" aria-label="Loading your team">
-            <i className="sk-line mt-wide strip" aria-hidden="true" /><i className="sk-line mt-wide" aria-hidden="true" />
-          </div>
-        </div>
-      )
+    return (
+      <div className="mt-scroll fw-host">
+        {paused || broken ? <FlowWaiting until={pausedUntil} team onRetry={retry} onClose={onClose} /> : <FlowLoading read={repo} team />}
+      </div>
+    )
   }
   return (
     <>

@@ -86,10 +86,10 @@ describe('TeamFlow', () => {
     expect(props.onRepo).toHaveBeenCalledWith('acme/api')
   })
 
-  it('shows bones while it loads, and nothing of another repository', async () => {
+  it('shows how far it is while it loads, and nothing of another repository', async () => {
     const { again } = await show()
     await again({ repo: 'acme/api', read: vi.fn(() => new Promise<TeamHistory>(() => {})) })
-    expect(screen.getByRole('status', { name: 'Loading your team' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Gathering your team’s reviews')
     expect(screen.queryByRole('region', { name: 'Give and take' })).toBeNull()
   })
 
