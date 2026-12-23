@@ -84,6 +84,7 @@ const EMPTY: MetricsHistory = { ...HISTORY, merged: [], closedIssues: [], reques
 const GRID = {
   cycleView: 'grid' as const, onCycleView: vi.fn(), openSort: null, onOpenSort: vi.fn(), reviewSort: null, onReviewSort: vi.fn(),
   reviewFilter: [] as string[], onReviewFilter: vi.fn(), scope: [] as string[], onScope: vi.fn(),
+  viewer: 'jo-park', readTeam: vi.fn(async (repo: string) => ({ repo, since: '2026-11-18T03:00:00Z', fetchedAt: '2026-12-16T09:50:00+07:00', pulls: [], open: [], truncated: false })),
 }
 const view = (
   { week: w, history: h, ...props }: { week?: Partial<Week>; history?: Partial<MetricsHistoryState>; now?: Date; notice?: Parameters<typeof MetricsView>[0]['notice']; cycleView?: 'grid' | 'map'; onCycleView?(v: 'grid' | 'map'): void; scope?: string[]; onOpen?(url: string): void } = {},
@@ -167,13 +168,13 @@ describe('MetricsView', () => {
   it('heads the page with the week so far, and what it is compared with', () => {
     const { unmount } = view()
     expect(screen.getByRole('heading', { level: 1, name: 'Flow' })).toBeInTheDocument()
-    expect(screen.getByText('This week, Mon 14 – Wed 16 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    expect(document.querySelector('.mt-range')!.textContent).toBe('This week, Mon 14 – Wed 16 Dec · compared with your previous 4 weeks')
     unmount()
     const monday = view({ now: new Date('2026-12-14T08:00:00+07:00') })
-    expect(screen.getByText('This week, Mon 14 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    expect(document.querySelector('.mt-range')!.textContent).toBe('This week, Mon 14 Dec · compared with your previous 4 weeks')
     monday.unmount()
     view({ now: new Date('2026-12-02T08:00:00+07:00') })
-    expect(screen.getByText('This week, Mon 30 Nov – Wed 2 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    expect(document.querySelector('.mt-range')!.textContent).toBe('This week, Mon 30 Nov – Wed 2 Dec · compared with your previous 4 weeks')
   })
 
   it('shows the strip: four measures, each with its definition, change, usual and weekly chart', () => {
@@ -242,7 +243,7 @@ describe('MetricsView', () => {
 
   it('has no switch when nothing merged in five weeks', () => {
     view({ history: { data: EMPTY } })
-    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Cycle time view' })).toBeNull()
   })
 
   it.each([['Your open pull requests', 421, 'Cache project metadata'], ['Review requests to you', 374, 'Webhook retries']])('opens a pull request of %s from its number alone', (table, number, title) => {
@@ -898,5 +899,40 @@ describe('MetricsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to board' }))
     expect(onClose).toHaveBeenCalledTimes(2)
     expect(container.querySelector('[title], title')).toBeNull()
+  })
+})
+
+describe('You and Team', () => {
+  const team = async () => { await act(async () => { fireEvent.click(screen.getByRole('radio', { name: 'Team' })) }) }
+
+  it('opens on you, and reads nothing of the team until asked', () => {
+    GRID.readTeam.mockClear()
+    view({ scope: ['acme/app'] })
+    expect(screen.getByRole('radio', { name: 'You' })).toBeChecked()
+    expect(GRID.readTeam).not.toHaveBeenCalled()
+  })
+
+  it('shows the team of the one repository chosen, in place of your week', async () => {
+    view({ scope: ['acme/app'] })
+    await team()
+    expect(GRID.readTeam).toHaveBeenCalledWith('acme/app')
+    expect(region('Give and take')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Finished per week' })).toBeNull()
+    expect(document.querySelector('.mt-range')).toHaveTextContent('Last 4 weeks · how you review each other')
+  })
+
+  it('asks for one repository when several count, and narrows the page to the one taken', async () => {
+    GRID.onScope.mockClear()
+    view()
+    await team()
+    fireEvent.click(screen.getByRole('button', { name: 'acme/app' }))
+    expect(GRID.onScope).toHaveBeenCalledWith(['acme/app'])
+  })
+
+  it('takes the only repository there is without asking', async () => {
+    GRID.readTeam.mockClear()
+    view({ history: { data: { ...HISTORY, openPulls: [] } } })
+    await team()
+    expect(GRID.readTeam).toHaveBeenCalledWith('acme/app')
   })
 })

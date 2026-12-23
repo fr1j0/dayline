@@ -9,7 +9,7 @@ import {
 } from './queries'
 
 /** How a search is read: `first` items a page, at most `pages` pages. A search with more is cut and marked truncated. */
-interface Paging { first: number; pages: number }
+export interface Paging { first: number; pages: number }
 /** Finished work, light to read (1 point a page): as far as GitHub's own limit of 1,000 results a search. */
 export const FINISHED_PAGING: Paging = { first: 100, pages: 10 }
 /** What you reviewed comes with heavy timelines, so its pages are smaller (13 points a page, not 51). */
@@ -19,7 +19,7 @@ export const WAITING_PAGING: Paging = { first: 100, pages: 5 }
 export const OPEN_PAGING: Paging = { first: 50, pages: 2 }
 
 // The response shapes of the history queries in queries.ts, as far as they are read here.
-type Nodes<T> = { nodes?: (T | null)[] | null } | null
+export type Nodes<T> = { nodes?: (T | null)[] | null } | null
 /** `slug` or `name` for a team, `login` for anyone else; none for a team GitHub will not name. */
 type RawReviewer = { __typename?: string; login?: string; slug?: string; name?: string } | null
 interface RawEvent {
@@ -39,7 +39,7 @@ interface RawOpen extends RawPull {
   commits?: Nodes<{ commit: { statusCheckRollup: { state: string } | null } }>
   reviewRequests?: Nodes<{ requestedReviewer?: RawReviewer }>
 }
-const present = <T>(list: Nodes<T> | undefined): T[] => (list?.nodes ?? []).filter((n): n is T => n != null)
+export const present = <T>(list: Nodes<T> | undefined): T[] => (list?.nodes ?? []).filter((n): n is T => n != null)
 
 interface SearchPage<N> { search: { issueCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (N | null)[] } }
 
@@ -48,7 +48,7 @@ interface SearchPage<N> { search: { issueCount: number; pageInfo: { hasNextPage:
  * first of them, so once one has, the others ask for nothing more. A token that may not read what `query` asks of teams
  * reads the rest of the search with `noTeams`.
  */
-async function searchPages<N>(
+export async function searchPages<N>(
   token: string, query: string, q: string, { first, pages }: Paging, run: { failed: boolean }, fetchImpl: typeof fetch, noTeams?: string,
 ): Promise<{ nodes: N[]; truncated: boolean }> {
   const nodes: N[] = []
@@ -254,7 +254,7 @@ function openPull(n: RawOpen): OpenPull {
 }
 
 /** An instant as GitHub's search takes it: UTC, to the second. */
-const instant = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z')
+export const instant = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z')
 
 /**
  * Each of the weeks from `since` as a search range: its local first midnight to the last second before the next week's,
@@ -267,7 +267,7 @@ export function weekRanges(since: string): string[] {
   })
 }
 
-const uniqueByUrl = <N extends { url: string }>(nodes: N[]) => [...new Map(nodes.map((n) => [n.url, n])).values()]
+export const uniqueByUrl = <N extends { url: string }>(nodes: N[]) => [...new Map(nodes.map((n) => [n.url, n])).values()]
 
 /** The last weeks of finished work, review requests and open pull requests, for the Metrics page. `since` is YYYY-MM-DD. */
 export async function fetchHistory(

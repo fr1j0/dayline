@@ -237,3 +237,20 @@ const OPEN = (teams: boolean) => HISTORY_SEARCH(`
   }`)
 export const HISTORY_OPEN_QUERY = OPEN(true)
 export const HISTORY_OPEN_NO_TEAMS_QUERY = OPEN(false)
+
+// One repository's pull requests, for Flow's Team view: who reviewed whose, and who else said something. No review's own
+// comments, which would cost 25 times as much: a page is about 2 points.
+const ACTOR = '__typename login avatarUrl(size: 64)'
+const TEAM_PULL = `
+  number title url mergedAt author { ${ACTOR} }
+  reviews(last: 50) { nodes { state submittedAt author { ${ACTOR} } } }
+  comments(last: 50) { nodes { author { ${ACTOR} } } }`
+export const TEAM_PULLS_QUERY = HISTORY_SEARCH(TEAM_PULL)
+// Those still open too: who is asked by name and since when. A team is only known to be one, which needs no read:org.
+export const TEAM_OPEN_QUERY = HISTORY_SEARCH(`${TEAM_PULL}
+  createdAt isDraft reviewDecision
+  commits(last: 1) { nodes { commit { committedDate } } }
+  reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login avatarUrl(size: 64) } } } }
+  timelineItems(last: 30, itemTypes: [REVIEW_REQUESTED_EVENT]) {
+    nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { __typename ... on User { login } } } }
+  }`)

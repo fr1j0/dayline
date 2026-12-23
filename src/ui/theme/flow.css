@@ -11,6 +11,8 @@
 .mt-head > * { flex: none; }
 /* One line: the dates give way first, then the label of the repositories' menu. */
 .mt-head .mt-range { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 20px; color: var(--mt); white-space: nowrap; }
+/* In a small window the switch needs the room these words take. */
+@container metrics (max-width: 959px) { .mt-vs { font-size: 0; } .mt-vs::before { content: 'vs'; font-size: 14px; } }
 .mt-head .filter { flex: 0 1 auto; display: flex; min-width: 0; margin-left: auto; }
 .mt-head .filter + kbd { margin-left: 0; }
 .mt-head .mt-pick { max-width: 260px; height: 24px; font-size: 12px; }
@@ -229,3 +231,46 @@
   font: inherit; font-size: 12px; color: var(--tx); cursor: default;
 }
 .mt-retry:focus-visible { outline: none; box-shadow: var(--focus); }
+
+/* Flow's Team view: who reviews whose pull requests. Each pair is a row with a bar either way from one middle line, all
+   on one scale; whose side it is stands once at the left, a bracket over their rows. */
+.mt-head > .st-seg { align-self: center; }
+.gt-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.gt-grid > .mt-panel { grid-column: auto; }
+.gt-grid .mt-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gt-grid .mt-cell:nth-child(n + 2) { box-shadow: inset 1px 0 var(--line); }
+@container metrics (max-width: 959px) { .gt-grid .mt-def { display: none; } }
+.gt-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 132px minmax(0, 212px); align-items: center; gap: 0 4px; }
+.gt-heads, .gt-set { display: grid; grid-template-columns: 148px minmax(0, 1fr); padding: 0 16px; }
+.gt-heads { padding-top: 12px; font-size: 12px; line-height: 20px; color: var(--mt); }
+.gt-heads h3 { margin: 0; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+.gt-heads .l { text-align: right; padding-right: 4px; }
+.gt-heads .r { padding-left: 4px; }
+.gt-heads .w { font-weight: 600; }
+.gt-set { padding-top: 4px; }
+.gt-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--tx); }
+.gt-who > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-who > span:first-child { flex: none; display: flex; }
+.gt-who .av { flex: none; width: 28px; height: 28px; --av-ring: var(--panel); }
+.gt-side { padding-right: 24px; position: relative; font-weight: 600; }
+/* The bracket reaches from the middle of the first row to the middle of the last. */
+.gt-side::after {
+  content: ''; position: absolute; right: 8px; top: 19px; bottom: 19px; width: 8px; border: solid var(--line-2, var(--fa)); border-width: 1px 0 1px 1px;
+  border-radius: 3px;
+}
+.gt-pairs { margin: 0; padding: 0; list-style: none; }
+.gt-pair { min-height: 40px; }
+.gt-bar { --room: 32px; display: flex; align-items: center; gap: 8px; height: 40px; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--mt); }
+.gt-bar i { height: 16px; width: calc((100% - var(--room)) * var(--of)); border-radius: 3px; background: var(--who); }
+.gt-bar.l { justify-content: flex-end; }
+.gt-bar.r { box-shadow: inset 1px 0 var(--fa); margin-left: -4px; padding-left: 4px; }
+.gt-you { --who: var(--ch-pr); }
+.gt-0 { --who: var(--p0); } .gt-1 { --who: var(--p2); } .gt-2 { --who: var(--p5); } .gt-3 { --who: var(--p1); } .gt-4 { --who: var(--p3); } .gt-5 { --who: var(--p4); }
+.gt-waits { min-width: 0; font-size: 12px; line-height: 16px; color: var(--mt); }
+/* A long name gives way, never how long it has waited. */
+.gt-wait { display: flex; white-space: pre; }
+.gt-wait span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gt-wait.due { color: var(--due); }
+.gt-more { margin: 8px 16px 0; }
+.gt-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 4px; font-size: 13px; color: var(--mt); }
+.gt-pick p { flex: 1 0 100%; margin: 0; }

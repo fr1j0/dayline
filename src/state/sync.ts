@@ -9,6 +9,7 @@ import { cacheError, cacheSnapshot, clearSignedInData, readCache, type Snapshot 
 import { Notifier } from './notifier'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 import { REFRESH_MS } from './syncTimer'
+import { clearTeamHistory } from './teamHistory'
 import { clearMetricsHistory } from './useMetricsHistory'
 
 /**
@@ -129,6 +130,7 @@ export class Sync {
     await clearSignedInData()
     clearProjectCache()
     clearMetricsHistory()
+    clearTeamHistory()
     this.limitedUntil = null
     this.dispose()
     this.notifier.forget()

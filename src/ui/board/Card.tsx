@@ -55,7 +55,7 @@ function hue(login: string): number {
 }
 
 /** A GitHub avatar; offline or refused, the login's initials stand in, on a tint of one hue. */
-function Avatar({ person }: { person: Person }) {
+export function Avatar({ person }: { person: Person }) {
   const [failed, setFailed] = useState(false)
   if (failed) {
     return (
