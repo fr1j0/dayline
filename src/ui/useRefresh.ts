@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { RefreshOutcome } from '../state/useMyWork'
+import type { RefreshOutcome } from '../state/sync'
 
 /** How long the button says "Up to date" before it reads "Refresh" again. */
 export const DONE_MS = 2000
