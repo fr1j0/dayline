@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import type { RefreshOutcome } from '../state/useMyWork'
+import type { RefreshOutcome } from '../state/sync'
 import { DONE_MS, useRefresh } from './useRefresh'
 
 afterEach(() => { vi.useRealTimers() })

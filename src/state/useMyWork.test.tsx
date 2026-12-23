@@ -63,7 +63,8 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
   sendNotification: (...a: unknown[]) => sendMock(...a),
 }))
 
-import { REFRESH_MS, STAY_AWAKE, SYNC_BEAT, useMyWork } from './useMyWork'
+import { REFRESH_MS, STAY_AWAKE, SYNC_BEAT } from './syncTimer'
+import { useMyWork } from './useMyWork'
 import { DEFAULT_SETTINGS } from './settings'
 import { GithubError, RateLimitError } from '../data/graphql'
 
