@@ -10,7 +10,7 @@ vi.mock('../data/history', () => ({ fetchHistory: (...a: unknown[]) => fetchHist
 
 import type { RecapData } from '../rules/recap'
 import { MetricsView } from '../ui/MetricsView'
-import { useReadProgress, YOURS } from './readProgress'
+import { useReadProgress } from './readProgress'
 import { clearMetricsHistory, HISTORY_CACHE_MS, TEAMS_CACHE_MS, useMetricsHistory, type MetricsHistoryState } from './useMetricsHistory'
 
 const WEEK: WeekRule = { start: 'monday', weekends: false }
@@ -84,9 +84,9 @@ describe('useMetricsHistory', () => {
   })
 
   it('tells how far the read is, until sign-out', async () => {
-    const half = { part: .5, waiting: [], found: 4 }
+    const half = { part: .5, waiting: [] }
     fetchHistoryMock.mockReturnValue(new Promise(() => {}))
-    const { result } = renderHook(() => ({ history: useMetricsHistory('me', WEEK), progress: useReadProgress(YOURS) }))
+    const { result } = renderHook(() => ({ history: useMetricsHistory('me', WEEK), progress: useReadProgress() }))
     act(() => result.current.history.load())
     await flush()
     const tell = fetchHistoryMock.mock.calls[0][5] as (p: object) => void
@@ -233,7 +233,7 @@ describe('useMetricsHistory', () => {
     const NOBODY: string[] = []
     const Host = ({ data }: { data: RecapData }) => (
       <MetricsView
-        week={{ data, loading: false, failed: false, load: loadWeek }} history={useMetricsHistory('me', WEEK)} now={NOW} notice={null} viewer="me" readTeam={vi.fn()} cycleView="grid" onCycleView={() => {}}
+        week={{ data, loading: false, failed: false, load: loadWeek }} history={useMetricsHistory('me', WEEK)} now={NOW} notice={null} cycleView="grid" onCycleView={() => {}}
         openSort={null} onOpenSort={() => {}} reviewSort={null} onReviewSort={() => {}} reviewFilter={NOBODY} onReviewFilter={() => {}} scope={NOBODY} onScope={() => {}} onOpen={() => {}} onClose={close}
       />
     )

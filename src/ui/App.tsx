@@ -9,7 +9,6 @@ import { knownSize, type CardSize } from '../rules/cardSize'
 import { clockTime } from '../rules/time'
 import { expandedRequest, type WindowSize } from '../rules/windowSize'
 import type { Settings } from '../state/settings'
-import { readTeam } from '../state/teamHistory'
 import { useMetricsHistory } from '../state/useMetricsHistory'
 import { useMyWork } from '../state/useMyWork'
 import { BoardView } from './board/BoardView'
@@ -381,8 +380,7 @@ export default function App() {
           week={week} history={history} now={metricsAt} notice={state.kind === 'ready' ? state.notice : null}
           cycleView={settings.cycleView} onCycleView={onCycleView}
           openSort={settings.openSort} onOpenSort={onOpenSort} reviewSort={settings.reviewSort} onReviewSort={onReviewSort}
-          reviewFilter={settings.reviewFilter} onReviewFilter={onReviewFilter} scope={settings.metricsScope} onScope={onScope}
-          viewer={viewer ?? ''} readTeam={readTeam} onOpen={open} onClose={closeSettings}
+          reviewFilter={settings.reviewFilter} onReviewFilter={onReviewFilter} scope={settings.metricsScope} onScope={onScope} onOpen={open} onClose={closeSettings}
         />
       )
     }

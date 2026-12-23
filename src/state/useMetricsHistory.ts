@@ -4,7 +4,7 @@ import { fetchHistory } from '../data/history'
 import type { MetricsHistory, WeekRule } from '../domain/types'
 import { recapStart } from '../rules/recap'
 import { addDays } from '../rules/time'
-import { clearReadProgress, setReadProgress, YOURS } from './readProgress'
+import { setReadProgress } from './readProgress'
 
 /** How long a loaded history is served from memory before the next visit to Metrics reads it again. */
 export const HISTORY_CACHE_MS = 30 * 60_000
@@ -27,7 +27,7 @@ export function clearMetricsHistory(): void {
   generation += 1
   cache.clear()
   inflight.clear()
-  clearReadProgress()
+  setReadProgress(null)
 }
 
 const isFresh = (c: Cached | undefined): c is Cached => c != null && Date.now() - c.at < (c.data.teamsLater ? TEAMS_CACHE_MS : HISTORY_CACHE_MS)
@@ -36,11 +36,11 @@ const keyOf = (viewer: string, since: string) => `${viewer}|${since}`
 
 function start(key: string, viewer: string, since: string, now: Date): Promise<MetricsHistory | null> {
   const run = generation
-  setReadProgress(YOURS, null)
+  setReadProgress(null)
   const p = (async () => {
     const token = await invoke<string | null>('token_get')
     if (!token) throw new Error('no token')
-    const data = await fetchHistory(token, viewer, since, now, undefined, (p) => { if (run === generation) setReadProgress(YOURS, p) })
+    const data = await fetchHistory(token, viewer, since, now, undefined, (p) => { if (run === generation) setReadProgress(p) })
     if (run === generation) cache.set(key, { at: Date.now(), data })
     return run === generation ? data : null
   })()

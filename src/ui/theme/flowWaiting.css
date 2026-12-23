@@ -38,4 +38,3 @@
 .fw-load .none { stroke: none; }
 .fw-load h2 { margin-top: 16px; font-size: 14px; line-height: 20px; }
 .fw-load p { margin: 0; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
-.fw-page.team .mt-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }

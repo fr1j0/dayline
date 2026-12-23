@@ -267,7 +267,7 @@ describe('fetchHistory', () => {
     await fetchHistory('tok', VIEWER, '2026-11-23', new Date('2026-12-21T09:00:00Z'), impl, (p) => said.push(p))
     // Five weeks, one with a second page, four other searches and your teams.
     expect(said).toHaveLength(11)
-    expect(said[said.length - 1]).toEqual({ part: 1, waiting: [], found: 101 })
+    expect(said[said.length - 1]).toEqual({ part: 1, waiting: [] })
   })
 
   it('asks for the login of every kind of requested reviewer that has one', () => {

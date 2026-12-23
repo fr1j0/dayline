@@ -1,25 +1,22 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import type { OpenPull, TeamHistory } from '../domain/types'
+import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import type { OpenPull } from '../domain/types'
 import {
   engineeringMetrics, formatDuration, nextSort, OPEN_FIRST, REVIEW_FIRST, reviewStage, sortOpenPulls, sortReviews, type Change, type EngineeringMetrics,
   ME, reviewChoices, reviewsFor, TEAM, toggleIn, type OpenColumn, type OpenPullRow, type ReviewColumn, type ReviewRow, type ReviewStage, type Sort, type SortDir,
 } from '../rules/engineering'
 import { narrowTo, scopeGroups, scopeName, toggleScope, type Scope, type ScopeGroup } from '../rules/scope'
 import { clockTime, dateOf, rateLimitText, weekOf } from '../rules/time'
-import { YOURS } from '../state/readProgress'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
 import type { Week } from '../state/useMyWork'
 import type { ReadyNotice } from '../state/viewState'
 import { CheckMenu } from './CheckMenu'
 import { CYCLE_HEIGHT, CycleChart, CycleLegend, type CycleView } from './CycleViews'
 import { AGE_HEIGHT, AgeChart, StripSplit, StripWeeks, WEEKS_HEIGHT, WeeksChart, type StripWeek } from './EngineeringCharts'
-import { Cell, fig, Panel } from './FlowPanels'
 import { FlowLoading, FlowWaiting } from './FlowWaiting'
 import { Icon } from './Icon'
 import { PullLink } from './PullLink'
 import { ScrollRows } from './ScrollRows'
 import { Segmented } from './Segmented'
-import { TeamFlow } from './TeamFlow'
 import { useEscape } from './escape'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -58,12 +55,28 @@ function Delta({ change }: { change: Change }) {
   )
 }
 
+/** One measure of the strip: what it is, its definition, the number and its change, a line of context, and its chart. */
+function Cell({ title, definition, value, badge, chart, children }: {
+  title: string; definition: string; value: string; badge: ReactNode; chart: ReactNode; children: ReactNode
+}) {
+  const id = useId()
+  return (
+    <div className="mt-cell" role="group" aria-labelledby={id}>
+      <div className="mt-cell-h"><h2 id={id}>{title}</h2><span className="mt-def">{definition}</span></div>
+      <div className="mt-big"><span className="mt-n">{value}</span>{badge}</div>
+      <p className="mt-ctx">{children}</p>
+      {chart}
+    </div>
+  )
+}
+
 /** The parts of a context line there is something to say for, separated by dots, then `tail`; `otherwise` when there is none. On one line: the last ones that do not fit are left out, whole. */
 function context(parts: (ReactNode | null)[], otherwise: string, tail: ReactNode = null): ReactNode {
   const said = parts.filter((p) => p !== null)
   if (said.length === 0) return otherwise
   return <span className="mt-parts">{said.map((p, i) => <span key={i}>{i > 0 && ' · '}{p}</span>)}{tail}</span>
 }
+const fig = (text: string | number) => <b className="mt-fig">{text}</b>
 const time = (ms: number | null) => (ms === null ? NONE : formatDuration(ms))
 
 /** Which week a figure is about: this one once it has a value, else the last one, else none (-1). */
@@ -130,6 +143,19 @@ function Strip({ m }: { m: EngineeringMetrics }) {
   )
 }
 
+/** `count`: how many rows the panel's list has, beside its title; left out when it has none. `more`: the list was cut short, so there are more than that. `tool`: a control at the title line's end. `held`: the height of the chart it keeps room for, drawn or not. */
+function Panel({ title, aside, count = 0, more = false, wide = false, held = null, tool, children }: {
+  title: string; aside?: ReactNode; count?: number; more?: boolean; wide?: boolean; held?: number | null; tool?: ReactNode; children: ReactNode
+}) {
+  const id = useId()
+  return (
+    <section className={`mt-panel ${wide ? 'mt-wide' : 'mt-half'}${held === null ? '' : ' mt-held'}`} aria-labelledby={id} style={held === null ? undefined : { '--held': `${held}px` } as CSSProperties}>
+      <div className="mt-panel-h"><h2 id={id}>{title}</h2>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}{aside && <span className="mt-aside">{aside}</span>}{tool}</div>
+      {children}
+    </section>
+  )
+}
+
 function Legend({ items }: { items: [tone: string, label: string][] }) {
   return (
     <ul className="mt-legend" aria-hidden="true">
@@ -151,7 +177,6 @@ const PullTitle = ({ pull: { number, title, url }, onOpen }: { pull: { number: n
   <td className="mt-pr"><span className="mt-num"><PullLink number={number} title={title} url={url} onOpen={onOpen} /></span> {title}</td>
 )
 const CYCLE_VIEWS: { value: CycleView; name: string }[] = [{ value: 'grid', name: 'Grid' }, { value: 'map', name: 'Map' }]
-const FLOW_VIEWS: { value: 'you' | 'team'; name: string }[] = [{ value: 'you', name: 'You' }, { value: 'team', name: 'Team' }]
 /** How many rows each table shows before it scrolls. */
 const OPEN_SHOWN = 3
 const REVIEWS_SHOWN = 4
@@ -284,9 +309,9 @@ function ReviewRequests({ rows, all, chosen, scope, weekStart, sort, onSort, onO
 /**
  * Your week as an engineer reads it: how much moved, how fast, what is stuck, and whether that is usual for you, against
  * your own previous four weeks and nobody else's. It takes the whole expanded window, as Settings does; Esc or the back
- * arrow returns to the board. Behind the You | Team switch is how you and your teammates review each other (TeamFlow). The history comes from GitHub when the page opens; the open work is the board's own.
+ * arrow returns to the board. The history comes from GitHub when the page opens; the open work is the board's own.
  */
-export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, reviewFilter, onReviewFilter, scope, onScope, viewer, readTeam, onOpen, onClose }: {
+export function MetricsView({ week, history, now, notice, cycleView, onCycleView, openSort, onOpenSort, reviewSort, onReviewSort, reviewFilter, onReviewFilter, scope, onScope, onOpen, onClose }: {
   week: Week; history: MetricsHistoryState; now: Date; notice: ReadyNotice | null
   cycleView: CycleView; onCycleView(view: CycleView): void
   openSort: Sort<OpenColumn> | null; onOpenSort(sort: Sort<OpenColumn> | null): void
@@ -295,8 +320,6 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
   reviewFilter: string[]; onReviewFilter(chosen: string[]): void
   /** The repositories the whole page counts; none for all. */
   scope: Scope; onScope(scope: Scope): void
-  /** Your login, and one repository's reviews, read when the Team view shows it. */
-  viewer: string; readTeam(repo: string): Promise<TeamHistory>
   /** Opens a pull request on GitHub: its number in either table, the only ways out. */
   onOpen(url: string): void
   onClose(): void
@@ -330,11 +353,6 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
   // Once there, the menu stays: unticking the only thing in it must not take it away under the focus.
   const [hadGroups, setHadGroups] = useState(false)
   if (groups.length > 0 && !hadGroups) setHadGroups(true)
-  // It always opens on you: the team is a second look.
-  const [flow, setFlow] = useState<'you' | 'team'>('you')
-  // The Team view is about one repository: the one chosen, or the only one there is.
-  const repos = useMemo(() => groups.flatMap((g) => g.repos).sort((a, b) => b.count - a.count).map((r) => r.key), [groups])
-  const teamRepo = scope.length === 1 && !scope[0].endsWith('/*') ? scope[0] : scope.length === 0 && repos.length === 1 ? repos[0] : null
   const requests = m?.review.rows ?? NO_ROWS
   const reviews = useMemo(() => reviewsFor(requests, reviewFilter), [requests, reviewFilter])
   // How far it is only with nothing to show: a history read again keeps the page, and its numbers change when it lands.
@@ -352,83 +370,67 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
           <Icon name="arrow-left" />
         </button>
         <h1 className="h1" data-anchor="metrics-title">Flow</h1>
-        {m && <Segmented name="flow-view" label="Whose flow" options={FLOW_VIEWS} value={flow} small onChange={(v) => setFlow(v)} />}
-        {m && (
-          <span className="mt-range">
-            {flow === 'team' ? 'Last 4 weeks · how you review each other' : <>This week, {shortRange(dateOf(m.weekStart), now)} · <span className="mt-vs">compared with your</span> previous 4 weeks</>}
-          </span>
-        )}
+        {m && <span className="mt-range">This week, {shortRange(dateOf(m.weekStart), now)} · compared with your previous 4 weeks</span>}
         {m && (groups.length > 0 || hadGroups) && <ScopeMenu groups={groups} scope={scope} onChange={onScope} />}
         <kbd aria-hidden="true">Esc</kbd>
       </div>
-      {ready && flow === 'team'
-        ? (
-          <TeamFlow
-            repo={teamRepo} repos={repos} viewer={viewer} now={now} fresh={week.data} read={readTeam}
-            pausedUntil={notice?.kind === 'rate_limited' ? notice.until : null} onRepo={(repo) => onScope([repo])} onOpen={onOpen} onClose={onClose}
-          />
-        )
-        : (
-          <>
-            <div className={ready ? 'mt-scroll' : 'mt-scroll fw-host'}>
-              {ready
-                ? (
-                  <div className={['mt-grid', ...lacks!].join(' ')}>
-                    <Strip m={m} />
-                    <Panel
-                      title="Cycle time per merged PR" held={whole!.cycle.dots.length > 0 ? CYCLE_HEIGHT : null}
-                      aside={<>last 5 weeks{cycleView === 'map' ? ' · log scale' : <span className="mt-roomy"> · opened → merged</span>}</>}
-                      tool={m.cycle.dots.length > 0 && <Segmented name="cycle-view" label="Cycle time view" options={CYCLE_VIEWS} value={cycleView} small onChange={onCycleView} />}
-                    >
-                      {m.cycle.dots.length > 0 && <CycleLegend view={cycleView} />}
-                      <CycleChart cycle={m.cycle} weeks={m.throughput.weeks} view={cycleView} />
-                    </Panel>
-                    <Panel title="Open work by age" held={whole!.wip.open > 0 ? AGE_HEIGHT : null} aside="since last activity">
-                      {m.wip.open > 0 && <Legend items={[['pr', 'pull requests'], ['issue', 'issues'], ['stale', 'stale, 7d+']]} />}
-                      <AgeChart buckets={m.wip.buckets} />
-                    </Panel>
-                    <Panel title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide>
-                      <Room rows={Math.min(OPEN_SHOWN, whole!.openPulls.length)}><OpenPulls rows={m.openPulls} scope={scope} sort={openSort} onSort={onOpenSort} onOpen={onOpen} /></Room>
-                    </Panel>
-                    <Panel title="Finished per week" held={whole!.throughput.weeks.some((w) => w.pulls + w.issues > 0) ? WEEKS_HEIGHT : null} aside="a PR that closes an issue counts as the issue">
-                      {m.throughput.weeks.some((w) => w.pulls + w.issues > 0) && <Legend items={[['pr', 'PRs merged'], ['issue', 'issues closed']]} />}
-                      <WeeksChart weeks={m.throughput.weeks} />
-                    </Panel>
-                    <Panel
-                      title="Review requests to you" count={reviews.length} more={history.data?.truncated.waiting}
-                      tool={requests.length > 0 && <ReviewFilter rows={requests} chosen={reviewFilter} onChange={onReviewFilter} />}
-                    >
-                      <Room rows={Math.min(REVIEWS_SHOWN, whole!.review.rows.length)}>
-                        <ReviewRequests
-                          rows={reviews} all={requests} scope={scope} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)}
-                          sort={reviewSort} onSort={onReviewSort} onOpen={onOpen}
-                        />
-                      </Room>
-                    </Panel>
-                  </div>
-                )
-                : waits
-                  ? <FlowWaiting until={pausedUntil} onRetry={retry} onClose={onClose} />
-                  : <FlowLoading read={YOURS} board={history.data !== null} />}
+      <div className={ready ? 'mt-scroll' : 'mt-scroll fw-host'}>
+        {ready
+          ? (
+            <div className={['mt-grid', ...lacks!].join(' ')}>
+              <Strip m={m} />
+              <Panel
+                title="Cycle time per merged PR" held={whole!.cycle.dots.length > 0 ? CYCLE_HEIGHT : null}
+                aside={<>last 5 weeks{cycleView === 'map' ? ' · log scale' : <span className="mt-roomy"> · opened → merged</span>}</>}
+                tool={m.cycle.dots.length > 0 && <Segmented name="cycle-view" label="Cycle time view" options={CYCLE_VIEWS} value={cycleView} small onChange={onCycleView} />}
+              >
+                {m.cycle.dots.length > 0 && <CycleLegend view={cycleView} />}
+                <CycleChart cycle={m.cycle} weeks={m.throughput.weeks} view={cycleView} />
+              </Panel>
+              <Panel title="Open work by age" held={whole!.wip.open > 0 ? AGE_HEIGHT : null} aside="since last activity">
+                {m.wip.open > 0 && <Legend items={[['pr', 'pull requests'], ['issue', 'issues'], ['stale', 'stale, 7d+']]} />}
+                <AgeChart buckets={m.wip.buckets} />
+              </Panel>
+              <Panel title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide>
+                <Room rows={Math.min(OPEN_SHOWN, whole!.openPulls.length)}><OpenPulls rows={m.openPulls} scope={scope} sort={openSort} onSort={onOpenSort} onOpen={onOpen} /></Room>
+              </Panel>
+              <Panel title="Finished per week" held={whole!.throughput.weeks.some((w) => w.pulls + w.issues > 0) ? WEEKS_HEIGHT : null} aside="a PR that closes an issue counts as the issue">
+                {m.throughput.weeks.some((w) => w.pulls + w.issues > 0) && <Legend items={[['pr', 'PRs merged'], ['issue', 'issues closed']]} />}
+                <WeeksChart weeks={m.throughput.weeks} />
+              </Panel>
+              <Panel
+                title="Review requests to you" count={reviews.length} more={history.data?.truncated.waiting}
+                tool={requests.length > 0 && <ReviewFilter rows={requests} chosen={reviewFilter} onChange={onReviewFilter} />}
+              >
+                <Room rows={Math.min(REVIEWS_SHOWN, whole!.review.rows.length)}>
+                  <ReviewRequests
+                    rows={reviews} all={requests} scope={scope} chosen={requests.length > 0 ? reviewFilter : []} weekStart={dateOf(m.weekStart)}
+                    sort={reviewSort} onSort={onReviewSort} onOpen={onOpen}
+                  />
+                </Room>
+              </Panel>
             </div>
-            {/* Under the page, outside what scrolls: where the numbers come from and what they mean. */}
-            {ready && (
-              <footer className="mt-foot">
-                <span>From GitHub, fetched {clockTime(history.data!.fetchedAt)}.</span>
-                {notice?.kind === 'offline' && <span>Offline, open work as of {clockTime(notice.since)}.</span>}
-                <span>Medians over merged pull requests and submitted reviews; usual is the median of your previous 4 weeks.</span>
-                {m.truncated && <span>{m.truncated}</span>}
-                {failed && (
-                  <div className="mt-failed" role="alert">
-                    {pausedUntil !== null
-                      ? rateLimitText(pausedUntil)
-                      : <><span>Couldn't load your last 5 weeks.</span><button type="button" className="mt-retry" onClick={retry}>Try again</button></>}
-                  </div>
-                )}
-              </footer>
-            )}
-          </>
-        )}
+          )
+          : waits
+            ? <FlowWaiting until={pausedUntil} onRetry={retry} onClose={onClose} />
+            : <FlowLoading board={history.data !== null} />}
+      </div>
+      {/* Under the page, outside what scrolls: where the numbers come from and what they mean. */}
+      {ready && (
+        <footer className="mt-foot">
+          <span>From GitHub, fetched {clockTime(history.data!.fetchedAt)}.</span>
+          {notice?.kind === 'offline' && <span>Offline, open work as of {clockTime(notice.since)}.</span>}
+          <span>Medians over merged pull requests and submitted reviews; usual is the median of your previous 4 weeks.</span>
+          {m.truncated && <span>{m.truncated}</span>}
+          {failed && (
+            <div className="mt-failed" role="alert">
+              {pausedUntil !== null
+                ? rateLimitText(pausedUntil)
+                : <><span>Couldn't load your last 5 weeks.</span><button type="button" className="mt-retry" onClick={retry}>Try again</button></>}
+            </div>
+          )}
+        </footer>
+      )}
     </main>
   )
 }
