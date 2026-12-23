@@ -129,10 +129,10 @@ describe('MetricsView', () => {
     expect(region('Finished per week').querySelector('.mt-aside')).toHaveTextContent(/^a PR that closes an issue counts as the issue$/)
   })
 
-  it('shows bones, never zeros, while history is on its way', () => {
+  it('shows how far it is, never zeros, while history is on its way', () => {
     for (const over of [{ history: { data: null } }, { history: { data: null, loading: true } }, { week: { data: null } }]) {
       const { container, unmount } = view(over)
-      expect(screen.getByRole('status', { name: 'Loading your week' })).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('Gathering your week')
       expect(container.querySelector('.mt-n, svg.mt-svg, table')).toBeNull()
       unmount()
     }
@@ -146,7 +146,7 @@ describe('MetricsView', () => {
     const scroll = container.querySelector('.mt-scroll')
     const grid = container.querySelector('.mt-grid')
     const kept = () => {
-      expect(container.querySelector('.mt-bones')).toBeNull()
+      expect(container.querySelector('.fw')).toBeNull()
       expect(container.querySelector('.mt-scroll')).toBe(scroll)
       expect(container.querySelector('.mt-grid')).toBe(grid)
     }
@@ -844,7 +844,7 @@ describe('MetricsView', () => {
   it('offers Try again when history failed, the board untouched', () => {
     const { container, history, onClose } = view({ history: { data: null, failed: true } })
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your last 5 weeks.")
-    expect(container.querySelector('.mt-n, .mt-bones, .fw-ring')).toBeNull()
+    expect(container.querySelector('.mt-n, .fw-ring')).toBeNull()
     expect(container.querySelector('.fw-page')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(history.load).toHaveBeenCalledTimes(2)
@@ -861,7 +861,7 @@ describe('MetricsView', () => {
       const { container, onClose } = waiting()
       expect(screen.getByRole('alert')).toHaveTextContent('Flow is back at 10:18')
       expect(screen.getByRole('alert')).toHaveTextContent(/GitHub limits .* loads by itself/)
-      expect(container.querySelector('.mt-bones')).toBeNull()
+      expect(screen.queryByRole('progressbar')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
       // The page behind is a picture only: nothing in it is read out as a panel of the page.
       expect(container.querySelector('.fw-page')).toHaveAttribute('aria-hidden', 'true')

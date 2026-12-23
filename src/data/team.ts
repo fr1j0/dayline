@@ -2,6 +2,7 @@ import type { Person, TeamHistory, TeamOpenPull, TeamPull, TeamReview } from '..
 import { TEAM_WEEKS } from '../rules/team'
 import { instant, present, searchPages, uniqueByUrl, type Nodes, type Paging } from './history'
 import { TEAM_OPEN_QUERY, TEAM_PULLS_QUERY } from './queries'
+import { tracker, type ReadProgress } from './reads'
 
 /** A page carries reviews and comments, so half of what a search may give; as far as GitHub's 1,000 results a search. */
 const TEAM_PAGING: Paging = { first: 50, pages: 20 }
@@ -81,7 +82,7 @@ function activityOf(nodes: RawTeamPull[]): TeamHistory['activity'] {
 }
 
 /** One repository's reviews in the last four weeks, whoever gave them, and what is open now. A search for each half week, side by side. */
-export async function fetchTeam(token: string, repo: string, now: Date, fetchImpl: typeof fetch = fetch): Promise<TeamHistory> {
+export async function fetchTeam(token: string, repo: string, now: Date, fetchImpl: typeof fetch = fetch, tell?: (p: ReadProgress) => void): Promise<TeamHistory> {
   const since = now.getTime() - TEAM_WEEKS * WEEK
   const run = { failed: false }
   const ranges = Array.from({ length: HALVES }, (_, k) => {
@@ -89,9 +90,10 @@ export async function fetchTeam(token: string, repo: string, now: Date, fetchImp
     // The last has no end: what changes while it is read counts too.
     return k === HALVES - 1 ? `>=${instant(from)}` : `${instant(from)}..${instant(from + HALF - 1000)}`
   })
+  const landed = tracker([...ranges.map(() => 'team' as const), 'open'], tell)
   const [halves, open] = await Promise.all([
-    Promise.all(ranges.map((range) => searchPages<RawTeamPull>(token, TEAM_PULLS_QUERY, `repo:${repo} is:pr updated:${range} sort:updated-desc`, TEAM_PAGING, run, fetchImpl))),
-    searchPages<RawTeamOpen>(token, TEAM_OPEN_QUERY, `repo:${repo} is:pr is:open sort:updated-desc`, TEAM_OPEN_PAGING, run, fetchImpl),
+    Promise.all(ranges.map((range) => searchPages<RawTeamPull>(token, TEAM_PULLS_QUERY, `repo:${repo} is:pr updated:${range} sort:updated-desc`, TEAM_PAGING, run, fetchImpl, undefined, landed('team')))),
+    searchPages<RawTeamOpen>(token, TEAM_OPEN_QUERY, `repo:${repo} is:pr is:open sort:updated-desc`, TEAM_OPEN_PAGING, run, fetchImpl, undefined, (_, more) => landed('open')(0, more)),
   ])
   const recent = uniqueByUrl(halves.flatMap((w) => w.nodes))
   const opened = uniqueByUrl(open.nodes)

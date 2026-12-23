@@ -1,3 +1,4 @@
+import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const invokeMock = vi.fn()
@@ -5,6 +6,7 @@ const fetchTeamMock = vi.fn()
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock(...a) }))
 vi.mock('../data/team', () => ({ fetchTeam: (...a: unknown[]) => fetchTeamMock(...a) }))
 
+import { useReadProgress } from './readProgress'
 import { clearTeamHistory, readTeam, TEAM_CACHE_MS } from './teamHistory'
 
 beforeEach(() => {
@@ -24,7 +26,7 @@ describe('readTeam', () => {
     vi.advanceTimersByTime(TEAM_CACHE_MS - 1)
     await readTeam('acme/app')
     expect(fetchTeamMock).toHaveBeenCalledTimes(2)
-    expect(fetchTeamMock).toHaveBeenCalledWith('tok', 'acme/app', expect.any(Date))
+    expect(fetchTeamMock).toHaveBeenCalledWith('tok', 'acme/app', expect.any(Date), undefined, expect.any(Function))
     vi.advanceTimersByTime(1)
     await readTeam('acme/app')
     expect(fetchTeamMock).toHaveBeenCalledTimes(3)
@@ -39,6 +41,21 @@ describe('readTeam', () => {
     invokeMock.mockResolvedValueOnce(null)
     await expect(readTeam('acme/app')).rejects.toThrow()
     expect(await readTeam('acme/app')).toEqual({ repo: 'acme/app' })
+  })
+
+  it('tells how far a read is, until sign-out', async () => {
+    const half = { part: .5, waiting: [], found: 4 }
+    const seen = () => renderHook(() => useReadProgress('acme/app')).result.current
+    fetchTeamMock.mockReturnValueOnce(new Promise(() => {}))
+    void readTeam('acme/app')
+    await vi.advanceTimersByTimeAsync(0)
+    const tell = fetchTeamMock.mock.calls[0][4] as (p: object) => void
+    tell(half)
+    expect(seen()).toEqual(half)
+    clearTeamHistory()
+    expect(seen()).toBeNull()
+    tell(half)
+    expect(seen()).toBeNull()
   })
 
   it('forgets it all on sign-out, what is still on its way too', async () => {

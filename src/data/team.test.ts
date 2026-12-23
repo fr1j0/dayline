@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { ReadProgress } from './reads'
 import { fetchTeam } from './team'
 
 // Invented people and repository.
@@ -97,5 +98,18 @@ describe('fetchTeam', () => {
     ]).read()
     expect(pulls.map((x) => x.mergedBy)).toEqual(['author', 'bot', 'other', 'other'])
     expect(pulls[0].lines).toBe(42)
+  })
+
+  it('tells how far it is with every answer, and how many pull requests came so far, the open ones apart', async () => {
+    const said: ReadProgress[] = []
+    const impl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const { variables: { q, cursor } } = JSON.parse(String(init?.body)) as { variables: { q: string; cursor: string | null } }
+      const further = q.includes('updated:>=') && cursor === null
+      return new Response(JSON.stringify({ data: { search: { issueCount: 2, pageInfo: { hasNextPage: further, endCursor: further ? 'next' : null }, nodes: [pr(1)] } } }), { status: 200 })
+    })
+    await fetchTeam('tok', 'acme/app', NOW, impl as unknown as typeof fetch, (p) => said.push(p))
+    expect(said).toHaveLength(10)
+    expect(said.map((p) => p.part)).toEqual([...said.map((p) => p.part)].sort((a, b) => a - b))
+    expect(said[said.length - 1]).toEqual({ part: 1, waiting: [], found: 9 })
   })
 })

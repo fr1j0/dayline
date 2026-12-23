@@ -30,10 +30,12 @@
 .fw-ring span { position: absolute; inset: 0; display: grid; place-content: center; font-size: 11px; line-height: 16px; color: var(--mt); }
 .fw-ring b { font-size: 22px; font-weight: 600; line-height: 24px; color: var(--tx); font-variant-numeric: tabular-nums; }
 
-/* While the history loads: the panels to come, at about their sizes. */
-.mt-bones .sk-line { height: 264px; border-radius: var(--r-card); }
-.mt-bones .mt-wide { height: 176px; }
-.mt-bones .strip { height: 164px; }
-@container metrics (min-width: 960px) {
-  .mt-bones .mt-half { height: auto; }
-}
+/* While it loads: the same card, smaller and without colour, its ring filling as GitHub answers. */
+.fw-load { width: 320px; padding: 28px 32px; }
+.fw-load .fw-ring { width: 40px; height: 40px; }
+.fw-load .left { stroke: var(--mt); transition: stroke-dashoffset var(--t-glow) var(--ease); }
+/* A round cap shows as a dot even on a line of no length. */
+.fw-load .none { stroke: none; }
+.fw-load h2 { margin-top: 16px; font-size: 14px; line-height: 20px; }
+.fw-load p { margin: 0; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.fw-page.team .mt-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }

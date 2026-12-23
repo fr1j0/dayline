@@ -664,7 +664,7 @@ async function resize(page: Page, width: number, height: number) {
 function metricsFit(fits: boolean): string[] {
   const out: string[] = []
   const area = document.querySelector('.mt-scroll')!
-  const last = Math.max(...[...area.querySelectorAll('.mt-panel, .mt-bones > *, .mt-failed')].map((p) => p.getBoundingClientRect().bottom))
+  const last = Math.max(...[...area.querySelectorAll('.mt-panel, .mt-failed')].map((p) => p.getBoundingClientRect().bottom))
   const end = last - area.getBoundingClientRect().top + area.scrollTop + parseFloat(getComputedStyle(area).paddingBottom)
   if (area.scrollHeight > Math.max(area.clientHeight, end + 1)) out.push(`the page scrolls ${Math.round(area.scrollHeight - end)}px past its last panel`)
   if (fits && area.scrollHeight > area.clientHeight) out.push(`the page scrolls: ${area.scrollHeight}px in ${area.clientHeight}`)
@@ -1134,12 +1134,14 @@ const CHECKS: Check[] = [
   },
   // Flow with nothing to show, in the smallest window and a large one: its card whole, in the middle, and the page
   // behind it never makes the window scroll.
-  ...(['rate', 'failed'] as const).flatMap((why) => ([[820, 520], [1240, 900]] as const).map(([width, height]): Check => ({
-    name: `Flow at ${width}×${height}, ${why === 'rate' ? 'GitHub limiting' : 'history failed'}: the card whole and centred, nothing scrolls`,
+  ...(['rate', 'failed', 'loading', 'team loading'] as const).flatMap((why) => ([[820, 520], [1240, 900]] as const).map(([width, height]): Check => ({
+    name: `Flow at ${width}×${height}, ${why === 'rate' ? 'GitHub limiting' : why === 'failed' ? 'history failed' : why}: the card whole and centred, nothing scrolls`,
     view: 'expanded',
-    params: `frame=window&view=metrics&history=failed${why === 'rate' ? '&notice=rate' : ''}`,
+    params: `frame=window&view=metrics${why === 'team loading' ? '&scope=acme/app&team=loading' : `&history=${why === 'loading' ? 'loading' : 'failed'}`}${why === 'rate' ? '&notice=rate' : ''}`,
     run: async (page) => {
       await page.setViewportSize({ width, height })
+      if (why === 'team loading') await page.click('.mt-head .seg:nth-child(2)')
+      await page.waitForSelector('.fw-card')
       await settle(page)
       return page.evaluate((why) => {
         const problems: string[] = []
@@ -1150,7 +1152,7 @@ const CHECKS: Check[] = [
         if (Math.abs((c.left + c.right) / 2 - (h.left + h.right) / 2) > 1) problems.push('the card is not centred')
         if (host.scrollHeight > host.clientHeight + 1 || host.scrollWidth > host.clientWidth + 1) problems.push('the page scrolls')
         if (card.scrollWidth > card.clientWidth + 1) problems.push('the card is wider than its box')
-        if ((why === 'rate') !== (document.querySelector('.fw-ring') !== null)) problems.push('the countdown is for the limit only')
+        if ((why === 'failed') !== (document.querySelector('.fw-ring') === null)) problems.push('a ring for the limit and for loading, none for a failure')
         return problems
       }, why)
     },
