@@ -22,6 +22,21 @@
 .spill.chg, .pl.chg, .ck.chg { border-radius: var(--r-pill); box-shadow: 0 0 0 1px var(--card), 0 0 0 3px var(--ac); }
 .tbl .chg { box-shadow: 0 0 0 1px var(--panel), 0 0 0 3px var(--ac); }
 
+/* Each shows with one pulse, in place: stronger for a moment, then as above. Flow's marks share it. */
+.cd.chg-card, .tbl tr.chg-row td { animation: flash var(--t-pulse) linear; }
+.tbl .chg-tag { animation: flash-tag var(--t-pulse) linear; }
+.chg { animation: flash-ring var(--t-pulse) linear; }
+@keyframes flash { from, 15% { background: var(--flash); } }
+/* The ink turns where the tint has cleared enough for it. */
+@keyframes flash-hi {
+  from, 15% { background: var(--flash-hi); }
+  34% { color: var(--flash-ink); }
+  34.1% { color: var(--tx); }
+  from { color: var(--flash-ink); }
+}
+@keyframes flash-tag { from, 15% { box-shadow: 0 0 0 4px var(--flash); } }
+@keyframes flash-ring { from, 15% { box-shadow: 0 0 0 1px var(--card), 0 0 0 5px var(--ac); } }
+
 .chg-fading :is(.chg-card, tr.chg-row td, .chg-tag, .chg) { transition: all var(--t-glow) var(--ease); }
 .chg-fading .cd.chg-card { background: var(--card); box-shadow: var(--sh-card); }
 .chg-fading.tbl tr.chg-row td { background: transparent; }

@@ -12,9 +12,6 @@ export interface HistoryPart {
   lists: Partial<Pick<MetricsHistory, 'merged' | 'closedIssues' | 'requests' | 'openPulls'>>
   truncated: Partial<MetricsHistory['truncated']>
 }
-/** The parts, by what each waits for. */
-export const PARTS = { finished: ['merged', 'issues'], reviews: ['reviews', 'waiting', 'teams'], open: ['open'] } satisfies Record<string, ReadKind[]>
-export type PartName = keyof typeof PARTS
 /** One answer of a search, and whether another page is asked for. */
 export type Landed = (more: boolean) => void
 

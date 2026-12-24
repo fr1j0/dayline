@@ -35,11 +35,13 @@
   --r-window: 16px; --r-col: 14px; --r-card: 10px; --r-chip: 8px; --r-ctl: 6px; --r-xs: 4px; --r-key: 5px; --r-pill: 999px;
   /* Motion: the only durations and curves in the file; motion.ts holds the same numbers (a test checks they
      match). Fast for hover and press, med for folds, popovers and tokens, slow for layout. */
-  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-glow: 900ms; --t-shimmer: 1600ms;
+  --t-fast: 120ms; --t-med: 200ms; --t-slow: 280ms; --t-glow: 900ms; --t-pulse: 1200ms; --t-shimmer: 1600ms;
   --ease: cubic-bezier(.2,.8,.2,1);
   /* How long a fold takes: Collapse.tsx's FOLD_MS is MOTION.med. */
   --fold-ms: var(--t-med);
   --panel: #fff; --line: #E8ECF2; --head: #F7F8FB; --grp: #F3F5F9; --pill: #EEF1F6; --acbg: #E9ECFB;
+  /* The first moment of what a refresh changed, before it settles on --acbg; -hi under --flash-ink. */
+  --flash: #CED3F1; --flash-hi: #4255CB; --flash-ink: #fff;
   /* The day shown's plate in the week bar, 1.5:1 on the header's --bg, and its label's ink on it. */
   --day-pl: #B8C1EF; --day-ink: #2F40AE;
   /* A past day's bar in the week bar: the accent at about half strength, "been" (1.4:1 at least, theme.contrast.test.ts). */
@@ -81,6 +83,7 @@
   --badbg: #43222A; --duebg: #3A2F15;
   --sk: #3A4357; --sk-hi: rgba(255,255,255,.06);
   --panel: #1A202D; --line: #2C3445; --head: #232A39; --grp: #202634; --pill: #2A3244; --acbg: #1D3550;
+  --flash: #384C64; --flash-hi: #2F62B5; --flash-ink: #F3F5F9;
   --day-pl: #1D3550; --day-ink: #8CCBFF; --day-past: rgba(140,203,255,.5); --day-future-ring: #465066;
   --key: #2A3244; --keyb: #4A556B; --key-pop: #3A4459; --keyb-pop: #64718A;
   --rv: #CDB6FF; --rvbg: #33294F;

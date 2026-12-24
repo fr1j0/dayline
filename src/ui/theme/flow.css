@@ -182,6 +182,8 @@
 .mt-reviews .c-waited { width: 98px; }
 /* In a narrow window the times give up the wider monospace, and names some of their share; with room, a column after
    figures stands off. */
+/* The smallest window: room for "Syncing…" beside the dates. */
+@container metrics (max-width: 959px) { .mt-your { display: none; } }
 @container metrics (max-width: 1099px) {
   .mt-table .dim { font-family: inherit; font-variant-numeric: tabular-nums; }
   .mt-table .c-repo { width: 13%; }
@@ -224,34 +226,60 @@
   flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 8px 28px; border-top: 1px solid var(--line);
   font-size: 12px; line-height: 16px; color: var(--fa);
 }
-.mt-head .mt-busy { width: 16px; height: 16px; margin-left: auto; }
+.mt-head .mt-busy {
+  margin-left: auto; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--mt);
+  opacity: 0; visibility: hidden; transition: opacity calc(var(--t-med) * 2) var(--ease), visibility calc(var(--t-med) * 2);
+}
+.mt-head .mt-busy.on { opacity: 1; visibility: visible; }
+.mt-busy-in { display: flex; align-items: center; gap: 8px; }
+/* It comes out from its place's right edge in one piece, and drifts back that way, the word a little ahead of the ring. */
+@media (prefers-reduced-motion: no-preference) {
+  .mt-busy.on .mt-busy-in { animation: mt-busy-in var(--t-slow) var(--ease); }
+  .mt-busy:not(.on) .mt-busy-in > * { transform: translateX(16px); transition: transform calc(var(--t-med) * 2) var(--ease); }
+  .mt-busy:not(.on) .mt-busy-in > :last-child { transform: translateX(32px); }
+}
+/* Its dots pulse one after the other while it reads, and hold as they are while it leaves. */
+.mt-busy-in i { font-style: normal; }
+@media (prefers-reduced-motion: no-preference) {
+  .mt-busy-in i { animation: mt-dot var(--t-shimmer) var(--ease) infinite; }
+  .mt-busy-in i:nth-child(2) { animation-delay: var(--t-med); }
+  .mt-busy-in i:nth-child(3) { animation-delay: calc(var(--t-med) * 2); }
+  .mt-busy:not(.on) i { animation-play-state: paused; }
+}
+@keyframes mt-dot { 40% { color: color-mix(in srgb, var(--mt) 15%, transparent); } 80% { color: inherit; } }
+@keyframes mt-busy-in { from { transform: translateX(100%); } }
 .mt-head .mt-failed { margin-left: auto; }
 .mt-head .mt-failed ~ .filter { flex-shrink: 0; }
 .mt-head :is(.mt-failed ~ .mt-busy, .mt-busy ~ .filter, .mt-busy ~ kbd) { margin-left: 0; }
-/* The read a number waits for, by its title: over the line, so nothing moves when it comes and goes. */
+/* A read behind the page, in the place kept for it at the top. */
 .mt-ring { display: block; width: 14px; height: 14px; transform: rotate(-90deg); }
 .mt-ring circle { fill: none; stroke: var(--track); stroke-width: 2.5; }
 .mt-ring .left { stroke: var(--ac); transition: stroke-dashoffset var(--t-slow) var(--ease); }
-.mt-cell h2:has(> .mt-ring) { position: relative; }
-.mt-cell h2 > .mt-ring { position: absolute; left: calc(100% + 8px); top: calc(50% - 7px); }
-/* Four measures in the narrowest row leave it less room before the definition. */
-@container metrics (min-width: 960px) and (max-width: 1099px) {
-  .mt-cell h2 > .mt-ring { left: calc(100% + 4px); top: calc(50% - 5px); width: 10px; height: 10px; }
-}
-.mt-panel-h .mt-by { align-self: center; width: 0; margin-right: -8px; }
 
 /* What changed by itself, on the accent's tint until it has been seen, then fading to what it was. */
 .mt-hit, tr.mt-hit td { background: var(--acbg); }
 .mt-pill.mt-hit { box-shadow: 0 0 0 1px var(--panel), 0 0 0 3px var(--ac); }
 .mt-fig.mt-hit { border-radius: 2px; }
 .mt-svg rect.mt-hit { fill: var(--acbg); stroke: var(--ac); }
-.mt-svg .mt-heat rect.mt-hit { fill: var(--heat, var(--grp)); stroke: var(--tx); stroke-width: 2; }
-.mt-fading :is(.mt-hit, tr.mt-hit td, .mt-was) { transition: all var(--t-glow) var(--ease); }
+.mt-svg :not(.mt-heat) > rect.mt-hit + text { fill: var(--tx); }
+.mt-svg .mt-heat rect.mt-hit { fill: var(--heat, var(--grp)); stroke: var(--tx); stroke-width: 3; paint-order: stroke; }
+/* With one pulse as it shows (changes.css). */
+tr.mt-hit td { animation: flash var(--t-pulse) linear; }
+:is(.mt-n, .mt-fig).mt-hit { animation: flash-hi var(--t-pulse) linear; }
+.mt-pill.mt-hit { animation: flash-ring var(--t-pulse) linear; }
+.mt-svg rect.mt-hit { animation: flash-plate var(--t-pulse) linear; }
+.mt-svg :not(.mt-heat) > rect.mt-hit + text { animation: flash-word var(--t-pulse) linear; }
+.mt-svg .mt-heat rect.mt-hit { animation: flash-cell var(--t-pulse) linear; }
+@keyframes flash-plate { from, 15% { fill: var(--flash-hi); } }
+@keyframes flash-word { from, 34% { fill: var(--flash-ink); } 34.1% { fill: var(--tx); } }
+@keyframes flash-cell { from, 15% { stroke-width: 7; } }
+.mt-fading :is(.mt-hit, tr.mt-hit td, .mt-was, rect.mt-hit + text) { transition: all var(--t-glow) var(--ease); }
 .mt-fading :is(.mt-n, .mt-fig, tr.mt-hit td) { background: transparent; }
 .mt-fading .mt-was { color: transparent; }
 .mt-fading .mt-pill.mt-hit { box-shadow: 0 0 0 1px transparent, 0 0 0 3px transparent; }
 .mt-fading .mt-svg rect.mt-hit { stroke: transparent; }
 .mt-fading .mt-svg :not(.mt-heat) > rect.mt-hit { fill: transparent; }
+.mt-fading .mt-svg :not(.mt-heat) > rect.mt-hit + text { fill: var(--fa); }
 
 .mt-failed { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mt); }
 .mt-retry {

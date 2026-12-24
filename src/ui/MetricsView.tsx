@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { PARTS, type PartName } from '../data/reads'
 import type { OpenPull } from '../domain/types'
 import {
   engineeringMetrics, formatDuration, nextSort, OPEN_FIRST, REVIEW_FIRST, reviewStage, sortOpenPulls, sortReviews, type Change, type EngineeringMetrics,
@@ -58,8 +57,6 @@ function Delta({ change }: { change: Change }) {
   )
 }
 
-/** How far the read is that a panel waits for; null when its numbers are the latest. */
-type Ring = number | null
 /** `mt-hit` on what changed by itself just now. */
 const hit = (changed: boolean) => (changed ? 'mt-hit' : undefined)
 
@@ -67,15 +64,15 @@ const hit = (changed: boolean) => (changed ? 'mt-hit' : undefined)
  * One measure of the strip: what it is, its definition, the number and its change, a line of context, and its chart.
  * `week`: which week the number is about: one of another week is new, but not compared with the last.
  */
-function Cell({ title, definition, value, week = 0, more, scope, ring, badge, chart, children }: {
-  title: string; definition: string; value: string; week?: number; more?: Shown; scope: Scope; ring: Ring; badge: ReactNode; chart: ReactNode; children: ReactNode
+function Cell({ title, definition, value, week = 0, more, scope, badge, chart, children }: {
+  title: string; definition: string; value: string; week?: number; more?: Shown; scope: Scope; badge: ReactNode; chart: ReactNode; children: ReactNode
 }) {
   const id = useId()
   const { ref, was, fading } = useChanges<HTMLDivElement>({ value, week, ...more }, scope.join())
   const before = was.has('week') ? null : was.get('value') ?? null
   return (
     <div ref={ref} className={fading ? 'mt-cell mt-fading' : 'mt-cell'} role="group" aria-labelledby={id}>
-      <div className="mt-cell-h"><h2 id={id}>{title}{ring !== null && <SmallRing part={ring} />}</h2><span className="mt-def">{definition}</span></div>
+      <div className="mt-cell-h"><h2 id={id}>{title}</h2><span className="mt-def">{definition}</span></div>
       <div className="mt-big"><span className={was.has('value') ? 'mt-n mt-hit' : 'mt-n'}>{value}</span>{badge}{before !== null && before !== NONE && <span className="mt-was">was {before}</span>}</div>
       <p className="mt-ctx"><Marks value={was}>{children}</Marks></p>
       {chart}
@@ -106,7 +103,7 @@ const duration = (ms: number | null): StripWeek => {
   return { value: ms, full, short: full.split(' ')[0] }
 }
 
-function Strip({ m, scope, ringOf }: { m: EngineeringMetrics; scope: Scope; ringOf(part: PartName): Ring }) {
+function Strip({ m, scope }: { m: EngineeringMetrics; scope: Scope }) {
   const { throughput, cycle, review, wip } = m
   const { weeks } = throughput
   const now = weeks.length - 1
@@ -120,7 +117,7 @@ function Strip({ m, scope, ringOf }: { m: EngineeringMetrics; scope: Scope; ring
   return (
     <section className="mt-panel mt-strip mt-wide" aria-label="This week at a glance">
       <Cell
-        scope={scope} ring={ringOf('finished')} week={finishedIn}
+        scope={scope} week={finishedIn}
         title="Throughput" definition="items done" value={finishedIn < 0 ? NONE : String(totals[finishedIn])}
         badge={badge(finishedIn, throughput.change)}
         chart={<StripWeeks title="Throughput" weeks={weeks} shown={finishedIn} values={totals.map((n) => ({ value: n, full: String(n), short: String(n) }))} />}
@@ -130,7 +127,7 @@ function Strip({ m, scope, ringOf }: { m: EngineeringMetrics; scope: Scope; ring
           : finishedIn < now ? <>{fig(0)} so far this week</> : <>usual {fig(throughput.usual ?? 0)} by {m.asOf}</>}
       </Cell>
       <Cell
-        scope={scope} ring={ringOf('finished')} week={mergedIn}
+        scope={scope} week={mergedIn}
         title="PR cycle time" definition="opened → merged" value={time(cycle.weeks[mergedIn] ?? null)} badge={badge(mergedIn, cycle.change)}
         chart={<StripWeeks title="PR cycle time" weeks={weeks} shown={mergedIn} values={cycle.weeks.map(duration)} />}
       >
@@ -139,7 +136,7 @@ function Strip({ m, scope, ringOf }: { m: EngineeringMetrics; scope: Scope; ring
           : context([cycle.median === null ? null : 'median', usual(cycle.usual), cycle.p90 === null ? null : <>p90 {fig(formatDuration(cycle.p90))}</>], 'nothing merged yet')}
       </Cell>
       <Cell
-        scope={scope} ring={ringOf('reviews')} week={reviewedIn} more={{ reviews: review.reviews, pulls: review.pulls }}
+        scope={scope} week={reviewedIn} more={{ reviews: review.reviews, pulls: review.pulls }}
         title="Review time" definition="asked → reviewed" value={time(review.weeks[reviewedIn] ?? null)} badge={badge(reviewedIn, review.change)}
         chart={<StripWeeks title="Review time" weeks={weeks} shown={reviewedIn} values={review.weeks.map(duration)} />}
       >
@@ -151,7 +148,7 @@ function Strip({ m, scope, ringOf }: { m: EngineeringMetrics; scope: Scope; ring
           ], 'nothing reviewed yet', review.reviews > 0 && <span className="mt-roomy"> on <Fig name="pulls" n={review.pulls} /> {review.pulls === 1 ? 'PR' : 'PRs'}</span>)}
       </Cell>
       <Cell
-        scope={scope} ring={null}
+        scope={scope}
         title="Work in progress" definition="open, on you" value={String(wip.open)}
         badge={wip.stale > 0 && <span className="mt-delta due">{wip.stale} stale</span>}
         chart={wip.open > 0 && <StripSplit active={wip.open - wip.stale} stale={wip.stale} />}
@@ -163,14 +160,14 @@ function Strip({ m, scope, ringOf }: { m: EngineeringMetrics; scope: Scope; ring
 }
 
 /** `count`: how many rows the panel's list has, beside its title; left out when it has none. `more`: the list was cut short, so there are more than that. `tool`: a control at the title line's end. `held`: the height of the chart it keeps room for, drawn or not. `shows`: what in it is marked when it changes by itself; `of`: what the user chose to see. */
-function Panel({ title, aside, count = 0, more = false, wide = false, held = null, tool, shows, of, ring, children }: {
-  shows: Shown; of: string; ring: Ring; title: string; aside?: ReactNode; count?: number; more?: boolean; wide?: boolean; held?: number | null; tool?: ReactNode; children: ReactNode
+function Panel({ title, aside, count = 0, more = false, wide = false, held = null, tool, shows, of, children }: {
+  shows: Shown; of: string; title: string; aside?: ReactNode; count?: number; more?: boolean; wide?: boolean; held?: number | null; tool?: ReactNode; children: ReactNode
 }) {
   const id = useId()
   const { ref, was, fading } = useChanges(shows, of)
   return (
     <section ref={ref} className={`mt-panel ${wide ? 'mt-wide' : 'mt-half'}${held === null ? '' : ' mt-held'}${fading ? ' mt-fading' : ''}`} aria-labelledby={id} style={held === null ? undefined : { '--held': `${held}px` } as CSSProperties}>
-      <div className="mt-panel-h"><h2 id={id}>{title}</h2>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}{ring !== null && <span className="mt-by"><SmallRing part={ring} /></span>}{aside && <span className="mt-aside">{aside}</span>}{tool}</div>
+      <div className="mt-panel-h"><h2 id={id}>{title}</h2>{count > 0 && <span className="mt-count">{count}{more && '+'}</span>}{aside && <span className="mt-aside">{aside}</span>}{tool}</div>
       <Marks value={was}>{children}</Marks>
     </section>
   )
@@ -379,11 +376,10 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
   if (groups.length > 0 && !hadGroups) setHadGroups(true)
   const requests = m?.review.rows ?? NO_ROWS
   const reviews = useMemo(() => reviewsFor(requests, reviewFilter), [requests, reviewFilter])
-  // A history read again keeps the page: a small ring by each panel whose numbers are on their way, which change, marked, as they land.
+  // A history read again keeps the page: a small ring at the top while it is on its way, and what changed is marked as it lands.
   const ready = m !== null
   const progress = useReadProgress()
-  const ringOf = (part: PartName): Ring => (
-    history.loading && (!progress || PARTS[part].some((kind) => progress.waiting.includes(kind))) ? progress?.part ?? 0 : null)
+  const part = history.loading ? progress?.part ?? 0 : 1
   const of = scope.join()
   const failed = !history.loading && (history.failed || (week.failed && !week.data))
   // Paused by GitHub, trying again would do nothing: it loads by itself once the pause ends.
@@ -398,14 +394,19 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
           <Icon name="arrow-left" />
         </button>
         <h1 className="h1" data-anchor="metrics-title">Flow</h1>
-        {m && <span className="mt-range">This week, {shortRange(dateOf(m.weekStart), now)} · compared with your previous 4 weeks</span>}
+        {m && <span className="mt-range">This week, {shortRange(dateOf(m.weekStart), now)} · compared with <span className="mt-your">your </span>previous 4 weeks</span>}
         {m && failed && pausedUntil === null && (
           <div className="mt-failed" role="alert"><span>Couldn't update</span><button type="button" className="mt-retry" onClick={retry}>Try again</button></div>
         )}
-        {/* Its place is kept, so nothing moves when it comes and goes. */}
+        {/* Its place is kept, so nothing else moves as it slides out from the right and back. A ring per read: it starts empty, and is whole as it goes. */}
         {m && (
-          <span className="mt-busy">
-            {history.loading && <span role="progressbar" aria-label="Updating Flow" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((progress?.part ?? 0) * 100)}><SmallRing part={progress?.part ?? 0} /></span>}
+          <span className={history.loading ? 'mt-busy on' : 'mt-busy'}>
+            <span className="mt-busy-in">
+              <span {...(history.loading ? { role: 'progressbar', 'aria-label': 'Syncing Flow', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(part * 100) } : {})}>
+                <SmallRing key={String(history.loading)} part={part} />
+              </span>
+              <span aria-hidden="true">Syncing<i>.</i><i>.</i><i>.</i></span>
+            </span>
           </span>
         )}
         {m && (groups.length > 0 || hadGroups) && <ScopeMenu groups={groups} scope={scope} onChange={onScope} />}
@@ -415,9 +416,9 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
         {ready
           ? (
             <div className={['mt-grid', ...lacks!].join(' ')}>
-              <Strip m={m} scope={scope} ringOf={ringOf} />
+              <Strip m={m} scope={scope} />
               <Panel
-                shows={cycleView === 'grid' ? cycleCells(m.cycle.dots, m.throughput.weeks) : {}} of={`${of} ${cycleView}`} ring={ringOf('finished')}
+                shows={cycleView === 'grid' ? cycleCells(m.cycle.dots, m.throughput.weeks) : {}} of={`${of} ${cycleView}`}
                 title="Cycle time per merged PR" held={whole!.cycle.dots.length > 0 ? CYCLE_HEIGHT : null}
                 aside={<>last 5 weeks{cycleView === 'map' ? ' · log scale' : <span className="mt-roomy"> · opened → merged</span>}</>}
                 tool={m.cycle.dots.length > 0 && <Segmented name="cycle-view" label="Cycle time view" options={CYCLE_VIEWS} value={cycleView} small onChange={onCycleView} />}
@@ -425,19 +426,19 @@ export function MetricsView({ week, history, now, notice, cycleView, onCycleView
                 {m.cycle.dots.length > 0 && <CycleLegend view={cycleView} />}
                 <CycleChart cycle={m.cycle} weeks={m.throughput.weeks} view={cycleView} />
               </Panel>
-              <Panel shows={Object.fromEntries(m.wip.buckets.map((b) => [b.label, b.pulls + b.issues]))} of={of} ring={null} title="Open work by age" held={whole!.wip.open > 0 ? AGE_HEIGHT : null} aside="since last activity">
+              <Panel shows={Object.fromEntries(m.wip.buckets.map((b) => [b.label, b.pulls + b.issues]))} of={of} title="Open work by age" held={whole!.wip.open > 0 ? AGE_HEIGHT : null} aside="since last activity">
                 {m.wip.open > 0 && <Legend items={[['pr', 'pull requests'], ['issue', 'issues'], ['stale', 'stale, 7d+']]} />}
                 <AgeChart buckets={m.wip.buckets} />
               </Panel>
-              <Panel shows={openShown(m.openPulls)} of={of} ring={ringOf('open')} title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide>
+              <Panel shows={openShown(m.openPulls)} of={of} title="Your open pull requests" count={m.openPulls.length} more={history.data?.truncated.open} wide>
                 <Room rows={Math.min(OPEN_SHOWN, whole!.openPulls.length)}><OpenPulls rows={m.openPulls} scope={scope} sort={openSort} onSort={onOpenSort} onOpen={onOpen} /></Room>
               </Panel>
-              <Panel shows={Object.fromEntries(m.throughput.weeks.map((w) => [w.start, w.pulls + w.issues]))} of={of} ring={ringOf('finished')} title="Finished per week" held={whole!.throughput.weeks.some((w) => w.pulls + w.issues > 0) ? WEEKS_HEIGHT : null} aside="a PR that closes an issue counts as the issue">
+              <Panel shows={Object.fromEntries(m.throughput.weeks.map((w) => [w.start, w.pulls + w.issues]))} of={of} title="Finished per week" held={whole!.throughput.weeks.some((w) => w.pulls + w.issues > 0) ? WEEKS_HEIGHT : null} aside="a PR that closes an issue counts as the issue">
                 {m.throughput.weeks.some((w) => w.pulls + w.issues > 0) && <Legend items={[['pr', 'PRs merged'], ['issue', 'issues closed']]} />}
                 <WeeksChart weeks={m.throughput.weeks} />
               </Panel>
               <Panel
-                shows={Object.fromEntries(reviews.map((r) => [requestKey(r), 1]))} of={`${of} ${reviewFilter.join()}`} ring={ringOf('reviews')}
+                shows={Object.fromEntries(reviews.map((r) => [requestKey(r), 1]))} of={`${of} ${reviewFilter.join()}`}
                 title="Review requests to you" count={reviews.length} more={history.data?.truncated.waiting}
                 tool={requests.length > 0 && <ReviewFilter rows={requests} chosen={reviewFilter} onChange={onReviewFilter} />}
               >
