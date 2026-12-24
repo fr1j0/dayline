@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Board, ProjectMeta, WeekRule } from '../domain/types'
 import { buildBoard } from '../rules/board'
+import type { BoardNews } from '../rules/changed'
 import { filterBoard, hiddenCounts, wantsWholeBoard, withKnownProject } from '../rules/filters'
 import { firstName } from '../rules/greeting'
 import { browseBounds, canBrowse, needsReachBack, stepDay, type BrowseBounds } from '../rules/browse'
@@ -71,6 +72,8 @@ export function useMyWork(): {
    */
   yourDay: Board | null
   week: Week
+  /** The board before its filters and the fetch it came from, to tell what a refresh changed; null before the first. */
+  news: BoardNews | null
   /** A fetch is running, whoever asked for it (a refresh, the timer, a show): the refresh line's streak. */
   fetching: boolean
   /** The stored settings have loaded; before that `settings` holds the defaults. */
@@ -132,21 +135,31 @@ export function useMyWork(): {
   const needsYou = allToday?.needsYou ?? 0
   const yourDay = useMemo(() => (allToday ? { ...allToday, needsYou } : null), [allToday, needsYou])
 
-  // The expanded board: my work, or without Mine every item of my projects, once fetched.
+  // The expanded board before its filters: my work, or without Mine every item of my projects, once fetched.
+  const whole = wantsWholeBoard(settings.filters)
+  const unfiltered = useCallback((d: string | null) => (snapshot
+    ? buildBoard({
+      items: whole ? [...snapshot.items, ...(snapshot.board ?? [])] : snapshot.items, reviews: snapshot.reviews,
+      projects: snapshot.projects, mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
+      doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(), day: d, whole,
+    })
+    : null), [snapshot, settings, weekRule, whole])
+  const everyCard = useMemo(() => (whole ? unfiltered(null) : todayBoard), [whole, unfiltered, todayBoard])
+  // What a refresh changed is told by today's board with no filter on it, so a filter never makes news.
+  const news = useMemo<BoardNews | null>(() => (snapshot && everyCard
+    ? {
+      board: everyCard, id: `${snapshot.fetchedAt}|${snapshot.boardAt ?? ''}`, of: whole && snapshot.board ? 'whole' : 'mine',
+      asked: JSON.stringify([settings.mine, settings.doneWindowDays]),
+    }
+    : null), [snapshot, everyCard, whole, settings.mine, settings.doneWindowDays])
+
   const board = useMemo(() => {
-    if (!snapshot || !todayBoard) return null
-    const whole = wantsWholeBoard(settings.filters)
-    const shown = day || whole
-      ? buildBoard({
-        items: whole ? [...snapshot.items, ...(snapshot.board ?? [])] : snapshot.items, reviews: snapshot.reviews,
-        projects: snapshot.projects, mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
-        doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(), day, whole,
-      })
-      : todayBoard
+    if (!snapshot || !everyCard) return null
+    const shown = day ? unfiltered(day)! : everyCard
     const fctx = { mode: shown.mode, today: new Date(), projects: snapshot.projects, viewer: snapshot.viewer }
     const filtered = filterBoard(shown, settings.filters, fctx, settings.query)
     return { ...filtered, needsYou, hidden: hiddenCounts(shown, settings.filters, fctx, settings.query) }
-  }, [snapshot, settings, weekRule, todayBoard, day, needsYou])
+  }, [snapshot, settings, unfiltered, everyCard, day, needsYou])
 
   const covered = snapshot
     ? snapshot.since ?? searchSince(snapshot.projects, new Date(snapshot.fetchedAt), settings.doneWindowDays)
@@ -204,7 +217,7 @@ export function useMyWork(): {
   return {
     state, refresh, refreshNow, lastUpdated: snapshot?.fetchedAt ?? null, settings, setSettings, updateSettings, signOut,
     projects: snapshot?.projects ?? [], viewer: snapshot?.viewer ?? '', browse, goTo,
-    name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay, week, fetching: loading,
+    name: snapshot ? firstName(snapshot.viewerName, snapshot.viewer) : null, yourDay, week, news, fetching: loading,
     settingsLoaded: initialised, weekRule,
   }
 }

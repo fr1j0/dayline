@@ -715,6 +715,28 @@ describe('useMyWork: quick filters and project scope', () => {
     expect(fetchBoardMock).toHaveBeenCalledTimes(1)
   })
 
+  it('tells what a refresh changed from the board before its filters, anew when my work or the whole board lands', async () => {
+    const hook = await loaded([failing, plainOne])
+    const numbers = () => Object.values(hook.current.news!.board.cells).flatMap((l) => Object.values(l).flat()).map((c) => c.item.number).sort()
+    const mine = hook.current.news!
+    expect(mine.of).toBe('mine')
+    // A filter shows less, and is no news: every card is still there, from the same fetch.
+    act(() => hook.current.setSettings({ ...hook.current.settings, filters: ['mine', 'bugs'] }))
+    expect(cardsOf(hook)).toEqual([])
+    expect(numbers()).toEqual([310, 7])
+    expect(hook.current.news!.id).toBe(mine.id)
+    // The whole board lands after my work, as a wider set of cards.
+    fetchBoardMock.mockResolvedValue({ items: [{ ...plainOne, id: 'I_900', number: 900, reasons: [] }], projects: [] })
+    act(() => hook.current.setSettings({ ...hook.current.settings, expanded: true, filters: [] }))
+    await waitFor(() => expect(numbers()).toContain(900))
+    expect(hook.current.news!.of).toBe('whole')
+    expect(hook.current.news!.id).not.toBe(mine.id)
+    // What a fetch goes by is told too.
+    const { asked } = hook.current.news!
+    act(() => hook.current.setSettings({ ...hook.current.settings, doneWindowDays: 14 }))
+    expect(hook.current.news!.asked).not.toBe(asked)
+  })
+
   it('syncs my work each time, and the whole board only every 15 minutes, on Refresh, or further back', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {

@@ -28,6 +28,7 @@ import { useScrollFade } from '../ui/useScrollFade'
 import type { Board, RowKind, TimeMode } from '../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
 import { useEffectiveTheme, type ThemeSetting } from '../ui/theme'
+import { useCardChanges } from '../ui/useCardChanges'
 import type { ReadyNotice } from '../state/viewState'
 import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
@@ -249,7 +250,7 @@ function Preview() {
   const [kind, setKind] = useState(params.get('notice'))
   const [updates] = useState(previewUpdates)
   const [page, setPage] = useState<'board' | 'metrics'>(params.get('view') === 'metrics' ? 'metrics' : 'board')
-  const [refreshed, setRefreshed] = useState<'more' | 'top' | 'needs' | null>(null)
+  const [refreshed, setRefreshed] = useState<'more' | 'top' | 'needs' | 'moved' | null>(null)
   const [updated] = useState(() => new Date(Date.now() - 2 * 60_000).toISOString())
   // ?week=loading: Standup waits for the week's earlier days (bones) until the harness lands them.
   const [weekLoading, setWeekLoading] = useState(params.get('week') === 'loading')
@@ -274,11 +275,11 @@ function Preview() {
         : kind === 'failed' ? { kind: 'board_failed' } : null
   const refresh = usePreviewRefresh(pausedLabel(notice), pausedUntil(notice))
   // ?harness=1: the layout guard (npm run test:layout) sets the notice and lands a refresh: with new counts
-  // ('more'), with a new card first in Next ('top'), or with a new failing item first in In progress ('needs').
+  // ('more'), with a new card first in Next ('top'), with one of each change ('moved'), or with a new failing item first in In progress ('needs').
   React.useEffect(() => {
     if (params.has('harness')) Object.assign(window, {
       harness: {
-        notice: setKind, refreshData: (kind: 'more' | 'top' | 'needs' = 'more') => setRefreshed(kind), weekLoading: setWeekLoading,
+        notice: setKind, refreshData: (kind: 'more' | 'top' | 'needs' | 'moved' = 'more') => setRefreshed(kind), weekLoading: setWeekLoading,
         fetching: setFetching, reread: (to: 'reading' | 'landed' | 'failed') => {
           setReadProgress(to === 'reading' ? { part: .4, waiting: ['merged', 'issues', 'reviews', 'open'] } : null)
           setReread(to)
@@ -311,8 +312,11 @@ function Preview() {
   const [hidden, setHidden] = useState<string[]>(['updated'])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const browse = useBrowse()
-  const data = refreshed ? refreshedBoard(refreshed) : boardFor(browse.day)
+  // The same board until the data or the day changes, as the app's own memo gives.
+  const data = React.useMemo(() => (refreshed ? refreshedBoard(refreshed) : boardFor(browse.day)), [refreshed, browse.day])
   const fctx = { mode: board.mode, today, projects: filterProjects, viewer: 'jo-park' }
+  const refreshId = refreshed ? `${updated}+${refreshed}` : updated
+  const marks = useCardChanges({ board: data, id: refreshId, of: '', asked: '' }, page === 'board')
   const shown = { ...filterBoard(data, tokens.filters, fctx, tokens.query), hidden: hiddenCounts(data, tokens.filters, fctx, tokens.query) }
   useEffectiveTheme(theme)
   const ui = params.get('ui') ?? navigator.language
@@ -379,7 +383,7 @@ function Preview() {
         {view === 'table'
           ? (
             <TableView
-              board={shown} hidden={hidden} onHiddenChange={setHidden} menuHost={slot}
+              board={shown} hidden={hidden} onHiddenChange={setHidden} menuHost={slot} {...marks}
               cardSize={cardSize} onOpen={(url) => console.info('open', url)}
               loadDescription={async () => 'Inputs, selects, checkboxes and radios for the library, with their focus, error and disabled states. Each ships with tokens from the theme and a story per state.'}
             />
@@ -389,7 +393,7 @@ function Preview() {
               board={shown} onOpen={(url) => console.info('open', url)} foldedGroups={folded} onFoldedGroupsChange={setFolded}
               filtersActive={tokens.filters.length > 0 || (tokens.query ?? []).length > 0} onClearFilters={() => setTokens({ ...tokens, filters: [], query: [] })}
               cardSize={cardSize} layoutKey={`${filter}|${tokens.filters.join(',')}|${applied}`}
-              refreshId={refreshed ? `${updated}+${refreshed}` : updated} loadDescription={sampleDescription}
+              refreshId={refreshId} loadDescription={sampleDescription} {...marks}
             />
           )}
       </div>

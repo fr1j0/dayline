@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import octicons from '@primer/octicons'
 import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, RowKind, WorkItem } from '../../domain/types'
+import type { CardChange } from '../../rules/changed'
 import { COLUMNS, TableView } from './TableView'
 
 const today = new Date(2026, 11, 16, 9, 30)
@@ -43,6 +44,25 @@ const titles = () => screen.queryAllByRole('button', { name: /^#\d+ / }).map((b)
 const pull = (over: Partial<PullSignal>): PullSignal => ({
   number: 525, url: 'https://github.com/acme/app/pull/525', state: 'open', isDraft: false, checks: 'none',
   reviewDecision: null, ...over,
+})
+
+describe('TableView: what a refresh changed', () => {
+  it('tints a row that is new or changed group and says so, and outlines just the cell that changed', () => {
+    const mark = (over: Partial<CardChange>): CardChange => ({ was: null, isNew: false, from: null, parts: new Set(), ...over })
+    const b = board({ work: { next: [card(item(1, 'Fresh'), 'work', 'next')], progress: [
+      card(item(2, 'Started'), 'work', 'progress'),
+      card(item(3, 'Broken', { pulls: [pull({ checks: 'fail' })], projectValues: [values({ status: { option: 'Ready', updatedAt: '' } as never })] }), 'work', 'progress'),
+    ] } })
+    const changes = new Map([['I_1', mark({ isNew: true })], ['I_2', mark({ from: 'next' })], ['I_3', mark({ parts: new Set(['status', 'checks:525']) })]])
+    const { container } = render(<TableView board={b} hidden={[]} onHiddenChange={noop} changes={changes} fading />)
+    const row = (key: string) => container.querySelector(`tr[data-row="${key}"]`)!
+    expect(row('I_1')).toHaveClass('chg-row')
+    expect(row('I_1').querySelector('.chg-tag')).toHaveTextContent(/^New$/)
+    expect(row('I_2').querySelector('.chg-tag.next')).toHaveTextContent(/^From Next$/)
+    expect(row('I_3')).not.toHaveClass('chg-row')
+    expect([...row('I_3').querySelectorAll('.chg')].map((e) => e.textContent)).toEqual(['Ready', 'Failing'])
+    expect(container.querySelector('table')).toHaveClass('chg-fading')
+  })
 })
 
 describe('TableView', () => {

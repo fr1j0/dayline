@@ -264,7 +264,7 @@ export class Sync {
     }
     if (!live() || this.state.snapshot !== mine) return
     this.boardFetch = { at: Date.now(), key, projects: whole.projects }
-    this.set({ boardError: null, snapshot: { ...mine, board: whole.items, projects: withProjects(myProjects, whole.projects) } })
+    this.set({ boardError: null, snapshot: { ...mine, board: whole.items, boardAt: new Date().toISOString(), projects: withProjects(myProjects, whole.projects) } })
   }
 
   /** Offline mode: the last good snapshot stays, only the error is recorded. */

@@ -196,6 +196,11 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     for (const ink of ['tx', 'mt', 'fa', 'ok', 'bad', 'ac']) expect(ratio(c(ink), c('acbg')), ink).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('a card a refresh marked stays readable on --acbg, and its tag reads on every column\'s ink', () => {
+    for (const ink of ['tx', 'mt', 'fa', 'ok', 'bad', 'due', 'mrg', 'rv', 'done-tx', 'done-mt']) expect(ratio(c(ink), c('acbg')), ink).toBeGreaterThanOrEqual(4.5)
+    for (const fill of ['ac', ...LANES.map((l) => `lane-${l}-ink`)]) expect(ratio(c('card'), c(fill)), fill).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('the applied view chip and the saved-view token read in accent ink on --acbg, their … icon at 3:1', () => {
     expect(ratio(c('ac'), c('acbg'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('mt'), c('acbg'))).toBeGreaterThanOrEqual(3)

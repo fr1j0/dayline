@@ -25,8 +25,6 @@
   /* A switch: off, a hollow track and knob in --sw-off (3:1 at least on the menu and on a hovered row); on, the
      accent with a --sw-knob knob (theme.contrast.test.ts). */
   --sw-off: #768195; --sw-knob: #fff;
-  /* The changed-card pulse: the accent, softened. */
-  --glow: rgba(66,85,203,.28);
   /* Loading bones and their sweep. */
   --sk: #E3E8EF; --sk-hi: rgba(255,255,255,.6);
   /* Tints behind a failing and a running checks pill. */
@@ -78,7 +76,7 @@
   --sh-window: 0 10px 30px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.10);
   --tx: #F3F5F9; --mt: #B7BFCF; --fa: #A9B1C2; --btn: #232A39; --btnb: #3A4357; --ac: #8CCBFF;
   --bad: #FF9BA4; --mrg: #C4B2FF; --ok: #6FDDA6; --track: #3A4357; --due: #EDC163; --sep: #3A4357; --pcb: #2C3444;
-  --pop: #2A3242; --sh-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357; --glow: rgba(140,203,255,.32);
+  --pop: #2A3242; --sh-pop: 0 8px 24px rgba(0,0,0,.5), 0 0 0 1px #3A4357; --hover: #2B3343; --pop-hover: #3A4357;
   --sw-off: #8F99AC; --sw-knob: #0B0E15;
   --badbg: #43222A; --duebg: #3A2F15;
   --sk: #3A4357; --sk-hi: rgba(255,255,255,.06);

@@ -19,6 +19,8 @@ export interface Snapshot {
    * work, and never written to the cache. Nothing that counts my work reads it.
    */
   board?: WorkItem[] | null
+  /** When `board` was fetched: it lands after my work, under the same fetchedAt. */
+  boardAt?: string
 }
 
 /** The last failed refresh, kept with the cache for the next launch. Never holds the token. */

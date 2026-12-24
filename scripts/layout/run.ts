@@ -209,6 +209,13 @@ const SCENARIOS: Scenario[] = [
     }],
   },
   {
+    name: 'Data refresh: cards change column, and the headings and the frame hold',
+    view: 'expanded',
+    steps: [{
+      name: 'landed', act: harness("refreshData('moved')"), until: shows('.chg-tag.doing'), allow: [ALLOWED.arrived],
+    }],
+  },
+  {
     name: 'Board to Table and back: the header and footer hold (allowed: view tools)',
     view: 'expanded',
     steps: [
@@ -486,6 +493,58 @@ async function atMinimumWindow(page: Page) {
 }
 
 /**
+ * What a refresh changed: every mark is there, nothing cuts a tag, and each is clear of its
+ * card's title, and nothing is a pixel off once the marks have faded.
+ */
+const refreshMarks = (what: string, params: string, marks: { tags: string[]; parts: number }): Check => ({
+  name: `What a refresh changed, ${what}: the marks show, cover no card's title, and leave nothing moved when they go`,
+  view: 'expanded',
+  params,
+  run: async (page) => {
+    await harness("refreshData('moved')")(page)
+    await page.waitForSelector('.chg-tag')
+    await settle(page)
+    const problems = await page.evaluate((want) => {
+      const out: string[] = []
+      const tags = [...document.querySelectorAll('.chg-tag')]
+      const said = tags.map((t) => t.textContent).sort().join(', ')
+      if (said !== want.tags.join(', ')) out.push(`the tags say "${said}"`)
+      const parts = document.querySelectorAll('.chg').length
+      if (parts !== want.parts) out.push(`${parts} parts are outlined, not ${want.parts}`)
+      for (const tag of tags) {
+        // One further down its column than fits is scrolled to, as the user would.
+        tag.scrollIntoView({ block: 'center' })
+        const t = tag.getBoundingClientRect()
+        for (let el = tag.parentElement; el; el = el.parentElement) {
+          if (getComputedStyle(el).overflowY === 'visible') continue
+          const c = el.getBoundingClientRect()
+          if (t.left < c.left || t.right > c.right || t.top < c.top || t.bottom > c.bottom) out.push(`"${tag.textContent}" is cut by ${el.className}`)
+        }
+        // In a row it lies over the end of a title long enough to reach it, so the title need not make room and take it back.
+        const title = tag.closest('.cd')?.querySelector('.tl')
+        if (!title) continue
+        const text = document.createRange()
+        text.selectNodeContents(title)
+        if ([...text.getClientRects()].some((r) => r.left < t.right - 1 && r.right > t.left + 1 && r.top < t.bottom - 2 && r.bottom > t.top + 2)) {
+          out.push(`"${tag.textContent}" covers its title`)
+        }
+      }
+      return out
+    }, marks)
+    const boxes = () => page.evaluate(() => [...document.querySelectorAll('.cd, .cgh, tr.row td')]
+      .map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(' ') }))
+    const marked = await boxes()
+    await advance(page, 4000)
+    await advance(page, 1000)
+    await settle(page)
+    if (await page.$('.chg-tag, .chg, .chg-card, .chg-row, .chg-fading')) problems.push('something is still marked after 5 seconds')
+    if ((await boxes()).join() !== marked.join()) problems.push('something moved when the marks went')
+    return problems
+  },
+})
+const MARKED = ['From In progress', 'From Next', 'New']
+
+/**
  * The header's one centre line, with the hello in `params`' language and, if `narrow`, at the smallest window. In any
  * language the hello stays inside the header row, top to bottom, and the name follows it on the right.
  */
@@ -695,6 +754,11 @@ function metricsHeaders(): { at: string; problems: string[] } {
 }
 
 const CHECKS: Check[] = [
+  refreshMarks('on small cards', 'size=small', { tags: MARKED, parts: 1 }),
+  refreshMarks('on medium cards', 'size=medium', { tags: MARKED, parts: 2 }),
+  refreshMarks('on large cards', 'size=large', { tags: MARKED, parts: 2 }),
+  // Done is folded in the table, so what was finished waits under its heading.
+  refreshMarks('in the table', 'view=table', { tags: MARKED.slice(1), parts: 1 }),
   headerLine(''),
   // A tall script: Khmer's marks stand above and below the line, so its x-band is not its box's middle.
   headerLine(' with a Khmer hello', 'hello=km'),

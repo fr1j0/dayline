@@ -1,0 +1,29 @@
+/* What a refresh changed on the board or in the table: marked until it has been seen, then fading to what it was.
+   Nothing here takes room, so nothing moves when it comes or goes. */
+
+/* New, or from another column: the whole card or row on the accent's tint, with a tag that says which. */
+.cd.chg-card, .cd.chg-card:hover { background: var(--acbg); box-shadow: 0 0 0 1px var(--ac), var(--sh-card); }
+.tbl tr.chg-row td, .tbl tr.chg-row:hover td { background: var(--acbg); }
+.chg-tag {
+  position: absolute; top: -8px; right: 12px; z-index: 2; padding: 0 8px; border-radius: var(--r-xs); background: var(--ac);
+  color: var(--card); font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; pointer-events: none;
+}
+.chg-tag.next { background: var(--lane-next-ink); }
+.chg-tag.doing { background: var(--lane-doing-ink); }
+.chg-tag.done { background: var(--lane-done-ink); }
+/* An open group cuts at its first card's edge, where the tag sits: not while it holds one. */
+.cg > .collapse.open > .collapse-in:has(.chg-tag) { overflow: visible; }
+/* A row has no edge to sit on: the tag lies at the end of its title, clear of one long enough to reach it. */
+.tbl .chg-row .ct { position: relative; }
+.tbl .chg-tag { top: calc(50% - 8px); box-shadow: 0 0 0 4px var(--acbg); }
+
+/* Only a part changed: just that part, outlined, a hair of the surface between. */
+.chg { border-radius: var(--r-xs); box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ac); }
+.spill.chg, .pl.chg, .ck.chg { border-radius: var(--r-pill); box-shadow: 0 0 0 1px var(--card), 0 0 0 3px var(--ac); }
+.tbl .chg { box-shadow: 0 0 0 1px var(--panel), 0 0 0 3px var(--ac); }
+
+.chg-fading :is(.chg-card, tr.chg-row td, .chg-tag, .chg) { transition: all var(--t-glow) var(--ease); }
+.chg-fading .cd.chg-card { background: var(--card); box-shadow: var(--sh-card); }
+.chg-fading.tbl tr.chg-row td { background: transparent; }
+.chg-fading .chg-tag { background: transparent; color: transparent; box-shadow: none; }
+.chg-fading .chg { box-shadow: 0 0 0 2px transparent, 0 0 0 4px transparent; }

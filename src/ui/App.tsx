@@ -28,6 +28,7 @@ import { SignIn } from './signin/SignIn'
 import { SkeletonBoard } from './Skeleton'
 import { TableView } from './table/TableView'
 import { useEffectiveTheme } from './theme'
+import { useCardChanges } from './useCardChanges'
 import { useScrollFade } from './useScrollFade'
 import { useWindowMotion, useCrossfade } from './useWindowMotion'
 import { useResizeMemory } from './useResizeMemory'
@@ -127,7 +128,7 @@ function useWindowSize(root: RefObject<HTMLDivElement | null>, expanded: boolean
 /** The dropdown: "Your day" collapsed, the full app (board or table, settings) expanded, in the same window. */
 export default function App() {
   const {
-    state, settings, setSettings, updateSettings: update, refresh, refreshNow, signOut, lastUpdated, projects, viewer, browse, goTo, name, yourDay, week,
+    state, settings, setSettings, updateSettings: update, refresh, refreshNow, signOut, projects, viewer, browse, goTo, name, yourDay, week, news,
     fetching, settingsLoaded, weekRule,
   } = useMyWork()
   // One hello for both sizes, picked again each time the dropdown shows.
@@ -247,6 +248,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [signedOut, toggleExpanded, runRefresh, view, loadHistory])
   useEscape('window', true, () => { hide() })
+
+  // What a refresh changed, marked in the board and the table alike: today's, once one of them is on screen.
+  const marks = useCardChanges(news, expanded && view === 'board' && state.kind === 'ready' && browse.day === null)
+  const shownMarks = browse.day === null ? marks : undefined
 
   // Browsing days, while the expanded board shows. Esc goes back to today before closing the dropdown. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls
   // sideways under them (the table).
@@ -455,7 +460,7 @@ export default function App() {
               <TableView
                 board={state.board} hidden={settings.tableHiddenColumns} onHiddenChange={onHiddenChange}
                 doneWindowDays={settings.doneWindowDays} menuHost={toolsSlot} cardSize={settings.cardSize}
-                onOpen={open} loadDescription={loadDescription}
+                onOpen={open} loadDescription={loadDescription} {...shownMarks}
               />
             )
             : (
@@ -464,7 +469,7 @@ export default function App() {
                 foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
                 filtersActive={settings.filters.length > 0 || settings.query.length > 0} onClearFilters={onClearFilters} cardSize={settings.cardSize}
                 layoutKey={`${settings.filterProjectId}|${settings.filters.join(',')}|${settings.query.join(' ')}|${settings.appliedViewId}`}
-                refreshId={lastUpdated} loadDescription={loadDescription}
+                refreshId={news?.id} loadDescription={loadDescription} {...shownMarks}
               />
             )}
         </div>

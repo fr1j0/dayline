@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { useRef } from 'react'
+import { MOTION } from './motion'
 import { useFlip } from './useFlip'
 
 type Frames = Keyframe[]
@@ -29,9 +30,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function List({ ids, layout, cap }: { ids: string[]; layout: string; cap?: number }) {
+function List({ ids, layout, cap, refresh }: { ids: string[]; layout: string; cap?: number; refresh?: string }) {
   const root = useRef<HTMLDivElement>(null)
-  useFlip(root, layout, { cap })
+  useFlip(root, layout, { cap, refreshId: refresh })
   return <div ref={root}>{ids.map((id) => <div key={id} data-flip={id}>{id}</div>)}</div>
 }
 
@@ -94,5 +95,26 @@ describe('useFlip', () => {
     const { rerender } = render(<List ids={['a', 'b', 'c', 'd']} layout="one" cap={2} />)
     rerender(<List ids={['d', 'c', 'b', 'a']} layout="two" cap={2} />)
     expect(animate).toHaveBeenCalledTimes(2)
+  })
+
+  it('on a refresh, fades what left first, then closes the gap and fades in what arrived', () => {
+    const { rerender } = render(<List ids={['a', 'b']} layout="one" refresh="r1" />)
+    rerender(<List ids={['b', 'n']} layout="one" refresh="r2" />)
+    const delays = Object.fromEntries(calls().map(([id], i) => [id, (animate.mock.calls[i][1] as KeyframeAnimationOptions).delay ?? 0]))
+    expect(delays).toEqual({ 'ghost:a': 0, b: MOTION.med, n: MOTION.med })
+    // In place: they fade, and neither grow nor shrink.
+    for (const [id, frames] of calls()) if (id !== 'b') for (const f of frames) expect(f.transform ?? 'none').toBe('none')
+  })
+
+  it('on a refresh with nothing leaving, moves at once', () => {
+    const { rerender } = render(<List ids={['a']} layout="one" refresh="r1" />)
+    rerender(<List ids={['n', 'a']} layout="one" refresh="r2" />)
+    expect(animate.mock.calls.map(([, o]) => (o as KeyframeAnimationOptions).delay ?? 0)).toEqual([0, 0])
+  })
+
+  it('on a refresh that changed much of the board, moves nothing', () => {
+    const { rerender } = render(<List ids={['a']} layout="one" refresh="r1" />)
+    rerender(<List ids={['a', ...'bcdefghij']} layout="one" refresh="r2" />)
+    expect(animate).not.toHaveBeenCalled()
   })
 })

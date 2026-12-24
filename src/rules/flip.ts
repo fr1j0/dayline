@@ -19,19 +19,22 @@ const STILL = 0.5
 
 /**
  * What a layout change animates, keyed by id: the elements that stay and moved, those that left and those
- * that arrived. Moves come first, then leaving, then arriving, and the list stops at `cap`.
+ * that arrived. Moves come first, then leaving, then arriving, and the list stops at `cap`. With `swap`, an element
+ * that would cross sideways leaves and arrives instead.
  */
-export function flipPlan(before: Map<string, Box>, after: Map<string, Box>, cap = FLIP_CAP): FlipPlan {
+export function flipPlan(before: Map<string, Box>, after: Map<string, Box>, cap = FLIP_CAP, swap = false): FlipPlan {
   const moves: FlipPlan['moves'] = []
   const enter: string[] = []
+  const crossed = new Set<string>()
   for (const [id, now] of after) {
     const was = before.get(id)
     if (!was) { enter.push(id); continue }
     const dx = was.left - now.left
     const dy = was.top - now.top
+    if (swap && Math.abs(dx) >= STILL) { crossed.add(id); enter.push(id); continue }
     if (Math.abs(dx) >= STILL || Math.abs(dy) >= STILL) moves.push({ id, dx, dy })
   }
-  const leave = [...before.keys()].filter((id) => !after.has(id))
+  const leave = [...before.keys()].filter((id) => !after.has(id) || crossed.has(id))
   const total = moves.length + leave.length + enter.length
   let room = Math.max(cap, 0)
   const take = <T,>(list: T[]) => { const kept = list.slice(0, room); room -= kept.length; return kept }

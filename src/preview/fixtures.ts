@@ -196,7 +196,24 @@ const REVIEW_TITLES = ['Retry the flaky upload test', 'Bump the date library', '
  * bug, shaped like the first one, lands first in Next and pushes the column's cards down. 'needs': a new in-progress
  * bug whose checks fail, which the collapsed dropdown puts first in its In progress column.
  */
-export function refreshedBoard(kind: 'more' | 'top' | 'needs' = 'more'): Board {
+export function refreshedBoard(kind: 'more' | 'top' | 'needs' | 'moved' = 'more'): Board {
+  // One of each: a new bug, work that was started, work that was finished, a status and a signal that changed.
+  if (kind === 'moved') {
+    const { bugs, work } = board.cells
+    const [started, invite, checklist] = work.next
+    const [library, finished] = work.progress
+    const arrived = card(item(431, 'Filter chips overlap in a narrow window', { issueType: 'Bug', projectValues: pv(0, 'Ready', 'S') }), 'bugs', 'next', tag(0),
+      { kind: 'size', text: 'Size S', tone: 'muted' })
+    return { ...board, cells: {
+      ...board.cells,
+      bugs: { ...bugs, next: [arrived, ...bugs.next], progress: [{ ...bugs.progress[0], signal: { kind: 'checks_failing', text: 'Checks failing', tone: 'bad' } }] },
+      work: {
+        next: [{ ...invite, item: { ...invite.item, projectValues: pv(0, 'Ready', 'M', 'Medium', '2026-12-18') } }, checklist],
+        progress: [library, { ...started, lane: 'progress' }],
+        done: [{ ...finished, lane: 'done', signal: merged }, ...work.done],
+      },
+    } }
+  }
   if (kind === 'needs') {
     const failing = item(499, 'Sync stops after the laptop sleeps', {
       issueType: 'Bug', pulls: pr(540, 'fail'), projectValues: pv(0, 'In progress', 'S', 'High'),
