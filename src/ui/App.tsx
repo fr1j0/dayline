@@ -210,6 +210,7 @@ export default function App() {
   const openSettings = useCallback(() => setView('settings'), [])
   // Metrics' last five weeks: read from GitHub only when the page opens, kept in memory for a while after.
   const history = useMetricsHistory(viewer, weekRule, until !== null)
+  const loadHistory = history.load
   // Metrics, like Settings, takes the whole expanded window; Esc there goes back to the board first.
   // Counted as of the latest data: the clock moves on when it opens and whenever the week's data or the history
   // changes (a refresh, the window shown again, a new week), never on a plain re-render, so today and what counts as
@@ -231,7 +232,10 @@ export default function App() {
       } else if (e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'r') {
         // The webview would reload the page otherwise.
         e.preventDefault()
-        if (!signedOut) runRefresh()
+        if (signedOut) return
+        runRefresh()
+        // Flow's numbers are read apart from the board's.
+        if (view === 'metrics') loadHistory(true)
       } else if (e.key.toLowerCase() === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)
         // An open Standup keeps the window as it is.
         && !inCommandBar(e.target) && !signedOut && !escapeLayerOpen('standup')) {
@@ -241,7 +245,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [signedOut, toggleExpanded, runRefresh])
+  }, [signedOut, toggleExpanded, runRefresh, view, loadHistory])
   useEscape('window', true, () => { hide() })
 
   // Browsing days, while the expanded board shows. Esc goes back to today before closing the dropdown. Left and right arrows, or [ and ], step a day; arrows stay with whatever scrolls

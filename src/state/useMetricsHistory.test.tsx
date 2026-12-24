@@ -11,7 +11,7 @@ vi.mock('../data/history', () => ({ fetchHistory: (...a: unknown[]) => fetchHist
 import type { RecapData } from '../rules/recap'
 import { MetricsView } from '../ui/MetricsView'
 import { useReadProgress } from './readProgress'
-import { clearMetricsHistory, HISTORY_CACHE_MS, TEAMS_CACHE_MS, useMetricsHistory, type MetricsHistoryState } from './useMetricsHistory'
+import { clearMetricsHistory, HISTORY_CACHE_MS, useMetricsHistory, type MetricsHistoryState } from './useMetricsHistory'
 
 const WEEK: WeekRule = { start: 'monday', weekends: false }
 // Wednesday 2026-12-16: this week's Monday is 12-14, so the history starts 4 weeks earlier, on 11-16.
@@ -37,12 +37,13 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('useMetricsHistory', () => {
-  it('fetches once on load and serves the cache for 30 minutes', async () => {
+  it('fetches once on load and serves the cache for 5 minutes', async () => {
     const { result } = renderHook(() => useMetricsHistory('me', WEEK))
     act(() => result.current.load())
     await flush()
     expect(fetchHistoryMock).toHaveBeenCalledTimes(1)
-    expect(fetchHistoryMock).toHaveBeenCalledWith('tok', 'me', '2026-11-16', expect.any(Date), undefined, expect.any(Function))
+    expect(fetchHistoryMock).toHaveBeenCalledWith('tok', 'me', '2026-11-16', expect.any(Date), undefined, expect.any(Function), expect.any(Function))
+    expect(HISTORY_CACHE_MS).toBe(5 * 60_000)
     expect(result.current.data).toEqual(history('one'))
     expect(result.current.loading).toBe(false)
     await act(async () => { vi.advanceTimersByTime(HISTORY_CACHE_MS - 1000) })
@@ -54,7 +55,7 @@ describe('useMetricsHistory', () => {
     expect(again.result.current.data).toEqual(history('one'))
   })
 
-  it('fetches again after 30 minutes', async () => {
+  it('fetches again after 5 minutes', async () => {
     const { result } = renderHook(() => useMetricsHistory('me', WEEK))
     act(() => result.current.load())
     await flush()
@@ -66,21 +67,46 @@ describe('useMetricsHistory', () => {
     expect(result.current.data).toEqual(history('two'))
   })
 
-  it('reads again after 10 minutes when your teams could not be read for the moment', async () => {
-    expect(TEAMS_CACHE_MS).toBe(10 * 60_000)
-    fetchHistoryMock.mockResolvedValueOnce({ ...history('one'), teamsLater: true })
+  it('reads again at once when made to, however fresh, and never beside a read on its way', async () => {
     const { result } = renderHook(() => useMetricsHistory('me', WEEK))
-    const load = async () => { act(() => result.current.load()); await flush() }
-    await load()
-    await act(async () => { vi.advanceTimersByTime(TEAMS_CACHE_MS - 1000) })
-    await load()
-    expect(fetchHistoryMock).toHaveBeenCalledTimes(1)
-    await act(async () => { vi.advanceTimersByTime(2000) })
-    await load()
+    act(() => result.current.load())
+    await flush()
+    act(() => { result.current.load(true); result.current.load(true) })
+    await flush()
     expect(fetchHistoryMock).toHaveBeenCalledTimes(2)
-    await act(async () => { vi.advanceTimersByTime(TEAMS_CACHE_MS + 1000) })
-    await load()
-    expect(fetchHistoryMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('puts each part in the page as it lands, beside what it has, and keeps it if the rest fails', async () => {
+    const old = { merged: ['old'], openPulls: ['old'], truncated: { merged: false, open: false } } as unknown as MetricsHistory
+    fetchHistoryMock.mockResolvedValueOnce(old)
+    const { result } = renderHook(() => useMetricsHistory('me', WEEK))
+    act(() => result.current.load())
+    await flush()
+    const gate = deferred<MetricsHistory>()
+    fetchHistoryMock.mockReturnValueOnce(gate.promise)
+    act(() => result.current.load(true))
+    await flush()
+    const land = fetchHistoryMock.mock.calls[1][6] as (p: object) => void
+    act(() => land({ lists: { openPulls: ['new'] }, truncated: { open: true } }))
+    const mixed = { merged: ['old'], openPulls: ['new'], truncated: { merged: false, open: true } }
+    expect(result.current).toMatchObject({ data: mixed, loading: true })
+    await act(async () => { gate.reject(new Error('boom')) })
+    await flush()
+    expect(result.current).toMatchObject({ data: mixed, loading: false, failed: true })
+    expect(renderHook(() => useMetricsHistory('me', WEEK)).result.current.data).toEqual(mixed)
+  })
+
+  it('shows no part of a first read, nor one that lands after sign-out', async () => {
+    fetchHistoryMock.mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() => useMetricsHistory('me', WEEK))
+    act(() => result.current.load())
+    await flush()
+    const land = fetchHistoryMock.mock.calls[0][6] as (p: object) => void
+    act(() => land({ lists: { openPulls: ['new'] }, truncated: {} }))
+    expect(result.current.data).toBeNull()
+    act(clearMetricsHistory)
+    act(() => land({ lists: { openPulls: ['new'] }, truncated: {} }))
+    expect(renderHook(() => useMetricsHistory('me', WEEK)).result.current.data).toBeNull()
   })
 
   it('tells how far the read is, until sign-out', async () => {
@@ -221,7 +247,7 @@ describe('useMetricsHistory', () => {
     expect(seen).toMatchObject({ data: history('new week'), loading: false })
   })
 
-  it('a page left open reads the history again with the first board refresh after 30 minutes, and never loops', async () => {
+  it('a page left open reads the history again with the first board refresh after 5 minutes, and never loops', async () => {
     const empty: MetricsHistory = {
       since: '2026-11-16', fetchedAt: NOW.toISOString(), merged: [], closedIssues: [], requests: [], openPulls: [],
       truncated: { merged: false, issues: false, requests: false, waiting: false, open: false },

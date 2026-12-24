@@ -349,6 +349,20 @@ export const previewHistory: MetricsHistory = {
   truncated: { merged: false, issues: false, requests: false, waiting: false, open: false },
 }
 
+/** previewHistory read again: one of yours merged, one opened, one's checks passed; you reviewed one and are asked for another. */
+export const laterHistory: MetricsHistory = {
+  ...previewHistory,
+  merged: [...previewHistory.merged, mergedPull('acme/api', 418, 'Retry board fetch on 502', at(16, 9, 20), 51)],
+  openPulls: [
+    { ...previewHistory.openPulls[0], url: pullUrl('acme/api', 426), number: 426, title: 'Log slow board queries', createdAt: hoursAgo(0.2), checks: 'pending' },
+    ...previewHistory.openPulls.slice(1).map((p) => (p.number === 421 ? { ...p, checks: 'pass' as const } : p)),
+  ],
+  requests: [
+    ...previewHistory.requests.map((r) => (r.number === 368 ? { ...r, reviewedAt: at(16, 9, 25) } : r)),
+    request(377, 'Export limits in the docs', 'ria-ng', hoursAgo(0.3), null),
+  ],
+}
+
 /** ?history=empty: a history with nothing in it. */
 export const emptyHistory: MetricsHistory = {
   ...previewHistory, merged: [], closedIssues: [], requests: [], openPulls: [],

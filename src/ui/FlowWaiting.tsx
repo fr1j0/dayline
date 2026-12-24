@@ -70,6 +70,17 @@ export function FlowLoading({ board = false }: { board?: boolean }) {
   )
 }
 
+const SMALL_ROUND = 2 * Math.PI * 6
+/** The same ring, as small as a word: older numbers show while newer ones are read, `part` of the way. */
+export function SmallRing({ part }: { part: number }) {
+  return (
+    <svg className="mt-ring" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" />
+      <circle className="left" cx="8" cy="8" r="6" strokeDasharray={SMALL_ROUND} strokeDashoffset={SMALL_ROUND * (1 - part)} />
+    </svg>
+  )
+}
+
 /** The minutes left, on a ring that empties. For the eye: the alert says the time itself, once. */
 function Countdown({ minutes }: { minutes: number }) {
   return (

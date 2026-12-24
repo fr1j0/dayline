@@ -3,6 +3,7 @@ import { alongAxis, cycleField, downWeeks, LEVELS, type CycleField } from '../ru
 import { CYCLE_BUCKETS, cycleGrid, formatDuration, shareStep, type EngineeringMetrics, type WeekBar } from '../rules/engineering'
 import { contours } from './contours'
 import { Chart, weekLabel } from './EngineeringCharts'
+import { useMarks } from './useChanges'
 
 /** How the cycle times are drawn: counts per week and time bucket, or a map of where they cluster. */
 export type CycleView = 'grid' | 'map'
@@ -31,7 +32,14 @@ export function CycleLegend({ view }: { view: CycleView }) {
   )
 }
 
+/** A cell of the grid, by its week and time bucket. */
+const cellKey = (w: WeekBar, bucket: number) => `${w.start} ${bucket}`
+/** Every cell of the grid and its count, to tell which changed. */
+export const cycleCells = (dots: Cycle['dots'], weeks: WeekBar[]) => Object.fromEntries(
+  cycleGrid(dots).flatMap((row, r) => row.map((n, c) => [cellKey(weeks[r], c), n])))
+
 function Grid({ width, height, counts, weeks }: { width: number; height: number; counts: number[][]; weeks: WeekBar[] }) {
+  const marks = useMarks()
   const top = 2
   const tall = (height - top - 20) / weeks.length
   const gap = tall < 20 ? 2 : 3
@@ -47,7 +55,7 @@ function Grid({ width, height, counts, weeks }: { width: number; height: number;
             <text className={w.now ? 'mt-row now' : 'mt-row'} x={LEFT - 8} y={y + tall / 2 + 4} textAnchor="end">{w.label}</text>
             {counts[r].map((n, c) => (
               <g key={CYCLE_BUCKETS[c].label} className={n > 0 ? `mt-heat heat${shareStep(n / total)}` : 'mt-heat'}>
-                <rect x={LEFT + c * wide} y={y + gap / 2} width={wide - gap} height={tall - gap} rx={4} />
+                <rect x={LEFT + c * wide} y={y + gap / 2} width={wide - gap} height={tall - gap} rx={4} className={marks.has(cellKey(w, c)) ? 'mt-hit' : undefined} />
                 {n > 0 && <text x={middle(c)} y={y + tall / 2 + 4} textAnchor="middle">{n}</text>}
               </g>
             ))}

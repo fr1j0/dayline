@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { AgeBucket, WeekBar } from '../rules/engineering'
+import { useMarks } from './useChanges'
 
 /** One character of the 11px monospace the charts are lettered in, a little over. */
 const CHAR = 6.7
@@ -61,6 +62,12 @@ export const [AGE_HEIGHT, WEEKS_HEIGHT] = [190, 176]
 
 export const weekLabel = (w: WeekBar) => (w.now ? 'This week' : w.label)
 
+/** The plate behind a chart's lettering that changed; `x` and `y` are the lettering's. */
+function Mark({ x, y, text }: { x: number; y: number; text: string }) {
+  const wide = text.length * CHAR + 8
+  return <rect className="mt-hit" x={x - wide / 2} y={y - 11} width={wide} height={14} rx={3} />
+}
+
 interface Column { key: string; label: string; tone?: string; parts: { n: number; tone: string }[] }
 
 /** Stacked columns over a whole-number scale: what the age and the weekly charts share. */
@@ -71,6 +78,7 @@ function Columns({ width, height, columns, top = 20, under }: {
   /** Drawn behind, given where a column starts (or, past the last, ends) and the plot's bottom. */
   under?(start: (i: number) => number, bottom: number): ReactNode
 }) {
+  const marks = useMarks()
   const [left, right, bottom] = [40, width - 16, height - 20]
   // A line of the scale's lettering needs 16px.
   const steps = Math.min(4, Math.max(1, Math.floor((bottom - top) / 16)))
@@ -99,6 +107,7 @@ function Columns({ width, height, columns, top = 20, under }: {
               y -= tall
               return <rect key={p.tone} className={p.tone} x={middle - 22} y={y + 1} width={44} height={tall - 2} rx={Math.min(3, (tall - 2) / 2)} />
             })}
+            {marks.has(c.key) && <Mark x={middle} y={y - 5} text={String(total)} />}
             <text className="mt-total" x={middle} y={y - 5} textAnchor="middle">{total}</text>
             <text className={c.tone ? `mt-tick ${c.tone}` : 'mt-tick'} x={middle} y={bottom + 16} textAnchor="middle">{c.label}</text>
           </g>
