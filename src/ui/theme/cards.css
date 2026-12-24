@@ -32,9 +32,6 @@
   color: inherit; text-align: left; cursor: default; outline: none;
 }
 .cd:has(.tl:focus-visible) { box-shadow: var(--focus); }
-/* Changed since the last refresh: one soft accent pulse round the card, then its own edge again. */
-.cd.glow { animation: card-glow var(--t-glow) var(--ease) 1; }
-@keyframes card-glow { 35% { box-shadow: var(--sh-card), 0 0 0 4px var(--glow); } }
 /* A card's quiet actions, open on GitHub and copy link: in its top-right corner, shown only under the pointer. Nothing
    grows or moves; they appear in place. */
 .ca { display: flex; gap: 2px; padding: 1px; border-radius: var(--r-ctl); background: var(--card); z-index: 1; }

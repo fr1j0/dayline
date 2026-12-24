@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import type { Board, Lane, RowKind } from '../../domain/types'
 import { foldSummary, type CardSize } from '../../rules/cardSize'
+import { NO_CHANGES, type CardChanges } from '../../rules/changed'
 import { CLOSE_MS, Collapse } from '../Collapse'
 import { inCommandBar, isTyping } from '../CommandBar'
 import { useEscape } from '../escape'
 import { chipDate } from '../Header'
 import { Icon, type OcticonName } from '../Icon'
 import { reducedMotion } from '../motion'
-import { useChangedCards } from '../useChangedCards'
 import { useFlip } from '../useFlip'
 import { useScrollFade } from '../useScrollFade'
 import { Card, LANE_TONE, UrgentText } from './Card'
@@ -87,7 +87,7 @@ const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
  */
 export function BoardView({
   board, onOpen, doneWindowDays = 7, foldedGroups = [], onFoldedGroupsChange, filtersActive = false, onClearFilters,
-  cardSize = 'medium', layoutKey = '', refreshId, loadDescription,
+  cardSize = 'medium', layoutKey = '', refreshId, changes = NO_CHANGES, fading = false, loadDescription,
 }: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
   /** How much each card shows. */
@@ -100,14 +100,16 @@ export function BoardView({
   onFoldedGroupsChange?: (groups: RowKind[]) => void
   /** What the board shows (project, filters, view, size): when it changes, cards slide to their new places. */
   layoutKey?: string
-  /** The refresh the data came from: a new one glows the cards whose state changed. */
+  /** The refresh the data came from: on a new one, cards that changed column fade out and in at their new place. */
   refreshId?: string | null
+  /** What the last refresh changed, by card: marked until it has been seen, then `fading`. */
+  changes?: CardChanges
+  fading?: boolean
   /** Fetches an item's description when its card opens. */
   loadDescription?(id: string): Promise<string | null>
 }) {
   const root = useRef<HTMLDivElement>(null)
-  useFlip(root, `${layoutKey}|${cardSize}`)
-  const glowing = useChangedCards(board, refreshId)
+  useFlip(root, `${layoutKey}|${cardSize}`, { refreshId })
   // Each column's list scrolls on its own, its scroll bar hidden; the edge with more cards fades.
   const listFade = useScrollFade<HTMLDivElement>()
 
@@ -162,7 +164,7 @@ export function BoardView({
   }
 
   return (
-    <div className={`board size-${cardSize}${board.day ? ' past-day' : ''}`} ref={root} onClick={onCardClick}>
+    <div className={`board size-${cardSize}${board.day ? ' past-day' : ''}${fading ? ' chg-fading' : ''}`} ref={root} onClick={onCardClick}>
       {LANES.map((lane) => {
         const groups = GROUPS.filter((g) => board.cells[g.kind][lane].length > 0)
         const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)
@@ -194,7 +196,7 @@ export function BoardView({
                     aria-label={`${group.label}, ${name(lane)}`}
                   >
                     <button
-                      type="button" className={`cgh ${group.kind}`} aria-expanded={!folded}
+                      type="button" className={`cgh ${group.kind}`} data-flip-head={`${lane}-${group.kind}`} aria-expanded={!folded}
                       onClick={() => toggle(group.kind)}
                     >
                       <Icon name={group.icon} size={12} className="gi" />
@@ -220,13 +222,13 @@ export function BoardView({
                           return card.parent
                             ? (
                               <ParentCard
-                                key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} anchor={anchor}
+                                key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} change={changes.get(card.key)} anchor={anchor}
                                 expanded={open === card.key} loadDescription={loadDescription}
                               />
                             )
                             : (
                               <Card
-                                key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} glow={glowing.has(card.key)} anchor={anchor}
+                                key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} change={changes.get(card.key)} anchor={anchor}
                                 expanded={open === card.key} loadDescription={loadDescription}
                               />
                             )

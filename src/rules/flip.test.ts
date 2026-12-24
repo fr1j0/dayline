@@ -5,6 +5,11 @@ const at = (top: number, left = 0): Box => ({ left, top, width: 100, height: 40 
 const boxes = (entries: [string, Box][]) => new Map(entries)
 
 describe('flipPlan', () => {
+  it('has a card that changed column leave and arrive when asked to swap, never cross the board', () => {
+    const plan = flipPlan(boxes([['a', at(0)], ['b', at(48)]]), boxes([['a', at(0, 300)], ['b', at(0)]]), FLIP_CAP, true)
+    expect(plan).toMatchObject({ moves: [{ id: 'b', dx: 0, dy: 48 }], leave: ['a'], enter: ['a'] })
+  })
+
   it('moves each staying element back by its delta, so it can slide to its new place', () => {
     const plan = flipPlan(boxes([['a', at(0)], ['b', at(48)]]), boxes([['a', at(48)], ['b', at(0, 300)]]))
     expect(plan.moves).toEqual([{ id: 'a', dx: 0, dy: -48 }, { id: 'b', dx: -300, dy: 48 }])

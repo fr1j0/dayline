@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { board } from '../preview/fixtures'
 import type { ViewState } from '../state/viewState'
 import { DEFAULT_SETTINGS, type Settings } from '../state/settings'
+import type { BoardNews } from '../rules/changed'
 import type { Browse } from '../state/useMyWork'
 import type { ProjectMeta } from '../domain/types'
 import { browseBounds } from '../rules/browse'
@@ -14,6 +15,7 @@ const invokeMock = vi.fn(async (..._a: unknown[]) => undefined)
 const hideMock = vi.fn(async () => undefined)
 let state: ViewState = { kind: 'ready', board, notice: null }
 let yourDay: typeof board | null = board
+let news: BoardNews | null = null
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invokeMock(...a) }))
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ hide: hideMock, onResized: async () => () => {} }),
@@ -55,7 +57,7 @@ const weekOnce = () => {
 vi.mock('../state/useMyWork', () => ({
   useMyWork: () => ({
     state, refresh: refreshMock, refreshNow: refreshNowMock, lastUpdated: null, settings, setSettings: setSettingsMock, updateSettings,
-    signOut: signOutMock, projects, viewer: 'jo-park', browse, goTo: [], name: 'Rowan', yourDay,
+    signOut: signOutMock, projects, viewer: 'jo-park', browse, goTo: [], name: 'Rowan', yourDay, news,
     week: { data: weekOnce(), loading: false, failed: false, load: weekLoadMock },
     fetching, weekRule: { start: settings.weekStart, weekends: settings.showWeekends },
   }),
@@ -63,6 +65,8 @@ vi.mock('../state/useMyWork', () => ({
 
 const { default: App } = await import('./App')
 
+/** The board without its first work card, as the refresh before had it. */
+const before = { ...board, cells: { ...board.cells, work: { ...board.cells.work, next: board.cells.work.next.slice(1) } } }
 const EXPANDED: Settings = { ...DEFAULT_SETTINGS, expanded: true }
 const key = (k: string, init: KeyboardEventInit = {}, target: Element = document.body) =>
   fireEvent.keyDown(target, { key: k, ...init })
@@ -1201,5 +1205,25 @@ describe('every key in the shortcut list', () => {
     settings = EXPANDED
     expect(PRESS[k], `no case for ${k}`).toBeDefined()
     PRESS[k]()
+  })
+})
+
+describe('App: what a refresh changed', () => {
+  afterEach(() => { news = null })
+
+  it('is marked in the board and the table alike, and not on a browsed past day', () => {
+    settings = EXPANDED
+    news = { board: before, id: 'r1', of: 'mine', asked: '' }
+    const { container, rerender } = render(<App />)
+    expect(container.querySelector('.chg-tag')).toBeNull()
+    news = { board, id: 'r2', of: 'mine', asked: '' }
+    rerender(<App />)
+    expect(container.querySelector(`[data-flip="${board.cells.work.next[0].key}"] .chg-tag`)).toHaveTextContent('New')
+    settings = { ...EXPANDED, view: 'table' }
+    rerender(<App />)
+    expect(container.querySelector('tr .chg-tag')).toHaveTextContent('New')
+    browse = { ...browse, day: '2026-12-15' }
+    rerender(<App />)
+    expect(container.querySelector('.chg-tag')).toBeNull()
   })
 })

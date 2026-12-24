@@ -4,11 +4,13 @@ import type { Board, Card, ChecksState, Lane, ParentSummary, Person, ProjectValu
 import type { CardSize } from '../../rules/cardSize'
 import { statusTone } from '../../rules/statusTone'
 import { isHighPriority } from '../../rules/note'
+import { NO_CHANGES, type CardChange, type CardChanges } from '../../rules/changed'
 import { chooseValues } from '../../rules/projectChoice'
 import { cardValues } from '../../rules/signal'
 import { dateOf, dueSignal } from '../../rules/time'
 import { laneName, stepFocus } from '../board/BoardView'
 import { DimNote } from '../board/Card'
+import { arrived, changedPart, ChangeTag } from '../ChangeTag'
 import { Collapse, FOLD_MS, FoldRows } from '../Collapse'
 import { NumberLink } from '../NumberLink'
 import { Icon, type OcticonName } from '../Icon'
@@ -157,12 +159,12 @@ function rowIcon(row: RowData, isParent: boolean): { name: OcticonName; tone: st
   return row.lane === 'done' ? { name: 'issue-closed', tone: 'i-mrg' } : { name: 'issue-opened', tone: 'i-ok' }
 }
 
-function StatusCell({ row }: { row: RowData }) {
+function StatusCell({ row, change }: { row: RowData; change?: CardChange }) {
   if (row.review) return <span className="pl review">{REVIEW_STATUS[row.lane]}</span>
   const option = row.values?.status?.option
   if (!option) return <span className="fa">No status</span>
   // By its value, never by the group it sits in: the same status reads the same here as on a board card.
-  return <span className={`pl ${statusTone(option, row.statusLane ?? row.lane)}`}>{option}</span>
+  return <span className={`pl ${statusTone(option, row.statusLane ?? row.lane)}${changedPart(change, 'status')}`}>{option}</span>
 }
 
 function TargetCell({ row, today }: { row: RowData; today: Date }) {
@@ -210,8 +212,9 @@ const CHECKS_PILL: Record<Exclude<ChecksState, 'none'>, { text: string; tone: st
  * The Checks column: a quiet pill per listed pull, on the same line as its number, an empty line where a pull
  * has none; then, on its own line, who asked for the review. Nothing to say leaves the cell empty.
  */
-function ChecksCell({ row }: { row: RowData }) {
-  const checks = rowPulls(row.item).slice(0, SHOWN_PULLS).map(checksOf)
+function ChecksCell({ row, change }: { row: RowData; change?: CardChange }) {
+  const pulls = rowPulls(row.item).slice(0, SHOWN_PULLS)
+  const checks = pulls.map(checksOf)
   const anyChecks = checks.some((c) => c !== 'none')
   if (!anyChecks && !row.from) return null
   return (
@@ -219,7 +222,7 @@ function ChecksCell({ row }: { row: RowData }) {
       {anyChecks && checks.map((c, i) => {
         if (c === 'none') return <span key={i} className="pr-line" />
         const pill = CHECKS_PILL[c]
-        return <span key={i} className="pr-line"><span className={`ck ${pill.tone}`}><Icon name={pill.icon} size={12} />{pill.text}</span></span>
+        return <span key={i} className="pr-line"><span className={`ck ${pill.tone}${changedPart(change, `checks:${pulls[i].number}`)}`}><Icon name={pill.icon} size={12} />{pill.text}</span></span>
       })}
       {row.from && (
         <span className="pr-line pr-from">
@@ -236,13 +239,13 @@ function ChecksCell({ row }: { row: RowData }) {
   )
 }
 
-function Cell({ column, row, today, onOpen }: {
-  column: Exclude<ColumnId, 'title'>; row: RowData; today: Date; onOpen?(url: string): void
+function Cell({ column, row, today, onOpen, change }: {
+  column: Exclude<ColumnId, 'title'>; row: RowData; today: Date; onOpen?(url: string): void; change?: CardChange
 }) {
   const v = row.values
   switch (column) {
     case 'project': return row.project ?? <span className="fa">No project</span>
-    case 'status': return <StatusCell row={row} />
+    case 'status': return <StatusCell row={row} change={change} />
     case 'size': return sizeText(v) ?? DASH
     case 'priority': {
       if (!v?.priority) return DASH
@@ -250,7 +253,7 @@ function Cell({ column, row, today, onOpen }: {
     }
     case 'target': return <TargetCell row={row} today={today} />
     case 'prs': return <PullsCell row={row} onOpen={onOpen} />
-    case 'checks': return <ChecksCell row={row} />
+    case 'checks': return <ChecksCell row={row} change={change} />
     case 'updated': return dayLabel(new Date(row.item.updatedAt))
     default: {
       const _exhaustive: never = column
@@ -346,7 +349,7 @@ function ColumnsMenu({ hidden, onChange }: { hidden: string[]; onChange(cols: st
 
 // Table -------------------------------------------------------------------------------------------
 
-function ProgressBar({ s }: { s: ParentSummary }) {
+function ProgressBar({ s, className }: { s: ParentSummary; className: string }) {
   return (
     <>
       <span className="mb" aria-hidden="true">
@@ -354,7 +357,7 @@ function ProgressBar({ s }: { s: ParentSummary }) {
         <i className="p" style={{ flexGrow: s.progress }} />
         <i className="t" style={{ flexGrow: s.next }} />
       </span>
-      <span className="mbc">{s.done} of {s.total}</span>
+      <span className={`mbc${className}`}>{s.done} of {s.total}</span>
     </>
   )
 }
@@ -372,6 +375,9 @@ export interface TableViewProps {
   onOpen?(url: string): void
   /** Fetches an item's description when its details open. */
   loadDescription?(id: string): Promise<string | null>
+  /** What the last refresh changed, by card: marked until it has been seen, then `fading`. */
+  changes?: CardChanges
+  fading?: boolean
 }
 
 /** What a click in a row may hit and still mean "the row": anything but its own controls. */
@@ -379,6 +385,7 @@ const CONTROL = 'a, button, input, select, textarea'
 
 export function TableView({
   board, hidden, onHiddenChange, doneWindowDays = 7, menuHost, cardSize = 'medium', onOpen, loadDescription,
+  changes = NO_CHANGES, fading = false,
 }: TableViewProps) {
   const wrap = useRef<HTMLDivElement>(null)
   // One scroller both ways, so the head can stick while the rows scroll: both axes fade (CSS .fade-xy).
@@ -492,8 +499,9 @@ export function TableView({
     const kidsOpen = opts.parent ? expanded.has(opts.parent.key) : false
     const icon = rowIcon(row, s !== null)
     const isOpen = open && openKey === row.key
+    const change = changes.get(row.key)
     const classes = ['row', s && 'parent', opts.kid && 'child', isOpen && 'open',
-      row.lane === 'done' && 'done', row.dim && 'dim', !open && 'shut'].filter(Boolean).join(' ')
+      row.lane === 'done' && 'done', row.dim && 'dim', !open && 'shut', arrived(change) && 'chg-row'].filter(Boolean).join(' ')
     return (
       // A click on the row opens its details under it; only Open on GitHub and a number, its own or a pull request's, leave the app.
       <tr key={row.key} className={classes} data-row={row.key} onClick={onRowClick(row.key)}>
@@ -504,7 +512,7 @@ export function TableView({
               <button type="button" className="tl" data-card="" aria-expanded={isOpen}>
                 <NumberLink number={row.item.number} url={row.item.url} onOpen={onOpen} />{' '}{row.item.title}<DimNote dim={row.dim} />
               </button>
-              {s && s.total > 0 && <ProgressBar s={s} />}
+              {s && s.total > 0 && <ProgressBar s={s} className={changedPart(change, 'progress')} />}
               {/* A chevron beside the progress, so it never reads like a group heading's triangle. */}
               {s && s.children.length > 0 && (
                 <button
@@ -515,11 +523,12 @@ export function TableView({
                   <Icon name="chevron-down" size={12} className="chev" />
                 </button>
               )}
+              <ChangeTag change={change} />
             </>
           ), 'cell ct')}
         </td>
         {columns.filter((c) => c.id !== 'title').map((c) => (
-          <td key={c.id} className={`c-${c.id}`}>{cell(open, enter, <Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} onOpen={onOpen} />)}</td>
+          <td key={c.id} className={`c-${c.id}`}>{cell(open, enter, <Cell column={c.id as Exclude<ColumnId, 'title'>} row={row} today={today} onOpen={onOpen} change={change} />)}</td>
         ))}
       </tr>
     )
@@ -606,7 +615,7 @@ export function TableView({
       {menuHost ? createPortal(menu, menuHost) : <div className="table-tools">{menu}</div>}
       <div className="tw">
         <div className="tw-wrap fade-xy" ref={wrapRef}>
-          <table className={`tbl size-${cardSize}${pastDay ? ' past-day' : ''}`}>
+          <table className={`tbl size-${cardSize}${pastDay ? ' past-day' : ''}${fading ? ' chg-fading' : ''}`}>
             <thead ref={headRef}>
               <tr>
                 {columns.map((c) => {

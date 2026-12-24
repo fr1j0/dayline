@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { board } from '../../preview/fixtures'
 import type { Board, ProjectMeta, RowKind, WorkItem } from '../../domain/types'
 import { buildBoard } from '../../rules/board'
+import type { CardChange } from '../../rules/changed'
 import { CLOSE_MS } from '../Collapse'
 import { BoardView } from './BoardView'
 
@@ -380,13 +381,6 @@ describe('BoardView folding motion', () => {
 
 describe('BoardView motion', () => {
   const firstKey = board.cells.work.next[0].key
-  /** The fixture board with its first Next card moved to In progress. */
-  const moved = (): Board => {
-    const cells = structuredClone(board.cells)
-    const [card] = cells.work.next.splice(0, 1)
-    cells.work.progress.unshift({ ...card, lane: 'progress' })
-    return { ...board, cells }
-  }
 
   it('marks every card for the layout animation by its key, and lets each column clip it', () => {
     const { container } = render(<BoardView board={board} onOpen={() => {}} />)
@@ -397,18 +391,35 @@ describe('BoardView motion', () => {
     for (const list of container.querySelectorAll('.col-list')) expect(list).toHaveAttribute('data-flip-clip')
   })
 
-  it('glows a card whose state changed with a refresh, once, and never on the first load', () => {
-    vi.useFakeTimers()
-    const { container, rerender } = render(<BoardView board={board} onOpen={() => {}} refreshId="r1" />)
-    expect(container.querySelector('.cd.glow')).toBeNull()
-    // The same refresh with other data (a filter, a day) is not a refresh: nothing glows.
-    rerender(<BoardView board={moved()} onOpen={() => {}} refreshId="r1" />)
-    expect(container.querySelector('.cd.glow')).toBeNull()
-    rerender(<BoardView board={board} onOpen={() => {}} refreshId="r2" />)
-    expect([...container.querySelectorAll('.cd.glow')].map((c) => c.getAttribute('data-flip'))).toEqual([firstKey])
-    act(() => { vi.advanceTimersByTime(1000) })
-    expect(container.querySelector('.cd.glow')).toBeNull()
-    vi.useRealTimers()
+  it('says what a refresh did: a new card, the column one came from in its colour, and just the part that changed', () => {
+    const mark = (over: Partial<CardChange>): CardChange => ({ was: null, isNew: false, from: null, parts: new Set(), ...over })
+    const [a, b] = board.cells.work.next
+    const failing = board.cells.bugs.progress.find((c) => c.signal)!
+    const changes = new Map([[a.key, mark({ isNew: true })], [b.key, mark({ from: 'progress' })], [failing.key, mark({ parts: new Set(['signal']) })]])
+    const { container, rerender } = render(<BoardView board={board} onOpen={() => {}} changes={changes} />)
+    const at = (key: string) => container.querySelector(`article[data-flip="${key}"]`)!
+    expect(at(a.key)).toHaveClass('chg-card')
+    expect(at(a.key).querySelector('.chg-tag')).toHaveTextContent(/^New$/)
+    expect(at(b.key).querySelector('.chg-tag.doing')).toHaveTextContent(/^From In progress$/)
+    expect(at(failing.key)).not.toHaveClass('chg-card')
+    expect(at(failing.key).querySelector('.chg')).toHaveTextContent(failing.signal!.text)
+    expect(container.querySelectorAll('.chg')).toHaveLength(1)
+    rerender(<BoardView board={board} onOpen={() => {}} changes={changes} fading />)
+    expect(container.querySelector('.board')).toHaveClass('chg-fading')
+    rerender(<BoardView board={board} onOpen={() => {}} />)
+    expect(container.querySelector('.chg-card, .chg-tag, .chg, .chg-fading')).toBeNull()
+  })
+
+  it('outlines a parent\'s progress and a large card\'s pull request when that is what changed', () => {
+    const parent = board.cells.work.progress.find((c) => c.parent)!
+    const [bug] = board.cells.bugs.progress
+    const pull = { number: 90, url: 'https://github.com/acme/app/pull/90', state: 'open' as const, isDraft: false, checks: 'fail' as const, reviewDecision: null }
+    const pulled = { ...bug, item: { ...bug.item, pulls: [pull] } }
+    const b = { ...board, cells: { ...board.cells, bugs: { ...board.cells.bugs, progress: [pulled] } } }
+    const mark = (part: string): CardChange => ({ was: null, isNew: false, from: null, parts: new Set([part]) })
+    const changes = new Map([[parent.key, mark('progress')], [pulled.key, mark('checks:90')]])
+    const { container } = render(<BoardView board={b} onOpen={() => {}} cardSize="large" changes={changes} />)
+    expect([...container.querySelectorAll('.chg')].map((e) => e.classList[0]).sort()).toEqual(['pb-b', 'prl-b'])
   })
 })
 
