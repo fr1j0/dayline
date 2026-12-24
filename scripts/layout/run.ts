@@ -691,7 +691,7 @@ function metricsProblems(wide: boolean): string[] {
   if (document.querySelector('.mt-head .mt-pick')?.textContent === 'All repositories' && !document.querySelector('.mt-head .mt-failed') && dates.scrollWidth > dates.clientWidth) out.push(`the header's dates are cut short: ${dates.scrollWidth}px in ${dates.clientWidth}`)
   const line = [...document.querySelectorAll('.mt-head > *')]
   line.forEach((a, i) => { for (const b of line.slice(i + 1)) if (meet(box(a), box(b), 2)) out.push(`"${a.textContent}" touches "${b.textContent}" in the header`) })
-  for (const el of document.querySelectorAll('.mt-head > :not(.mt-range), .mt-foot > *')) {
+  for (const el of document.querySelectorAll('.mt-head > :not(.mt-range, .mt-busy:not(.on)), .mt-foot > *')) {
     if (el.scrollWidth > el.clientWidth + 0.5) out.push(`"${el.textContent}" is cut short`)
   }
   return out
@@ -1008,7 +1008,7 @@ const CHECKS: Check[] = [
         // A scope with nothing in it has no repository to show.
         .filter((p) => !(nothing && p.startsWith('"acme/api" is missing')))
       problems.push(...await page.evaluate(metricsFit, height >= 880))
-      const line = () => page.evaluate(() => [...document.querySelectorAll('.mt-head > :not(.mt-range, .mt-busy:empty), .mt-head .mt-pick')].map((e) => {
+      const line = () => page.evaluate(() => [...document.querySelectorAll('.mt-head > :not(.mt-range, .mt-busy:not(.on)), .mt-head .mt-pick')].map((e) => {
         const r = e.getBoundingClientRect()
         const out = r.left < 0 || r.right > innerWidth - 27.5 || r.height > 32.5
         return { at: e.matches('.filter, .mt-pick') ? `${r.right} ${r.top}` : `${r.left} ${r.top}`, bad: out ? `"${e.textContent}" does not fit the header` : '' }
@@ -1073,7 +1073,7 @@ const CHECKS: Check[] = [
       return problems
     },
   }))),
-  // Read again behind the page: the rings, the numbers that change and their marks take no place of their own, and fit.
+  // Read again behind the page: the ring, the numbers that change and their marks take no place of their own, and fit.
   ...([[820, 520], [960, 880], [1180, 880]] as const).map(([width, height]): Check => ({
     name: `Flow at ${width}×${height}, read again: nothing moves while it is read, as it lands, or if it fails`,
     view: 'expanded',
@@ -1085,24 +1085,14 @@ const CHECKS: Check[] = [
           .map((el, i) => { const r = el.getBoundingClientRect(); return [`${i} ${el.tagName} in ${el.closest('.mt-cell, .mt-panel, .mt-head')?.querySelector('h1, h2')?.textContent}`, [r.left, r.top, r.height].map((n) => Math.round(n * 2) / 2).join(' ')] })))
       const at = await places()
       const problems: string[] = []
-      for (const [step, shown] of [['reading', '.mt-grid .mt-ring'], ['landed', '.mt-was'], ['failed', '.mt-head .mt-failed']] as const) {
+      for (const [step, shown] of [['reading', '.mt-busy.on'], ['landed', '.mt-was'], ['failed', '.mt-head .mt-failed']] as const) {
         await harness(`reread('${step}')`)(page)
-        await page.waitForSelector(shown)
+        // There, if not seen yet: it fades in, and the animations stand still until they are settled.
+        await page.waitForSelector(shown, { state: 'attached' })
         await settle(page)
         const now = await places()
         for (const [what, place] of Object.entries(at)) if (now[what] !== place) problems.push(`${step}: ${what} at ${now[what]}, not ${place}`)
         problems.push(...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `${step}: ${p}`))
-        problems.push(...await page.evaluate((step) => {
-          const cut: string[] = []
-          for (const ring of document.querySelectorAll('.mt-grid .mt-ring')) {
-            const r = ring.getBoundingClientRect()
-            for (const el of ring.closest('.mt-cell-h, .mt-panel-h')!.querySelectorAll('.mt-aside, .mt-def, .mt-pick, .st-seg')) {
-              const o = el.getBoundingClientRect()
-              if (r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom) cut.push(`${step}: a ring covers "${el.textContent}"`)
-            }
-          }
-          return cut
-        }, step))
       }
       return problems
     },

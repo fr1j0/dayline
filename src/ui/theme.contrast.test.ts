@@ -196,6 +196,18 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     for (const ink of ['tx', 'mt', 'fa', 'ok', 'bad', 'ac']) expect(ratio(c(ink), c('acbg')), ink).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('what a refresh changed stays readable at the strongest of its pulse', () => {
+    for (const ink of ['tx', 'mt', 'fa', 'ok', 'bad', 'due', 'mrg', 'rv', 'ac', 'done-tx', 'done-mt']) expect.soft(ratio(c(ink), c('flash')), ink).toBeGreaterThanOrEqual(ink === 'tx' ? 7 : 4)
+    // A figure and a chart's label pulse stronger, in an ink that turns with the tint: readable all the way down.
+    const turn = Number(/@keyframes flash-hi \{[\s\S]*?\n {2}(\d+)% \{ color: var\(--flash-ink\)/.exec(css)![1])
+    for (let at = 15; at <= 100; at += 1) {
+      const t = (at - 15) / 85
+      const tint = [0, 1, 2].map((i) => c('flash-hi')[i] * (1 - t) + c('acbg')[i] * t).concat(1) as RGBA
+      expect.soft(ratio(c(at <= turn ? 'flash-ink' : 'tx'), tint), `${at}%`).toBeGreaterThanOrEqual(3.9)
+    }
+    expect(ratio(c('flash'), c('panel'))).toBeGreaterThan(ratio(c('acbg'), c('panel')))
+  })
+
   it('a card a refresh marked stays readable on --acbg, and its tag reads on every column\'s ink', () => {
     for (const ink of ['tx', 'mt', 'fa', 'ok', 'bad', 'due', 'mrg', 'rv', 'done-tx', 'done-mt']) expect(ratio(c(ink), c('acbg')), ink).toBeGreaterThanOrEqual(4.5)
     for (const fill of ['ac', ...LANES.map((l) => `lane-${l}-ink`)]) expect(ratio(c('card'), c(fill)), fill).toBeGreaterThanOrEqual(4.5)
@@ -326,8 +338,10 @@ describe('theme.css opacity', () => {
   // its content gone after the 200ms close) or mid-transition, and at rest open it is 1. @starting-style is
   // the same fold's first frame for a table row a fold adds (.collapse.open.enter). @keyframes pop-in is a
   // popover's first frame as it opens, and @keyframes su-in Standup's; both end at full opacity.
+  // Flow's "Syncing…" is at 0 only while hidden from view as well, and at 1 all the time it is said.
   const ALLOWED = [
     '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style', '@keyframes su-in', '@keyframes su-beat',
+    '.mt-head .mt-busy',
   ]
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
     .filter((m) => /(^|[;\s])opacity:\s*(0?\.\d+|0)\s*(;|$)/.test(m[2]))

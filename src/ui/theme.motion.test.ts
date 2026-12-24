@@ -38,6 +38,13 @@ describe('motion tokens', () => {
     expect(declarations).toContainEqual(['animation', 'sk-sweep var(--t-shimmer) linear infinite'])
   })
 
+  it('pulses what a refresh changed once, in place: a tint, a stroke or a ring, never a size', () => {
+    const pulses = declarations.filter(([prop, value]) => prop === 'animation' && value.startsWith('flash'))
+    expect(new Set(pulses.map(([, value]) => value.split(' ')[0]))).toEqual(new Set(['flash', 'flash-hi', 'flash-ring', 'flash-tag', 'flash-plate', 'flash-word', 'flash-cell']))
+    for (const [, value] of pulses) expect(value).toMatch(/^[\w-]+ var\(--t-pulse\) linear$/)
+    for (const [, body] of css.matchAll(/@keyframes flash[\w-]*\s*\{([^}]*\})/g)) expect(body).not.toMatch(/transform|width:(?! 7)|height|padding|margin/)
+  })
+
   it('makes every transition and animation instant under reduced motion, with one global guard', () => {
     const media = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\})\s*\}/g)].map((m) => m[1])
     const guard = media.find((m) => /\*,\s*\*::before,\s*\*::after\s*\{/.test(m))

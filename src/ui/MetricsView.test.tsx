@@ -173,22 +173,27 @@ describe('MetricsView', () => {
         <MetricsView week={{ ...week, ...w }} history={{ ...history, ...over }} now={NOW} notice={null} {...GRID} {...props} onClose={onClose} onOpen={vi.fn()} />)
       return { container, show, history }
     }
-    const rings = (container: HTMLElement) => [...container.querySelectorAll('.mt-grid h2')]
-      .filter((h) => h.parentElement!.querySelector('.mt-ring')).map((h) => h.textContent)
 
-    it('has a ring at the top and by each panel still waited for, with no words, and none once done', () => {
+    it('says Syncing… once, at the top, beside its ring, and keeps the place while it fades in and out', () => {
       const { container, show } = page()
-      expect(container.querySelector('.mt-ring')).toBeNull()
+      const busy = container.querySelector('.mt-head .mt-busy')!
+      const ring = () => Number(container.querySelector('.mt-ring .left')!.getAttribute('stroke-dashoffset'))
+      expect(busy).not.toHaveClass('on')
+      expect(screen.queryByRole('progressbar')).toBeNull()
       show({ loading: true })
-      expect(screen.getByRole('progressbar', { name: 'Updating Flow' })).toHaveTextContent(/^$/)
-      expect(rings(container)).toEqual(['Throughput', 'PR cycle time', 'Review time', 'Cycle time per merged PR', 'Your open pull requests', 'Finished per week', 'Review requests to you'])
       act(() => setReadProgress({ part: .6, waiting: ['issues', 'teams'] }))
-      expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60')
-      expect(rings(container)).not.toContain('Your open pull requests')
-      act(() => setReadProgress({ part: .9, waiting: ['issues'] }))
-      expect(rings(container)).toEqual(['Throughput', 'PR cycle time', 'Cycle time per merged PR', 'Finished per week'])
+      expect(busy).toHaveClass('on')
+      expect(busy).toHaveTextContent(/^Syncing\.\.\.$/)
+      expect(screen.getByRole('progressbar', { name: 'Syncing Flow' })).toHaveAttribute('aria-valuenow', '60')
+      expect(container.querySelectorAll('.mt-ring')).toHaveLength(1)
+      expect(ring()).toBeGreaterThan(0)
+      // Done: the ring is whole as it fades.
+      act(() => setReadProgress(null))
       show({ loading: false })
-      expect(container.querySelector('.mt-ring')).toBeNull()
+      expect(container.querySelector('.mt-head .mt-busy')).toBe(busy)
+      expect(busy).not.toHaveClass('on')
+      expect(ring()).toBe(0)
+      expect(screen.queryByRole('progressbar')).toBeNull()
       expect(container.querySelector('.mt-hit')).toBeNull()
     })
 
@@ -251,13 +256,13 @@ describe('MetricsView', () => {
   it('heads the page with the week so far, and what it is compared with', () => {
     const { unmount } = view()
     expect(screen.getByRole('heading', { level: 1, name: 'Flow' })).toBeInTheDocument()
-    expect(screen.getByText('This week, Mon 14 – Wed 16 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    expect(document.querySelector('.mt-range')).toHaveTextContent('This week, Mon 14 – Wed 16 Dec · compared with your previous 4 weeks')
     unmount()
     const monday = view({ now: new Date('2026-12-14T08:00:00+07:00') })
-    expect(screen.getByText('This week, Mon 14 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    expect(document.querySelector('.mt-range')).toHaveTextContent('This week, Mon 14 Dec · compared with your previous 4 weeks')
     monday.unmount()
     view({ now: new Date('2026-12-02T08:00:00+07:00') })
-    expect(screen.getByText('This week, Mon 30 Nov – Wed 2 Dec · compared with your previous 4 weeks')).toBeInTheDocument()
+    expect(document.querySelector('.mt-range')).toHaveTextContent('This week, Mon 30 Nov – Wed 2 Dec · compared with your previous 4 weeks')
   })
 
   it('shows the strip: four measures, each with its definition, change, usual and weekly chart', () => {
