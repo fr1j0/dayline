@@ -33,7 +33,7 @@ import { browseBounds, canBrowse, stepDay } from '../rules/browse'
 import type { BrowseProps } from '../ui/Header'
 import { splitQuery } from '../rules/query'
 import {
-  board, boardFor, busyHistory, busyItems, cutHistory, emptyHistory, filterProjects, metricsItems, previewHistory, projects, refreshedBoard, teamsHistory, today, weekData,
+  board, boardFor, busyHistory, busyItems, cutHistory, emptyHistory, filterProjects, laterHistory, metricsItems, previewHistory, projects, refreshedBoard, teamsHistory, today, weekData,
 } from './fixtures'
 import '../ui/theme.css'
 
@@ -261,7 +261,13 @@ function Preview() {
   }), [weekLoading])
   // Metrics reads more open work of yours than the other pages do, and the history ?history= asks for.
   const metricsWeek = React.useMemo(() => ({ ...week, data: { ...week.data, items: params.get('history') === 'busy' ? busyItems : metricsItems } }), [week])
-  const history = React.useMemo(() => previewMetricsHistory(params.get('history')), [])
+  // ?harness=1: the history as it is read again behind the page.
+  const [reread, setReread] = useState<'reading' | 'landed' | 'failed' | null>(null)
+  const history = React.useMemo(() => {
+    const first = previewMetricsHistory(params.get('history'))
+    if (reread === 'reading') return { ...first, loading: true }
+    return reread === 'landed' ? { ...first, data: laterHistory } : reread === 'failed' ? { ...first, failed: true } : first
+  }, [reread])
   const notice: ReadyNotice | null = kind === 'offline' ? { kind, since: updated }
     : kind === 'scope' ? { kind, missing: ['read:project'] } : kind === 'auth' ? { kind }
       : kind === 'rate' ? { kind: 'rate_limited', until: new Date(Date.now() + 15 * 60_000).toISOString() }
@@ -273,7 +279,10 @@ function Preview() {
     if (params.has('harness')) Object.assign(window, {
       harness: {
         notice: setKind, refreshData: (kind: 'more' | 'top' | 'needs' = 'more') => setRefreshed(kind), weekLoading: setWeekLoading,
-        fetching: setFetching,
+        fetching: setFetching, reread: (to: 'reading' | 'landed' | 'failed') => {
+          setReadProgress(to === 'reading' ? { part: .4, waiting: ['merged', 'issues', 'reviews', 'open'] } : null)
+          setReread(to)
+        },
       },
     })
   }, [])

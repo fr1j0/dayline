@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Board, Card, Lane, MetricsHistory, OpenPull, ReviewRequestRecord, RowKind, WorkItem } from '../domain/types'
 import type { RecapData } from '../rules/recap'
 import type { MetricsHistoryState } from '../state/useMetricsHistory'
+import { setReadProgress } from '../state/readProgress'
 import type { Week } from '../state/useMyWork'
 import type { OpenColumn, ReviewColumn, Sort } from '../rules/engineering'
 import { MetricsView } from './MetricsView'
@@ -162,6 +163,89 @@ describe('MetricsView', () => {
     rerender(page({ data: { ...HISTORY, closedIssues: HISTORY.closedIssues.slice(0, -1) } }))
     kept()
     expect(cell('Throughput').querySelector('.mt-n')).toHaveTextContent(/^6$/)
+  })
+
+  describe('read again behind the page', () => {
+    afterEach(() => act(() => setReadProgress(null)))
+    const page = () => {
+      const { rerender, week, history, onClose, container } = view()
+      const show = (over: Partial<MetricsHistoryState>, props: Partial<typeof GRID> = {}, w: Partial<Week> = {}) => rerender(
+        <MetricsView week={{ ...week, ...w }} history={{ ...history, ...over }} now={NOW} notice={null} {...GRID} {...props} onClose={onClose} onOpen={vi.fn()} />)
+      return { container, show, history }
+    }
+    const rings = (container: HTMLElement) => [...container.querySelectorAll('.mt-grid h2')]
+      .filter((h) => h.parentElement!.querySelector('.mt-ring')).map((h) => h.textContent)
+
+    it('has a ring at the top and by each panel still waited for, with no words, and none once done', () => {
+      const { container, show } = page()
+      expect(container.querySelector('.mt-ring')).toBeNull()
+      show({ loading: true })
+      expect(screen.getByRole('progressbar', { name: 'Updating Flow' })).toHaveTextContent(/^$/)
+      expect(rings(container)).toEqual(['Throughput', 'PR cycle time', 'Review time', 'Cycle time per merged PR', 'Your open pull requests', 'Finished per week', 'Review requests to you'])
+      act(() => setReadProgress({ part: .6, waiting: ['issues', 'teams'] }))
+      expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60')
+      expect(rings(container)).not.toContain('Your open pull requests')
+      act(() => setReadProgress({ part: .9, waiting: ['issues'] }))
+      expect(rings(container)).toEqual(['Throughput', 'PR cycle time', 'Cycle time per merged PR', 'Finished per week'])
+      show({ loading: false })
+      expect(container.querySelector('.mt-ring')).toBeNull()
+      expect(container.querySelector('.mt-hit')).toBeNull()
+    })
+
+    it('marks only what changed: the figure and what it was, its cell and week, a new row, a new status', () => {
+      const { container, show } = page()
+      const [first, ...others] = HISTORY.openPulls
+      show({ data: {
+        ...HISTORY,
+        merged: [...HISTORY.merged, merged(418, '2026-12-16T09:00:00+07:00', 51 * HOUR)],
+        openPulls: [{ ...first, checks: 'pass' }, others[1], openPull(426, 'Log slow queries', HOUR)],
+      } })
+      expect(cell('Throughput').querySelector('.mt-n.mt-hit')).toHaveTextContent(/^8$/)
+      expect(cell('Throughput').querySelector('.mt-was')).toHaveTextContent(/^was 7$/)
+      expect(cell('PR cycle time').querySelector('.mt-was')).toHaveTextContent(/^was 1d 4h$/)
+      for (const name of ['Review time', 'Work in progress']) expect(cell(name).querySelector('.mt-hit, .mt-was')).toBeNull()
+      expect(region('Cycle time per merged PR').querySelectorAll('.mt-hit')).toHaveLength(1)
+      expect(region('Finished per week').querySelectorAll('.mt-hit')).toHaveLength(1)
+      for (const name of ['Open work by age', 'Review requests to you']) expect(region(name).querySelector('.mt-hit')).toBeNull()
+      const marked = [...region('Your open pull requests').querySelectorAll('.mt-hit')]
+      expect(marked.map((el) => [el.tagName, el.textContent])).toEqual([['TR', expect.stringContaining('#426 Log slow queries')], ['SPAN', 'passing']])
+      expect(container.querySelectorAll('.mt-was')).toHaveLength(2)
+    })
+
+    it("marks the board's own numbers too, and how many you reviewed", () => {
+      const { show } = page()
+      show({ data: { ...HISTORY, requests: HISTORY.requests.map((r) => (r.number === 368 ? { ...r, reviewedAt: '2026-12-16T09:00:00+07:00' } : r)) } },
+        {}, { data: { ...DATA, items: OPEN.slice(1) } })
+      expect(cell('Work in progress').querySelector('.mt-was')).toHaveTextContent(/^was 4$/)
+      expect(region('Open work by age').querySelectorAll('.mt-hit')).toHaveLength(1)
+      expect([...cell('Review time').querySelectorAll('.mt-fig.mt-hit')].map((el) => el.textContent)).toEqual(['4', '4'])
+    })
+
+    it("does not compare this week's first figure with last week's", () => {
+      const before = { ...HISTORY, merged: HISTORY.merged.filter((p) => p.mergedAt < '2026-12-14') }
+      const { rerender, week, history, onClose } = view({ history: { data: before } })
+      rerender(<MetricsView week={week} history={{ ...history, data: HISTORY }} now={NOW} notice={null} {...GRID} onClose={onClose} onOpen={vi.fn()} />)
+      expect(cell('PR cycle time').querySelector('.mt-n.mt-hit')).not.toBeNull()
+      expect(cell('PR cycle time').querySelector('.mt-was')).toBeNull()
+    })
+
+    it('marks nothing for another choice of repositories, view or requests', () => {
+      const { container, show } = page()
+      show({}, { scope: ['acme/api'] })
+      show({}, { cycleView: 'map' as 'grid', reviewFilter: ['team'] })
+      show({})
+      expect(container.querySelector('.mt-hit, .mt-was')).toBeNull()
+    })
+
+    it('says so at the top when it fails, with a way to read again however fresh the numbers are', () => {
+      const { show, history } = page()
+      show({ failed: true })
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent(/^Couldn't updateTry again$/)
+      expect(alert.closest('.mt-head')).not.toBeNull()
+      fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+      expect(history.load).toHaveBeenLastCalledWith(true)
+    })
   })
 
   it('heads the page with the week so far, and what it is compared with', () => {
@@ -816,7 +900,6 @@ describe('MetricsView', () => {
     const { container } = view({ history: { data: { ...HISTORY, truncated: { merged: true, issues: false, requests: false, waiting: false, open: false } } } })
     const foot = container.querySelector('footer')!
     expect([...foot.children].map((c) => c.textContent)).toEqual([
-      'From GitHub, fetched 09:42.',
       'Medians over merged pull requests and submitted reviews; usual is the median of your previous 4 weeks.',
       'Showing part of your merged pull requests.',
     ])

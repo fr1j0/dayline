@@ -192,6 +192,10 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     expect(ratio(c('key-pop'), c('pop'))).toBeGreaterThanOrEqual(1.05)
   })
 
+  it('what changed in Flow stays readable on the --acbg that marks it, statuses and sizes too', () => {
+    for (const ink of ['tx', 'mt', 'fa', 'ok', 'bad', 'ac']) expect(ratio(c(ink), c('acbg')), ink).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('the applied view chip and the saved-view token read in accent ink on --acbg, their … icon at 3:1', () => {
     expect(ratio(c('ac'), c('acbg'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('mt'), c('acbg'))).toBeGreaterThanOrEqual(3)

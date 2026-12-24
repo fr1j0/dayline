@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ReadProgress } from './reads'
+import type { HistoryPart, ReadProgress } from './reads'
 import { FINISHED_PAGING, REQUESTS_PAGING, WAITING_PAGING, fetchHistory, resolveRequests, waitingRequest, weekRanges } from './history'
 import { HISTORY_ISSUES_QUERY, HISTORY_MERGED_QUERY, HISTORY_OPEN_QUERY, HISTORY_REQUESTS_QUERY, HISTORY_WAITING_QUERY } from './queries'
 
@@ -270,6 +270,37 @@ describe('fetchHistory', () => {
     expect(said[said.length - 1]).toEqual({ part: 1, waiting: [] })
   })
 
+  it('hands over each part as soon as all of it is read, the same as in the end', async () => {
+    const parts: HistoryPart[] = []
+    const { impl } = fakeGithub({ merged: [mergedPull(1)] })
+    let release!: () => void
+    const held = new Promise<void>((r) => { release = r })
+    const slow = (async (url: string, init: { body: string }) => {
+      if (init.body.includes('is:closed')) await held
+      return impl(url, init)
+    }) as typeof fetch
+    const read = fetchHistory('tok', VIEWER, '2026-11-23', new Date(), slow, undefined, (p) => parts.push(p))
+    await vi.waitFor(() => expect(parts).toHaveLength(2))
+    // Merged pull requests wait for the issues they close: counted without them they would count twice.
+    expect(parts.map((p) => Object.keys(p.lists)).flat().sort()).toEqual(['openPulls', 'requests'])
+    release()
+    const out = await read
+    expect(parts).toHaveLength(3)
+    expect(parts[2].lists).toEqual({ merged: out.merged, closedIssues: out.closedIssues })
+    expect(Object.assign({}, ...parts.map((p) => p.truncated))).toEqual(out.truncated)
+  })
+
+  it('hands over nothing more once a search has failed', async () => {
+    const parts: HistoryPart[] = []
+    const { impl } = fakeGithub({ merged: Array.from({ length: 300 }, (_, i) => mergedPull(i + 1, '2026-12-16T09:00:00Z')) })
+    const failing = (async (url: string, init: { body: string }) => (
+      init.body.includes('is:open') ? new Response('', { status: 502 }) : impl(url, init)
+    )) as typeof fetch
+    await expect(fetchHistory('tok', VIEWER, '2026-11-23', new Date(), failing, undefined, (p) => parts.push(p))).rejects.toThrow('502')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(parts).toEqual([])
+  })
+
   it('asks for the login of every kind of requested reviewer that has one', () => {
     for (const type of ['User', 'Bot', 'Mannequin']) expect(HISTORY_OPEN_QUERY).toContain(`... on ${type} { login }`)
   })
@@ -421,7 +452,6 @@ describe('fetchHistory', () => {
     for (const [kind, asked] of [['reviewed', [true, false, false]], ['requested', [true, false]], ['open', [true, false]]] as const) {
       expect(calls.filter((c) => c.kind === kind).map((c) => c.teams), kind).toEqual(asked)
     }
-    expect(out.teamsLater).toBeUndefined()
   })
 
   it('fails as before on a scope the searches need for more than teams', async () => {
@@ -434,18 +464,18 @@ describe('fetchHistory', () => {
     expect(HISTORY_WAITING_QUERY).toMatch(/reviewRequests\(first: 100\) \{ pageInfo \{ hasNextPage \}/)
   })
 
-  it('reads your teams once more when they fail for a moment, and says when they are worth reading again', async () => {
+  it('reads your teams once more when they fail for a moment, then does without', async () => {
     const read = async (answers: unknown[]) => {
       let asked = 0
       const out = await fetchHistory('tok', VIEWER, '2026-11-16', new Date(), fakeGithub({ requested: [waits(3, 'design'), waits(4, 'platform')], orgs: () => answers[asked++] ?? answers[answers.length - 1] }).impl)
-      return { asked, later: out.teamsLater, teams: out.requests.map((r) => r.teams) }
+      return { asked, teams: out.requests.map((r) => r.teams) }
     }
     const broken = { errors: [{ message: 'Something went wrong' }] }
-    expect(await read([broken, orgs([org('acme', ['platform'])])])).toEqual({ asked: 2, later: undefined, teams: [['acme/design'], ['acme/platform']] })
-    expect(await read([broken])).toEqual({ asked: 2, later: true, teams: [['acme/design'], ['acme/platform']] })
+    expect(await read([broken, orgs([org('acme', ['platform'])])])).toEqual({ asked: 2, teams: [['acme/design'], ['acme/platform']] })
+    expect(await read([broken])).toEqual({ asked: 2, teams: [['acme/design'], ['acme/platform']] })
     // What asking again will not change is asked once, and kept.
-    expect(await read([NO_ORG_SCOPE])).toMatchObject({ asked: 1, later: undefined })
-    expect(await read([{ ...orgs([null]), errors: [{ type: 'FORBIDDEN', message: 'SAML' }] }])).toMatchObject({ asked: 1, later: undefined })
+    expect(await read([NO_ORG_SCOPE])).toMatchObject({ asked: 1 })
+    expect(await read([{ ...orgs([null]), errors: [{ type: 'FORBIDDEN', message: 'SAML' }] }])).toMatchObject({ asked: 1 })
   })
 
   it('lists nothing you reviewed since it was asked, though of a team not known as yours', async () => {

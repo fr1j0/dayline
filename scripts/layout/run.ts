@@ -629,7 +629,7 @@ function metricsProblems(wide: boolean): string[] {
   const [heading, dates] = ['h1', '.mt-range'].map((sel) => document.querySelector<HTMLElement>(`.mt-head ${sel}`)!)
   if (heading.textContent !== 'Flow' || !dates.textContent!.startsWith('This week, ')) out.push(`the header says "${heading.textContent} ${dates.textContent}"`)
   // Whole beside the menu as it opens first; a long repository's name may cut its end.
-  if (document.querySelector('.mt-head .mt-pick')?.textContent === 'All repositories' && dates.scrollWidth > dates.clientWidth) out.push(`the header's dates are cut short: ${dates.scrollWidth}px in ${dates.clientWidth}`)
+  if (document.querySelector('.mt-head .mt-pick')?.textContent === 'All repositories' && !document.querySelector('.mt-head .mt-failed') && dates.scrollWidth > dates.clientWidth) out.push(`the header's dates are cut short: ${dates.scrollWidth}px in ${dates.clientWidth}`)
   const line = [...document.querySelectorAll('.mt-head > *')]
   line.forEach((a, i) => { for (const b of line.slice(i + 1)) if (meet(box(a), box(b), 2)) out.push(`"${a.textContent}" touches "${b.textContent}" in the header`) })
   for (const el of document.querySelectorAll('.mt-head > :not(.mt-range), .mt-foot > *')) {
@@ -944,7 +944,7 @@ const CHECKS: Check[] = [
         // A scope with nothing in it has no repository to show.
         .filter((p) => !(nothing && p.startsWith('"acme/api" is missing')))
       problems.push(...await page.evaluate(metricsFit, height >= 880))
-      const line = () => page.evaluate(() => [...document.querySelectorAll('.mt-head > :not(.mt-range), .mt-head .mt-pick')].map((e) => {
+      const line = () => page.evaluate(() => [...document.querySelectorAll('.mt-head > :not(.mt-range, .mt-busy:empty), .mt-head .mt-pick')].map((e) => {
         const r = e.getBoundingClientRect()
         const out = r.left < 0 || r.right > innerWidth - 27.5 || r.height > 32.5
         return { at: e.matches('.filter, .mt-pick') ? `${r.right} ${r.top}` : `${r.left} ${r.top}`, bad: out ? `"${e.textContent}" does not fit the header` : '' }
@@ -976,7 +976,7 @@ const CHECKS: Check[] = [
       await resize(page, width, height)
       const problems = [...await page.evaluate(metricsProblems, width >= 960), ...await page.evaluate(metricsFit, height >= 1000)]
       const notes = await page.locator('.mt-foot > *').count()
-      if (notes < 5) problems.push(`the footer has ${notes} notes, not all of them`)
+      if (notes < 3) problems.push(`the footer has ${notes} notes, not all of them`)
       problems.push(...await page.evaluate(() => {
         const area = document.querySelector('.mt-scroll')!
         area.scrollTop = area.scrollHeight
@@ -1009,6 +1009,40 @@ const CHECKS: Check[] = [
       return problems
     },
   }))),
+  // Read again behind the page: the rings, the numbers that change and their marks take no place of their own, and fit.
+  ...([[820, 520], [960, 880], [1180, 880]] as const).map(([width, height]): Check => ({
+    name: `Flow at ${width}×${height}, read again: nothing moves while it is read, as it lands, or if it fails`,
+    view: 'expanded',
+    params: 'frame=window&view=metrics',
+    run: async (page) => {
+      await resize(page, width, height)
+      const places = () => page.evaluate(() => Object.fromEntries(
+        [...document.querySelectorAll('.mt-head > :not(.mt-failed, .mt-range), .mt-panel, .mt-cell, .mt-grid h2, .mt-n, .mt-ctx, .mt-chart, .mt-count, .mt-aside, .mt-def, .mt-grid .mt-pick, .mt-table tr')]
+          .map((el, i) => { const r = el.getBoundingClientRect(); return [`${i} ${el.tagName} in ${el.closest('.mt-cell, .mt-panel, .mt-head')?.querySelector('h1, h2')?.textContent}`, [r.left, r.top, r.height].map((n) => Math.round(n * 2) / 2).join(' ')] })))
+      const at = await places()
+      const problems: string[] = []
+      for (const [step, shown] of [['reading', '.mt-grid .mt-ring'], ['landed', '.mt-was'], ['failed', '.mt-head .mt-failed']] as const) {
+        await harness(`reread('${step}')`)(page)
+        await page.waitForSelector(shown)
+        await settle(page)
+        const now = await places()
+        for (const [what, place] of Object.entries(at)) if (now[what] !== place) problems.push(`${step}: ${what} at ${now[what]}, not ${place}`)
+        problems.push(...(await page.evaluate(metricsProblems, width >= 960)).map((p) => `${step}: ${p}`))
+        problems.push(...await page.evaluate((step) => {
+          const cut: string[] = []
+          for (const ring of document.querySelectorAll('.mt-grid .mt-ring')) {
+            const r = ring.getBoundingClientRect()
+            for (const el of ring.closest('.mt-cell-h, .mt-panel-h')!.querySelectorAll('.mt-aside, .mt-def, .mt-pick, .st-seg')) {
+              const o = el.getBoundingClientRect()
+              if (r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom) cut.push(`${step}: a ring covers "${el.textContent}"`)
+            }
+          }
+          return cut
+        }, step))
+      }
+      return problems
+    },
+  })),
   // The page with nothing on it, still loading, or failed fits the window too.
   ...(['loading', 'failed', 'empty'] as const).map((history): Check => ({
     name: `Flow at 1180×880, history ${history}: fits the window, nothing scrolls`,

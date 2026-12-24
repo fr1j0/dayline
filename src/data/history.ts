@@ -7,7 +7,7 @@ import {
   HISTORY_ISSUES_QUERY, HISTORY_MERGED_QUERY, HISTORY_OPEN_NO_TEAMS_QUERY, HISTORY_OPEN_QUERY, HISTORY_REQUESTS_NO_TEAMS_QUERY, HISTORY_REQUESTS_QUERY,
   HISTORY_WAITING_NO_TEAMS_QUERY, HISTORY_WAITING_QUERY, ORG_TEAMS_QUERY, VIEWER_TEAMS_QUERY,
 } from './queries'
-import { tracker, type Landed, type ReadProgress } from './reads'
+import { tracker, type HistoryPart, type Landed, type ReadProgress } from './reads'
 
 /** How a search is read: `first` items a page, at most `pages` pages. A search with more is cut and marked truncated. */
 interface Paging { first: number; pages: number }
@@ -125,15 +125,14 @@ async function readTeams(token: string, login: string, fetchImpl: typeof fetch):
 
 /**
  * Your teams, all unknown when any is withheld: half a list would drop requests. What failed for the moment is read once
- * more (not past a rate limit, which asks to wait), and is worth reading again `later` if it fails still.
+ * more, not past a rate limit, which asks to wait.
  */
-async function yourTeams(token: string, login: string, fetchImpl: typeof fetch): Promise<{ teams: Teams; later: boolean }> {
+async function yourTeams(token: string, login: string, fetchImpl: typeof fetch): Promise<Teams> {
   for (let tries = 1; ; tries += 1) {
     try {
-      return { teams: await readTeams(token, login, fetchImpl), later: false }
+      return await readTeams(token, login, fetchImpl)
     } catch (e) {
-      if (isWithheld(e)) return { teams: null, later: false }
-      if (tries === 2 || e instanceof RateLimitError) return { teams: null, later: true }
+      if (isWithheld(e) || tries === 2 || e instanceof RateLimitError) return null
     }
   }
 }
@@ -271,9 +270,12 @@ export function weekRanges(since: string): string[] {
 
 const uniqueByUrl = <N extends { url: string }>(nodes: N[]) => [...new Map(nodes.map((n) => [n.url, n])).values()]
 
-/** The last weeks of finished work, review requests and open pull requests, for the Metrics page. `since` is YYYY-MM-DD. */
+/**
+ * The last weeks of finished work, review requests and open pull requests, for the Metrics page. `since` is YYYY-MM-DD.
+ * `land` is handed each part once it is read in full, before the rest is.
+ */
 export async function fetchHistory(
-  token: string, viewer: string, since: string, now: Date, fetchImpl: typeof fetch = fetch, tell?: (p: ReadProgress) => void,
+  token: string, viewer: string, since: string, now: Date, fetchImpl: typeof fetch = fetch, tell?: (p: ReadProgress) => void, land?: (p: HistoryPart) => void,
 ): Promise<MetricsHistory> {
   // GitHub reads a bare date as UTC midnight, the rules as local: from the day before, no first hours are missed east of
   // UTC, and the rules drop what is earlier. Latest activity first, so a cap cuts the oldest.
@@ -282,38 +284,54 @@ export async function fetchHistory(
   const run = { failed: false }
   const ranges = weekRanges(since)
   const landed = tracker([...ranges.map(() => 'merged' as const), 'issues', 'reviews', 'waiting', 'open', 'teams'], tell)
-  const [weeks, issues, reviewed, waiting, open, { teams, later }] = await Promise.all([
-    // A search a week: one busy week never pushes the others out of the results.
-    Promise.all(ranges.map((range) =>
-      searchPages<RawMerged>(token, HISTORY_MERGED_QUERY, `is:pr author:@me is:merged merged:${range} ${latest}`, FINISHED_PAGING, run, fetchImpl, undefined, landed('merged')))),
-    searchPages<RawIssue>(token, HISTORY_ISSUES_QUERY, `is:issue assignee:@me is:closed closed:>=${from} ${latest}`, FINISHED_PAGING, run, fetchImpl, undefined, landed('issues')),
-    searchPages<RawAsked>(token, HISTORY_REQUESTS_QUERY, `is:pr reviewed-by:@me -author:@me updated:>=${from} ${latest}`, REQUESTS_PAGING, run, fetchImpl, HISTORY_REQUESTS_NO_TEAMS_QUERY, landed('reviews')),
-    // To you or to a team of yours: code owners are asked as teams.
-    searchPages<RawAsked>(token, HISTORY_WAITING_QUERY, `is:pr is:open review-requested:@me -author:@me ${latest}`, WAITING_PAGING, run, fetchImpl, HISTORY_WAITING_NO_TEAMS_QUERY, landed('waiting')),
-    searchPages<RawOpen>(token, HISTORY_OPEN_QUERY, `is:pr author:@me is:open ${latest}`, OPEN_PAGING, run, fetchImpl, HISTORY_OPEN_NO_TEAMS_QUERY, landed('open')),
-    yourTeams(token, viewer, fetchImpl).then((read) => { landed('teams')(false); return read }),
-  ])
-  const answered = uniqueByUrl(reviewed.nodes).flatMap((n) => resolveRequests(n, viewer, teams))
-  // One you reviewed may still be listed as waiting: it is the same request unless it was made again since. That holds for
-  // a request that is not known as yours too, so the review itself is asked, not what it answered.
-  const lastLook = new Map(uniqueByUrl(reviewed.nodes).map((n) => [n.url, lastReview(n, viewer)]))
-  const unanswered = uniqueByUrl(waiting.nodes).map((n) => waitingRequest(n, viewer, teams, lastLook.get(n.url)))
-    .filter((r) => r !== null)
-
-  return {
-    since, fetchedAt: now.toISOString(),
-    merged: uniqueByUrl(weeks.flatMap((w) => w.nodes)).map((n): HistoryPull => ({
-      url: n.url, repo: n.repository.nameWithOwner, number: n.number, title: n.title, createdAt: n.createdAt, mergedAt: n.mergedAt,
-    })),
-    closedIssues: uniqueByUrl(issues.nodes).map((n): HistoryIssue => ({
-      url: n.url, closedAt: n.closedAt, closedReason: closedReason('CLOSED', n.stateReason ?? null),
-      pullUrls: present(n.closedByPullRequestsReferences).map((r) => r.url),
-    })),
-    ...(later ? { teamsLater: true } : {}),
-    requests: [...answered, ...unanswered],
-    openPulls: uniqueByUrl(open.nodes).map(openPull),
-    truncated: {
-      merged: weeks.some((w) => w.truncated), issues: issues.truncated, requests: reviewed.truncated, waiting: waiting.truncated, open: open.truncated,
-    },
+  /** Hands a part over, unless a search has failed: those still on their way were then cut short. */
+  const handOver = <P extends HistoryPart>(part: P): P => {
+    if (!run.failed) land?.(part)
+    return part
   }
+
+  const finished = async () => {
+    const [weeks, issues] = await Promise.all([
+      // A search a week: one busy week never pushes the others out of the results.
+      Promise.all(ranges.map((range) =>
+        searchPages<RawMerged>(token, HISTORY_MERGED_QUERY, `is:pr author:@me is:merged merged:${range} ${latest}`, FINISHED_PAGING, run, fetchImpl, undefined, landed('merged')))),
+      searchPages<RawIssue>(token, HISTORY_ISSUES_QUERY, `is:issue assignee:@me is:closed closed:>=${from} ${latest}`, FINISHED_PAGING, run, fetchImpl, undefined, landed('issues')),
+    ])
+    return handOver({
+      lists: {
+        merged: uniqueByUrl(weeks.flatMap((w) => w.nodes)).map((n): HistoryPull => ({
+          url: n.url, repo: n.repository.nameWithOwner, number: n.number, title: n.title, createdAt: n.createdAt, mergedAt: n.mergedAt,
+        })),
+        closedIssues: uniqueByUrl(issues.nodes).map((n): HistoryIssue => ({
+          url: n.url, closedAt: n.closedAt, closedReason: closedReason('CLOSED', n.stateReason ?? null),
+          pullUrls: present(n.closedByPullRequestsReferences).map((r) => r.url),
+        })),
+      },
+      truncated: { merged: weeks.some((w) => w.truncated), issues: issues.truncated },
+    })
+  }
+
+  const reviews = async () => {
+    const [reviewed, waiting, teams] = await Promise.all([
+      searchPages<RawAsked>(token, HISTORY_REQUESTS_QUERY, `is:pr reviewed-by:@me -author:@me updated:>=${from} ${latest}`, REQUESTS_PAGING, run, fetchImpl, HISTORY_REQUESTS_NO_TEAMS_QUERY, landed('reviews')),
+      // To you or to a team of yours: code owners are asked as teams.
+      searchPages<RawAsked>(token, HISTORY_WAITING_QUERY, `is:pr is:open review-requested:@me -author:@me ${latest}`, WAITING_PAGING, run, fetchImpl, HISTORY_WAITING_NO_TEAMS_QUERY, landed('waiting')),
+      yourTeams(token, viewer, fetchImpl).then((read) => { landed('teams')(false); return read }),
+    ])
+    const answered = uniqueByUrl(reviewed.nodes).flatMap((n) => resolveRequests(n, viewer, teams))
+    // One you reviewed may still be listed as waiting: it is the same request unless it was made again since. That holds for
+    // a request that is not known as yours too, so the review itself is asked, not what it answered.
+    const lastLook = new Map(uniqueByUrl(reviewed.nodes).map((n) => [n.url, lastReview(n, viewer)]))
+    const unanswered = uniqueByUrl(waiting.nodes).map((n) => waitingRequest(n, viewer, teams, lastLook.get(n.url)))
+      .filter((r) => r !== null)
+    return handOver({ lists: { requests: [...answered, ...unanswered] }, truncated: { requests: reviewed.truncated, waiting: waiting.truncated } })
+  }
+
+  const open = async () => {
+    const { nodes, truncated } = await searchPages<RawOpen>(token, HISTORY_OPEN_QUERY, `is:pr author:@me is:open ${latest}`, OPEN_PAGING, run, fetchImpl, HISTORY_OPEN_NO_TEAMS_QUERY, landed('open'))
+    return handOver({ lists: { openPulls: uniqueByUrl(nodes).map(openPull) }, truncated: { open: truncated } })
+  }
+
+  const [f, r, o] = await Promise.all([finished(), reviews(), open()])
+  return { since, fetchedAt: now.toISOString(), ...f.lists, ...r.lists, ...o.lists, truncated: { ...f.truncated, ...r.truncated, ...o.truncated } }
 }

@@ -841,6 +841,18 @@ describe('browsing days', () => {
     expect(historyLoadMock).toHaveBeenCalledTimes(1)
   })
 
+  it('⌘R reads the board, and in Metrics its history too, however fresh', () => {
+    settings = EXPANDED
+    render(<App />)
+    const press = () => fireEvent.keyDown(document.body, { key: 'r', metaKey: true })
+    historyLoadMock.mockClear()
+    press()
+    expect(historyLoadMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Flow' }))
+    press()
+    expect(historyLoadMock).toHaveBeenLastCalledWith(true)
+  })
+
   it('keeps the way Metrics draws the cycle times in settings', () => {
     settings = EXPANDED
     HISTORY.merged = [{ url: 'https://github.com/acme/app/pull/1', repo: 'acme/app', number: 1, title: 'One', createdAt: '2026-12-15T02:00:00Z', mergedAt: '2026-12-15T03:00:00Z' }]
