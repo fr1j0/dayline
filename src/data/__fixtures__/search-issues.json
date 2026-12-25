@@ -39,7 +39,7 @@
           }
         ] },
         "closedByPullRequestsReferences": { "nodes": [
-          { "number": 40, "url": "https://github.com/acme-corp/kite-app/pull/40", "state": "OPEN", "isDraft": false, "reviewDecision": "REVIEW_REQUIRED",
+          { "number": 40, "title": "Keep the banner still", "author": { "login": "jo-park" }, "url": "https://github.com/acme-corp/kite-app/pull/40", "state": "OPEN", "isDraft": false, "reviewDecision": "REVIEW_REQUIRED",
             "commits": { "nodes": [{ "commit": { "committedDate": "2026-12-15T07:00:00Z", "statusCheckRollup": { "state": "FAILURE" } } }] } },
           { "number": 41, "url": "https://github.com/acme-corp/kite-app/pull/41", "state": "MERGED", "isDraft": false, "reviewDecision": "APPROVED",
             "commits": { "nodes": [{ "commit": { "committedDate": "2026-12-10T07:00:00Z", "statusCheckRollup": { "state": "SUCCESS" } } }] } },

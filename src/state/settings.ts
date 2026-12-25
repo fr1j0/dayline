@@ -12,7 +12,7 @@ export interface Settings {
   mine: MineSettings
   doneWindowDays: number
   statusMappings: StatusMappings
-  notifications: { checksFailed: boolean; reviewRequested: boolean; overdue: boolean }
+  notifications: { checksFailed: boolean; reviewRequested: boolean; reviewed: boolean; overdue: boolean }
   theme: 'system' | 'light' | 'dark'
   view: 'board' | 'table'
   tableHiddenColumns: string[]
@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mine: { assigned: true, reviews: true, created: false, mentions: false, teamReviews: false },
   doneWindowDays: 7,
   statusMappings: {},
-  notifications: { checksFailed: true, reviewRequested: true, overdue: true },
+  notifications: { checksFailed: true, reviewRequested: true, reviewed: true, overdue: true },
   theme: 'system',
   view: 'board',
   tableHiddenColumns: ['updated'],

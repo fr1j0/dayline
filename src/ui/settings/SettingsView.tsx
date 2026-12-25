@@ -22,6 +22,7 @@ const MINE: { key: keyof MineSettings; label: string; sub?: boolean }[] = [
 const NOTIFY: { key: keyof Settings['notifications']; label: string }[] = [
   { key: 'checksFailed', label: 'Checks fail on my work' },
   { key: 'reviewRequested', label: 'Someone requests my review' },
+  { key: 'reviewed', label: 'My pull request is approved or needs changes' },
   { key: 'overdue', label: 'My work becomes overdue' },
 ]
 /** The week bar, "this week" and Standup follow it; the weekend is Saturday and Sunday either way. */

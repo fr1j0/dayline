@@ -6,7 +6,7 @@ import scopeError from './__fixtures__/scope-error.json'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
 import { GithubError, RateLimitError, REQUEST_TIMEOUT_MS, ResourceLimitError, TokenScopeError, gql } from './graphql'
 import { PROJECT_CACHE_MS, buildSearchQueries, clearProjectCache, fetchBoard, fetchMine, projectIdsOf } from './fetchMine'
-import { REVIEWED_SEARCH_QUERY, SEARCH_QUERY } from './queries'
+import { PARENTS_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY } from './queries'
 
 const byId = (id: string) => normalizeIssues(searchIssues, 'assigned').find((i) => i.id === id)!
 
@@ -67,7 +67,7 @@ describe('normalizeIssues', () => {
 
   it('maps closing pull requests with checks and review decision', () => {
     expect(byId('I_12').pulls).toEqual([
-      { number: 40, url: 'https://github.com/acme-corp/kite-app/pull/40', state: 'open', isDraft: false, checks: 'fail', reviewDecision: 'review_required' },
+      { number: 40, url: 'https://github.com/acme-corp/kite-app/pull/40', state: 'open', isDraft: false, checks: 'fail', reviewDecision: 'review_required', title: 'Keep the banner still', author: 'jo-park' },
       { number: 41, url: 'https://github.com/acme-corp/kite-app/pull/41', state: 'merged', isDraft: false, checks: 'pass', reviewDecision: 'approved' },
       { number: 42, url: 'https://github.com/acme-corp/kite-app/pull/42', state: 'closed', isDraft: true, checks: 'pending', reviewDecision: 'changes_requested' },
       { number: 43, url: 'https://github.com/acme-corp/kite-app/pull/43', state: 'open', isDraft: false, checks: 'fail', reviewDecision: null },
@@ -76,11 +76,17 @@ describe('normalizeIssues', () => {
     ])
   })
 
+  it("reads each closing pull request's title and author, which is how Dayline knows mine", () => {
+    for (const q of [SEARCH_QUERY, PARENTS_QUERY, SUB_ISSUES_PAGE_QUERY]) {
+      expect(q).toMatch(/closedByPullRequestsReferences\([^)]*\) \{\s*nodes \{ number title url state isDraft reviewDecision author \{ login \}/)
+    }
+  })
+
   it('gives a pull request its own pull signal', () => {
     const pr = normalizeIssues(searchIssues, 'created').find((i) => i.id === 'PR_50')!
     expect(pr).toMatchObject({ kind: 'pr', state: 'open', reasons: ['created'], repo: 'acme-corp/kite-engine' })
     expect(pr.pulls).toEqual([
-      { number: 50, url: 'https://github.com/acme-corp/kite-engine/pull/50', state: 'open', isDraft: true, checks: 'pass', reviewDecision: null },
+      { number: 50, url: 'https://github.com/acme-corp/kite-engine/pull/50', state: 'open', isDraft: true, checks: 'pass', reviewDecision: null, title: 'Bump the audio engine', author: 'rowan-dev' },
     ])
   })
 })
