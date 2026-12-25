@@ -21,6 +21,11 @@ fn register_shortcut<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// Opening at login writes ~/Library/LaunchAgents/Dayline.plist, the file the Homebrew cask's zap removes.
+fn login_item<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri_plugin_autostart::Builder::new().app_name("Dayline").build()
+}
+
 /// A slim app menu. It is never shown (Dayline has no menu bar of its own), but its key equivalents
 /// work while the dropdown has focus: Edit keeps Cmd+V into the token field, and Quit is Cmd+Q.
 /// Leaving out the default Window and app items keeps Cmd+M and Cmd+H from minimising or hiding the
@@ -52,6 +57,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
+        // Opening at login: a launch agent of the user's own, which needs no permission. Off until Settings turns it on.
+        .plugin(login_item())
         // New versions: fetched and signature-checked in Rust; the page asks through the updater permissions.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(

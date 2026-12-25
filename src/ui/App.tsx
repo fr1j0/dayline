@@ -21,6 +21,7 @@ import { useViewShortcuts } from './useViewShortcuts'
 import { Brand, Header } from './Header'
 import { SettingsView } from './settings/SettingsView'
 import { useUpdates } from '../state/useUpdates'
+import { useLoginItem } from '../state/useLoginItem'
 import { MetricsView } from './MetricsView'
 import { Icon } from './Icon'
 import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
@@ -200,6 +201,7 @@ export default function App() {
     (skipped: string) => update((now) => ({ updates: { ...now.updates, skipped } })), [update],
   )
   const updates = useUpdates(settingsLoaded ? settings.updates : null, skipUpdate)
+  const login = useLoginItem(view === 'settings')
   const toggleExpanded = useCallback(() => {
     if (expanded) setView('board')
     update({ expanded: !expanded })
@@ -399,7 +401,7 @@ export default function App() {
     if (view === 'settings') {
       return (
         <SettingsView
-          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings} onQuit={quit} updates={updates}
+          settings={settings} projects={projects} onChange={setSettings} onSignOut={signOut} onClose={closeSettings} onQuit={quit} updates={updates} login={login}
         />
       )
     }

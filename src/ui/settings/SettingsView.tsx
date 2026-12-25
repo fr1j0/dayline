@@ -1,3 +1,4 @@
+import type { LoginItemControl } from '../../state/useLoginItem'
 import type { UpdatesControl } from '../../state/useUpdates'
 import { useEffect, useState } from 'react'
 import type { Lane, MineSettings, ProjectMeta, StatusMappings, WeekStart } from '../../domain/types'
@@ -103,11 +104,13 @@ export interface SettingsViewProps {
   onClose(): void
   /** Quit Dayline: Settings' last row, as the gear opens Settings directly. */
   onQuit(): void
-  /** New versions of Dayline: the Updates section, shown when given. */
+  /** New versions of Dayline: the App section, shown when given. */
   updates?: UpdatesControl
+  /** Opening Dayline at login: the App section's first row, when given. */
+  login?: LoginItemControl
 }
 
-export function SettingsView({ settings, projects, onChange, onSignOut, onClose, onQuit, updates }: SettingsViewProps) {
+export function SettingsView({ settings, projects, onChange, onSignOut, onClose, onQuit, updates, login }: SettingsViewProps) {
   useEscape('page', true, onClose)
 
   const fade = useScrollFade<HTMLDivElement>()
@@ -223,8 +226,10 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose,
           </section>
 
           {updates && (
-            <section className="st-sec" aria-labelledby="st-updates">
-              <h2 id="st-updates">Updates</h2>
+            <section className="st-sec" aria-labelledby="st-app">
+              <h2 id="st-app">App</h2>
+              {login && <Switch label="Open Dayline at login" checked={login.on === true} disabled={login.on === null} onChange={login.set} />}
+              {login?.failed && <p className="st-err" role="alert"><Icon name="alert" />Couldn't change this. Try again.</p>}
               <Switch
                 label="Check for updates automatically" checked={settings.updates.auto}
                 onChange={(auto) => onChange({ ...settings, updates: { ...settings.updates, auto } })}
