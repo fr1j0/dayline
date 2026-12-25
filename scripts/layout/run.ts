@@ -1243,7 +1243,7 @@ const CHECKS: Check[] = [
     },
   })),
   {
-    name: 'Settings › Updates: the section shows, its switch, result and Check now whole',
+    name: 'Settings › App: the section shows, its switches, result and Check now whole',
     view: 'expanded',
     params: 'frame=window&update=latest',
     run: async (page) => {
@@ -1251,8 +1251,8 @@ const CHECKS: Check[] = [
       await page.goto(url.toString())
       await page.waitForSelector('.settings h1')
       return page.evaluate(() => {
-      const sec = document.querySelector('[aria-labelledby=st-updates]')
-      if (!sec) return ['no Updates section in Settings']
+      const sec = document.querySelector('[aria-labelledby=st-app]')
+      if (!sec) return ['no App section in Settings']
       const problems: string[] = []
       for (const el of sec.querySelectorAll('.st-row, .st-hint, button, .st-l')) {
         if (el.scrollWidth > el.clientWidth + 0.5) problems.push(`"${el.textContent}" is cut short`)

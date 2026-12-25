@@ -16,6 +16,7 @@ cask "dayline" do
   zap trash: [
     "~/Library/Application Support/app.dayline.desktop",
     "~/Library/Caches/app.dayline.desktop",
+    "~/Library/LaunchAgents/Dayline.plist",
     "~/Library/WebKit/app.dayline.desktop",
   ]
 

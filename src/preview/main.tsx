@@ -160,10 +160,12 @@ function previewUpdates(): UpdatesControl | undefined {
 
 function SettingsPreview() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const [atLogin, setAtLogin] = useState(false)
   return (
     <SettingsView
       settings={settings} projects={settingsProjects} onChange={setSettings} onSignOut={async () => console.info('sign out')}
       onClose={() => console.info('back to board')} onQuit={() => console.info('quit')} updates={previewUpdates()}
+      login={{ on: atLogin, failed: false, set: setAtLogin }}
     />
   )
 }

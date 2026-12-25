@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { ProjectMeta } from '../../domain/types'
 import { DEFAULT_SETTINGS, type Settings } from '../../state/settings'
 import type { UpdatesControl } from '../../state/useUpdates'
+import type { LoginItemControl } from '../../state/useLoginItem'
 import { SettingsView } from './SettingsView'
 
 // Invented projects.
@@ -255,16 +256,16 @@ describe('SettingsView', () => {
   })
 })
 
-describe('Settings › Updates', () => {
+describe('Settings › App', () => {
   const control = (over: Partial<UpdatesControl> = {}): UpdatesControl => ({
     offer: null, phase: 'idle', progress: { done: 0, total: null }, last: 'never',
     checkNow: vi.fn(), install: vi.fn(), cancel: vi.fn(), later: vi.fn(), ...over,
   })
-  const show = (updates: UpdatesControl, onChange = vi.fn()) => {
+  const show = (updates: UpdatesControl, onChange = vi.fn(), login?: LoginItemControl) => {
     render(
       <SettingsView
         settings={DEFAULT_SETTINGS} projects={[]} onChange={onChange} onSignOut={async () => {}} onClose={() => {}}
-        onQuit={() => {}} updates={updates}
+        onQuit={() => {}} updates={updates} login={login}
       />,
     )
     return onChange
@@ -273,8 +274,27 @@ describe('Settings › Updates', () => {
   it('comes before Account, with the automatic switch on by default', () => {
     show(control())
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings.indexOf('Updates')).toBe(headings.indexOf('Account') - 1)
+    expect(headings.indexOf('App')).toBe(headings.indexOf('Account') - 1)
     expect(screen.getByRole('switch', { name: 'Check for updates automatically' })).toBeChecked()
+  })
+
+  it('Open Dayline at login shows what macOS says and turns it on', () => {
+    const set = vi.fn()
+    show(control(), vi.fn(), { on: false, failed: false, set })
+    const login = screen.getByRole('switch', { name: 'Open Dayline at login' })
+    expect(login).not.toBeChecked()
+    fireEvent.click(login)
+    expect(set).toHaveBeenCalledWith(true)
+  })
+
+  it('Open Dayline at login waits for macOS to say whether it is on', () => {
+    show(control(), vi.fn(), { on: null, failed: false, set: vi.fn() })
+    expect(screen.getByRole('switch', { name: 'Open Dayline at login' })).toBeDisabled()
+  })
+
+  it('says so when macOS refuses the change', () => {
+    show(control(), vi.fn(), { on: false, failed: true, set: vi.fn() })
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't change this. Try again.")
   })
 
   it('the switch turns automatic checks off', () => {
