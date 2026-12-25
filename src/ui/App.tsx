@@ -172,7 +172,10 @@ export default function App() {
   // GitHub filters in the command bar: values to suggest come from the cards shown; fields from the projects.
   const boardCards = useMemo(() => (state.kind === 'ready'
     ? Object.values(state.board.cells).flatMap((row) => Object.values(row).flat()) : []), [state])
-  const queryContext = useMemo(() => ({ projects, viewer, today: new Date() }), [projects, viewer])
+  const today = browse.bounds?.today
+  // `today` is why its clock moves on, not what it reads.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const queryContext = useMemo(() => ({ projects, viewer, today: new Date() }), [projects, viewer, today])
   useEffect(() => {
     invoke('tray_set_attention', { on: needsYou }).catch(() => console.warn('Could not update the menu-bar icon'))
   }, [needsYou])

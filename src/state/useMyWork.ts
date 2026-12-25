@@ -11,6 +11,7 @@ import type { Snapshot } from './cache'
 import type { Settings } from './settings'
 import { Sync, type RefreshOutcome, type UpdateSettings } from './sync'
 import { startSyncTimer } from './syncTimer'
+import { useToday } from './useToday'
 import { deriveViewState, type ViewState } from './viewState'
 
 /** The day the board shows. Held in memory only: every launch opens on today. */
@@ -108,26 +109,31 @@ export function useMyWork(): {
   const weekRule = useMemo<WeekRule>(
     () => ({ start: settings.weekStart, weekends: settings.showWeekends }), [settings.weekStart, settings.showWeekends],
   )
+  // One clock for every board and the week bar, so they agree on today. It moves on with the data, the settings and the
+  // day itself: at midnight nothing else changes. Those are why it moves on, not what it reads.
+  const today = useToday()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const now = useMemo(() => new Date(), [today, snapshot, settings])
   const todayBoard = useMemo(() => {
     if (!snapshot) return null
     return buildBoard({
       items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
       mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
-      doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(),
+      doneWindowDays: settings.doneWindowDays, week: weekRule, today: now,
     })
-  }, [snapshot, settings, weekRule])
+  }, [snapshot, settings, weekRule, now])
 
   // A day the current board cannot reach (another project's sprint, a new day) falls back to today.
-  const bounds = todayBoard ? browseBounds(todayBoard.mode, new Date()) : null
+  const bounds = todayBoard ? browseBounds(todayBoard.mode, now) : null
   const day = browsedDay && bounds && canBrowse(browsedDay, bounds) && browsedDay !== bounds.today ? browsedDay : null
 
   // Every project, as the menu-bar dot and "Your day" see it.
   const allBoard = useCallback((d: string | null) => (snapshot
     ? buildBoard({
       items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects,
-      mappings: settings.statusMappings, filterProjectId: null, doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(), day: d,
+      mappings: settings.statusMappings, filterProjectId: null, doneWindowDays: settings.doneWindowDays, week: weekRule, today: now, day: d,
     })
-    : null), [snapshot, settings, weekRule])
+    : null), [snapshot, settings, weekRule, now])
   const allToday = useMemo(
     () => (settings.filterProjectId === null ? todayBoard : allBoard(null)), [settings.filterProjectId, todayBoard, allBoard],
   )
@@ -141,9 +147,9 @@ export function useMyWork(): {
     ? buildBoard({
       items: whole ? [...snapshot.items, ...(snapshot.board ?? [])] : snapshot.items, reviews: snapshot.reviews,
       projects: snapshot.projects, mappings: settings.statusMappings, filterProjectId: settings.filterProjectId,
-      doneWindowDays: settings.doneWindowDays, week: weekRule, today: new Date(), day: d, whole,
+      doneWindowDays: settings.doneWindowDays, week: weekRule, today: now, day: d, whole,
     })
-    : null), [snapshot, settings, weekRule, whole])
+    : null), [snapshot, settings, weekRule, whole, now])
   const everyCard = useMemo(() => (whole ? unfiltered(null) : todayBoard), [whole, unfiltered, todayBoard])
   // What a refresh changed is told by today's board with no filter on it, so a filter never makes news.
   const news = useMemo<BoardNews | null>(() => (snapshot && everyCard
@@ -156,10 +162,10 @@ export function useMyWork(): {
   const board = useMemo(() => {
     if (!snapshot || !everyCard) return null
     const shown = day ? unfiltered(day)! : everyCard
-    const fctx = { mode: shown.mode, today: new Date(), projects: snapshot.projects, viewer: snapshot.viewer }
+    const fctx = { mode: shown.mode, today: now, projects: snapshot.projects, viewer: snapshot.viewer }
     const filtered = filterBoard(shown, settings.filters, fctx, settings.query)
     return { ...filtered, needsYou, hidden: hiddenCounts(shown, settings.filters, fctx, settings.query) }
-  }, [snapshot, settings, unfiltered, everyCard, day, needsYou])
+  }, [snapshot, settings, unfiltered, everyCard, day, needsYou, now])
 
   const covered = snapshot
     ? snapshot.since ?? searchSince(snapshot.projects, new Date(snapshot.fetchedAt), settings.doneWindowDays)
@@ -172,14 +178,13 @@ export function useMyWork(): {
   // The recap's week reaches back like a browsed day: the earliest of the two is what every fetch covers.
   const coveredRef = useRef(covered)
   coveredRef.current = covered
-  const weekStart = recapStart(new Date(), weekRule.start)
+  const weekStart = recapStart(now, weekRule.start)
   const loadWeek = useCallback(() => {
-    const monday = recapStart(new Date(), weekRule.start)
     const have = coveredRef.current
-    if (have === null || !needsReachBack(monday, have)) return
-    sync.reachBackTo(monday)
+    if (have === null || !needsReachBack(weekStart, have)) return
+    sync.reachBackTo(weekStart)
     sync.refresh()
-  }, [sync, weekRule.start])
+  }, [sync, weekStart])
   const weekData = useMemo<RecapData | null>(() => (snapshot && allToday
     ? { items: snapshot.items, reviews: snapshot.reviews, projects: snapshot.projects, board: allToday }
     : null), [snapshot, allToday])

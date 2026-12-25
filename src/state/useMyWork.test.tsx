@@ -641,6 +641,35 @@ describe('useMyWork: browsing days', () => {
     expect(hook.current.browse.day).toBeNull()
   })
 
+  it('moves to the new day when the dropdown shows after midnight, with no fetch to help', async () => {
+    const hook = await loaded([
+      { ...failing, id: 'I_1', url: 'https://github.com/acme/app/issues/1', state: 'closed', closedReason: 'completed', closedAt: '2026-12-10T05:00:00Z' },
+    ])
+    expect(hook.current.browse.bounds?.today).toBe('2026-12-16')
+    const before = hook.current.state.kind === 'ready' && hook.current.state.board
+    fetchMineMock.mockReturnValue(new Promise(() => {}))
+    vi.setSystemTime(new Date(2026, 11, 17, 9, 0))
+    act(() => heard.get('dropdown-shown')?.())
+    expect(hook.current.browse.bounds?.today).toBe('2026-12-17')
+    expect(hook.current.browse.day).toBeNull()
+    // The board itself is built anew, not only the week bar.
+    expect(hook.current.state.kind === 'ready' && hook.current.state.board).not.toBe(before)
+    // The day before is now a past day, one step back, and today one step on.
+    act(() => hook.current.browse.step(-1))
+    expect(hook.current.browse.day).toBe('2026-12-16')
+    act(() => hook.current.browse.step(1))
+    expect(hook.current.browse.day).toBeNull()
+  })
+
+  it('keeps a past day the user is on when the day changes', async () => {
+    const hook = await loaded()
+    act(() => hook.current.browse.select('2026-12-15'))
+    vi.setSystemTime(new Date(2026, 11, 17, 9, 0))
+    act(() => heard.get('dropdown-shown')?.())
+    expect(hook.current.browse.day).toBe('2026-12-15')
+    expect(hook.current.browse.bounds?.today).toBe('2026-12-17')
+  })
+
   it('shows today for a day after today', async () => {
     const hook = await loaded()
     act(() => hook.current.browse.select('2026-12-18'))
