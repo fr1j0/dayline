@@ -29,6 +29,15 @@ describe('render-latest', () => {
     })
   })
 
+  it('carries the latest versions of the changelog, for an update that skips some', () => {
+    const log = join(dir, 'CHANGELOG.md')
+    writeFileSync(log, `# dayline\n\n${Array.from({ length: 40 }, (_, i) => `## 0.${50 - i}.0\n\n- Note.\n`).join('\n')}`)
+    const { changelog, notes: own } = JSON.parse(run('0.50.0', sig, notes, '2026-12-21T10:00:00Z', log))
+    expect(own).toBe('### Patch Changes\n\n- abc1234: Faster sync.\n')
+    expect(changelog.match(/^## .*$/gm)).toHaveLength(30)
+    expect(changelog.startsWith('## 0.50.0\n')).toBe(true)
+  })
+
   it('refuses a bad version or a missing file', () => {
     expect(() => run('v0.8', sig, notes, '2026-12-21T10:00:00Z')).toThrow()
     expect(() => run('0.8.2', join(dir, 'missing.sig'), notes, '2026-12-21T10:00:00Z')).toThrow()

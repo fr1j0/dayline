@@ -195,7 +195,7 @@ jobs:
           fi
           # Dayline's updater reads latest.json from the fixed `updates` release, made once and then overwritten.
           if [ -f "$update" ]; then
-            node scripts/render-latest.mjs "$VERSION" "$update.sig" out/changelog.md "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > out/latest.json
+            node scripts/render-latest.mjs "$VERSION" "$update.sig" out/changelog.md "$(date -u +%Y-%m-%dT%H:%M:%SZ)" CHANGELOG.md > out/latest.json
             if ! gh release view updates >/dev/null 2>&1; then
               gh release create updates --target "$GITHUB_SHA" --title "Update manifest" --prerelease \
                 --notes "Dayline's updater reads latest.json here; each release replaces it."

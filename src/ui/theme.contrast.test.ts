@@ -270,6 +270,8 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
       expect(ratio(c('fa'), surface)).toBeGreaterThanOrEqual(4.5)
       expect(ratio(c('mt'), surface)).toBeGreaterThanOrEqual(4.5)
     }
+    // The update panel's group names and marks, on the popover.
+    for (const ink of ['ac', 'rv', 'ok', 'mt']) expect(ratio(c(ink), c('pop')), `${ink} on the popover`).toBeGreaterThanOrEqual(4.5)
     for (const [ink, tint] of [['bad', 'badbg'], ['rv', 'rvbg'], ['due', 'duebg']]) {
       // The pill: its ink on its tint.
       expect(ratio(c(ink), c(tint)), `${ink} pill`).toBeGreaterThanOrEqual(4.5)

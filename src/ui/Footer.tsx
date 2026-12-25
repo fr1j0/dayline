@@ -273,7 +273,7 @@ export function AppFooter({
           label={`Update to ${updates.offer.version}`} className="ft-refresh ft-up"
           face={<><Icon name="arrow-up" size={12} /><span>Update to {updates.offer.version}</span></>}
         >
-          {(close) => <UpdatePanel updates={updates} onClose={close} />}
+          {(close) => <UpdatePanel updates={updates} onClose={close} onOpen={onOpen} />}
         </MenuButton>
       ) : (
         <span className="ft-ver" data-anchor="version">v{__APP_VERSION__}</span>
