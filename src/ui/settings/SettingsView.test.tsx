@@ -113,16 +113,16 @@ describe('SettingsView', () => {
     expect(screen.getByRole('button', { name: 'Fewer days' })).toBeDisabled()
   })
 
-  it('has the three notification toggles', () => {
+  it('has the four notification toggles', () => {
     const { last } = setup()
     const group = screen.getByRole('group', { name: 'Notifications' })
     const boxes = within(group).getAllByRole('switch')
     expect(boxes.map((b) => b.closest('label')!.textContent)).toEqual([
-      'Checks fail on my work', 'Someone requests my review', 'My work becomes overdue',
+      'Checks fail on my work', 'Someone requests my review', 'My pull request is approved or needs changes', 'My work becomes overdue',
     ])
     boxes.forEach((b) => expect(b).toBeChecked())
     fireEvent.click(boxes[1])
-    expect(last().notifications).toEqual({ checksFailed: true, reviewRequested: false, overdue: true })
+    expect(last().notifications).toEqual({ checksFailed: true, reviewed: true, reviewRequested: false, overdue: true })
   })
 
   it('chooses the theme: System, Daylight or Night shift', () => {

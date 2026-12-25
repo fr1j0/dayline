@@ -26,7 +26,7 @@ export class Notifier {
     })
     const query = queryKey(s)
     const known = this.baseline?.query === query ? this.baseline.known : null
-    const diff = diffForNotifications(known, board, s.notifications)
+    const diff = diffForNotifications(known, board, s.notifications, snap.viewer)
     this.baseline = { known: diff.known, query }
     this.deliver(diff.notifications, live).catch(() => console.warn('Could not send notifications'))
   }

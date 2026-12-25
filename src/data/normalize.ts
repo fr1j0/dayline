@@ -9,7 +9,8 @@ interface RawPerson { login: string; avatarUrl?: string }
 interface Nodes<T> { nodes: (T | null)[] }
 interface RawCommit { commit: { committedDate: string; statusCheckRollup: { state: string } | null } }
 interface RawPull {
-  number: number; url: string; state: string; isDraft: boolean; reviewDecision: string | null
+  number: number; title?: string; url: string; state: string; isDraft: boolean; reviewDecision: string | null
+  author?: { login: string } | null
   commits: Nodes<RawCommit>
 }
 interface RawFieldValue {
@@ -77,6 +78,7 @@ function pullSignal(p: RawPull | RawPullRequest): PullSignal {
   return {
     number: p.number, url: p.url, state: pullState(p.state), isDraft: p.isDraft,
     checks: checks(lastCommit(p.commits)?.statusCheckRollup?.state), reviewDecision: decision(p.reviewDecision),
+    title: p.title, author: p.author?.login,
   }
 }
 

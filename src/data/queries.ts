@@ -24,7 +24,7 @@ const LAST_COMMIT = `
 
 const CLOSING_PULLS = `
   closedByPullRequestsReferences(first: 5, includeClosedPrs: true) {
-    nodes { number url state isDraft reviewDecision ${LAST_COMMIT} }
+    nodes { number title url state isDraft reviewDecision author { login } ${LAST_COMMIT} }
   }`
 
 const ASSIGNEES = `
@@ -48,7 +48,7 @@ const SUB_ISSUE = `
   labels(first: 5) { nodes { name } }
   ${PROJECT_ITEMS(3, 20)}
   closedByPullRequestsReferences(first: 3, includeClosedPrs: true) {
-    nodes { number url state isDraft reviewDecision ${LAST_COMMIT} }
+    nodes { number title url state isDraft reviewDecision author { login } ${LAST_COMMIT} }
   }`
 
 // An issue or pull request as the board reads it, from a search or from a project's items. My reviews on a pull

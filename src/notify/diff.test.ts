@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from '../state/settings'
 import { diffForNotifications } from './diff'
 
 // Invented data: repos, titles and logins are made up. Today is 16 December 2026.
+const ME = 'jo-park'
 const ALL_ON = DEFAULT_SETTINGS.notifications
 const PROJECT = { id: 'P_app', title: 'Acme App', colorIndex: 0 }
 
@@ -52,12 +53,12 @@ const copy = card('work', 'next', item(398, 'Onboarding checklist copy', { proje
 const copyOverdue = card('work', 'next', item(398, 'Onboarding checklist copy', { projectValues: due('2026-12-15') }), overdue)
 
 /** The conditions known after a refresh that showed `cards`. */
-const after = (cards: Card[]) => diffForNotifications(null, board(cards), ALL_ON).known
-const sent = (before: Card[], now: Card[], prefs = ALL_ON) => diffForNotifications(after(before), board(now), prefs).notifications
+const after = (cards: Card[]) => diffForNotifications(null, board(cards), ALL_ON, ME).known
+const sent = (before: Card[], now: Card[], prefs = ALL_ON) => diffForNotifications(after(before), board(now), prefs, ME).notifications
 
 describe('diffForNotifications', () => {
   it('sends nothing for the first load, so there is no burst', () => {
-    expect(diffForNotifications(null, board([fieldFailing, review, copyOverdue]), ALL_ON).notifications).toEqual([])
+    expect(diffForNotifications(null, board([fieldFailing, review, copyOverdue]), ALL_ON, ME).notifications).toEqual([])
   })
 
   it('tells when checks start failing', () => {
@@ -105,17 +106,17 @@ describe('diffForNotifications', () => {
   it('counts nothing in Done: work remapped there clears, and needs the user again when it comes back', () => {
     const inDone = { ...fieldFailing, lane: 'done' as const, signal: null }
     const known = after([fieldFailing, copyOverdue])
-    const step = diffForNotifications(known, board([inDone, { ...copyOverdue, lane: 'done', signal: null }]), ALL_ON)
+    const step = diffForNotifications(known, board([inDone, { ...copyOverdue, lane: 'done', signal: null }]), ALL_ON, ME)
     expect(step.notifications).toEqual([])
     expect(step.known.size).toBe(0)
-    expect(diffForNotifications(step.known, board([fieldFailing, copyOverdue]), ALL_ON).notifications.map((n) => n.title))
+    expect(diffForNotifications(step.known, board([fieldFailing, copyOverdue]), ALL_ON, ME).notifications.map((n) => n.title))
       .toEqual(['Checks failed', 'Overdue'])
   })
 
   it('notifies again when a condition clears and comes back', () => {
-    const cleared = diffForNotifications(after([fieldFailing]), board([field]), ALL_ON)
+    const cleared = diffForNotifications(after([fieldFailing]), board([field]), ALL_ON, ME)
     expect(cleared.notifications).toEqual([])
-    expect(diffForNotifications(cleared.known, board([fieldFailing]), ALL_ON).notifications.map((n) => n.title))
+    expect(diffForNotifications(cleared.known, board([fieldFailing]), ALL_ON, ME).notifications.map((n) => n.title))
       .toEqual(['Checks failed'])
   })
 
@@ -148,8 +149,56 @@ describe('diffForNotifications', () => {
   })
 
   it('remembers conditions while their preference is off, so turning it on sends no backlog', () => {
-    const off = diffForNotifications(after([field]), board([fieldFailing]), { ...ALL_ON, checksFailed: false })
+    const off = diffForNotifications(after([field]), board([fieldFailing]), { ...ALL_ON, checksFailed: false }, ME)
     expect(off.notifications).toEqual([])
-    expect(diffForNotifications(off.known, board([fieldFailing]), ALL_ON).notifications).toEqual([])
+    expect(diffForNotifications(off.known, board([fieldFailing]), ALL_ON, ME).notifications).toEqual([])
+  })
+
+  describe('a review of my pull request', () => {
+    const mine = (reviewDecision: PullSignal['reviewDecision'], over: Partial<PullSignal> = {}): PullSignal => ({
+      number: 431, url: 'https://github.com/acme/app/pull/431', state: 'open', isDraft: false, checks: 'pass', reviewDecision,
+      author: ME, title: 'Turn the export button on again', ...over,
+    })
+    const on = (p: PullSignal, over: Partial<WorkItem> = {}) => card('work', 'progress', item(412, 'Export button stays off', { pulls: [p], ...over }))
+    const waiting = on(mine('review_required'))
+
+    it('tells when it is approved, by its own number and title', () => {
+      expect(sent([waiting], [on(mine('approved'))])).toEqual([
+        { title: 'Approved', body: '#431 Turn the export button on again', url: 'https://github.com/acme/app/pull/431' },
+      ])
+    })
+
+    it('tells when changes are requested, and again when it is then approved', () => {
+      const asked = on(mine('changes_requested'))
+      expect(sent([waiting], [asked]).map((n) => n.title)).toEqual(['Changes requested'])
+      expect(sent([asked], [on(mine('approved'))]).map((n) => n.title)).toEqual(['Approved'])
+    })
+
+    it("says nothing about someone else's, a draft, or one that is merged", () => {
+      expect(sent([waiting], [on(mine('approved', { author: 'sam-lee' }))])).toEqual([])
+      expect(sent([waiting], [on(mine('approved', { author: undefined }))])).toEqual([])
+      expect(sent([waiting], [on(mine('approved', { isDraft: true }))])).toEqual([])
+      expect(sent([waiting], [on(mine('approved', { state: 'merged' }))])).toEqual([])
+    })
+
+    it('tells once when two cards share it', () => {
+      const other = card('work', 'next', item(413, 'Say why an export failed', { pulls: [mine('approved')] }))
+      expect(sent([waiting], [on(mine('approved')), other])).toHaveLength(1)
+    })
+
+    it('covers the pull requests of my sub-issues', () => {
+      const parent = {
+        ...card('work', 'progress', item(400, 'Exports')),
+        parent: { done: 0, progress: 1, next: 0, total: 1, bugCount: 0, unfetched: 0,
+          children: [{ item: item(412, 'Export button stays off', { pulls: [mine('approved')] }), lane: 'progress' as const, mine: true, checksFailing: false, targetDate: null }] },
+      }
+      expect(sent([], [parent]).map((n) => n.title)).toEqual(['Approved'])
+    })
+
+    it('is quiet when its preference is off, and sends no backlog when it is turned on', () => {
+      const off = diffForNotifications(after([waiting]), board([on(mine('approved'))]), { ...ALL_ON, reviewed: false }, ME)
+      expect(off.notifications).toEqual([])
+      expect(diffForNotifications(off.known, board([on(mine('approved'))]), ALL_ON, ME).notifications).toEqual([])
+    })
   })
 })
