@@ -1,5 +1,13 @@
 # dayline
 
+## 0.14.0
+
+### Minor Changes
+
+- ff7a5cb: New: Ask for review. An open card has it beside each pull request of yours that needs one: it copies a short message with the link, ready to paste to your team.
+- d83d9ae: New: Open Dayline at login. Turn it on in Settings, under App, and Dayline is in the menu bar after every restart.
+- 971bd98: New: Know when your pull request is reviewed. A notification says when it is approved or needs changes; its switch is in Settings, under Notifications.
+
 ## 0.13.2
 
 ### Patch Changes
