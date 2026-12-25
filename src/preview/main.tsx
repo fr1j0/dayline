@@ -31,6 +31,7 @@ import { useEffectiveTheme, type ThemeSetting } from '../ui/theme'
 import { useCardChanges } from '../ui/useCardChanges'
 import type { ReadyNotice } from '../state/viewState'
 import { browseBounds, canBrowse, stepDay } from '../rules/browse'
+import { notesFrom } from '../rules/updates'
 import type { BrowseProps } from '../ui/Header'
 import { splitQuery } from '../rules/query'
 import {
@@ -131,13 +132,24 @@ const settingsProjects = projects.map((p, i) => ({
     : [{ id: `F_${i}`, name: 'Status', options: ['Todo', 'Doing', 'Done'] }],
 }))
 
+const UPDATE_NOTES = notesFrom(`
+- New: Sub-issues open in place. Click one on a card to see its details; its number opens it on GitHub.
+- New: Unknown project statuses are pointed out. On the opened card and in Settings, where one click keeps the guess.
+- Improved: Uses far less of your hourly GitHub limit. Other people's items refresh every 15 minutes, yours every 5.
+- Improved: Quieter text is easier to read.
+- Improved: More statuses land in the right column. Testing and QA count as in progress; Merged and Released as done.
+- Fixed: Moves to the new day after midnight. Left open overnight, it stayed on yesterday until a refresh.
+- Fixed: Two quick settings changes are both kept.
+- Fixed: Syncing recovers by itself. A request GitHub never answers is given up after 30 seconds.
+`)
+
 // A new version, from ?update=: available, downloading, installing, installed or failed offer 0.8.2; latest or failed-check say the last check.
 function previewUpdates(): UpdatesControl | undefined {
   const asked = new URLSearchParams(location.search).get('update')
   if (!asked) return undefined
   const offered = ['available', 'downloading', 'installing', 'installed', 'failed'].includes(asked)
   return {
-    offer: offered ? { version: '0.8.2', current: __APP_VERSION__, notes: ['Updates install from inside Dayline.', 'Settings has an Updates section.'] } : null,
+    offer: offered ? { version: '0.8.2', current: __APP_VERSION__, notes: UPDATE_NOTES } : null,
     phase: asked === 'downloading' || asked === 'installing' || asked === 'installed' || asked === 'failed' ? asked : 'idle',
     progress: { done: 4_300_000, total: 10_276_045 },
     last: offered ? 'available' : asked === 'latest' ? 'latest' : 'failed',

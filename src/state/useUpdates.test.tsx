@@ -62,7 +62,7 @@ describe('useUpdates', () => {
   it('offers what it found', async () => {
     const { result } = renderHook(() => useUpdates(ON, () => {}, fakeApi(fakeUpdate())))
     await flush()
-    expect(result.current.offer).toEqual({ version: '0.8.2', current: '0.8.1', notes: ['New thing.'] })
+    expect(result.current.offer).toEqual({ version: '0.8.2', current: '0.8.1', notes: [{ kind: 'Fixed', title: 'New thing', detail: null }] })
     expect(result.current.last).toBe('available')
   })
 

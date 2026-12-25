@@ -1219,9 +1219,26 @@ const CHECKS: Check[] = [
           .filter((el) => el.getBoundingClientRect().right > panel.right + 0.5 || el.scrollWidth > el.clientWidth + 0.5)
           .map((el) => `"${el.textContent}" runs past the update panel`)
       }))
+      // Scrolled, a group's name stays over the notes passing under it: nothing of them is drawn on top.
+      problems.push(...await page.evaluate(() => {
+        const list = document.querySelector('.up-notes')
+        if (!list) return []
+        const out: string[] = []
+        if (list.scrollHeight <= list.clientHeight) out.push('the preview has too few notes to scroll')
+        for (let y = 0; y <= list.scrollHeight - list.clientHeight; y += 7) {
+          list.scrollTop = y
+          const box = list.getBoundingClientRect()
+          for (const x of [box.left + 14, box.left + 60]) {
+            const top = document.elementFromPoint(x, box.top + 20)
+            if (top?.closest('li')) { out.push(`at ${y}px a note shows through its group's name`); return out }
+          }
+        }
+        list.scrollTop = 0
+        return out
+      }))
       await page.keyboard.press('Escape')
       await page.waitForSelector('.menu-update', { state: 'detached' })
-      problems.push(...await opensInside(page, `the update panel (${state})`, (p) => p.click('.ft-up'), '.menu:has(.menu-update)', 288))
+      problems.push(...await opensInside(page, `the update panel (${state})`, (p) => p.click('.ft-up'), '.menu:has(.menu-update)', 360))
       return problems
     },
   })),

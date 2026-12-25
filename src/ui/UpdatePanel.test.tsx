@@ -4,7 +4,11 @@ import type { UpdatesControl } from '../state/useUpdates'
 import { megabytes, UpdatePanel } from './UpdatePanel'
 
 export const updates = (over: Partial<UpdatesControl> = {}): UpdatesControl => ({
-  offer: { version: '0.8.2', current: '0.8.1', notes: ['Faster sync.', 'Quieter footer.'] },
+  offer: { version: '0.8.2', current: '0.8.1', notes: [
+    { kind: 'Fixed', title: 'Dates line up', detail: null },
+    { kind: 'New', title: 'Faster sync', detail: 'It asks for less.' },
+    { kind: 'Fixed', title: 'Quieter footer', detail: null },
+  ] },
   phase: 'idle', progress: { done: 0, total: null }, last: 'available',
   checkNow: vi.fn(), install: vi.fn(), cancel: vi.fn(), later: vi.fn(),
   ...over,
@@ -23,15 +27,23 @@ describe('UpdatePanel', () => {
     render(<UpdatePanel updates={u} onClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Dayline 0.8.2' })).toBeInTheDocument()
     expect(screen.getByText('you have 0.8.1')).toBeInTheDocument()
-    expect(screen.getByText("What's new")).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Faster sync.', 'Quieter footer.'])
+    // Grouped by kind, new first, a kind with nothing left out.
+    const groups = screen.getAllByRole('list').map((l) => [l.getAttribute('aria-label'), [...l.children].map((li) => li.textContent)])
+    expect(groups).toEqual([['New', ['Faster syncIt asks for less.']], ['Fixed', ['Dates line up', 'Quieter footer']]])
     fireEvent.click(screen.getByRole('button', { name: 'Install and restart' }))
     expect(u.install).toHaveBeenCalled()
   })
 
-  it('has no What\'s new heading without notes', () => {
+  it('opens the release on GitHub', () => {
+    const open = vi.fn()
+    render(<UpdatePanel updates={updates()} onClose={() => {}} onOpen={open} />)
+    fireEvent.click(screen.getByRole('link', { name: 'Release on GitHub' }))
+    expect(open).toHaveBeenCalledWith('https://github.com/fr1j0/dayline/releases/tag/v0.8.2')
+  })
+
+  it('has no What\'s new list without notes', () => {
     render(<UpdatePanel updates={updates({ offer: { version: '0.8.2', current: '0.8.1', notes: [] } })} onClose={() => {}} />)
-    expect(screen.queryByText("What's new")).toBeNull()
+    expect(screen.queryByRole('region', { name: "What's new" })).toBeNull()
   })
 
   it('Later dismisses the version and closes the panel', () => {
@@ -80,7 +92,7 @@ describe('UpdatePanel', () => {
 
   it('lists two notes that read the same', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    render(<UpdatePanel updates={updates({ offer: { version: '0.8.2', current: '0.8.1', notes: ['Fixes.', 'Fixes.'] } })} onClose={() => {}} />)
+    render(<UpdatePanel updates={updates({ offer: { version: '0.8.2', current: '0.8.1', notes: [{ kind: 'Fixed', title: 'Fixes', detail: null }, { kind: 'Fixed', title: 'Fixes', detail: null }] } })} onClose={() => {}} />)
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(error).not.toHaveBeenCalled()
     error.mockRestore()

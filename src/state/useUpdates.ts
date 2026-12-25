@@ -42,6 +42,7 @@ export const pluginApi: UpdaterApi = {
       version: u.version,
       currentVersion: u.currentVersion,
       body: u.body,
+      changelog: typeof u.rawJson?.changelog === 'string' ? u.rawJson.changelog : undefined,
       async download(onProgress) {
         let done = 0
         let total: number | null = null

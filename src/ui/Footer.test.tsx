@@ -10,7 +10,7 @@ const props = (over: Partial<AppFooterProps> = {}): AppFooterProps => ({
   ...over,
 })
 const withOffer = () => ({
-  offer: { version: '0.8.2', current: '0.8.1', notes: ['Faster sync.'] },
+  offer: { version: '0.8.2', current: '0.8.1', notes: [{ kind: 'Fixed' as const, title: 'Faster sync', detail: null }] },
   phase: 'idle' as const, progress: { done: 0, total: null }, last: 'available' as const,
   checkNow: vi.fn(), install: vi.fn(), cancel: vi.fn(), later: vi.fn(),
 })
