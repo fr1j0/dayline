@@ -6,6 +6,6 @@
 .cd.done .tt .nm-open:hover, .tbl tr.done .tl .nm-open:hover {
   color: var(--ac); text-decoration: underline; text-underline-offset: 2px;
 }
-/* A button that is only words in the accent (Show all, Show fewer, Clear filters, Keep Next): the hand and the same underline. */
-.more, .col-empty .lnk, .rd-all, .st-keep { cursor: pointer; }
-.more:hover, .col-empty .lnk:hover, .rd-all:hover, .st-keep:hover { text-decoration: underline; text-underline-offset: 2px; }
+/* A button that is only words in the accent (Show all, Show fewer, Clear filters, Keep Next, Ask for review): the hand and the same underline. */
+.more, .col-empty .lnk, .rd-all, .st-keep, .ask { cursor: pointer; }
+.more:hover, .col-empty .lnk:hover, .rd-all:hover, .st-keep:hover, .ask:not(.copied, .failed):hover { text-decoration: underline; text-underline-offset: 2px; }

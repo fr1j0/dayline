@@ -28,6 +28,7 @@ import { SkeletonColumns, YourDay, YourDayMessage } from './panel/YourDay'
 import { SignIn } from './signin/SignIn'
 import { SkeletonBoard } from './Skeleton'
 import { TableView } from './table/TableView'
+import { Viewer } from './viewer'
 import { useEffectiveTheme } from './theme'
 import { useCardChanges } from './useCardChanges'
 import { useScrollFade } from './useScrollFade'
@@ -490,18 +491,20 @@ export default function App() {
 
   return (
     // The outer box scrolls when the window was shrunk to fit; the inner one is measured.
-    <div className="dd" ref={outerFade}>
-      <div className="dd-root" ref={root}>
-        {signedOut
-          ? <div className="dd-sheet"><SignIn onSignedIn={onSignedIn} /></div>
-          : expanded
-            ? (
-              <div className="dd-x">
-                <div className="dd-body">{full()}</div>
-              </div>
-            )
-            : collapsed()}
+    <Viewer value={viewer}>
+      <div className="dd" ref={outerFade}>
+        <div className="dd-root" ref={root}>
+          {signedOut
+            ? <div className="dd-sheet"><SignIn onSignedIn={onSignedIn} /></div>
+            : expanded
+              ? (
+                <div className="dd-x">
+                  <div className="dd-body">{full()}</div>
+                </div>
+              )
+              : collapsed()}
+        </div>
       </div>
-    </div>
+    </Viewer>
   )
 }

@@ -23,6 +23,7 @@ import { YourDay } from '../ui/panel/YourDay'
 import { SettingsView } from '../ui/settings/SettingsView'
 import { MetricsView } from '../ui/MetricsView'
 import { TableView } from '../ui/table/TableView'
+import { Viewer } from '../ui/viewer'
 import { WindowControls } from '../ui/WindowControls'
 import { useScrollFade } from '../ui/useScrollFade'
 import type { Board, RowKind, TimeMode } from '../domain/types'
@@ -434,6 +435,6 @@ preloadScriptFont()
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <Preview />
+    <Viewer value="jo-park"><Preview /></Viewer>
   </React.StrictMode>,
 )
