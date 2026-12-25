@@ -1,5 +1,12 @@
 # dayline
 
+## 0.13.2
+
+### Patch Changes
+
+- c0da568: Fixed: Moves to the new day after midnight. Left open overnight, Dayline stayed on yesterday until it refreshed.
+- e0f9e8a: Improved: The update window is easier to read. Changes are grouped into new, improved and fixed, versions you skipped included, with a link to the release on GitHub.
+
 ## 0.13.1
 
 ### Patch Changes

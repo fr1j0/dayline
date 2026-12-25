@@ -1,6 +1,6 @@
 [package]
 name = "dayline"
-version = "0.13.1"
+version = "0.13.2"
 description = "Dayline: your GitHub Projects work in the menu bar"
 edition = "2024"
 license = "Apache-2.0"

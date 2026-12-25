@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "dayline"
-version = "0.13.1"
+version = "0.13.2"
 dependencies = [
  "objc2-app-kit",
  "serde",
