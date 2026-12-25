@@ -1,10 +1,14 @@
+import { use } from 'react'
 import type { Card } from '../../domain/types'
+import { canAsk } from '../../rules/askForReview'
 import { urgentSignal, type CardSize } from '../../rules/cardSize'
 import { cardValues } from '../../rules/signal'
 import { updatedAgo } from '../../rules/time'
 import { Icon } from '../Icon'
 import { pullState } from '../panel/CardPeek'
 import { missingText, useDescription } from '../useDescription'
+import { Viewer } from '../viewer'
+import { AskForReview } from './AskForReview'
 
 const SHOWN_PEOPLE = 3
 
@@ -17,6 +21,8 @@ const dayText = (ymd: string) =>
  * row details are): only what the card does not already say. The start of the description; the due date, unless the
  * card's signal gives it; an issue's pull requests with their state, unless a large card lists them; who is on it and
  * when it changed, that last unless a large card says it; and that its lane was only guessed, when it was. A parent's sub-issues stay in its own list, below.
+ * Each open pull request of mine that needs a review can be asked for: beside its number, or on a line of its own where the
+ * card is the pull request or lists them itself.
  */
 export function CardDetail({ card, size = 'medium', today, onOpen, loadDescription, link = false }: {
   card: Card; size?: CardSize; today: Date
@@ -36,6 +42,8 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
   const signalSaysDue = shown?.kind === 'overdue' || shown?.kind === 'due_soon'
   const due = target && card.lane !== 'done' && !signalSaysDue ? target : null
   const pulls = item.kind === 'pr' || large ? [] : [...item.pulls].sort((a, b) => pullState(a).rank - pullState(b).rank)
+  const viewer = use(Viewer)
+  const asks = pulls.length > 0 ? [] : item.pulls.filter((p) => canAsk(p, viewer))
   const people = item.people.map((p) => p.login)
   const who = people.length > SHOWN_PEOPLE
     ? `${people.slice(0, SHOWN_PEOPLE).join(', ')} +${people.length - SHOWN_PEOPLE}`
@@ -61,12 +69,14 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
                 <button type="button" className="cdx-link" aria-label={`Open #${p.number} on GitHub`} onClick={() => onOpen(p.url)}>
                   #{p.number}
                 </button>
+                {canAsk(p, viewer) && <AskForReview pull={p} />}
                 <span className={`cdx-st ${st.tone}`}>{st.text}</span>
               </li>
             )
           })}
         </ul>
       )}
+      {asks.map((p) => <div key={p.number} className="cdx-row"><AskForReview pull={p} named={asks.length > 1} /></div>)}
       {card.unsureOf && (
         <div className="cdx-row cdx-unsure">
           <Icon name="question" size={12} />

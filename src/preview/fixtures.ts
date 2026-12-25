@@ -106,6 +106,10 @@ export const board: Board = {
     bugs: {
       next: [card(item(412, 'Export button stays disabled after an error', {
         issueType: 'Bug', projectValues: pv(0, 'Ready', 'M', 'High', '2026-12-17'), people: who('jo-park', 'ria-ng'),
+        pulls: [
+          { number: 431, url: 'https://github.com/acme/app/pull/431', state: 'open', isDraft: false, checks: 'pass', reviewDecision: 'changes_requested', title: 'Turn the export button on again after an error', author: 'jo-park' },
+          { number: 415, url: 'https://github.com/acme/app/pull/415', state: 'merged', isDraft: false, checks: 'pass', reviewDecision: 'approved', title: 'Log why an export failed', author: 'jo-park' },
+        ],
       }), 'bugs', 'next', tag(0),
         { kind: 'due_soon', text: 'Due tomorrow', tone: 'warn' })],
       progress: [card(item(418, 'Date picker opens on the wrong month after a time zone change', {
@@ -136,6 +140,7 @@ export const board: Board = {
           tag(1), { kind: 'checks_failing', text: 'Checks failing on #310', tone: 'bad' }, { parent }),
         card(item(427, 'Cache project fields between refreshes', {
           kind: 'pr', repo: 'acme/api', projectValues: pv(2, 'In review', 3, 'Low', '2026-12-18'),
+          pulls: [{ number: 427, url: 'https://github.com/acme/api/pull/427', state: 'open', isDraft: false, checks: 'pass', reviewDecision: 'review_required', title: 'Cache project fields between refreshes', author: 'jo-park' }],
         }), 'work', 'progress',
           tag(2), { kind: 'awaiting_approval', text: 'Waiting on approval', tone: 'muted' }),
       ],

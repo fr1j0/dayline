@@ -1364,6 +1364,34 @@ const CHECKS: Check[] = [
     },
   },
   {
+    // Ask for review sits beside my pull request in an open card: whole in the smallest window, in one row's width, and
+    // saying "Message copied" (or that it could not) moves nothing around it.
+    name: 'Ask for review at 820×520: whole beside the pull request, and answering moves nothing',
+    view: 'expanded',
+    params: 'frame=window',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      const card = page.locator('.board article[data-peek="I_412"]')
+      await card.locator('[data-card]').click()
+      await settle(page)
+      const read = () => card.evaluate((c) => {
+        const box = c.getBoundingClientRect()
+        return [...c.querySelectorAll('.cdx-prs .cdx-row > :not(.vh)')].map((e) => {
+          const r = e.getBoundingClientRect()
+          return { text: e.textContent ?? '', at: [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 10) / 10), out: r.right > box.right - 8 || r.left < box.left }
+        })
+      })
+      const before = await read()
+      const problems = before.filter((e) => e.out).map((e) => `"${e.text}" runs out of the card`)
+      if (!before.some((e) => e.text === 'Ask for review')) return ['no Ask for review beside #431']
+      await card.getByRole('button', { name: 'Ask for review of #431' }).click()
+      await page.waitForSelector('.ask:is(.copied, .failed)')
+      const after = await read()
+      after.forEach((e, i) => { if (e.at.join() !== before[i].at.join()) problems.push(`"${before[i].text}" moved when the button answered`) })
+      return problems
+    },
+  },
+  {
     // A card opens in place on the board: the lowest card in Next, in the smallest window, unfolds its details and
     // comes into its column's view, whole, nothing over it; a table row's details unfold under it the same way.
     name: "Menus at 820×520: a card's details on the board, and a row's details in the table",
