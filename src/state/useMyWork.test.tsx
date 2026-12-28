@@ -61,6 +61,7 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
   isPermissionGranted: async () => notify.granted,
   requestPermission: () => requestMock(),
   sendNotification: (...a: unknown[]) => sendMock(...a),
+  onAction: async () => {},
 }))
 
 import { REFRESH_MS, STAY_AWAKE, SYNC_BEAT } from './syncTimer'
@@ -531,16 +532,22 @@ describe('useMyWork', () => {
     await waitFor(() => expect(hook.current.name).toBe('alex-dev'))
   })
 
+  // These follow failing checks, which are off unless asked for.
+  const ALL_ON = { ...DEFAULT_SETTINGS, notifications: { checksFailed: true, reviewed: true, reviewRequested: true, overdue: true } }
+  const allOn = () => files.set('settings.json', new Map([['settings', ALL_ON]]))
+
   it('notifies what changed since the last refresh, never on the first load', async () => {
+    allOn()
     const hook = await loaded([failing])
     expect(sendMock).not.toHaveBeenCalled()
     await refreshWith(hook, [])
     await refreshWith(hook, [failing])
     await waitFor(() => expect(sendMock).toHaveBeenCalledTimes(1))
-    expect(sendMock).toHaveBeenCalledWith({ title: 'Checks failed', body: '#310 TextField' })
+    expect(sendMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Checks failed', body: '#310 TextField' }))
   })
 
   it('asks for permission once per session, and stays quiet when denied', async () => {
+    allOn()
     notify.granted = false
     notify.answer = 'denied'
     const hook = await loaded()
@@ -552,6 +559,7 @@ describe('useMyWork', () => {
   })
 
   it('sends once permission is granted on request', async () => {
+    allOn()
     notify.granted = false
     const hook = await loaded()
     await refreshWith(hook, [failing])
@@ -560,6 +568,7 @@ describe('useMyWork', () => {
   })
 
   it('drops a notification whose session ended while permission was being asked', async () => {
+    allOn()
     notify.granted = false
     let answer!: (a: NotificationPermission) => void
     requestMock.mockImplementationOnce(() => new Promise((r) => { answer = r }))
@@ -573,9 +582,10 @@ describe('useMyWork', () => {
   })
 
   it('does not notify when "what counts as mine" changed between the two loads', async () => {
+    allOn()
     const hook = await loaded()
     fetchMineMock.mockResolvedValue({ ...result, items: [failing] })
-    act(() => hook.current.setSettings({ ...DEFAULT_SETTINGS, mine: { ...DEFAULT_SETTINGS.mine, created: true } }))
+    act(() => hook.current.setSettings({ ...ALL_ON, mine: { ...ALL_ON.mine, created: true } }))
     await waitFor(() => expect(fetchMineMock).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
     await act(async () => {})
@@ -583,20 +593,22 @@ describe('useMyWork', () => {
   })
 
   it('sends nothing when a notification preference is toggled', async () => {
+    allOn()
     const hook = await loaded()
-    const off = { ...DEFAULT_SETTINGS, notifications: { ...DEFAULT_SETTINGS.notifications, checksFailed: false } }
+    const off = { ...ALL_ON, notifications: { ...ALL_ON.notifications, checksFailed: false } }
     act(() => hook.current.setSettings(off))
     await refreshWith(hook, [failing])
-    act(() => hook.current.setSettings(DEFAULT_SETTINGS))
+    act(() => hook.current.setSettings(ALL_ON))
     await refreshWith(hook, [failing])
     expect(sendMock).not.toHaveBeenCalled()
   })
 
   it('sends nothing when the project filter changes', async () => {
+    allOn()
     const hook = await loaded([failing])
-    act(() => hook.current.setSettings({ ...DEFAULT_SETTINGS, filterProjectId: 'P_other' }))
+    act(() => hook.current.setSettings({ ...ALL_ON, filterProjectId: 'P_other' }))
     await refreshWith(hook, [failing])
-    act(() => hook.current.setSettings(DEFAULT_SETTINGS))
+    act(() => hook.current.setSettings(ALL_ON))
     await refreshWith(hook, [failing])
     expect(sendMock).not.toHaveBeenCalled()
   })

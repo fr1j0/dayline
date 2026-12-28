@@ -30,6 +30,7 @@ describe('the dropdown capability', () => {
       'core:window:allow-hide',
       'notification:allow-is-permission-granted',
       'notification:allow-notify',
+      'notification:allow-register-listener',
       'notification:allow-request-permission',
       'opener:allow-default-urls',
       'opener:allow-open-url',

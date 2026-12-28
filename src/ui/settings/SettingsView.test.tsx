@@ -120,9 +120,9 @@ describe('SettingsView', () => {
     expect(boxes.map((b) => b.closest('label')!.textContent)).toEqual([
       'Checks fail on my work', 'Someone requests my review', 'My pull request is approved or needs changes', 'My work becomes overdue',
     ])
-    boxes.forEach((b) => expect(b).toBeChecked())
+    expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual([false, true, true, false])
     fireEvent.click(boxes[1])
-    expect(last().notifications).toEqual({ checksFailed: true, reviewed: true, reviewRequested: false, overdue: true })
+    expect(last().notifications).toEqual({ checksFailed: false, reviewed: true, reviewRequested: false, overdue: false })
   })
 
   it('chooses the theme: System, Daylight or Night shift', () => {

@@ -64,7 +64,8 @@ export const DEFAULT_SETTINGS: Settings = {
   mine: { assigned: true, reviews: true, created: false, mentions: false, teamReviews: false },
   doneWindowDays: 7,
   statusMappings: {},
-  notifications: { checksFailed: true, reviewRequested: true, reviewed: true, overdue: true },
+  // Only what a person asks for or answers: the board and the menu bar's dot already show failing checks and overdue work.
+  notifications: { checksFailed: false, reviewRequested: true, reviewed: true, overdue: false },
   theme: 'system',
   view: 'board',
   tableHiddenColumns: ['updated'],
