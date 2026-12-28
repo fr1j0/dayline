@@ -1,5 +1,12 @@
 # dayline
 
+## 0.15.1
+
+### Patch Changes
+
+- 0c2a754: Improved: The whole board loads faster, by about a third on a large project, and uses less of your hourly GitHub limit.
+- d052c51: Fixed: The latest work comes first. In progress is ordered by last update and Done by when it was finished; issues with sub-issues no longer sit on top. In Next, the latest update decides between cards the plan ranks the same.
+
 ## 0.15.0
 
 ### Minor Changes
