@@ -55,6 +55,7 @@ const copyOverdue = card('work', 'next', item(398, 'Onboarding checklist copy', 
 /** The conditions known after a refresh that showed `cards`. */
 const after = (cards: Card[]) => diffForNotifications(null, board(cards), ALL_ON, ME).known
 const sent = (before: Card[], now: Card[], prefs = ALL_ON) => diffForNotifications(after(before), board(now), prefs, ME).notifications
+  .map(({ title, body, url }) => ({ title, body, url }))
 
 describe('diffForNotifications', () => {
   it('sends nothing for the first load, so there is no burst', () => {
@@ -204,11 +205,11 @@ describe('diffForNotifications', () => {
 })
 
 describe('inOne', () => {
-  const n = (title: AppNotification['title'], id = 1): AppNotification => ({ title, body: `#${id} Something`, url: `https://github.com/acme/app/issues/${id}` })
+  const n = (title: AppNotification['title'], id = 1): AppNotification => ({ id: `I_${id}`, kind: 'reviewed', title, body: `#${id} Something`, url: `https://github.com/acme/app/issues/${id}` })
 
   it('is nothing for nothing, and a single one as it is', () => {
     expect(inOne([])).toBeNull()
-    expect(inOne([n('Approved')])).toEqual(n('Approved'))
+    expect(inOne([n('Approved')])).toEqual({ title: 'Approved', body: '#1 Something', url: 'https://github.com/acme/app/issues/1' })
   })
   it('sums several up in one that opens Dayline', () => {
     expect(inOne([n('Checks failed'), n('Checks failed', 2), n('Review requested', 3)])).toEqual({

@@ -6,6 +6,9 @@ import { OPEN_FIRST, REVIEW_FIRST, type OpenColumn, type ReviewColumn, type Sort
 import { knownFilters, knownQuery, openingTokens, validViews, type FilterKey, type SavedView } from '../rules/filters'
 import { knownExpandedSize, type WindowSize } from '../rules/windowSize'
 
+/** At most one notification: each refresh, an hour, or every four hours. */
+export type NotifyEvery = 'refresh' | 'hour' | 'fourHours'
+
 export interface Settings {
   /** The stored shape's version; older shapes are migrated on load. */
   version: 3
@@ -13,6 +16,8 @@ export interface Settings {
   doneWindowDays: number
   statusMappings: StatusMappings
   notifications: { checksFailed: boolean; reviewRequested: boolean; reviewed: boolean; overdue: boolean }
+  /** Whether any are sent, how often at most, and whether they come while Dayline is in use, its board in view. */
+  notify: { on: boolean; every: NotifyEvery; whileOpen: boolean }
   theme: 'system' | 'light' | 'dark'
   view: 'board' | 'table'
   tableHiddenColumns: string[]
@@ -66,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   statusMappings: {},
   // Only what a person asks for or answers: the board and the menu bar's dot already show failing checks and overdue work.
   notifications: { checksFailed: false, reviewRequested: true, reviewed: true, overdue: false },
+  notify: { on: true, every: 'hour', whileOpen: false },
   theme: 'system',
   view: 'board',
   tableHiddenColumns: ['updated'],
@@ -113,6 +119,16 @@ const PLAIN_KEYS = [
 /** The table's PR column became two, Pull request and Checks: a hidden PR column hides both. */
 function migrateColumns(cols: string[]): string[] {
   return [...new Set(cols.flatMap((c) => (c === 'pull' ? ['prs', 'checks'] : [c])))]
+}
+
+/** Stored notification choices, field by field: anything malformed is that field's default. */
+function knownNotify(value: unknown): Settings['notify'] {
+  const v = (value ?? {}) as { on?: unknown; every?: unknown; whileOpen?: unknown }
+  return {
+    on: v.on !== false,
+    every: v.every === 'refresh' || v.every === 'fourHours' ? v.every : DEFAULT_SETTINGS.notify.every,
+    whileOpen: v.whileOpen === true,
+  }
 }
 
 /** Stored update choices, field by field: anything malformed is that field's default. */
@@ -178,6 +194,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     foldedGroups: knownGroups(stored.foldedGroups !== undefined ? stored.foldedGroups : stored.collapsedRows),
     mine: { ...DEFAULT_SETTINGS.mine, ...stored.mine },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...stored.notifications },
+    notify: knownNotify(stored.notify),
     updates: knownUpdates(stored.updates),
   }
 }

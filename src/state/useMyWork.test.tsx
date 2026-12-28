@@ -533,7 +533,7 @@ describe('useMyWork', () => {
   })
 
   // These follow failing checks, which are off unless asked for.
-  const ALL_ON = { ...DEFAULT_SETTINGS, notifications: { checksFailed: true, reviewed: true, reviewRequested: true, overdue: true } }
+  const ALL_ON = { ...DEFAULT_SETTINGS, notifications: { checksFailed: true, reviewed: true, reviewRequested: true, overdue: true }, notify: { on: true, every: 'refresh' as const, whileOpen: true } }
   const allOn = () => files.set('settings.json', new Map([['settings', ALL_ON]]))
 
   it('notifies what changed since the last refresh, never on the first load', async () => {

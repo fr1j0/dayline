@@ -3,7 +3,7 @@ import type { UpdatesControl } from '../../state/useUpdates'
 import { useEffect, useState } from 'react'
 import type { Lane, MineSettings, ProjectMeta, StatusMappings, WeekStart } from '../../domain/types'
 import { guessLane, laneUnsure } from '../../rules/statusMap'
-import type { Settings } from '../../state/settings'
+import type { NotifyEvery, Settings } from '../../state/settings'
 import { Icon, type OcticonName } from '../Icon'
 import { Segmented } from '../Segmented'
 import { useScrollFade } from '../useScrollFade'
@@ -20,10 +20,13 @@ const MINE: { key: keyof MineSettings; label: string; sub?: boolean }[] = [
   { key: 'mentions', label: 'Mentions me' },
 ]
 const NOTIFY: { key: keyof Settings['notifications']; label: string }[] = [
-  { key: 'checksFailed', label: 'Checks fail on my work' },
   { key: 'reviewRequested', label: 'Someone requests my review' },
   { key: 'reviewed', label: 'My pull request is approved or needs changes' },
+  { key: 'checksFailed', label: 'Checks fail on my work' },
   { key: 'overdue', label: 'My work becomes overdue' },
+]
+const NOTIFY_EVERY: { value: NotifyEvery; name: string }[] = [
+  { value: 'refresh', name: 'Every refresh' }, { value: 'hour', name: 'Hourly' }, { value: 'fourHours', name: 'Every 4 hours' },
 ]
 /** The week bar, "this week" and Standup follow it; the weekend is Saturday and Sunday either way. */
 const WEEK_STARTS: { value: WeekStart; name: string }[] = [{ value: 'monday', name: 'Monday' }, { value: 'sunday', name: 'Sunday' }]
@@ -112,6 +115,7 @@ export interface SettingsViewProps {
 }
 
 export function SettingsView({ settings, projects, onChange, onSignOut, onClose, onQuit, updates, login }: SettingsViewProps) {
+  const setNotify = (patch: Partial<Settings['notify']>) => onChange({ ...settings, notify: { ...settings.notify, ...patch } })
   useEscape('page', true, onClose)
 
   const fade = useScrollFade<HTMLDivElement>()
@@ -202,12 +206,22 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose,
 
           <section className="st-sec" role="group" aria-labelledby="st-notify">
             <h2 id="st-notify">Notifications</h2>
-            {NOTIFY.map(({ key, label }) => (
-              <Switch
-                key={key} label={label} checked={settings.notifications[key]}
-                onChange={(on) => onChange({ ...settings, notifications: { ...settings.notifications, [key]: on } })}
-              />
-            ))}
+            <Switch label="Send notifications" checked={settings.notify.on} onChange={(on) => setNotify({ on })} />
+            {settings.notify.on && (
+              <>
+                {NOTIFY.map(({ key, label }) => (
+                  <Switch
+                    key={key} label={label} sub checked={settings.notifications[key]}
+                    onChange={(on) => onChange({ ...settings, notifications: { ...settings.notifications, [key]: on } })}
+                  />
+                ))}
+                <div className="st-row">
+                  <span className="st-l" aria-hidden="true">How often, at most</span>
+                  <Segmented name="notifyEvery" label="How often, at most" options={NOTIFY_EVERY} value={settings.notify.every} onChange={(every) => setNotify({ every })} />
+                </div>
+                <Switch label="Also while I’m using Dayline" checked={settings.notify.whileOpen} onChange={(whileOpen) => setNotify({ whileOpen })} />
+              </>
+            )}
           </section>
 
           <section className="st-sec" aria-labelledby="st-look">

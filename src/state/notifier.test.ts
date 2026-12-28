@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkItem } from '../domain/types'
 import type { Snapshot } from './cache'
-import { DEFAULT_SETTINGS } from './settings'
+import { DEFAULT_SETTINGS, type Settings } from './settings'
 
 const { sent, opened, invoked, clicks } = vi.hoisted(() => ({
   sent: [] as { title: string; body: string; extra?: Record<string, unknown> }[], opened: [] as string[], invoked: [] as string[],
@@ -34,14 +34,25 @@ const settle = () => new Promise((r) => setTimeout(r))
 
 describe('Notifier', () => {
   let notifier: Notifier
-  const fetched = async (...numbers: number[]) => { notifier.fetched(snap(...numbers), DEFAULT_SETTINGS, now, () => true); await settle() }
+  let settings: Settings
+  /** A fetch `minutes` after the first. */
+  const fetchedAt = async (minutes: number, ...numbers: number[]) => {
+    notifier.fetched(snap(...numbers), settings, new Date(now.getTime() + minutes * 60_000), () => true)
+    await settle()
+  }
+  const fetched = (...numbers: number[]) => fetchedAt(0, ...numbers)
+  const pace = (notify: Partial<Settings['notify']>) => { settings = { ...DEFAULT_SETTINGS, notify: { ...DEFAULT_SETTINGS.notify, ...notify } } }
+  const using = (on: boolean) => vi.spyOn(document, 'hasFocus').mockReturnValue(on)
   /** What the plugin reports for a click: the notification as it was sent. */
   const click = async (n = sent[sent.length - 1]) => { clicks.on!({ actionId: 'tap', inputValue: null, notification: n }); await settle() }
   beforeEach(() => {
     sent.length = opened.length = invoked.length = 0
     Object.assign(clicks, { on: null, listens: 0, fails: false })
     notifier = new Notifier()
+    pace({ every: 'refresh' })
+    using(false)
   })
+  afterEach(() => { vi.restoreAllMocks() })
 
   it('sends one notification for each fetch, however much it found', async () => {
     await fetched()
@@ -76,5 +87,81 @@ describe('Notifier', () => {
     await fetched(1, 2, 3)
     expect(clicks.listens).toBe(2)
     expect(sent).toHaveLength(3)
+  })
+
+  it('sends at most one an hour, and sums up in the next what came between', async () => {
+    pace({ every: 'hour' })
+    await fetchedAt(0)
+    await fetchedAt(5, 1)
+    await fetchedAt(10, 1, 2)
+    await fetchedAt(20, 1, 2, 3)
+    expect(sent.map((n) => n.title)).toEqual(['Review requested'])
+    await fetchedAt(65, 1, 2, 3)
+    expect(sent.map((n) => n.title)).toEqual(['Review requested', '2 things need you'])
+    await fetchedAt(130, 1, 2, 3)
+    expect(sent).toHaveLength(2)
+  })
+
+  it('waits four hours when asked to', async () => {
+    pace({ every: 'fourHours' })
+    await fetchedAt(0)
+    await fetchedAt(5, 1)
+    await fetchedAt(180, 1, 2)
+    expect(sent).toHaveLength(1)
+    await fetchedAt(245, 1, 2)
+    expect(sent).toHaveLength(2)
+  })
+
+  it('leaves out what was dealt with, or switched off, while it waited', async () => {
+    pace({ every: 'hour' })
+    await fetchedAt(0)
+    await fetchedAt(5, 1)
+    await fetchedAt(10, 1, 2, 3)
+    await fetchedAt(65, 1, 3)
+    expect(sent[1].body).toBe('#3 Seed data, from sam-lee')
+    await fetchedAt(70, 1, 3, 4)
+    settings = { ...settings, notifications: { ...settings.notifications, reviewRequested: false } }
+    await fetchedAt(130, 1, 3, 4)
+    expect(sent).toHaveLength(2)
+  })
+
+  it('sends nothing while Dayline is in use, nor later what was on the board then', async () => {
+    await fetched()
+    using(true)
+    await fetched(1)
+    using(false)
+    await fetched(1)
+    expect(sent).toEqual([])
+    await fetched(1, 2)
+    expect(sent).toHaveLength(1)
+  })
+
+  it('drops what waits once Dayline is opened', async () => {
+    pace({ every: 'hour' })
+    await fetchedAt(0)
+    await fetchedAt(5, 1)
+    await fetchedAt(10, 1, 2)
+    notifier.seen(settings)
+    await fetchedAt(65, 1, 2)
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends while Dayline is in use when asked to', async () => {
+    pace({ every: 'refresh', whileOpen: true })
+    await fetched()
+    using(true)
+    await fetched(1)
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends nothing when switched off, and no backlog when switched on again', async () => {
+    pace({ on: false, every: 'refresh' })
+    await fetched()
+    await fetched(1)
+    pace({ every: 'refresh' })
+    await fetched(1)
+    expect(sent).toEqual([])
+    await fetched(1, 2)
+    expect(sent).toHaveLength(1)
   })
 })

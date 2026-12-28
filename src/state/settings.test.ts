@@ -94,6 +94,18 @@ describe('the cycle-time view', () => {
   })
 })
 
+describe('the notification settings', () => {
+  it('are at most one an hour, and none while Dayline is in use, by default and for settings stored before', () => {
+    expect(mergeSettings({ notifications: { checksFailed: true } }).notify).toEqual({ on: true, every: 'hour', whileOpen: false })
+  })
+
+  it('keep stored choices, and read a malformed field as its default', () => {
+    const stored = { on: false, every: 'fourHours', whileOpen: true }
+    expect(mergeSettings({ notify: stored }).notify).toEqual(stored)
+    expect(mergeSettings({ notify: { on: 'no', every: 'daily', whileOpen: 1 } }).notify).toEqual({ on: true, every: 'hour', whileOpen: false })
+  })
+})
+
 describe('the updates settings', () => {
   it('checks automatically and has skipped nothing by default', () => {
     expect(mergeSettings({}).updates).toEqual({ auto: true, skipped: null })

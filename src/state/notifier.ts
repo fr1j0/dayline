@@ -1,10 +1,14 @@
 import { invoke } from '@tauri-apps/api/core'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { diffForNotifications, inOne, type ShownNotification } from '../notify/diff'
+import { diffForNotifications, inOne, type AppNotification, type ShownNotification } from '../notify/diff'
 import { buildBoard } from '../rules/board'
 import type { Snapshot } from './cache'
-import type { Settings } from './settings'
+import type { NotifyEvery, Settings } from './settings'
+
+const HOUR_MS = 3_600_000
+/** How long after one notification the next may come. */
+const GAP_MS: Record<NotifyEvery, number> = { refresh: 0, hour: HOUR_MS, fourHours: 4 * HOUR_MS }
 
 const queryKey = (s: Settings) => JSON.stringify([s.mine, s.doneWindowDays])
 
@@ -21,6 +25,10 @@ export class Notifier {
    * only, so the first fetch after launch has nothing to compare with and sends no burst.
    */
   private baseline: { known: Set<string>; query: string } | null = null
+  /** Found, and waiting for the next notification to be due. */
+  private waiting: AppNotification[] = []
+  /** When the last one was sent (ms). */
+  private sentAt: number | null = null
   private asked = false
   private listening = false
 
@@ -37,11 +45,28 @@ export class Notifier {
     const known = this.baseline?.query === query ? this.baseline.known : null
     const diff = diffForNotifications(known, board, s.notifications, snap.viewer)
     this.baseline = { known: diff.known, query }
-    this.deliver(inOne(diff.notifications), live).catch(() => console.warn('Could not send notifications'))
+    // What waited is still told only if it still holds and is still wanted; a new query starts over.
+    const kept = known ? this.waiting.filter((n) => diff.known.has(n.id) && s.notifications[n.kind]) : []
+    this.waiting = [...kept.filter((k) => !diff.notifications.some((n) => n.id === k.id)), ...diff.notifications]
+    if (!s.notify.on) this.waiting = []
+    if (document.hasFocus()) this.seen(s)
+    if (this.waiting.length === 0) return
+    if (this.sentAt !== null && now.getTime() - this.sentAt < GAP_MS[s.notify.every]) return
+    this.sentAt = now.getTime()
+    const due = this.waiting
+    this.waiting = []
+    this.deliver(inOne(due), live).catch(() => console.warn('Could not send notifications'))
   }
 
   /** The user signed out: the next fetch has nothing to compare with. */
-  forget(): void { this.baseline = null }
+  forget(): void {
+    this.baseline = null
+    this.waiting = []
+    this.sentAt = null
+  }
+
+  /** The user has the board in view, so what waits is no news, unless they want notifications even then. */
+  seen(s: Settings): void { if (!s.notify.whileOpen) this.waiting = [] }
 
   /** Sends through macOS; asks for permission the first time it is needed, and stays quiet if refused. */
   private async deliver(n: ShownNotification | null, live: () => boolean): Promise<void> {

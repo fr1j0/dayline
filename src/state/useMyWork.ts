@@ -90,6 +90,10 @@ export function useMyWork(): {
     return sync.dispose
   }, [sync])
   useEffect(() => (initialised ? startSyncTimer(sync) : undefined), [initialised, sync])
+  useEffect(() => {
+    window.addEventListener('focus', sync.opened)
+    return () => window.removeEventListener('focus', sync.opened)
+  }, [sync])
 
   const signOut = useCallback(async () => {
     await sync.signOut()

@@ -113,16 +113,34 @@ describe('SettingsView', () => {
     expect(screen.getByRole('button', { name: 'Fewer days' })).toBeDisabled()
   })
 
-  it('has the four notification toggles', () => {
+  it('has a switch for notifications, one for each kind, how often they come, and whether Dayline in use holds them', () => {
     const { last } = setup()
     const group = screen.getByRole('group', { name: 'Notifications' })
     const boxes = within(group).getAllByRole('switch')
-    expect(boxes.map((b) => b.closest('label')!.textContent)).toEqual([
-      'Checks fail on my work', 'Someone requests my review', 'My pull request is approved or needs changes', 'My work becomes overdue',
+    expect(boxes.map((b) => [b.closest('label')!.textContent, (b as HTMLInputElement).checked])).toEqual([
+      ['Send notifications', true],
+      ['Someone requests my review', true], ['My pull request is approved or needs changes', true],
+      ['Checks fail on my work', false], ['My work becomes overdue', false],
+      ['Also while I’m using Dayline', false],
     ])
-    expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual([false, true, true, false])
     fireEvent.click(boxes[1])
     expect(last().notifications).toEqual({ checksFailed: false, reviewed: true, reviewRequested: false, overdue: false })
+    const often = within(group).getByRole('radiogroup', { name: 'How often, at most' })
+    expect(within(often).getAllByRole('radio').map((r) => [r.closest('label')!.textContent, (r as HTMLInputElement).checked]))
+      .toEqual([['Every refresh', false], ['Hourly', true], ['Every 4 hours', false]])
+    fireEvent.click(within(often).getByRole('radio', { name: 'Every 4 hours' }))
+    expect(last().notify).toEqual({ on: true, every: 'fourHours', whileOpen: false })
+    fireEvent.click(boxes[5])
+    expect(last().notify).toEqual({ on: true, every: 'hour', whileOpen: true })
+    fireEvent.click(boxes[0])
+    expect(last().notify).toEqual({ on: false, every: 'hour', whileOpen: false })
+  })
+
+  it('switched off, notifications leave only their own switch', () => {
+    setup({ ...DEFAULT_SETTINGS, notify: { ...DEFAULT_SETTINGS.notify, on: false } })
+    const group = screen.getByRole('group', { name: 'Notifications' })
+    expect(within(group).getAllByRole('switch')).toHaveLength(1)
+    expect(within(group).queryByRole('radiogroup')).toBeNull()
   })
 
   it('chooses the theme: System, Daylight or Night shift', () => {
