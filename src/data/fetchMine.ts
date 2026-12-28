@@ -79,10 +79,15 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) 
 const BOARD_CONCURRENCY = 2
 /** A page's size, halved each time GitHub finds a page too heavy, down to the smallest. */
 const PAGE = 50
+/** A project's items take GitHub longer: 50 come close to the ten seconds after which its gateway gives up, 25 take three. */
+const BOARD_PAGE = 25
 const SMALLEST_PAGE = 10
 
 /** GitHub's gateway gave up on a heavy request (502, 504): it usually answers the same one on a second try. */
 const gatewayTimeout = (e: unknown) => e instanceof GithubError && (e.status === 502 || e.status === 504)
+
+/** Asking for less can help: GitHub said the request is too heavy, or its gateway gave up on it. */
+const tooHeavy = (e: unknown) => e instanceof ResourceLimitError || gatewayTimeout(e)
 
 /** One request, asked once more, as it was, after a gateway timeout. */
 async function ask<T>(token: string, query: string, variables: object, fetchImpl: typeof fetch): Promise<T> {
@@ -97,16 +102,19 @@ async function ask<T>(token: string, query: string, variables: object, fetchImpl
 interface PageOf<N> { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: N[] }
 
 /** Every node of a list, page by page; null from `read` ends it. A page too heavy is asked smaller, and the rest at that size. */
-async function allPages<N>(read: (cursor: string | null, first: number) => Promise<PageOf<N> | null>): Promise<N[]> {
+async function allPages<N>(
+  start: number, read: (send: typeof ask, cursor: string | null, first: number) => Promise<PageOf<N> | null>,
+): Promise<N[]> {
   const nodes: N[] = []
   let cursor: string | null = null
-  let first = PAGE
+  let first = start
   for (;;) {
     let page: PageOf<N> | null
     try {
-      page = await read(cursor, first)
+      // The same request again only when it cannot get smaller.
+      page = await read(first > SMALLEST_PAGE ? gql : ask, cursor, first)
     } catch (e) {
-      if (!(e instanceof ResourceLimitError) || first <= SMALLEST_PAGE) throw e
+      if (!tooHeavy(e) || first <= SMALLEST_PAGE) throw e
       first = Math.max(SMALLEST_PAGE, Math.floor(first / 2))
       continue
     }
@@ -121,8 +129,8 @@ async function allPages<N>(read: (cursor: string | null, first: number) => Promi
 async function searchAll(
   token: string, q: string, query: string, viewer: string, fetchImpl: typeof fetch,
 ): Promise<{ search: { nodes: unknown[] } }> {
-  const nodes = await allPages(async (cursor, first) =>
-    (await ask<{ search: PageOf<unknown> }>(token, query, { q, cursor, viewer, first }, fetchImpl)).search)
+  const nodes = await allPages(PAGE, async (send, cursor, first) =>
+    (await send<{ search: PageOf<unknown> }>(token, query, { q, cursor, viewer, first }, fetchImpl)).search)
   return { search: { nodes } }
 }
 
@@ -130,8 +138,8 @@ async function searchAll(
 async function projectItems(
   token: string, id: string, q: string, viewer: string, fetchImpl: typeof fetch,
 ): Promise<{ search: { nodes: unknown[] } }> {
-  const nodes = await allPages(async (cursor, first) =>
-    (await ask<ItemsPage>(token, PROJECT_ITEMS_QUERY, { id, q, cursor, viewer, first }, fetchImpl)).node?.items ?? null)
+  const nodes = await allPages(BOARD_PAGE, async (send, cursor, first) =>
+    (await send<ItemsPage>(token, PROJECT_ITEMS_QUERY, { id, q, cursor, viewer, first }, fetchImpl)).node?.items ?? null)
   return { search: { nodes: nodes.map((n) => n.content) } }
 }
 
@@ -181,9 +189,9 @@ async function hydrateParents(
   // A batch GitHub finds too heavy is split in two, until each part passes or is a single parent.
   const parentsOf = async (ids: string[]): Promise<(ParentNode | null)[]> => {
     try {
-      return (await ask<{ nodes: (ParentNode | null)[] }>(token, PARENTS_QUERY, { ids }, fetchImpl)).nodes
+      return (await (ids.length > 1 ? gql : ask)<{ nodes: (ParentNode | null)[] }>(token, PARENTS_QUERY, { ids }, fetchImpl)).nodes
     } catch (e) {
-      if (!(e instanceof ResourceLimitError) || ids.length < 2) throw e
+      if (!tooHeavy(e) || ids.length < 2) throw e
       const half = Math.ceil(ids.length / 2)
       return [...await parentsOf(ids.slice(0, half)), ...await parentsOf(ids.slice(half))]
     }

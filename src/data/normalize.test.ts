@@ -388,7 +388,7 @@ describe('fetchMine', () => {
     return { out: { ...out, board: board?.items ?? null }, calls }
   }
 
-  it('asks a project page once more when GitHub\'s gateway times out (502), and gives up on a second failure', async () => {
+  it('asks a project page once more when GitHub\'s gateway times out (502), and gives up when it keeps failing', async () => {
     const empty = { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ content: theirs }] } } }
     const serve = (fails: number) => {
       let left = fails
@@ -402,9 +402,32 @@ describe('fetchMine', () => {
     clearProjectCache()
     const once = await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', serve(1)).catch((e: Error) => e)
     expect(once).not.toBeInstanceOf(Error)
-    // Two streams (open, closed) ask in parallel: a third failure means one of them failed its second try too.
-    const twice = await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', serve(3)).catch((e: Error) => e)
-    expect(twice).toBeInstanceOf(Error)
+    const down = serve(Infinity)
+    expect(await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', down).catch((e: Error) => e)).toBeInstanceOf(Error)
+    // An outage ends soon: at most four tries (25, 12, 10, 10) for each of the two lists, and the project itself.
+    expect(vi.mocked(down).mock.calls.length).toBeLessThanOrEqual(9)
+  })
+
+  it('asks for less when GitHub\'s gateway gives up on a heavy request (502): smaller pages, fewer parents', async () => {
+    const pages: number[] = []
+    const parents: number[] = []
+    const gone = () => new Response('', { status: 502, statusText: 'Bad Gateway' })
+    const f = vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string)
+      if (query.includes('nodes(ids')) {
+        parents.push(variables.ids.length)
+        return variables.ids.length > 1 ? gone() : new Response(JSON.stringify({ data: { nodes: [null] } }))
+      }
+      if (!query.includes('items(first')) return new Response(JSON.stringify({ data: { node: { ...projectMeta.node, id: variables.id } } }))
+      const list = (nodes: object[]) => new Response(JSON.stringify({ data: { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } }))
+      if (variables.q !== 'is:open') return list([])
+      pages.push(variables.first)
+      if (variables.first > 12) return gone()
+      return list(['I_a', 'I_b'].map((id) => ({ content: { ...theirs, id, subIssuesSummary: { total: 1 }, parent: null } })))
+    }) as unknown as typeof fetch
+    await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', f)
+    expect(pages).toEqual([25, 12])
+    expect(parents).toEqual([2, 1, 1])
   })
 
   it('asks a page GitHub finds too heavy again, smaller each time down to 10 items, and keeps that size', async () => {
@@ -420,7 +443,7 @@ describe('fetchMine', () => {
       return new Response(JSON.stringify({ data: { node: { items: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes: [{ content: theirs }] } } } }))
     }) as unknown as typeof fetch
     await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', f)
-    expect(pages).toEqual([50, 25, 12, 12])
+    expect(pages).toEqual([25, 12, 12])
     const tooSmall = vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
       if (!query.includes('items(first')) return new Response(JSON.stringify({ data: { node: { ...projectMeta.node, id: variables.id } } }))
