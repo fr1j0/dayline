@@ -13,6 +13,7 @@ import { DimNote } from '../board/Card'
 import { arrived, changedPart, ChangeTag } from '../ChangeTag'
 import { Collapse, FOLD_MS, FoldRows } from '../Collapse'
 import { NumberLink } from '../NumberLink'
+import { PullIcon } from '../PullIcon'
 import { Icon, type OcticonName } from '../Icon'
 import { usePopoverPlacement } from '../placement'
 import { useScrollFade } from '../useScrollFade'
@@ -188,7 +189,7 @@ function PullsCell({ row, onOpen }: { row: RowData; onOpen?(url: string): void }
     <span className="pr-lines">
       {pulls.slice(0, SHOWN_PULLS).map((p) => (
         <span key={p.number} className="pr-line">
-          <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={12} className={p.state === 'merged' ? 'i-mrg' : 'i-ok'} />
+          <PullIcon state={p.state} />
           <button
             type="button" className="pr-n pr-link" aria-label={`Open #${p.number} on GitHub`}
             onClick={(e) => { e.stopPropagation(); onOpen?.(p.url) }}

@@ -1,7 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Card, ProjectMeta, PullSignal, Signal, WorkItem } from '../../domain/types'
 import { updatedAgo } from '../../rules/time'
 import { People } from '../board/Card'
+import { PullIcon } from '../PullIcon'
+import { canAsk } from '../../rules/askForReview'
+import { AskForReview } from '../board/AskForReview'
+import { Viewer } from '../viewer'
 import { Icon, type OcticonName } from '../Icon'
 import { statusTone } from '../../rules/statusTone'
 import { useDescription } from '../useDescription'
@@ -18,7 +22,7 @@ const PILL: Record<Signal['tone'], string> = { bad: 'bad', warn: 'due', review: 
 /** A pull request's state in words, with its tone and a rank: worst first. */
 export function pullState(p: PullSignal): { text: string; tone: string; rank: number } {
   if (p.state === 'merged') return { text: 'Merged', tone: 'mrg', rank: 6 }
-  if (p.state === 'closed') return { text: 'Closed', tone: '', rank: 7 }
+  if (p.state === 'closed') return { text: 'Not merged', tone: '', rank: 7 }
   if (p.checks === 'fail') return { text: 'Checks failing', tone: 'bad', rank: 0 }
   if (p.reviewDecision === 'changes_requested') return { text: 'Changes requested', tone: 'bad', rank: 1 }
   if (p.isDraft) return { text: 'Draft', tone: '', rank: 4 }
@@ -101,6 +105,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
   // its first button: WebKit rings a button focused by script, even after a mouse click.
   useEffect(() => { box.current?.focus({ preventScroll: true }) }, [item.id])
 
+  const viewer = use(Viewer)
   // The sections, each only when it has something to say.
   const sections: { key: string; node: ReactNode }[] = []
   const pulls = item.kind === 'pr' ? [] : [...item.pulls].sort((a, b) => pullState(a).rank - pullState(b).rank)
@@ -114,8 +119,9 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
               const st = pullState(p)
               return (
                 <li key={p.number} className={`pr-${p.state}${st.tone === 'bad' ? ' bad' : ''}`}>
-                  <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={12} />
+                  <PullIcon state={p.state} />
                   <button type="button" className="ydp-link" aria-label={`Open #${p.number} on GitHub`} onClick={() => onOpen(p.url)}>#{p.number}</button>
+                  {canAsk(p, viewer) && <AskForReview pull={p} />}
                   <span className={`ydp-st ${st.tone}`}>{st.text}</span>
                 </li>
               )
@@ -125,6 +131,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
       ),
     })
   }
+  const own = item.kind === 'pr' ? item.pulls.find((p) => canAsk(p, viewer)) : undefined
   const asker = card?.requestedBy ?? item.people[0]?.login ?? null
   const self = item.kind === 'pr' && item.pulls[0] ? pullState(item.pulls[0]) : null
   // The pill already says who asked ("From sam-lee"): the box only when it adds the pull request's state.
@@ -238,6 +245,7 @@ export function CardPeek({ source, projects, now, cardTop, cardBottom, left, onO
           </ul>
         )}
         {sections.map((s) => <div key={s.key}>{s.node}</div>)}
+        {own && <div className="ydp-ask"><AskForReview pull={own} /></div>}
         {extras.length > 0 && <p className="ydp-extra">{extras.join(' · ')}</p>}
       </div>
       <div className="ydp-foot">

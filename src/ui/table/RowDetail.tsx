@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Card, WorkItem } from '../../domain/types'
 import { updatedAgo } from '../../rules/time'
 import { People } from '../board/Card'
 import { Collapse } from '../Collapse'
+import { PullIcon } from '../PullIcon'
+import { canAsk } from '../../rules/askForReview'
+import { AskForReview } from '../board/AskForReview'
+import { Viewer } from '../viewer'
 import { Icon } from '../Icon'
 import { pullState } from '../panel/CardPeek'
 import { PullLink } from '../PullLink'
@@ -50,6 +54,8 @@ export function RowDetail({ item, card, columns, kid, now, kidsOpen, onOpen, onO
     }, () => {})
   }
 
+  const viewer = use(Viewer)
+  const own = item.kind === 'pr' ? item.pulls.find((p) => canAsk(p, viewer)) : undefined
   const pulls = item.kind === 'pr' ? [] : [...item.pulls].sort((a, b) => pullState(a).rank - pullState(b).rank)
   const parent = card?.parent && card.parent.total > 0 ? card.parent : null
   const rank = (c: NonNullable<typeof parent>['children'][number]) => (c.checksFailing ? 0 : c.lane === 'progress' ? 1 : 2)
@@ -88,8 +94,9 @@ export function RowDetail({ item, card, columns, kid, now, kidsOpen, onOpen, onO
                             const st = pullState(p)
                             return (
                               <li key={p.number} className={`pr-${p.state}${st.tone === 'bad' ? ' fail' : ''}`}>
-                                <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={14} />
+                                <PullIcon state={p.state} size={14} />
                                 <PullLink number={p.number} url={p.url} onOpen={onOpen} />
+                                {canAsk(p, viewer) && <AskForReview pull={p} />}
                                 <span className={`rd-st ${st.tone}`}>{st.text}</span>
                               </li>
                             )
@@ -132,6 +139,7 @@ export function RowDetail({ item, card, columns, kid, now, kidsOpen, onOpen, onO
               {item.people.length > 0 && <People people={item.people} />}
               {facts.map((f, i) => <span key={i} className="rd-fact">{f}</span>)}
               <span className="rd-acts">
+                {own && <AskForReview pull={own} />}
                 <button type="button" className="rd-btn" aria-label={copied ? 'Link copied' : 'Copy link'} onClick={copy}>
                   <Icon name={copied ? 'check' : 'copy'} size={14} />{copied ? 'Copied' : 'Copy link'}
                 </button>
