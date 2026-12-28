@@ -5,7 +5,7 @@ import { RateLimitError } from '../data/graphql'
 import type { ProjectMeta } from '../domain/types'
 import { wantsWholeBoard } from '../rules/filters'
 import { searchSince } from '../rules/time'
-import { cacheError, cacheSnapshot, clearSignedInData, readCache, type Snapshot } from './cache'
+import { cacheBoard, cacheError, cacheSnapshot, clearSignedInData, readCache, type KeptBoard, type Snapshot } from './cache'
 import { Notifier } from './notifier'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings'
 import { REFRESH_MS } from './syncTimer'
@@ -43,6 +43,10 @@ function withProjects(mine: ProjectMeta[], more: ProjectMeta[]): ProjectMeta[] {
   const known = new Set(mine.map((p) => p.id))
   return [...mine, ...more.filter((p) => !known.has(p.id))]
 }
+
+/** The last session's whole board shows until a fetch brings it anew. */
+const withKept = (snapshot: Snapshot, kept: KeptBoard | null): Snapshot =>
+  kept ? { ...snapshot, board: kept.items, boardAt: new Date(kept.at).toISOString(), projects: withProjects(snapshot.projects, kept.projects) } : snapshot
 
 /**
  * Keeps my work in step with GitHub: one fetch at a time, the cache, the rate limit, notifications and the session.
@@ -113,8 +117,8 @@ export class Sync {
     this.set({ settings: s })
     void saveSettings(s).catch(() => console.warn('Could not save settings'))
     // Taking Mine away, or expanding with it away, shows the whole board: fetched now, when the last fetch did not
-    // bring it.
-    const needsWhole = wantsWholeBoard(s.filters) && s.expanded && !this.state.snapshot?.board
+    // bring it, or brought it a while ago.
+    const needsWhole = wantsWholeBoard(s.filters) && s.expanded && !(this.state.snapshot?.board && this.boardFresh())
     if (queryChanged || needsWhole) this.refresh()
   }
   /** Changes some settings, on top of what they are now rather than what the last render showed. */
@@ -139,6 +143,9 @@ export class Sync {
     this.boardFetch = null
     this.set({ snapshot: null, lastError: null, boardError: null, hasToken: false })
   }
+
+  /** Half a tick early: the tick that is due counts from the end of the last fetch. */
+  private boardFresh = () => this.boardFetch !== null && Date.now() - this.boardFetch.at < BOARD_REFRESH_MS - REFRESH_MS / 2
 
   private limited = () => this.limitedUntil !== null && Date.now() < this.limitedUntil
   /** Whether the session running now still does, for what takes a while. */
@@ -198,10 +205,11 @@ export class Sync {
   private async init(): Promise<boolean> {
     const live = this.liveSession()
     try {
-      const [settings, { snapshot, error }, hasToken] = await Promise.all([loadSettings(), readCache(), invoke<boolean>('token_exists')])
+      const [settings, { snapshot, board, error }, hasToken] = await Promise.all([loadSettings(), readCache(), invoke<boolean>('token_exists')])
       // Signed out meanwhile: what was read belongs to the old account, and the sign-out already set the rest.
       if (live()) {
-        this.set({ settings, snapshot, lastError: error, hasToken, initialised: true })
+        this.boardFetch = board
+        this.set({ settings, snapshot: snapshot && withKept(snapshot, board), lastError: error, hasToken, initialised: true })
         // A rate limit from the last session still holds until it resets.
         if (error instanceof RateLimitError && Date.parse(error.resetAt) > Date.now()) this.backOff(error)
       } else this.set({ settings, initialised: true })
@@ -253,9 +261,7 @@ export class Sync {
     if (!wantsWholeBoard(settings.filters) || !settings.expanded) return
     const ids = projectIdsOf(mine.items, mine.reviews)
     const key = JSON.stringify([[...ids].sort(), since])
-    const last = this.boardFetch
-    // Half a tick early: the tick that is due counts from the end of the last fetch.
-    if (mine.board && last?.key === key && Date.now() - last.at < BOARD_REFRESH_MS - REFRESH_MS / 2) return
+    if (mine.board && this.boardFetch?.key === key && this.boardFresh()) return
     let whole: Awaited<ReturnType<typeof fetchBoard>>
     try {
       whole = await fetchBoard(token, ids, since, mine.viewer)
@@ -266,8 +272,10 @@ export class Sync {
       return
     }
     if (!live() || this.state.snapshot !== mine) return
-    this.boardFetch = { at: Date.now(), key, projects: whole.projects }
-    this.set({ boardError: null, snapshot: { ...mine, board: whole.items, boardAt: new Date().toISOString(), projects: withProjects(myProjects, whole.projects) } })
+    const kept: KeptBoard = { viewer: mine.viewer, items: whole.items, projects: whole.projects, at: Date.now(), key }
+    this.boardFetch = kept
+    this.set({ boardError: null, snapshot: withKept({ ...mine, projects: myProjects }, kept) })
+    await cacheBoard(live, kept).catch(() => console.warn('Could not keep the whole board'))
   }
 
   /** Offline mode: the last good snapshot stays, only the error is recorded. */

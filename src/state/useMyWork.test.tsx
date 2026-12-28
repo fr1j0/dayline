@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor, act } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 
 const files = new Map<string, Map<string, unknown>>()
 const gate = {
@@ -810,6 +810,77 @@ describe('useMyWork: quick filters and project scope', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('the whole board, kept for the next launch', () => {
+    const theirs = { ...plainOne, id: 'I_900', number: 900, reasons: [] }
+    /** Dayline as it opens on the expanded whole board, or with Mine on. */
+    const opened = async (filters: string[] = []) => {
+      files.set('settings.json', new Map([['settings', { ...DEFAULT_SETTINGS, expanded: true, filters }]]))
+      return loaded([failing])
+    }
+    /** What a session that showed the whole board leaves behind. */
+    const lastSession = async () => {
+      fetchBoardMock.mockResolvedValue({ items: [theirs], projects: [] })
+      await opened()
+      await waitFor(() => expect(files.get('board.json')?.has('board')).toBe(true))
+      cleanup()
+      fetchBoardMock.mockClear()
+    }
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }) })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('shows it at once, and brings it anew behind', async () => {
+      await lastSession()
+      vi.setSystemTime(Date.now() + 60 * 60_000)
+      let finish!: () => void
+      fetchBoardMock.mockReturnValue(new Promise((r) => { finish = () => r({ items: [{ ...theirs, id: 'I_901', number: 901 }], projects: [] }) }))
+      const hook = await opened()
+      await waitFor(() => expect(fetchBoardMock).toHaveBeenCalledTimes(1))
+      expect(cardsOf(hook)).toContain(900)
+      await act(async () => { finish() })
+      await waitFor(() => expect(cardsOf(hook)).toContain(901))
+      expect(cardsOf(hook)).not.toContain(900)
+    })
+
+    it('does not fetch it again within 15 minutes', async () => {
+      await lastSession()
+      vi.setSystemTime(Date.now() + 5 * 60_000)
+      const hook = await opened()
+      await waitFor(() => expect(cardsOf(hook)).toContain(900))
+      expect(fetchBoardMock).not.toHaveBeenCalled()
+    })
+
+    it('brings an old one anew as Mine is taken off, showing it meanwhile', async () => {
+      await lastSession()
+      vi.setSystemTime(Date.now() + 60 * 60_000)
+      const hook = await opened(['mine'])
+      expect(fetchBoardMock).not.toHaveBeenCalled()
+      act(() => hook.current.setSettings({ ...hook.current.settings, filters: [] }))
+      expect(cardsOf(hook)).toContain(900)
+      await waitFor(() => expect(fetchBoardMock).toHaveBeenCalledTimes(1))
+    })
+
+    it('forgets it on sign-out, and never shows it to another account', async () => {
+      await lastSession()
+      files.get('cache.json')!.set('snapshot', { ...result, viewer: 'someone-else', fetchedAt: new Date().toISOString() })
+      fetchMineMock.mockReturnValue(new Promise(() => {}))
+      files.set('settings.json', new Map([['settings', { ...DEFAULT_SETTINGS, expanded: true, filters: [] }]]))
+      const { result: hook } = renderHook(() => useMyWork())
+      await waitFor(() => expect(hook.current.state.kind).toBe('ready'))
+      expect(cardsOf(hook)).not.toContain(900)
+      await act(async () => { await hook.current.signOut() })
+      expect(files.get('board.json')!.size).toBe(0)
+    })
+
+    it('starts without it when it cannot be read', async () => {
+      await lastSession()
+      files.get('board.json')!.set('board', { items: 'gone wrong' })
+      fetchBoardMock.mockResolvedValue({ items: [theirs], projects: [] })
+      const hook = await opened()
+      await waitFor(() => expect(cardsOf(hook)).toContain(900))
+      expect(fetchBoardMock).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('does not fetch the whole board while collapsed, which never shows it, and fetches it on expanding', async () => {
