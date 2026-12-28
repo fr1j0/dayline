@@ -366,14 +366,15 @@ describe('fetchMine', () => {
     const calls: { kind: string; vars: Record<string, unknown>; query: string }[] = []
     const f = vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
-      const kind = query.includes('search(') ? 'search' : query.includes('items(first') ? 'items' : query.includes('nodes(ids') ? 'parents'
+      const kind = query.includes('search(') ? 'search' : query.includes('items(first') ? 'list' : query.includes('query ProjectItems(') ? 'items' : query.includes('nodes(ids') ? 'parents'
         : query.includes('subIssues(') ? 'subpage' : query.includes('viewer') ? 'viewer' : 'project'
       calls.push({ kind, vars: variables, query })
       let data: unknown
       if (kind === 'viewer') data = { viewer: { login: 'rowan-dev', name: 'Rowan de Vries' } }
       else if (kind === 'project') data = { node: { ...projectMeta.node, id: variables.id } }
       else if (kind === 'parents') data = { nodes: (variables.ids as string[]).map((id) => parentsById.get(id) ?? null) }
-      else if (kind === 'items') {
+      else if (kind === 'items') data = { nodes: (variables.ids as string[]).map((id) => [theirs, ...light].find((n) => n.id === id) ?? null) }
+      else if (kind === 'list') {
         const nodes = variables.q === 'is:open' ? [{ content: theirs }, { content: light[0] }, { content: null }] : []
         data = { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } }
       } else if (kind === 'subpage') data = { node: { subIssues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [extraSub] } } }
@@ -404,8 +405,8 @@ describe('fetchMine', () => {
     expect(once).not.toBeInstanceOf(Error)
     const down = serve(Infinity)
     expect(await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', down).catch((e: Error) => e)).toBeInstanceOf(Error)
-    // An outage ends soon: at most four tries (25, 12, 10, 10) for each of the two lists, and the project itself.
-    expect(vi.mocked(down).mock.calls.length).toBeLessThanOrEqual(9)
+    // An outage ends soon: at most six tries (100, 50, 25, 12, 10, 10) for each of the two lists.
+    expect(vi.mocked(down).mock.calls.length).toBeLessThanOrEqual(12)
   })
 
   it('asks for less when GitHub\'s gateway gives up on a heavy request (502): smaller pages, fewer parents', async () => {
@@ -426,7 +427,7 @@ describe('fetchMine', () => {
       return list(['I_a', 'I_b'].map((id) => ({ content: { ...theirs, id, subIssuesSummary: { total: 1 }, parent: null } })))
     }) as unknown as typeof fetch
     await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', f)
-    expect(pages).toEqual([25, 12])
+    expect(pages).toEqual([100, 50, 25, 12])
     expect(parents).toEqual([2, 1, 1])
   })
 
@@ -443,7 +444,7 @@ describe('fetchMine', () => {
       return new Response(JSON.stringify({ data: { node: { items: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes: [{ content: theirs }] } } } }))
     }) as unknown as typeof fetch
     await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', f)
-    expect(pages).toEqual([25, 12, 12])
+    expect(pages).toEqual([100, 50, 25, 12, 12])
     const tooSmall = vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
       if (!query.includes('items(first')) return new Response(JSON.stringify({ data: { node: { ...projectMeta.node, id: variables.id } } }))
@@ -506,7 +507,7 @@ describe('fetchMine', () => {
     expect(out.projects).toEqual([])
   })
 
-  it('asks GitHub for at most two pages of the whole board at once', async () => {
+  it('asks GitHub for at most two things of the whole board at once', async () => {
     let running = 0
     let most = 0
     const f = vi.fn(async (_url: string, init: RequestInit) => {
@@ -521,6 +522,45 @@ describe('fetchMine', () => {
     await fetchBoard('tok', ['P_1', 'P_2', 'P_3', 'P_4'], '2026-12-09', 'me', f)
     expect(f).toHaveBeenCalledTimes(8)
     expect(most).toBe(2)
+  })
+
+  /** A project of these issues, each kind of request recorded; `heavy` says which batches GitHub refuses. */
+  const project = (listed: object[], heavy: (ids: string[]) => boolean = () => false) => {
+    const asked = { items: [] as string[][], parents: [] as string[][] }
+    const f = vi.fn(async (_url: string, init: RequestInit) => {
+      const { query, variables } = JSON.parse(init.body as string)
+      const answer = (data: unknown) => new Response(JSON.stringify({ data }))
+      if (query.includes('nodes(ids')) {
+        asked[query.includes('query ProjectItems(') ? 'items' : 'parents'].push(variables.ids)
+        if (heavy(variables.ids)) return new Response('', { status: 502, statusText: 'Bad Gateway' })
+        return answer({ nodes: variables.ids.map((id: string) => ({ ...theirs, id, title: `Read ${id}`, parent: undefined, subIssues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } })) })
+      }
+      if (!query.includes('items(first')) return answer({ node: { ...projectMeta.node, id: variables.id } })
+      return answer({ node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: variables.q === 'is:open' ? listed.map((content) => ({ content })) : [] } } })
+    }) as unknown as typeof fetch
+    return { f, asked }
+  }
+  const issue = (id: string, total = 0, parent: string | null = null) =>
+    ({ __typename: 'Issue', id, subIssuesSummary: { total }, parent: parent ? { id: parent } : null })
+
+  it('reads everything on the whole board once, by id, an issue with sub-issues along with them, and keeps the board\'s order', async () => {
+    const { f, asked } = project([issue('I_1'), issue('I_2', 3), issue('I_3', 0, 'I_2'), issue('I_4', 0, 'I_far'), null as unknown as object, { __typename: 'DraftIssue' }])
+    const { items } = await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', f)
+    expect(asked.items).toEqual([['I_1', 'I_3', 'I_4']])
+    expect(asked.parents).toEqual([['I_2', 'I_far']])
+    expect(items.map((i) => [i.id, i.parentId])).toEqual(expect.arrayContaining([['I_1', null], ['I_2', null], ['I_3', 'I_2'], ['I_4', 'I_far']]))
+    expect(items.filter((i) => i.id !== 'I_far').map((i) => i.id)).toEqual(['I_1', 'I_2', 'I_3', 'I_4'])
+  })
+
+  it('reads the whole board 25 items and 10 parents at a time, and fewer when GitHub finds that too heavy', async () => {
+    const many = [...Array.from({ length: 30 }, (_, i) => issue(`I_${i}`)), ...Array.from({ length: 12 }, (_, i) => issue(`P_${i}`, 1))]
+    const { f, asked } = project(many)
+    await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', f)
+    expect(asked.items.map((ids) => ids.length)).toEqual([25, 5])
+    expect(asked.parents.map((ids) => ids.length)).toEqual([10, 2])
+    const slow = project(many.slice(0, 20), (ids) => ids.length > 10)
+    expect((await fetchBoard('tok', ['P_x'], '2026-12-09', 'me', slow.f)).items).toHaveLength(20)
+    expect(slow.asked.items.map((ids) => ids.length)).toEqual([20, 10, 10])
   })
 
   it('splits a batch of parents GitHub finds too heavy until each part passes', async () => {
@@ -544,11 +584,11 @@ describe('fetchMine', () => {
 
   it('fetches each project\'s open and recently closed items for the whole board, apart from my work', async () => {
     const mine = await run()
-    expect(mine.calls.some((c) => c.kind === 'items')).toBe(false)
+    expect(mine.calls.some((c) => c.kind === 'list')).toBe(false)
 
     const { out, calls } = await run(true)
-    const asked = calls.filter((c) => c.kind === 'items').map((c) => c.vars.q)
-    const projects = new Set(calls.filter((c) => c.kind === 'items').map((c) => c.vars.id))
+    const asked = calls.filter((c) => c.kind === 'list').map((c) => c.vars.q)
+    const projects = new Set(calls.filter((c) => c.kind === 'list').map((c) => c.vars.id))
     expect(asked).toHaveLength(projects.size * 2)
     expect(new Set(asked)).toEqual(new Set(['is:open', 'is:closed closed:>=2026-12-09']))
     // Their item carries no reason to be mine; a draft (no content) is skipped; my own work stays in items.

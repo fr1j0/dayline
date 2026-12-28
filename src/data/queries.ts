@@ -86,19 +86,25 @@ query Search($q: String!, $cursor: String, $viewer: String!, $first: Int!) {
   }
 }`
 
-// One page of a project's items, `first` at a time (smaller when GitHub finds a page too heavy), filtered on GitHub's side with the project's own filter syntax ("is:open"), so
-// the closed history behind the done window is never paged through. Draft issues have no content type the board
-// reads and are skipped.
-export const PROJECT_ITEMS_QUERY = `
-query ProjectItems($id: ID!, $q: String!, $cursor: String, $viewer: String!, $first: Int!) {
+// What is on a project, one light page at a time: ids, and which issues are parents or have one. PROJECT_ITEMS_QUERY then
+// reads the items by id, many at once, which pages cannot be: each needs the cursor of the one before. Filtered on
+// GitHub's side with the project's own filter syntax ("is:open"), so the closed history behind the done window is never
+// paged through. Draft issues have no content type the board reads and are skipped.
+export const PROJECT_LIST_QUERY = `
+query ProjectList($id: ID!, $q: String!, $cursor: String, $first: Int!) {
   node(id: $id) {
     ... on ProjectV2 {
       items(first: $first, after: $cursor, query: $q) {
         pageInfo { hasNextPage endCursor }
-        nodes { content { ${ITEM(1)} } }
+        nodes { content { __typename ... on Issue { id subIssuesSummary { total } parent { id } } ... on PullRequest { id } } }
       }
     }
   }
+}`
+
+export const PROJECT_ITEMS_QUERY = `
+query ProjectItems($ids: [ID!]!, $viewer: String!) {
+  nodes(ids: $ids) { ${ITEM(1)} }
 }`
 
 export const SEARCH_QUERY = SEARCH(1)
