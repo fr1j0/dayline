@@ -248,6 +248,19 @@ describe('buildBoard: an open issue whose status says Done', () => {
   })
 })
 
+describe('buildBoard: when done work was finished', () => {
+  const closed = mk({ id: 'c', state: 'closed', closedReason: 'completed', closedAt: '2026-12-14T09:00:00Z' })
+  it('is when it closed, when its status was set to Done, or when I sent my review; nothing outside Done', () => {
+    const b = build({
+      items: [closed, mk({ id: 'o', number: 2 }), mk({ id: 's', number: 3, projectValues: [vals({ status: { ...status('Done'), setAt: '2026-12-13T09:00:00Z' } })] })],
+      reviews: [review('submitted', { submittedAt: '2026-12-12T09:00:00Z' })],
+    })
+    expect(all(b).map((c) => [c.item.id, c.doneAt]).sort()).toEqual([
+      ['c', '2026-12-14T09:00:00Z'], ['o', undefined], ['r-submitted', '2026-12-12T09:00:00Z'], ['s', '2026-12-13T09:00:00Z'],
+    ])
+  })
+})
+
 describe('buildBoard: reviews row', () => {
   it('places reviews by state with a "From" signal', () => {
     const b = build({

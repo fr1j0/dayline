@@ -20,6 +20,21 @@
 .col-empty .lnk { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ac); border-radius: var(--r-xs); }
 /* Under a column's cards: what the filters hide there, counted, quiet. */
 .col-hidden { margin: 8px 8px 2px; font-size: 12px; color: var(--fa); }
+/* Done's work from before today: one line that counts it, over the latest of its cards, faded out. */
+.dn-more {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 4px 12px 4px 8px; border: 0;
+  border-radius: var(--r-ctl); background: none; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--tx); text-align: left;
+}
+.dn-more b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.dn-more:focus-visible { outline: none; box-shadow: var(--focus); }
+.dn-more .chev { flex: none; color: var(--fa); }
+.dn-peek {
+  max-height: 176px; margin: 8px -8px 0; padding: 0 8px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(#0009, transparent 96%); mask-image: linear-gradient(#0009, transparent 96%);
+}
+.dn-peek > div { display: flex; flex-direction: column; gap: 8px; }
+.dn > .collapse > .collapse-in { display: flex; flex-direction: column; gap: 4px; margin: 0 -8px; padding: 0 8px; }
+.dn .cg:first-child { margin-top: 4px; }
 /* A past day: Next and In progress are the board as it is now, and say so in a quiet tag at the heading's end; Done
    is that day's, outlined in its ink. Neither changes a size, so nothing moves. */
 .now-tag {

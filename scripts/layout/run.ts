@@ -1392,6 +1392,43 @@ const CHECKS: Check[] = [
     },
   },
   {
+    // Done's earlier work: under today's cards, faded and out of reach until opened. Opening it, then another day,
+    // moves nothing above, and every line stays inside the column.
+    name: "Done's earlier work at 820×520: under today's, and opening it moves nothing above",
+    view: 'expanded',
+    params: 'frame=window&done=earlier',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      const read = () => page.locator('.board .col.done').evaluate((col) => {
+        const list = col.querySelector('.col-list')!
+        const top = list.getBoundingClientRect().top - list.scrollTop, box = col.getBoundingClientRect()
+        const above = [...list.querySelectorAll('.col-list > .cg .cgh, .col-list > .cg article, .dn-more')]
+        return {
+          above: above.map((e) => Math.round((e.getBoundingClientRect().top - top) * 10) / 10).join(),
+          out: [...list.querySelectorAll('.dn .cgh, .dn article, .dn-more')].filter((e) => {
+            const r = e.getBoundingClientRect()
+            return r.left < box.left || r.right > box.right
+          }).length,
+          reachable: [...list.querySelectorAll('.dn-peek [data-card]')].some((e) => !e.closest('[inert]')),
+        }
+      })
+      const problems: string[] = []
+      const before = await read()
+      if (before.reachable) problems.push('a faded card can take focus')
+      const more = page.locator('.dn-more')
+      await more.click()
+      await settle(page)
+      const days = page.locator('.dn .cgh')
+      if (await days.count() < 2) return ['no earlier days to open']
+      await days.nth(1).click()
+      await settle(page)
+      const after = await read()
+      if (after.above !== before.above) problems.push('opening the earlier work moved what is above it')
+      if (before.out + after.out > 0) problems.push('earlier work runs out of its column')
+      return problems
+    },
+  },
+  {
     // A card opens in place on the board: the lowest card in Next, in the smallest window, unfolds its details and
     // comes into its column's view, whole, nothing over it; a table row's details unfold under it the same way.
     name: "Menus at 820×520: a card's details on the board, and a row's details in the table",

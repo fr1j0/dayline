@@ -238,7 +238,7 @@ export const SIZE_CLASS: Record<CardSize, string> = { small: 'sm', medium: 'md',
  * - Medium (the default): the title on up to two lines, then one meta line (project, pill, signal, people).
  * - Large: the title on up to four lines, the meta row, each pull request, then labels and when it changed.
  */
-export function Card({ card, onOpen, size = 'medium', today, change, anchor, expanded, loadDescription }: {
+export function Card({ card, onOpen, size = 'medium', today, change, anchor, expanded, still, loadDescription }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize
   /** On the board: whether the card is open, its details unfolded under its own lines. Undefined elsewhere. */
   expanded?: boolean
@@ -247,6 +247,8 @@ export function Card({ card, onOpen, size = 'medium', today, change, anchor, exp
   today?: Date
   /** What the last refresh changed on it, to mark. */
   change?: CardChange
+  /** Only there for the eye (Done's faded earlier cards): no place in the board to slide from. */
+  still?: boolean
   /** Marks a card the layout guard watches (the first of its column). */
   anchor?: string
 }) {
@@ -262,7 +264,7 @@ export function Card({ card, onOpen, size = 'medium', today, change, anchor, exp
   if (size === 'small') {
     const signal = urgentSignal(card, now)
     return (
-      <article className={cardClass(`cd sm${done}${open}`, card, change)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
+      <article className={cardClass(`cd sm${done}${open}`, card, change)} data-flip={still ? undefined : card.key} data-anchor={anchor} data-peek={item.id}>
         <CardTitle number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} project={card.project} lines={1} expanded={expanded} />
         {signal && <UrgentText signal={signal} className={changedPart(change, 'signal')} />}
         {detail}
@@ -273,7 +275,7 @@ export function Card({ card, onOpen, size = 'medium', today, change, anchor, exp
   }
   const large = size === 'large'
   return (
-    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}${open}`, card, change)} data-flip={card.key} data-anchor={anchor} data-peek={item.id}>
+    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}${open}`, card, change)} data-flip={still ? undefined : card.key} data-anchor={anchor} data-peek={item.id}>
       <CardTitle number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
       <CardMeta card={card} change={change} />
       {detail}
