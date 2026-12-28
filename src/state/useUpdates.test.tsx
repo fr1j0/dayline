@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CHECK_EVERY_MS, useUpdates, type FoundUpdate, type UpdaterApi } from './useUpdates'
+import { CHECK_EVERY_MS, LOOK_EVERY_MS, useUpdates, type FoundUpdate, type UpdaterApi } from './useUpdates'
 
 const ON = { auto: true, skipped: null }
 
@@ -38,20 +38,50 @@ beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
 
 describe('useUpdates', () => {
-  it('checks at launch and every 6 hours when automatic', async () => {
+  it('checks at launch and every hour when automatic', async () => {
     const api = fakeApi()
     renderHook(() => useUpdates(ON, () => {}, api))
     await flush()
+    expect(CHECK_EVERY_MS).toBe(60 * 60 * 1000)
     expect(api.check).toHaveBeenCalledTimes(1)
-    await act(async () => { vi.advanceTimersByTime(CHECK_EVERY_MS) })
+    await act(async () => { vi.advanceTimersByTime(CHECK_EVERY_MS - LOOK_EVERY_MS) })
+    expect(api.check).toHaveBeenCalledTimes(1)
+    await act(async () => { vi.advanceTimersByTime(LOOK_EVERY_MS) })
+    expect(api.check).toHaveBeenCalledTimes(2)
+  })
+
+  it('counts the time the Mac slept, which its timers do not', async () => {
+    const api = fakeApi()
+    renderHook(() => useUpdates(ON, () => {}, api))
     await flush()
+    vi.setSystemTime(Date.now() + 8 * CHECK_EVERY_MS)
+    await act(async () => { vi.advanceTimersByTime(LOOK_EVERY_MS) })
+    expect(api.check).toHaveBeenCalledTimes(2)
+  })
+
+  it('checks as Dayline is opened when the last check is an hour old, and not before', async () => {
+    const api = fakeApi()
+    renderHook(() => useUpdates(ON, () => {}, api))
+    await flush()
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(api.check).toHaveBeenCalledTimes(1)
+    vi.setSystemTime(Date.now() + CHECK_EVERY_MS)
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(api.check).toHaveBeenCalledTimes(2)
+  })
+
+  it('tries a failed check again within minutes, not an hour later', async () => {
+    const api = fakeApi(new Error('offline'))
+    renderHook(() => useUpdates(ON, () => {}, api))
+    await flush()
+    await act(async () => { vi.advanceTimersByTime(LOOK_EVERY_MS) })
     expect(api.check).toHaveBeenCalledTimes(2)
   })
 
   it('does not check on its own when automatic is off, only on Check now', async () => {
     const api = fakeApi()
     const { result } = renderHook(() => useUpdates({ auto: false, skipped: null }, () => {}, api))
-    await act(async () => { vi.advanceTimersByTime(CHECK_EVERY_MS * 2) })
+    await act(async () => { vi.advanceTimersByTime(CHECK_EVERY_MS * 2); window.dispatchEvent(new Event('focus')) })
     expect(api.check).not.toHaveBeenCalled()
     await act(async () => { result.current.checkNow() })
     await flush()

@@ -31,7 +31,10 @@ export interface UpdatesControl {
   later(): void
 }
 
-export const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+/** How old the last good check may get before the next. */
+export const CHECK_EVERY_MS = 60 * 60 * 1000
+/** How often that age is looked at. By the clock: a timer of the whole hour would stand still while the Mac sleeps. */
+export const LOOK_EVERY_MS = 5 * 60 * 1000
 
 /** Tauri's updater plugin: it fetches the manifest and the archive and checks the signature, all in Rust. */
 export const pluginApi: UpdaterApi = {
@@ -59,8 +62,8 @@ export const pluginApi: UpdaterApi = {
 }
 
 /**
- * New versions: checked at launch and every 6 hours when automatic, and on Check now; one check at a time. A failed
- * check is quiet. `prefs` is null until the stored settings load, and nothing is checked on its own before then, so a
+ * New versions: checked at launch and every hour when automatic (as Dayline is opened, if that hour passed
+ * meanwhile), and on Check now; one check at a time. A failed check is quiet, and tried again within minutes. `prefs` is null until the stored settings load, and nothing is checked on its own before then, so a
  * stored "automatic off" or dismissed version holds from launch. Check now offers even a dismissed version. Install downloads with progress, installs and restarts Dayline, and nothing is
  * checked meanwhile. Cancel goes back to the offer: a download that ends after it installs nothing (the plugin cannot
  * stop one), and Install takes that same download up again. Once it installs, there is no Cancel. Later hides that
@@ -75,6 +78,7 @@ export function useUpdates(
   const [last, setLast] = useState<LastCheck>('never')
   const found = useRef<FoundUpdate | null>(null)
   const checking = useRef(false)
+  const checkedAt = useRef<number | null>(null)
   const generation = useRef(0)
   // From Install until Cancel or a failure. A ref, so a check on its timer sees it too.
   const busy = useRef<'no' | 'downloading' | 'installing'>('no')
@@ -88,6 +92,7 @@ export function useUpdates(
     setLast('checking')
     latest.current.api.check().then(
       (f) => {
+        checkedAt.current = Date.now()
         found.current = f
         setOffer(offerFrom(f, asked ? null : latest.current.skipped))
         setLast(f ? 'available' : 'latest')
@@ -101,8 +106,17 @@ export function useUpdates(
   useEffect(() => {
     if (!auto) return
     check(false)
-    const timer = setInterval(() => check(false), CHECK_EVERY_MS)
-    return () => clearInterval(timer)
+    const look = () => {
+      if (checkedAt.current === null || Date.now() - checkedAt.current >= CHECK_EVERY_MS) check(false)
+    }
+    const timer = setInterval(look, LOOK_EVERY_MS)
+    window.addEventListener('focus', look)
+    window.addEventListener('online', look)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', look)
+      window.removeEventListener('online', look)
+    }
   }, [auto, check])
 
   const install = useCallback(() => {
