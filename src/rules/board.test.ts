@@ -204,6 +204,50 @@ describe('buildBoard: done window', () => {
   })
 })
 
+describe('buildBoard: an open issue whose status says Done', () => {
+  const doneOn = (setAt: string | undefined, over: Partial<WorkItem> = {}) =>
+    mk({ id: 'a', projectValues: [vals({ status: { ...status('Done'), setAt } })], ...over })
+
+  it('is dated by when it was set to Done, not by a later edit', () => {
+    expect(all(build({ items: [doneOn('2026-12-01T09:00:00Z')] }))).toEqual([])
+    expect(ids(build({ items: [doneOn('2026-12-14T09:00:00Z')] }).cells.work.done)).toEqual(['a'])
+  })
+  it('goes by its last change in a cache that has no such date', () => {
+    expect(ids(build({ items: [doneOn(undefined)] }).cells.work.done)).toEqual(['a'])
+  })
+  it('shows on the past day it was set to Done', () => {
+    const on = (day: string) => ids(all(buildBoard({
+      items: [doneOn('2026-12-10T05:00:00Z')], reviews: [], projects: [meta()], mappings: {}, filterProjectId: null,
+      doneWindowDays: 7, today, day,
+    })))
+    expect(on('2026-12-10')).toEqual(['a'])
+    expect(on('2026-12-15')).toEqual([])
+  })
+  it('goes back to Next as Reopened when it was reopened after that, its old pull request merged or not', () => {
+    const b = build({ items: [doneOn('2026-12-01T09:00:00Z', { reopenedAt: '2026-12-15T09:00:00Z', pulls: [pull({ state: 'merged' })] })] })
+    expect(all(b)).toHaveLength(1)
+    expect(b.cells.work.next[0].signal).toEqual({ kind: 'reopened', text: 'Reopened', tone: 'warn' })
+  })
+  it('is in progress when a new pull request is open for it', () => {
+    const b = build({ items: [doneOn('2026-12-01T09:00:00Z', { reopenedAt: '2026-12-15T09:00:00Z', pulls: [pull()] })] })
+    expect(b.cells.work.progress[0].signal?.kind).toBe('reopened')
+  })
+  it('stays done when it was set to Done after it was reopened', () => {
+    const b = build({ items: [doneOn('2026-12-15T09:00:00Z', { reopenedAt: '2026-12-14T09:00:00Z' })] })
+    expect(ids(b.cells.work.done)).toEqual(['a'])
+  })
+  it('keeps the column of a status other than Done when reopened', () => {
+    const item = mk({ reopenedAt: '2026-12-15T09:00:00Z', projectValues: [vals({ status: { ...status('In review'), setAt: '2026-12-01T09:00:00Z' } })] })
+    const [card] = build({ items: [item] }).cells.work.progress
+    expect(card.signal?.kind).not.toBe('reopened')
+  })
+  it('counts as open among the sub-issues of its parent', () => {
+    const sub = doneOn('2026-12-01T09:00:00Z', { id: 's', parentId: 'P', reopenedAt: '2026-12-15T09:00:00Z' })
+    const b = build({ items: [mk({ id: 'P', subIssues: [sub], subIssuesTotal: 1 }), sub] })
+    expect(b.cells.work.next[0].parent).toMatchObject({ done: 0, next: 1 })
+  })
+})
+
 describe('buildBoard: reviews row', () => {
   it('places reviews by state with a "From" signal', () => {
     const b = build({

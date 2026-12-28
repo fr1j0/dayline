@@ -82,6 +82,26 @@ describe('normalizeIssues', () => {
     }
   })
 
+  it('reads when a status was set and when an issue was last reopened, sub-issues too', () => {
+    for (const q of [SEARCH_QUERY, PARENTS_QUERY, SUB_ISSUES_PAGE_QUERY]) {
+      expect(q).toMatch(/ProjectV2ItemFieldSingleSelectValue \{ name updatedAt /)
+      expect(q).toMatch(/timelineItems\(last: 1, itemTypes: \[REOPENED_EVENT\]\)/)
+    }
+    const issue = {
+      __typename: 'Issue', id: 'I_r', number: 1, title: 't', url: 'u', state: 'OPEN', stateReason: 'REOPENED', closedAt: null,
+      updatedAt: '2026-12-15T00:00:00Z', repository: { nameWithOwner: 'acme/app' }, issueType: null, labels: { nodes: [] },
+      timelineItems: { nodes: [{ createdAt: '2026-12-14T00:00:00Z' }] }, closedByPullRequestsReferences: { nodes: [] },
+      projectItems: { nodes: [{ updatedAt: '2026-12-15T00:00:00Z', project: { id: 'p1' }, fieldValues: { nodes: [
+        { __typename: 'ProjectV2ItemFieldSingleSelectValue', name: 'Done', updatedAt: '2026-12-01T00:00:00Z', field: { name: 'Status' } },
+      ] } }] },
+    }
+    const read = (node: object) => normalizeIssues({ search: { nodes: [node] } }, 'assigned')[0]
+    expect(read(issue).reopenedAt).toBe('2026-12-14T00:00:00Z')
+    expect(read(issue).projectValues[0].status).toEqual({ fieldName: 'Status', option: 'Done', setAt: '2026-12-01T00:00:00Z' })
+    // Closed again since: the reopening is over.
+    expect(read({ ...issue, state: 'CLOSED', stateReason: 'COMPLETED' }).reopenedAt).toBeUndefined()
+  })
+
   it('gives a pull request its own pull signal', () => {
     const pr = normalizeIssues(searchIssues, 'created').find((i) => i.id === 'PR_50')!
     expect(pr).toMatchObject({ kind: 'pr', state: 'open', reasons: ['created'], repo: 'acme-corp/kite-engine' })

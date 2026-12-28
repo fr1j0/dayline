@@ -70,6 +70,13 @@ export function statusLane(values: ProjectValues | null, mappings: StatusMapping
   return savedLane(mappings, values.projectId, fieldName, option) ?? guessLane(option)
 }
 
+/** Whether an open issue was reopened after its status was set to Done: the status is left over, and there is work again. */
+export function reopenedSinceDone(item: WorkItem, values: ProjectValues | null, mappings: StatusMappings): boolean {
+  const setAt = values?.status?.setAt
+  return item.kind === 'issue' && item.state === 'open' && !!item.reopenedAt && !!setAt
+    && Date.parse(item.reopenedAt) > Date.parse(setAt) && statusLane(values, mappings) === 'done'
+}
+
 export function laneFor(
   item: WorkItem,
   values: ProjectValues | null,
@@ -82,9 +89,7 @@ export function laneFor(
     return item.kind === 'pr' ? 'excluded' : 'done'
   }
   if (item.kind === 'pr') return 'progress'
-  if (values?.status) {
-    const { fieldName, option } = values.status
-    return savedLane(mappings, values.projectId, fieldName, option) ?? guessLane(option)
-  }
+  const byStatus = reopenedSinceDone(item, values, mappings) ? null : statusLane(values, mappings)
+  if (byStatus) return byStatus
   return item.pulls.some((p) => p.state === 'open') ? 'progress' : 'next'
 }

@@ -20,7 +20,8 @@ export interface ProjectMeta {
 export interface Iteration { id: string; title: string; startDate: string; durationDays: number }
 export interface ProjectValues {
   projectId: string; updatedAt: string
-  status: { fieldName: string; option: string } | null
+  /** `setAt`: when it was given that value; absent in caches written before it was read. */
+  status: { fieldName: string; option: string; setAt?: string } | null
   iterationId: string | null
   size: string | number | null; estimate: number | null
   targetDate: string | null                        // 'YYYY-MM-DD'
@@ -41,6 +42,8 @@ export interface WorkItem {
   state: 'open' | 'closed' | 'merged'
   closedReason: 'completed' | 'not_planned' | 'duplicate' | null
   closedAt: string | null; updatedAt: string
+  /** When an issue open now was last reopened; absent when it never was. */
+  reopenedAt?: string
   issueType: string | null; labels: string[]
   reasons: MineReason[]
   projectValues: ProjectValues[]
@@ -71,7 +74,7 @@ export type TimeMode =
 
 export type SignalTone = 'bad' | 'warn' | 'muted' | 'merged' | 'ok' | 'review'
 export interface Signal {
-  kind: 'checks_failing' | 'overdue' | 'due_soon' | 'awaiting_approval' | 'subissues' | 'size' | 'merged' | 'approved' | 'from'
+  kind: 'checks_failing' | 'overdue' | 'due_soon' | 'awaiting_approval' | 'subissues' | 'size' | 'merged' | 'approved' | 'from' | 'reopened'
   text: string; tone: SignalTone
 }
 export interface ParentSummary {

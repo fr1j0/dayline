@@ -7,7 +7,7 @@ const FIELD_VALUES = (first: number) => `
   fieldValues(first: ${first}) {
     nodes {
       __typename
-      ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
+      ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt field { ... on ProjectV2FieldCommon { name } } }
       ... on ProjectV2ItemFieldIterationValue { iterationId field { ... on ProjectV2FieldCommon { name } } }
       ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { name } } }
       ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
@@ -30,9 +30,12 @@ const CLOSING_PULLS = `
 const ASSIGNEES = `
   assignees(first: 5) { nodes { login avatarUrl(size: 40) } }`
 
+// When an issue was last reopened: a Done status set before that no longer holds.
+const REOPENED = 'timelineItems(last: 1, itemTypes: [REOPENED_EVENT]) { nodes { ... on ReopenedEvent { createdAt } } }'
+
 // The fields every issue needs, sub-issues included.
 const ISSUE_CORE = (items: number, values: number) => `
-  id number title url state stateReason closedAt updatedAt
+  id number title url state stateReason closedAt updatedAt ${REOPENED}
   repository { nameWithOwner }
   issueType { name }
   labels(first: 10) { nodes { name } }
@@ -42,7 +45,7 @@ const ISSUE_CORE = (items: number, values: number) => `
 
 // Sub-issues only need state, type, status and their pulls.
 const SUB_ISSUE = `
-  id number title url state stateReason closedAt updatedAt
+  id number title url state stateReason closedAt updatedAt ${REOPENED}
   repository { nameWithOwner }
   issueType { name }
   labels(first: 5) { nodes { name } }
@@ -103,7 +106,7 @@ export const REVIEWED_SEARCH_QUERY = SEARCH(10)
 
 // Parents with their sub-issues, by id: issues of mine that have sub-issues,
 // and the parents of mine that the searches did not return.
-// 20 sub-issues each, the rest by SUB_ISSUES_PAGE_QUERY: 39 points for 20 parents, not the 93 of 50 each, and few have more.
+// 20 sub-issues each, the rest by SUB_ISSUES_PAGE_QUERY: 43 points for 20 parents, far fewer than with 50 each, and few have more.
 export const PARENTS_QUERY = `
 query Parents($ids: [ID!]!) {
   nodes(ids: $ids) {

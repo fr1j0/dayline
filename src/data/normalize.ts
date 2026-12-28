@@ -15,7 +15,7 @@ interface RawPull {
 }
 interface RawFieldValue {
   __typename: string; field?: Named
-  name?: string; iterationId?: string; number?: number | null; date?: string | null
+  name?: string; updatedAt?: string; iterationId?: string; number?: number | null; date?: string | null
 }
 interface RawProjectItem { updatedAt: string; project: { id: string }; fieldValues: Nodes<RawFieldValue> }
 interface RawIssue {
@@ -24,6 +24,7 @@ interface RawIssue {
   closedAt: string | null; updatedAt: string; repository: { nameWithOwner: string }
   issueType: Named | null; labels: Nodes<Named>; assignees?: Nodes<RawPerson>; projectItems: Nodes<RawProjectItem>
   closedByPullRequestsReferences: Nodes<RawPull>
+  timelineItems?: Nodes<{ createdAt: string }>
   subIssues?: Nodes<RawIssue>; subIssuesSummary?: { total: number }; parent?: RawIssue | null
 }
 interface RawPullRequest {
@@ -87,7 +88,7 @@ function projectValues(raw: RawProjectItem, bug: boolean): ProjectValues {
     projectId: raw.project.id, updatedAt: raw.updatedAt, status: null,
     iterationId: null, size: null, estimate: null, targetDate: null, priority: null,
   }
-  const statuses: { fieldName: string; option: string }[] = []
+  const statuses: NonNullable<ProjectValues['status']>[] = []
   let dateRank = Infinity
   for (const v of present(raw.fieldValues)) {
     const field = v.field?.name
@@ -96,7 +97,7 @@ function projectValues(raw: RawProjectItem, bug: boolean): ProjectValues {
     switch (v.__typename) {
       case 'ProjectV2ItemFieldSingleSelectValue':
         if (v.name == null) break
-        if (isStatusField(field)) statuses.push({ fieldName: field, option: v.name })
+        if (isStatusField(field)) statuses.push({ fieldName: field, option: v.name, setAt: v.updatedAt })
         else if (name === 'priority') values.priority = v.name
         else if (name === 'size' && values.size === null) values.size = v.name
         break
@@ -136,6 +137,7 @@ function issueItem(raw: RawIssue, reasons: MineReason[], parentId: string | null
     id: raw.id, kind: 'issue', number: raw.number, repo: raw.repository.nameWithOwner, title: raw.title, url: raw.url,
     state: raw.state === 'CLOSED' ? 'closed' : 'open', closedReason: closedReason(raw.state, raw.stateReason),
     closedAt: raw.closedAt, updatedAt: raw.updatedAt,
+    reopenedAt: raw.state === 'CLOSED' ? undefined : present(raw.timelineItems)[0]?.createdAt,
     issueType: raw.issueType?.name ?? null, labels: present(raw.labels).map((l) => l.name),
     reasons, projectValues: [], parentId, subIssues: [], subIssuesTotal: 0,
     pulls: present(raw.closedByPullRequestsReferences).map(pullSignal), people: people(present(raw.assignees)),
