@@ -6,7 +6,7 @@ import scopeError from './__fixtures__/scope-error.json'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
 import { GithubError, RateLimitError, REQUEST_TIMEOUT_MS, ResourceLimitError, TokenScopeError, gql } from './graphql'
 import { PROJECT_CACHE_MS, buildSearchQueries, clearProjectCache, fetchBoard, fetchMine, projectIdsOf } from './fetchMine'
-import { PARENTS_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY } from './queries'
+import { ITEMS_QUERY, PARENTS_QUERY, REVIEWED_ITEMS_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY } from './queries'
 
 const byId = (id: string) => normalizeIssues(searchIssues, 'assigned').find((i) => i.id === id)!
 
@@ -77,13 +77,13 @@ describe('normalizeIssues', () => {
   })
 
   it("reads each closing pull request's title and author, which is how Dayline knows mine", () => {
-    for (const q of [SEARCH_QUERY, PARENTS_QUERY, SUB_ISSUES_PAGE_QUERY]) {
+    for (const q of [ITEMS_QUERY, PARENTS_QUERY, SUB_ISSUES_PAGE_QUERY]) {
       expect(q).toMatch(/closedByPullRequestsReferences\([^)]*\) \{\s*nodes \{ number title url state isDraft reviewDecision author \{ login \}/)
     }
   })
 
   it('reads when a status was set and when an issue was last reopened, sub-issues too', () => {
-    for (const q of [SEARCH_QUERY, PARENTS_QUERY, SUB_ISSUES_PAGE_QUERY]) {
+    for (const q of [ITEMS_QUERY, PARENTS_QUERY, SUB_ISSUES_PAGE_QUERY]) {
       expect(q).toMatch(/ProjectV2ItemFieldSingleSelectValue \{ name updatedAt /)
       expect(q).toMatch(/timelineItems\(last: 1, itemTypes: \[REOPENED_EVENT\]\)/)
     }
@@ -159,8 +159,8 @@ describe('normalizeReviews', () => {
     expect(r).toMatchObject({ reviewState: 'requested', submittedDates: ['2026-12-10T09:00:00Z', '2026-12-14T09:00:00Z'] })
   })
   it('asks only the reviewed search for my recent reviews; the others need just the last one', () => {
-    expect(REVIEWED_SEARCH_QUERY).toMatch(/reviews\(author: \$viewer, last: 10,/)
-    expect(SEARCH_QUERY).toMatch(/reviews\(author: \$viewer, last: 1,/)
+    expect(REVIEWED_ITEMS_QUERY).toMatch(/reviews\(author: \$viewer, last: 10,/)
+    expect(ITEMS_QUERY).toMatch(/reviews\(author: \$viewer, last: 1,/)
   })
 })
 
@@ -360,20 +360,21 @@ describe('fetchMine', () => {
   const page = (nodes: unknown[], next: string | null) =>
     ({ search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } })
 
+  const reviewNodes = [...searchReviews.requested.search.nodes, ...searchReviews.reviewed.search.nodes] as Node[]
   // Another person's issue on the same project, for the whole board.
   const theirs = { ...light[0], id: 'I_900', number: 900, title: 'Someone else is on it' }
   const run = async (whole = false) => {
     const calls: { kind: string; vars: Record<string, unknown>; query: string }[] = []
     const f = vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
-      const kind = query.includes('search(') ? 'search' : query.includes('items(first') ? 'list' : query.includes('query ProjectItems(') ? 'items' : query.includes('nodes(ids') ? 'parents'
+      const kind = query.includes('search(') ? 'search' : query.includes('items(first') ? 'list' : query.includes('query Items(') ? 'items' : query.includes('nodes(ids') ? 'parents'
         : query.includes('subIssues(') ? 'subpage' : query.includes('viewer') ? 'viewer' : 'project'
       calls.push({ kind, vars: variables, query })
       let data: unknown
       if (kind === 'viewer') data = { viewer: { login: 'rowan-dev', name: 'Rowan de Vries' } }
       else if (kind === 'project') data = { node: { ...projectMeta.node, id: variables.id } }
       else if (kind === 'parents') data = { nodes: (variables.ids as string[]).map((id) => parentsById.get(id) ?? null) }
-      else if (kind === 'items') data = { nodes: (variables.ids as string[]).map((id) => [theirs, ...light].find((n) => n.id === id) ?? null) }
+      else if (kind === 'items') data = { nodes: (variables.ids as string[]).map((id) => [theirs, ...light, ...reviewNodes].find((n) => n.id === id) ?? null) }
       else if (kind === 'list') {
         const nodes = variables.q === 'is:open' ? [{ content: theirs }, { content: light[0] }, { content: null }] : []
         data = { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } }
@@ -459,12 +460,12 @@ describe('fetchMine', () => {
     const none = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] }
     return vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
-      const kind = query.includes('search(') ? 'search' : query.includes('nodes(ids') ? 'parents'
+      const kind = query.includes('search(') ? 'search' : query.includes('query Items(') ? 'items' : query.includes('nodes(ids') ? 'parents'
         : query.includes('subIssues(') ? 'subpage' : query.includes('viewer {') ? 'viewer' : 'project'
       if (kind === failing && left-- > 0) return new Response('', { status: 502, statusText: 'Bad Gateway' })
       const data = kind === 'viewer' ? { viewer: { login: 'me', name: null } }
         : kind === 'search' ? { search: variables.q === 'is:open assignee:@me' ? { ...none, nodes: light.filter((n) => n.id === 'I_30' || n.id === 'I_12') } : none }
-          : kind === 'parents' ? { nodes: variables.ids.map((id: string) => parentsById.get(id) ?? null) }
+          : kind === 'items' ? { nodes: variables.ids.map((id: string) => light.find((n) => n.id === id) ?? null) } : kind === 'parents' ? { nodes: variables.ids.map((id: string) => parentsById.get(id) ?? null) }
             : kind === 'subpage' ? { node: { subIssues: { ...none, nodes: [extraSub] } } }
               : { node: { ...projectMeta.node, id: variables.id } }
       return new Response(JSON.stringify({ data }))
@@ -472,7 +473,7 @@ describe('fetchMine', () => {
   }
   const myWork = { assigned: true, reviews: false, created: false, mentions: false, teamReviews: false }
 
-  it.each(['viewer', 'search', 'parents', 'subpage', 'project'])('asks a %s request of my work once more after a 502', async (kind) => {
+  it.each(['viewer', 'search', 'items', 'parents', 'subpage', 'project'])('asks a %s request of my work once more after a 502', async (kind) => {
     const out = await fetchMine('tok', myWork, '2026-12-09', mineWith502(kind, 1))
     expect(out.items.map((i) => i.id)).toEqual(expect.arrayContaining(['I_12', 'I_30']))
   })
@@ -489,11 +490,11 @@ describe('fetchMine', () => {
       if (query.includes('viewer {')) return new Response(JSON.stringify({ data: { viewer: { login: 'me', name: null } } }))
       if (variables.q !== 'is:open assignee:@me') return new Response(JSON.stringify({ data: page([], null) }))
       pages.push(variables.first)
-      if (variables.first > 25) return new Response(JSON.stringify({ data: null, errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Too heavy' }] }))
+      if (variables.first > 50) return new Response(JSON.stringify({ data: null, errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Too heavy' }] }))
       return new Response(JSON.stringify({ data: page([], variables.cursor ? null : 'c1') }))
     }) as unknown as typeof fetch
     await fetchMine('tok', myWork, '2026-12-09', f)
-    expect(pages).toEqual([50, 25, 25])
+    expect(pages).toEqual([100, 50, 50])
     expect(SEARCH_QUERY).toContain('first: $first')
   })
 
@@ -531,7 +532,7 @@ describe('fetchMine', () => {
       const { query, variables } = JSON.parse(init.body as string)
       const answer = (data: unknown) => new Response(JSON.stringify({ data }))
       if (query.includes('nodes(ids')) {
-        asked[query.includes('query ProjectItems(') ? 'items' : 'parents'].push(variables.ids)
+        asked[query.includes('query Items(') ? 'items' : 'parents'].push(variables.ids)
         if (heavy(variables.ids)) return new Response('', { status: 502, statusText: 'Bad Gateway' })
         return answer({ nodes: variables.ids.map((id: string) => ({ ...theirs, id, title: `Read ${id}`, parent: undefined, subIssues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } })) })
       }
@@ -628,12 +629,14 @@ describe('fetchMine', () => {
     expect(out.projects.map((p) => p.id).sort()).toEqual(['PVT_kite1', 'PVT_ops2'])
   })
 
-  it('runs the reviewed-by search with the longer review list, and every other search without it', async () => {
+  it('lists every search first, then reads each item once, those I reviewed with the longer review list', async () => {
     const { calls } = await run()
-    const searches = calls.filter((c) => c.kind === 'search')
-    const reviewed = searches.filter((c) => (c.vars.q as string).includes('reviewed-by'))
-    expect(reviewed.map((c) => c.query)).toEqual([REVIEWED_SEARCH_QUERY])
-    expect(searches.filter((c) => !reviewed.includes(c)).every((c) => c.query === SEARCH_QUERY)).toBe(true)
+    expect(calls.filter((c) => c.kind === 'search').every((c) => c.query === SEARCH_QUERY)).toBe(true)
+    const idsOf = (query: string) => calls.filter((c) => c.query === query).flatMap((c) => c.vars.ids as string[])
+    // PR_60 is asked of me again after I reviewed it: found by both searches, read once, with the longer list.
+    expect(idsOf(REVIEWED_ITEMS_QUERY).sort()).toEqual(['PR_60', 'PR_61', 'PR_62', 'PR_63', 'PR_64', 'PR_65'])
+    const all = [ITEMS_QUERY, REVIEWED_ITEMS_QUERY, PARENTS_QUERY].flatMap(idsOf)
+    expect(new Set(all).size).toBe(all.length)
   })
 
   it('fetches sub-issues in one batch, only for parents', async () => {

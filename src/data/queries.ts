@@ -77,18 +77,20 @@ const ITEM = (myReviews: number) => `
         }
       }`
 
-// One search page, `first` results at a time (smaller when GitHub finds a page too heavy).
-const SEARCH = (myReviews: number) => `
-query Search($q: String!, $cursor: String, $viewer: String!, $first: Int!) {
+// What the lists say of an item, for the queries that then read the items by id, many at once, which pages cannot be:
+// each needs the cursor of the one before.
+const LISTED = '__typename ... on Issue { id subIssuesSummary { total } parent { id } } ... on PullRequest { id }'
+
+// One light page of a search, `first` results at a time.
+export const SEARCH_QUERY = `
+query Search($q: String!, $cursor: String, $first: Int!) {
   search(type: ISSUE, query: $q, first: $first, after: $cursor) {
     pageInfo { hasNextPage endCursor }
-    nodes { ${ITEM(myReviews)} }
+    nodes { ${LISTED} }
   }
 }`
 
-// What is on a project, one light page at a time: ids, and which issues are parents or have one. PROJECT_ITEMS_QUERY then
-// reads the items by id, many at once, which pages cannot be: each needs the cursor of the one before. Filtered on
-// GitHub's side with the project's own filter syntax ("is:open"), so the closed history behind the done window is never
+// What is on a project, one light page at a time, filtered on GitHub's side with the project's own filter syntax ("is:open"), so the closed history behind the done window is never
 // paged through. Draft issues have no content type the board reads and are skipped.
 export const PROJECT_LIST_QUERY = `
 query ProjectList($id: ID!, $q: String!, $cursor: String, $first: Int!) {
@@ -96,19 +98,18 @@ query ProjectList($id: ID!, $q: String!, $cursor: String, $first: Int!) {
     ... on ProjectV2 {
       items(first: $first, after: $cursor, query: $q) {
         pageInfo { hasNextPage endCursor }
-        nodes { content { __typename ... on Issue { id subIssuesSummary { total } parent { id } } ... on PullRequest { id } } }
+        nodes { content { ${LISTED} } }
       }
     }
   }
 }`
 
-export const PROJECT_ITEMS_QUERY = `
-query ProjectItems($ids: [ID!]!, $viewer: String!) {
-  nodes(ids: $ids) { ${ITEM(1)} }
+const ITEMS = (myReviews: number) => `
+query Items($ids: [ID!]!, $viewer: String!) {
+  nodes(ids: $ids) { ${ITEM(myReviews)} }
 }`
-
-export const SEARCH_QUERY = SEARCH(1)
-export const REVIEWED_SEARCH_QUERY = SEARCH(10)
+export const ITEMS_QUERY = ITEMS(1)
+export const REVIEWED_ITEMS_QUERY = ITEMS(10)
 
 // Parents with their sub-issues, by id: issues of mine that have sub-issues,
 // and the parents of mine that the searches did not return.
