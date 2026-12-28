@@ -1,5 +1,14 @@
 # dayline
 
+## 0.14.1
+
+### Patch Changes
+
+- fe0045b: Fixed: Reopened issues no longer show as done. An issue reopened after its status was set to Done goes back to Next, or In progress with an open pull request, marked Reopened.
+  
+  - Fixed: Old work stays out of Done. An open issue with a Done status is dated by when it got that status, so a later edit no longer brings it back.
+- 6c42f55: Fixed: Large projects load reliably. The whole board asks GitHub for fewer items at a time, and for fewer still when GitHub gives up on a request.
+
 ## 0.14.0
 
 ### Minor Changes
