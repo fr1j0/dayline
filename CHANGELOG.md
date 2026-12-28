@@ -1,5 +1,15 @@
 # dayline
 
+## 0.16.0
+
+### Minor Changes
+
+- 4d8ef19: New: The whole board is there when Dayline starts. It shows as you last saw it and updates in the background, instead of loading from nothing after every restart. It stays on your Mac, and signing out deletes it.
+
+### Patch Changes
+
+- bd3458a: Improved: Your own work syncs faster. Dayline reads each issue and pull request once, several at a time, which also uses less of your GitHub allowance.
+
 ## 0.15.1
 
 ### Patch Changes
