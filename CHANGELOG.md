@@ -1,5 +1,23 @@
 # dayline
 
+## 0.15.0
+
+### Minor Changes
+
+- 6fd3627: New: Done starts with today. The column lists what you finished today; the rest of the week waits under it, faded, and opens day by day.
+- 2fd6d0e: New: Ask for review in more places. The dropdown's preview and the table's details have it too, beside each pull request of yours that needs one.
+  
+  - Improved: Closed pull requests are clearer. One closed without merging says "Not merged", with its own grey icon instead of the green one for open.
+- 1eaf3be: New: Choose how notifications reach you. In Settings, turn them off altogether, pick what they are for, and how often they come: every refresh, hourly or every 4 hours. They hold off while you are using Dayline, unless you say otherwise.
+  
+  - Improved: Quieter notifications. You get one an hour at most, and several are summed up, such as "3 things need you: 2 checks failed, 1 review requested".
+  - New: Notifications open what they are about. Click one for its pull request or issue on GitHub, or for Dayline when it sums several up.
+  - Improved: Fewer kinds are on to begin with. Failing checks and overdue work are off unless you turn them on. What you chose already stays.
+
+### Patch Changes
+
+- 2e7a8d3: Fixed: New versions show up on their own. Dayline checks every hour, and when you open it after the Mac was asleep, instead of every six hours of use.
+
 ## 0.14.1
 
 ### Patch Changes
