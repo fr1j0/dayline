@@ -91,6 +91,8 @@ export interface Card {
   key: string; item: WorkItem; row: RowKind; lane: Lane; isBug: boolean
   project: { id: string; title: string; colorIndex: number } | null   // null = "No project"
   alsoIn: number; signal: Signal | null; parent: ParentSummary | null
+  /** A card in Done: when it was finished. It closed, its status was set to Done, or I sent my review. */
+  doneAt?: string
   requestedBy?: string | null                     // review cards: who asked for the review
   /** The lane the card's project status means on its own (statusLane): its status chip's colour, never the lane's. */
   statusLane?: Lane | null

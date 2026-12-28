@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
-import type { Board, Lane, RowKind } from '../../domain/types'
+import type { Board, Card as CardModel, Lane, RowKind } from '../../domain/types'
 import { foldSummary, type CardSize } from '../../rules/cardSize'
 import { NO_CHANGES, type CardChanges } from '../../rules/changed'
+import { splitDone } from '../../rules/doneDays'
+import { localDate } from '../../rules/time'
 import { CLOSE_MS, Collapse } from '../Collapse'
 import { inCommandBar, isTyping } from '../CommandBar'
 import { useEscape } from '../escape'
@@ -11,6 +13,7 @@ import { reducedMotion } from '../motion'
 import { useFlip } from '../useFlip'
 import { useScrollFade } from '../useScrollFade'
 import { Card, LANE_TONE, UrgentText } from './Card'
+import { EarlierDone } from './EarlierDone'
 import { ParentCard } from './ParentCard'
 
 const LANES: Lane[] = ['next', 'progress', 'done']
@@ -45,6 +48,10 @@ export function laneName(lane: Lane, board: Board, doneWindowDays: number): stri
   if (board.mode.kind === 'sprint') return 'Done this sprint'
   return doneWindowDays === 7 ? 'Done this week' : `Done in the last ${doneWindowDays} days`
 }
+
+/** What the line over Done's older work calls it, after its count. */
+const earlierName = (board: Board, doneWindowDays: number) =>
+  board.mode.kind === 'sprint' ? 'earlier this sprint' : doneWindowDays === 7 ? 'earlier this week' : 'earlier'
 
 /**
  * J and K step through the `[data-card]` title buttons inside `root`, in the
@@ -163,30 +170,45 @@ export function BoardView({
     onFoldedGroupsChange?.(folding ? [...foldedGroups, kind] : foldedGroups.filter((k) => k !== kind))
   }
 
+  const draw = (card: CardModel, { anchor, still }: { anchor?: string; still?: boolean }) => {
+    const Drawn = card.parent ? ParentCard : Card
+    return (
+      <Drawn
+        key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} change={still ? undefined : changes.get(card.key)} anchor={anchor}
+        still={still} expanded={still ? undefined : open === card.key} loadDescription={loadDescription}
+      />
+    )
+  }
+  // Done is today's work first, in its groups; what was finished before waits under it. A past day's Done is that day's.
+  const { now: doneNow, earlier } = board.day ? { now: null, earlier: [] } : splitDone(board.cells, today)
+  const cardsIn = (kind: RowKind, lane: Lane) => (lane === 'done' && doneNow ? doneNow[kind] : board.cells[kind][lane])
+
   return (
     <div className={`board size-${cardSize}${board.day ? ' past-day' : ''}${fading ? ' chg-fading' : ''}`} ref={root} onClick={onCardClick}>
       {LANES.map((lane) => {
-        const groups = GROUPS.filter((g) => board.cells[g.kind][lane].length > 0)
-        const count = GROUPS.reduce((n, g) => n + board.cells[g.kind][lane].length, 0)
+        const groups = GROUPS.filter((g) => cardsIn(g.kind, lane).length > 0)
+        const before = lane === 'done' ? earlier : []
+        const count = GROUPS.reduce((n, g) => n + cardsIn(g.kind, lane).length, 0)
         return (
           <section
             key={lane} className={`col ${LANE_TONE[lane]}${board.day && lane === 'done' ? ' on-day' : ''}`} aria-label={name(lane)}
           >
             <div className="ch" data-anchor={`heading-${lane}`}>
               <span className="cn">{name(lane)}</span>
-              <span className="cc">{itemCount(count)}</span>
+              <span className="cc">{before.length > 0 ? `${count} today` : itemCount(count)}</span>
               {/* A past day: only Done is that day's; Next and In progress are the board as it is now, and say so. */}
               {lane !== 'done' && board.day && <span className="now-tag">Now</span>}
             </div>
             <div className="col-list" ref={listFade} data-flip-clip="">
-              {groups.length === 0 && (
+              {groups.length === 0 && before.length > 0 && <p className="col-empty">Nothing finished yet today</p>}
+              {groups.length === 0 && before.length === 0 && (
                 <EmptyColumn
                   lane={lane} day={board.day?.date ?? null} hidden={board.hidden?.[lane]}
                   filtersActive={filtersActive} onClearFilters={onClearFilters}
                 />
               )}
               {groups.map((group, g) => {
-                const cards = board.cells[group.kind][lane]
+                const cards = cardsIn(group.kind, lane)
                 const folded = foldedGroups.includes(group.kind)
                 // Folded, the tile says what its cards still need, from their own signals; nothing, one line.
                 const summary = folded ? foldSummary(cards, today) : []
@@ -216,29 +238,17 @@ export function BoardView({
                     </button>
                     <Collapse open={!folded}>
                       <div className="cg-cards">
-                        {cards.map((card, i) => {
-                          // The column's first card is one the layout guard watches.
-                          const anchor = g === 0 && i === 0 ? `card-${lane}` : undefined
-                          return card.parent
-                            ? (
-                              <ParentCard
-                                key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} change={changes.get(card.key)} anchor={anchor}
-                                expanded={open === card.key} loadDescription={loadDescription}
-                              />
-                            )
-                            : (
-                              <Card
-                                key={card.key} card={card} onOpen={onOpen} size={cardSize} today={today} change={changes.get(card.key)} anchor={anchor}
-                                expanded={open === card.key} loadDescription={loadDescription}
-                              />
-                            )
-                        })}
+                        {/* The column's first card is one the layout guard watches. */}
+                        {cards.map((card, i) => draw(card, { anchor: g === 0 && i === 0 ? `card-${lane}` : undefined }))}
                       </div>
                     </Collapse>
                   </section>
                 )
               })}
-              {groups.length > 0 && (board.hidden?.[lane] ?? 0) > 0 && (
+              {before.length > 0 && (
+                <EarlierDone days={before} today={localDate(today)} when={earlierName(board, doneWindowDays)} render={(card, still) => draw(card, { still })} />
+              )}
+              {groups.length + before.length > 0 && (board.hidden?.[lane] ?? 0) > 0 && (
                 <p className="col-hidden">{board.hidden![lane]} more hidden by filters</p>
               )}
             </div>
