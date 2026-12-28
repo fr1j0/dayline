@@ -85,6 +85,13 @@ describe('CardDetail', () => {
     expect(detail()).not.toHaveTextContent('Choose its lane')
   })
 
+  it('marks a pull request closed without merging as not merged, not as an open one', () => {
+    render(<CardDetail card={card({}, { pulls: [pull({ state: 'closed' })] })} today={today} onOpen={() => {}} />)
+    const row = within(detail()).getByText('#431').closest('li')!
+    expect(row).toHaveTextContent('Not merged')
+    expect(row.querySelector('.ic')).toHaveClass('i-fa')
+  })
+
   describe('Ask for review', () => {
     const MINE = { author: 'jo-park', title: 'Turn the export button on again', checks: 'pass' as const }
     const show = (c: Card, size?: 'large') => render(

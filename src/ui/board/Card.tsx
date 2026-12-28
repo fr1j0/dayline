@@ -10,6 +10,7 @@ import { CardActions } from './CardActions'
 import { CardDetail } from './CardDetail'
 import { arrived, changedPart, ChangeTag } from '../ChangeTag'
 import { Collapse } from '../Collapse'
+import { PullIcon } from '../PullIcon'
 import { Icon, type OcticonName } from '../Icon'
 import { NumberLink } from '../NumberLink'
 
@@ -193,11 +194,11 @@ export function PullLines({ pulls, onOpen, change }: { pulls: PullSignal[]; onOp
       {pulls.map((p) => {
         const checks = p.state === 'open' ? CHECKS_TEXT[p.checks] : null
         const review = p.state === 'open' && p.reviewDecision ? REVIEW_TEXT[p.reviewDecision] : null
-        const state = p.state === 'merged' ? 'Merged' : p.state === 'closed' ? 'Closed' : p.isDraft ? 'Draft' : null
+        const state = p.state === 'merged' ? 'Merged' : p.state === 'closed' ? 'Not merged' : p.isDraft ? 'Draft' : null
         return (
           <li key={p.number}>
             <button type="button" className={`prl-b${changedPart(change, `pull:${p.number}`, `checks:${p.number}`, `review:${p.number}`)}`} onClick={(e) => { e.stopPropagation(); onOpen(p.url) }}>
-              <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={12} className={p.state === 'merged' ? 'i-mrg' : 'i-ok'} />
+              <PullIcon state={p.state} />
               <span className="nm">#{p.number}</span>
               {state && <span className={p.state === 'merged' ? 'merged' : 'muted'}>{state}</span>}
               {checks && <span className={`st ${checks.tone}`}><Icon name={checks.icon} size={12} />{checks.text}</span>}

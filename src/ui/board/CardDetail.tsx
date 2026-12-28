@@ -4,6 +4,7 @@ import { canAsk } from '../../rules/askForReview'
 import { urgentSignal, type CardSize } from '../../rules/cardSize'
 import { cardValues } from '../../rules/signal'
 import { updatedAgo } from '../../rules/time'
+import { PullIcon } from '../PullIcon'
 import { Icon } from '../Icon'
 import { pullState } from '../panel/CardPeek'
 import { missingText, useDescription } from '../useDescription'
@@ -65,7 +66,7 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
             const st = pullState(p)
             return (
               <li key={p.number} className="cdx-row">
-                <Icon name={p.state === 'merged' ? 'git-merge' : 'git-pull-request'} size={12} className={p.state === 'merged' ? 'i-mrg' : 'i-ok'} />
+                <PullIcon state={p.state} />
                 <button type="button" className="cdx-link" aria-label={`Open #${p.number} on GitHub`} onClick={() => onOpen(p.url)}>
                   #{p.number}
                 </button>

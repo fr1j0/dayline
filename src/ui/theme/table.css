@@ -74,6 +74,7 @@
 .i-rv { color: var(--rv); }
 .i-ac { color: var(--ac); }
 .i-mrg { color: var(--mrg); }
+.i-fa { color: var(--fa); }
 .tbl tr.row:hover td { background: var(--hover); }
 /* Parent rows look like any other row; their open sub-issues sit in a subtle, indented tinted block. */
 .tbl tr.child td, .tbl tr.sub-more td { background: var(--grp); }
@@ -129,9 +130,9 @@
 .rd-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .rd-list li { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; line-height: 28px; }
 .rd-list li > .ic:first-child, .rd-sub > .ic:first-child { flex: none; color: var(--fa); }
-.rd-list li.pr-open > .ic:first-child { color: var(--ok); }
-.rd-list li.pr-merged > .ic:first-child { color: var(--mrg); }
-.rd-list li.pr-closed > .ic:first-child, .rd-list li.fail .rd-sub > .ic:first-child { color: var(--bad); }
+.rd-list li > .ic.i-ok:first-child { color: var(--ok); }
+.rd-list li > .ic.i-mrg:first-child { color: var(--mrg); }
+.rd-list li.fail .rd-sub > .ic:first-child { color: var(--bad); }
 .rd-list li.lane-progress .rd-sub > .ic:first-child { color: var(--lane-doing-ink); }
 .rd-list li.lane-next .rd-sub > .ic:first-child { color: var(--lane-next-ink); }
 .rd-link { font-weight: 600; color: var(--tx); text-decoration: underline; text-underline-offset: 2px; }

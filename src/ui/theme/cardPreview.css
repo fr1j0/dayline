@@ -25,7 +25,10 @@
 .yd .ydp-list li.lane-next > .ic:first-child { color: var(--lane-next-ink); }
 .yd .ydp-list li.pr-open > .ic:first-child { color: var(--ok); }
 .yd .ydp-list li.pr-merged > .ic:first-child { color: var(--mrg); }
-.yd .ydp-list li.pr-closed > .ic:first-child { color: var(--bad); }
+.yd .ydp-ask { margin-top: 8px; }
+/* Number, Ask for review and the longest state fit on one line; if they ever do not, the state goes under them, never past the box. */
+.yd .ydp-list li:is(.pr-open, .pr-merged, .pr-closed) { flex-wrap: wrap; column-gap: 4px; }
+.yd .ydp-list .ask { gap: 4px; margin-left: 4px; }
 .yd .ydp-list li.who > .ic:first-child { color: var(--ac); }
 .yd .ydp-list li.bad > .ic:first-child { color: var(--bad); }
 .yd .ydp-head .yd-ti.ok { color: var(--ok); }

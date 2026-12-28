@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { Viewer } from '../viewer'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import octicons from '@primer/octicons'
 import type { Board, Card, Lane, ParentSummary, ProjectValues, PullSignal, RowKind, WorkItem } from '../../domain/types'
@@ -595,6 +596,22 @@ describe("TableView's expanded row", () => {
     fireEvent.click(within(meta).getByRole('button', { name: 'Open on GitHub' }))
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/issues/2')
     expect(within(meta).getByRole('button', { name: 'Open on GitHub' })).toHaveTextContent('Open on GitHub')
+  })
+
+  it('offers to ask for a review beside each open pull request of mine', () => {
+    const own = { author: 'jo-park', title: 'Fix it' }
+    const it1 = item(12, 'Mine', { pulls: [pull({ ...own, number: 9 }), pull({ ...own, number: 8, author: 'sam-lee' })] })
+    render(<Viewer value="jo-park"><TableView board={board({ work: { next: [card(it1, 'work', 'next')] } })} hidden={[]} onHiddenChange={noop} /></Viewer>)
+    fireEvent.click(screen.getByRole('button', { name: '#12 Mine' }))
+    const asks = within(details(12) as HTMLElement).getAllByRole('button', { name: /^Ask for review/ })
+    expect(asks.map((b) => b.closest('li')!.textContent)).toEqual([expect.stringContaining('#9')])
+  })
+
+  it("offers it on a pull request's own row", () => {
+    const own = item(13, 'My pull', { kind: 'pr', pulls: [pull({ number: 13, author: 'jo-park' })] })
+    render(<Viewer value="jo-park"><TableView board={board({ work: { progress: [card(own, 'work', 'progress')] } })} hidden={[]} onHiddenChange={noop} /></Viewer>)
+    fireEvent.click(screen.getByRole('button', { name: '#13 My pull' }))
+    expect(within(details(13) as HTMLElement).getByRole('button', { name: 'Ask for review of #13' })).toBeInTheDocument()
   })
 
   it('puts pull requests and sub-issues in one Work section, beside the description', () => {
