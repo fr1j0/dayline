@@ -9,5 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     env: { TZ: 'Asia/Bangkok' },
+    // A GitHub Mac can stall for seconds: a test that takes 0.1 s ran past the default five and stopped a release.
+    testTimeout: 20_000,
   },
 })
