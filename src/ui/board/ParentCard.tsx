@@ -81,7 +81,7 @@ function Bar({ s }: { s: ParentSummary }) {
  * The toggle, the list and "Show all" / "Show fewer" never open the parent on GitHub; Esc inside the open
  * list folds it and returns focus to the toggle. A sub-issue opens in place, one at a time; Esc folds that first.
  */
-export function ParentCard({ card, onOpen, size = 'medium', today, change, anchor, expanded, loadDescription }: {
+export function ParentCard({ card, onOpen, size = 'medium', today, change, anchor, still, expanded, loadDescription }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize; today?: Date
   /** On the board: whether the card is open, its details between its own lines and its sub-issues. */
   expanded?: boolean
@@ -90,6 +90,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, change, ancho
   change?: CardChange
   /** Marks a card the layout guard watches (the first of its column). */
   anchor?: string
+  still?: boolean
 }) {
   const large = size === 'large'
   const [listOpen, setListOpen] = useState(large)
@@ -122,7 +123,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, change, ancho
     setKid(null)
   }
   if (size === 'small') {
-    return <Card card={card} onOpen={onOpen} size="small" today={today} change={change} anchor={anchor} expanded={expanded} loadDescription={loadDescription} />
+    return <Card card={card} onOpen={onOpen} size="small" today={today} change={change} anchor={anchor} still={still} expanded={expanded} loadDescription={loadDescription} />
   }
   const s = card.parent!
   const { item } = card
@@ -152,7 +153,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, change, ancho
   )
 
   return (
-    <article className={classes} data-flip={card.key} data-anchor={anchor} data-peek={card.item.id}>
+    <article className={classes} data-flip={still ? undefined : card.key} data-anchor={anchor} data-peek={card.item.id}>
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
         <CardTitle number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />

@@ -59,14 +59,17 @@ function dedupReviews(reviews: ReviewItem[]): ReviewItem[] {
 }
 
 /**
- * Done work stays while it closed inside the window; on a past day, when it did so that day. Still open, it goes by
- * when its status was set to Done, which later edits leave alone, or else by its last change.
+ * When done work was finished: when it closed. Still open, when its status was set to Done, which later edits leave
+ * alone, or else its last change.
  */
-function keepDone(item: WorkItem, values: ProjectValues | null, mappings: StatusMappings, mode: TimeMode, pastDay: string | null): boolean {
+function finishedAt(item: WorkItem, values: ProjectValues | null, mappings: StatusMappings): string {
   const setDone = statusLane(values, mappings) === 'done' ? values?.status?.setAt : undefined
-  const at = item.closedAt ?? setDone ?? item.updatedAt
-  return pastDay ? finishedOn(at, pastDay) : inDoneWindow(at, mode)
+  return item.closedAt ?? setDone ?? item.updatedAt
 }
+
+/** Done work stays while it was finished inside the window; on a past day, when it was that day. */
+const keepDone = (at: string, mode: TimeMode, pastDay: string | null): boolean =>
+  pastDay ? finishedOn(at, pastDay) : inDoneWindow(at, mode)
 
 /** Every review I submitted; a cache written before the list was kept has the latest only. */
 const reviewDates = (r: ReviewItem): string[] => r.submittedDates ?? (r.submittedAt ? [r.submittedAt] : [])
@@ -136,6 +139,7 @@ export function buildBoard(input: BoardInput): Board {
       key: item.id, item, row: bug ? 'bugs' : 'work', lane, isBug: bug,
       project: projectTag(values, metas), alsoIn, parent, statusLane: statusLane(values, mappings),
       signal: parent ? parentSignal(parent, own, today) : own,
+      ...(lane === 'done' && { doneAt: finishedAt(item, values, mappings) }),
       ...(values && by && laneUnsure(mappings, values.projectId, by.fieldName, by.option) && { unsureOf: by.option }),
     })
   }
@@ -154,7 +158,7 @@ export function buildBoard(input: BoardInput): Board {
     if (!choice || laneFor(item, choice.values, mappings) === 'excluded') continue
     const summary = summarizeParent(item, mineIds, mappings, filterProjectId)
     const lane = placeParent(summary)
-    if (lane === 'done' && !keepDone(item, choice.values, mappings, mode, pastDay)) continue
+    if (lane === 'done' && !keepDone(finishedAt(item, choice.values, mappings), mode, pastDay)) continue
     candidates.set(item.id, { item, choice, summary, lane })
   }
   const containers = new Map<string, string[]>()
@@ -189,7 +193,7 @@ export function buildBoard(input: BoardInput): Board {
     const choice = valuesOf(item)
     if (!choice) continue
     const lane = laneFor(item, choice.values, mappings)
-    if (lane === 'excluded' || (lane === 'done' && !keepDone(item, choice.values, mappings, mode, pastDay))) continue
+    if (lane === 'excluded' || (lane === 'done' && !keepDone(finishedAt(item, choice.values, mappings), mode, pastDay))) continue
     plain.push({ item, choice, lane })
     if (item.kind === 'issue') shown.push(item)
   }
@@ -213,6 +217,7 @@ export function buildBoard(input: BoardInput): Board {
       project: projectTag(choice.values, metas), alsoIn: choice.alsoIn, parent: null,
       signal: review.requestedBy ? { kind: 'from', text: `From ${review.requestedBy}`, tone: 'review' } : null,
       requestedBy: review.requestedBy,
+      ...(to === 'done' && review.submittedAt && { doneAt: review.submittedAt }),
     })
     const key = `review:${review.pr.id}`
     // A review not asked for now shows only while its pull changed inside the window, as the regular

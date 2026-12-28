@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { board } from '../../preview/fixtures'
-import type { Board, ProjectMeta, RowKind, WorkItem } from '../../domain/types'
+import type { Board, Card, ProjectMeta, RowKind, WorkItem } from '../../domain/types'
 import { buildBoard } from '../../rules/board'
 import type { CardChange } from '../../rules/changed'
 import { CLOSE_MS } from '../Collapse'
@@ -473,5 +473,62 @@ describe('BoardView: a card opens in place', () => {
     expect(esc.defaultPrevented).toBe(true)
     expect(first).toHaveAttribute('aria-expanded', 'false')
     expect(document.activeElement).toBe(first)
+  })
+})
+
+describe('BoardView: Done, today first', () => {
+  const at = (day: number, hour = 5) => `2026-12-${day}T0${hour}:00:00Z`
+  const stamp = (cards: Card[], ...days: number[]) => cards.map((c, i) => ({ ...c, doneAt: at(days[i % days.length], 5 - i % 5) }))
+  /** The bug and the review were finished today; the two tasks yesterday and on Monday. */
+  const b: Board = { ...board, cells: {
+    bugs: { ...board.cells.bugs, done: stamp(board.cells.bugs.done, 16) },
+    work: { ...board.cells.work, done: stamp(board.cells.work.done, 15, 14) },
+    reviews: { ...board.cells.reviews, done: stamp(board.cells.reviews.done, 16) },
+  } }
+  const done = () => column('Done this week')
+  const earlier = () => within(done()).getByRole('button', { name: '2 earlier this week' })
+  const shown = () => [...done().querySelectorAll('article')].filter((a) => !a.closest('[inert]')).map((a) => a.getAttribute('data-peek'))
+
+  it("lists today's cards, counts them, and leaves the rest behind one line", () => {
+    render(<BoardView board={b} onOpen={() => {}} />)
+    expect(done().querySelector('.cc')).toHaveTextContent('2 today')
+    expect(shown()).toEqual(['I_340', 'I_362'])
+    expect(earlier()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('fades out the latest earlier cards under it, for the eye only, and a click on them opens the rest', () => {
+    render(<BoardView board={b} onOpen={() => {}} />)
+    const faded = done().querySelector('.dn-peek')!
+    expect(faded).toHaveAttribute('aria-hidden', 'true')
+    expect([...faded.querySelectorAll('article')].map((a) => a.getAttribute('data-peek'))).toEqual(['I_350', 'I_359'])
+    expect(faded.querySelector('[data-flip], [data-anchor]')).toBeNull()
+    fireEvent.click(faded)
+    expect(earlier()).toHaveAttribute('aria-expanded', 'true')
+    expect(done().querySelector('.dn-peek')).toBeNull()
+  })
+
+  it('opens by day, the latest one open and the others folded', () => {
+    render(<BoardView board={b} onOpen={() => {}} />)
+    fireEvent.click(earlier())
+    expect(within(done()).getByRole('button', { name: 'Yesterday 1' })).toHaveAttribute('aria-expanded', 'true')
+    const monday = within(done()).getByRole('button', { name: 'Mon 14 Dec 1' })
+    expect(monday).toHaveAttribute('aria-expanded', 'false')
+    expect(shown()).toEqual(['I_340', 'I_362', 'I_350'])
+    fireEvent.click(monday)
+    expect(shown()).toEqual(['I_340', 'I_362', 'I_350', 'I_359'])
+  })
+
+  it('says when nothing is finished yet today', () => {
+    const none = { ...b, cells: { ...b.cells, bugs: { ...b.cells.bugs, done: [] }, reviews: { ...b.cells.reviews, done: [] } } }
+    render(<BoardView board={none} onOpen={() => {}} />)
+    expect(done()).toHaveTextContent('Nothing finished yet today')
+    expect(done().querySelector('.cc')).toHaveTextContent('0 today')
+  })
+
+  it("shows a past day's Done whole", () => {
+    render(<BoardView board={{ ...b, day: { date: '2026-12-15' } }} onOpen={() => {}} />)
+    const past = column('Done on Tue 15 Dec')
+    expect(past.querySelector('.dn')).toBeNull()
+    expect(past.querySelectorAll('article')).toHaveLength(4)
   })
 })

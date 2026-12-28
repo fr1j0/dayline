@@ -195,6 +195,21 @@ export function boardFor(date: string | null): Board {
 const REVIEW_TITLES = ['Retry the flaky upload test', 'Bump the date library', 'Trim the settings payload', 'Fix the footer copy',
   'Log slow queries', 'Drop the old feature flag', 'Rename the sync worker']
 
+/** Today's board with work finished on the days before it too (?done=earlier): yesterday's, then one a day. */
+export function earlierBoard(): Board {
+  const on = (cards: Card[], at: (i: number) => string) => cards.map((c, i) => ({ ...c, doneAt: at(i) }))
+  const older = REVIEW_TITLES.map((title, i) => card(
+    item(700 - i, title, { kind: 'pr', state: 'merged', repo: 'acme/api', people: who('jo-park') }), 'work', 'done', tag(2), merged,
+  ))
+  const { bugs, work, reviews } = board.cells
+  const yesterday = (i: number) => `2026-12-15T0${8 - i}:00:00Z`
+  return { ...board, cells: {
+    bugs: { ...bugs, done: [...bugs.done, ...on(tuesday[0].done, yesterday)] },
+    work: { ...work, done: [...work.done, ...on(tuesday[1].done, yesterday), ...on(older, (i) => `2026-12-${14 - (i % 5)}T03:00:00Z`)] },
+    reviews: { ...reviews, done: [...reviews.done, ...on(tuesday[2].done, yesterday)] },
+  } }
+}
+
 /**
  * The board after a refresh that landed more work, for the layout guard. 'more': seven more reviews at the foot of
  * each lane, so every count changes (to two digits) while each column's first card stays where it was. 'top': a new
