@@ -341,6 +341,32 @@ describe('buildBoard: order in Next', () => {
   })
 })
 
+describe('buildBoard: the latest first', () => {
+  it('puts the latest updated first in Next where the plan says nothing between two, parent issues too', () => {
+    const sub = mk({ id: 's', updatedAt: '2026-12-01T08:00:00Z' })
+    const items = [
+      mk({ id: 'P', updatedAt: '2026-12-10T08:00:00Z', subIssues: [sub] }),
+      mk({ id: 'old', updatedAt: '2026-12-08T08:00:00Z' }), mk({ id: 'new', updatedAt: '2026-12-16T08:00:00Z' }),
+    ]
+    expect(ids(build({ items }).cells.work.next)).toEqual(['new', 'P', 'old'])
+  })
+
+  const doing = (id: string, updatedAt: string, o: Partial<WorkItem> = {}) =>
+    mk({ id, updatedAt, projectValues: [vals({ status: { fieldName: 'Status', option: 'In progress' } })], ...o })
+
+  it('puts the latest updated first in In progress, a parent issue by its own update like any other', () => {
+    const parent = doing('P', '2026-12-10T08:00:00Z', { subIssues: [doing('s', '2026-12-16T09:00:00Z')] })
+    const items = [parent, doing('old', '2026-12-08T08:00:00Z'), doing('new', '2026-12-16T08:00:00Z'), doing('mid', '2026-12-14T08:00:00Z')]
+    expect(ids(build({ items }).cells.work.progress)).toEqual(['new', 'mid', 'P', 'old'])
+  })
+
+  it('puts the latest finished first in Done, whatever was edited since', () => {
+    const done = (id: string, closedAt: string, updatedAt: string) => mk({ id, state: 'closed', closedReason: 'completed', closedAt, updatedAt })
+    const items = [done('a', '2026-12-14T08:00:00Z', '2026-12-16T09:00:00Z'), done('b', '2026-12-16T07:00:00Z', '2026-12-16T07:00:00Z'), done('c', '2026-12-15T08:00:00Z', '2026-12-15T08:00:00Z')]
+    expect(ids(build({ items }).cells.work.done)).toEqual(['b', 'c', 'a'])
+  })
+})
+
 describe('buildBoard: needsYou', () => {
   it('counts failing checks, overdue cards and requested reviews', () => {
     const b = build({
