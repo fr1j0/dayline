@@ -97,7 +97,10 @@ function emptyCells(): Board['cells'] {
   return { bugs: lanes(), work: lanes(), reviews: lanes() }
 }
 
-/** Next order: sprint start, then priority option index, then target date; missing values last. */
+/** The latest updated first. */
+const byUpdate = (a: Card, b: Card): number => Date.parse(b.item.updatedAt) - Date.parse(a.item.updatedAt)
+
+/** Next order: sprint start, then priority option index, then target date, missing values last; then the latest updated. */
 function nextOrder(metas: Map<string, ProjectMeta>, filterProjectId: string | null) {
   const keys = (card: Card): [number, number, string] => {
     const values = chooseValues(card.item, filterProjectId).values
@@ -112,7 +115,7 @@ function nextOrder(metas: Map<string, ProjectMeta>, filterProjectId: string | nu
     const [bs, bp, bt] = keys(b)
     if (as !== bs) return as < bs ? -1 : 1
     if (ap !== bp) return ap < bp ? -1 : 1
-    return at < bt ? -1 : at > bt ? 1 : 0
+    return at < bt ? -1 : at > bt ? 1 : byUpdate(a, b)
   }
 }
 
@@ -234,9 +237,12 @@ export function buildBoard(input: BoardInput): Board {
     push(lane, key)
   }
 
+  // Next goes by plan, In progress by the latest update, Done by the latest finish. Having sub-issues counts for nothing.
   const order = nextOrder(metas, filterProjectId)
   for (const row of ['bugs', 'work', 'reviews'] as RowKind[]) {
     cells[row].next.sort(order)
+    cells[row].progress.sort(byUpdate)
+    cells[row].done.sort((a, b) => Date.parse(b.doneAt ?? b.item.updatedAt) - Date.parse(a.doneAt ?? a.item.updatedAt))
   }
 
   const urgent = workCards.filter((c) => c.signal?.kind === 'checks_failing' || c.signal?.kind === 'overdue').length
