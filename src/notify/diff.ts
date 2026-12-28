@@ -3,13 +3,17 @@ import { cardTargetDate, failingOpenPull } from '../rules/signal'
 import { dueSignal } from '../rules/time'
 import type { Settings } from '../state/settings'
 
-export interface AppNotification { title: string; body: string; url: string }
+type Title = 'Checks failed' | 'Approved' | 'Changes requested' | 'Review requested' | 'Overdue'
+/** `id` and `kind` are the condition it tells of; `url` is what a click opens on GitHub. */
+export interface AppNotification { id: string; kind: Kind; title: Title; body: string; url: string }
+/** What macOS shows: one notification, or several summed up, where a click opens Dayline (`url` null). */
+export interface ShownNotification { title: string; body: string; url: string | null }
 
 type Kind = 'checksFailed' | 'reviewed' | 'reviewRequested' | 'overdue'
 const ORDER: Kind[] = ['checksFailed', 'reviewed', 'reviewRequested', 'overdue']
 
 /** `what` is the item it is about, or the pull request that was reviewed. */
-interface Condition { id: string; kind: Kind; title: string; what: { number: number; title?: string; url: string }; from?: string | null }
+interface Condition { id: string; kind: Kind; title: Title; what: { number: number; title?: string; url: string }; from?: string | null }
 
 const label = ({ number, title }: Condition['what']) => (title ? `#${number} ${title}` : `#${number}`)
 const checksFailing = (item: WorkItem) => item.state === 'open' && failingOpenPull(item) !== null
@@ -72,9 +76,26 @@ export function diffForNotifications(
       for (const c of now) {
         if (c.kind !== kind || known.has(c.id) || !prefs[kind]) continue
         const body = c.from ? `${label(c.what)}, from ${c.from}` : label(c.what)
-        notifications.push({ title: c.title, body, url: c.what.url })
+        notifications.push({ id: c.id, kind: c.kind, title: c.title, body, url: c.what.url })
       }
     }
   }
   return { notifications, known: new Set(now.map((c) => c.id)) }
+}
+
+const COUNTED: [Title, (n: number) => string][] = [
+  ['Checks failed', (n) => (n === 1 ? 'check failed' : 'checks failed')],
+  ['Approved', () => 'approved'],
+  ['Changes requested', (n) => (n === 1 ? 'needs changes' : 'need changes')],
+  ['Review requested', (n) => (n === 1 ? 'review requested' : 'reviews requested')],
+  ['Overdue', () => 'overdue'],
+]
+
+/** One notification for all there is to tell, so a busy board interrupts once: a single one as it is, more as counts. */
+export function inOne(list: AppNotification[]): ShownNotification | null {
+  if (list.length === 0) return null
+  if (list.length === 1) return { title: list[0].title, body: list[0].body, url: list[0].url }
+  const parts = COUNTED.map(([title, words]) => [list.filter((n) => n.title === title).length, words] as const)
+    .filter(([n]) => n > 0).map(([n, words]) => `${n} ${words(n)}`)
+  return { title: `${list.length} things need you`, body: parts.join(', '), url: null }
 }

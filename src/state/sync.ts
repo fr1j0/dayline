@@ -123,6 +123,9 @@ export class Sync {
     this.setSettings({ ...now, ...(typeof patch === 'function' ? patch(now) : patch) })
   }
 
+  /** The user opened Dayline: the board tells them what a notification was waiting to. */
+  opened = (): void => this.notifier.seen(this.state.settings)
+
   signOut = async (): Promise<void> => {
     clearDescriptions()
     this.session += 1

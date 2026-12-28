@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import type { Board, Card, Lane, PullSignal, RowKind, Signal, WorkItem } from '../domain/types'
 import { DEFAULT_SETTINGS } from '../state/settings'
-import { diffForNotifications } from './diff'
+import { diffForNotifications, inOne, type AppNotification } from './diff'
 
 // Invented data: repos, titles and logins are made up. Today is 16 December 2026.
 const ME = 'jo-park'
-const ALL_ON = DEFAULT_SETTINGS.notifications
+const ALL_ON = { checksFailed: true, reviewed: true, reviewRequested: true, overdue: true }
 const PROJECT = { id: 'P_app', title: 'Acme App', colorIndex: 0 }
 
 function pull(checks: PullSignal['checks']): PullSignal[] {
@@ -55,6 +55,7 @@ const copyOverdue = card('work', 'next', item(398, 'Onboarding checklist copy', 
 /** The conditions known after a refresh that showed `cards`. */
 const after = (cards: Card[]) => diffForNotifications(null, board(cards), ALL_ON, ME).known
 const sent = (before: Card[], now: Card[], prefs = ALL_ON) => diffForNotifications(after(before), board(now), prefs, ME).notifications
+  .map(({ title, body, url }) => ({ title, body, url }))
 
 describe('diffForNotifications', () => {
   it('sends nothing for the first load, so there is no burst', () => {
@@ -200,5 +201,30 @@ describe('diffForNotifications', () => {
       expect(off.notifications).toEqual([])
       expect(diffForNotifications(off.known, board([on(mine('approved'))]), ALL_ON, ME).notifications).toEqual([])
     })
+  })
+})
+
+describe('inOne', () => {
+  const n = (title: AppNotification['title'], id = 1): AppNotification => ({ id: `I_${id}`, kind: 'reviewed', title, body: `#${id} Something`, url: `https://github.com/acme/app/issues/${id}` })
+
+  it('is nothing for nothing, and a single one as it is', () => {
+    expect(inOne([])).toBeNull()
+    expect(inOne([n('Approved')])).toEqual({ title: 'Approved', body: '#1 Something', url: 'https://github.com/acme/app/issues/1' })
+  })
+  it('sums several up in one that opens Dayline', () => {
+    expect(inOne([n('Checks failed'), n('Checks failed', 2), n('Review requested', 3)])).toEqual({
+      title: '3 things need you', body: '2 checks failed, 1 review requested', url: null,
+    })
+  })
+  it('words each kind for one and for more', () => {
+    const all = ['Checks failed', 'Approved', 'Changes requested', 'Review requested', 'Overdue'] as const
+    expect(inOne(all.map((t) => n(t)))!.body).toBe('1 check failed, 1 approved, 1 needs changes, 1 review requested, 1 overdue')
+    expect(inOne(all.flatMap((t) => [n(t), n(t, 2)]))!.body).toBe('2 checks failed, 2 approved, 2 need changes, 2 reviews requested, 2 overdue')
+  })
+})
+
+describe('the defaults', () => {
+  it('tell only what a person asks for or answers: the board shows the rest', () => {
+    expect(DEFAULT_SETTINGS.notifications).toEqual({ checksFailed: false, reviewed: true, reviewRequested: true, overdue: false })
   })
 })
