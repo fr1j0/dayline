@@ -40,6 +40,8 @@ const MERGED: Signal = { kind: 'merged', text: 'Merged', tone: 'merged' }
 export function pickSignal(args: {
   item: WorkItem; lane: Lane; values: ProjectValues | null
   meta: ProjectMeta | null; parent: ParentSummary | null; today: Date
+  /** Reopened after its status was set to Done (reopenedSinceDone). */
+  reopened?: boolean
 }): Signal | null {
   const { item, lane, values, meta, parent, today } = args
   const hasMergedPull = item.pulls.some((p) => p.state === 'merged')
@@ -57,6 +59,7 @@ export function pickSignal(args: {
   }
   const targetDate = values?.targetDate ?? null
   const due = dueSignal(targetDate, today)
+  if (args.reopened && due?.kind !== 'overdue') return { kind: 'reopened', text: 'Reopened', tone: 'warn' }
   if (due && targetDate) {
     return due.kind === 'overdue'
       ? { kind: 'overdue', text: dueText('overdue', due.days, targetDate), tone: 'bad' }

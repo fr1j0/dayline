@@ -7,7 +7,7 @@ import { isBug } from './bugs'
 import { overdueChild, placeParent, summarizeParent } from './parents'
 import { chooseValues } from './projectChoice'
 import { pickSignal } from './signal'
-import { laneFor, laneUnsure, statusLane } from './statusMap'
+import { laneFor, laneUnsure, reopenedSinceDone, statusLane } from './statusMap'
 import { inDoneWindow, localDate, timeMode } from './time'
 
 export interface BoardInput {
@@ -59,11 +59,12 @@ function dedupReviews(reviews: ReviewItem[]): ReviewItem[] {
 }
 
 /**
- * Done work stays while it closed (or, if still open, last changed) inside the
- * window; on a past day, when it did so that day.
+ * Done work stays while it closed inside the window; on a past day, when it did so that day. Still open, it goes by
+ * when its status was set to Done, which later edits leave alone, or else by its last change.
  */
-function keepDone(item: WorkItem, mode: TimeMode, pastDay: string | null): boolean {
-  const at = item.closedAt ?? item.updatedAt
+function keepDone(item: WorkItem, values: ProjectValues | null, mappings: StatusMappings, mode: TimeMode, pastDay: string | null): boolean {
+  const setDone = statusLane(values, mappings) === 'done' ? values?.status?.setAt : undefined
+  const at = item.closedAt ?? setDone ?? item.updatedAt
   return pastDay ? finishedOn(at, pastDay) : inDoneWindow(at, mode)
 }
 
@@ -130,7 +131,7 @@ export function buildBoard(input: BoardInput): Board {
     const bug = isBug(item)
     // Only an open issue without sub-issues goes by its status.
     const by = item.kind === 'issue' && item.state === 'open' && !parent ? values?.status : null
-    const own = pickSignal({ item, lane, values, meta: values ? metas.get(values.projectId) ?? null : null, parent, today })
+    const own = pickSignal({ item, lane, values, meta: values ? metas.get(values.projectId) ?? null : null, parent, today, reopened: !parent && reopenedSinceDone(item, values, mappings) })
     workCards.push({
       key: item.id, item, row: bug ? 'bugs' : 'work', lane, isBug: bug,
       project: projectTag(values, metas), alsoIn, parent, statusLane: statusLane(values, mappings),
@@ -153,7 +154,7 @@ export function buildBoard(input: BoardInput): Board {
     if (!choice || laneFor(item, choice.values, mappings) === 'excluded') continue
     const summary = summarizeParent(item, mineIds, mappings, filterProjectId)
     const lane = placeParent(summary)
-    if (lane === 'done' && !keepDone(item, mode, pastDay)) continue
+    if (lane === 'done' && !keepDone(item, choice.values, mappings, mode, pastDay)) continue
     candidates.set(item.id, { item, choice, summary, lane })
   }
   const containers = new Map<string, string[]>()
@@ -188,7 +189,7 @@ export function buildBoard(input: BoardInput): Board {
     const choice = valuesOf(item)
     if (!choice) continue
     const lane = laneFor(item, choice.values, mappings)
-    if (lane === 'excluded' || (lane === 'done' && !keepDone(item, mode, pastDay))) continue
+    if (lane === 'excluded' || (lane === 'done' && !keepDone(item, choice.values, mappings, mode, pastDay))) continue
     plain.push({ item, choice, lane })
     if (item.kind === 'issue') shown.push(item)
   }

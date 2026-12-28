@@ -11,7 +11,7 @@ export interface PeekSource { item: WorkItem; card: Card | null }
 
 const SIGNAL_ICON: Record<Signal['kind'], OcticonName> = {
   checks_failing: 'x-circle', overdue: 'clock', due_soon: 'calendar', awaiting_approval: 'eye', merged: 'git-merge',
-  approved: 'check-circle', from: 'eye', subissues: 'issue-tracks', size: 'issue-tracks',
+  approved: 'check-circle', from: 'eye', subissues: 'issue-tracks', size: 'issue-tracks', reopened: 'issue-opened',
 }
 const PILL: Record<Signal['tone'], string> = { bad: 'bad', warn: 'due', review: 'rv', ok: 'ok', merged: 'mrg', muted: '' }
 

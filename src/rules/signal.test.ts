@@ -25,7 +25,7 @@ const parentSummary = (over: Partial<ParentSummary> = {}): ParentSummary => ({
   done: 2, progress: 3, next: 9, total: 14, bugCount: 0, unfetched: 0, children: [], ...over,
 })
 const pick = (
-  o: { item?: WorkItem; lane?: Lane; values?: ProjectValues | null; meta?: ProjectMeta | null; parent?: ParentSummary | null } = {},
+  o: { item?: WorkItem; lane?: Lane; values?: ProjectValues | null; meta?: ProjectMeta | null; parent?: ParentSummary | null; reopened?: boolean } = {},
 ) => pickSignal({ item: mk(), lane: 'progress', values: null, meta: null, parent: null, today, ...o })
 
 describe('pickSignal', () => {
@@ -33,6 +33,13 @@ describe('pickSignal', () => {
     const item = mk({ pulls: [pull({ checks: 'fail' })] })
     expect(pick({ item, values: vals({ targetDate: '2026-12-10' }) }))
       .toEqual({ kind: 'checks_failing', text: 'Checks failing', tone: 'bad' })
+  })
+  it('says Reopened after failing checks and overdue, before anything else', () => {
+    const merged = mk({ pulls: [pull({ state: 'merged' })] })
+    expect(pick({ item: merged, reopened: true })).toEqual({ kind: 'reopened', text: 'Reopened', tone: 'warn' })
+    expect(pick({ reopened: true, values: vals({ targetDate: '2026-12-17' }) })?.kind).toBe('reopened')
+    expect(pick({ reopened: true, values: vals({ targetDate: '2026-12-10' }) })?.kind).toBe('overdue')
+    expect(pick({ reopened: true, item: mk({ pulls: [pull({ checks: 'fail' })] }) })?.kind).toBe('checks_failing')
   })
   it('ignores failing checks on a pull that is not open', () => {
     const item = mk({ pulls: [pull({ state: 'merged', checks: 'fail' })] })
