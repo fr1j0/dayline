@@ -113,13 +113,23 @@ jobs:
             unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY
           fi
           # beforeBuildCommand is taken out: the step above built the front end.
+          config='{"build":{"beforeBuildCommand":null}}'
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            npx tauri build --target universal-apple-darwin --bundles app,dmg \
-              --config '{"build":{"beforeBuildCommand":null},"bundle":{"createUpdaterArtifacts":true}}'
+            config='{"build":{"beforeBuildCommand":null},"bundle":{"createUpdaterArtifacts":true}}'
           else
             echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set: this release has no in-app update"
-            npx tauri build --target universal-apple-darwin --bundles app,dmg --config '{"build":{"beforeBuildCommand":null}}'
           fi
+          npx tauri build --target universal-apple-darwin --no-bundle --config "$config"
+          # GitHub's Macs sometimes keep the disk image busy, so it cannot be ejected: the bundles are made again.
+          for try in 1 2 3; do
+            npx tauri bundle --target universal-apple-darwin --bundles app,dmg --config "$config" && break
+            [ "$try" -lt 3 ] || exit 1
+            echo "::warning::Bundling failed, trying again"
+            sleep 20
+            for volume in /Volumes/Dayline* /Volumes/dmg.*; do
+              if [ -d "$volume" ]; then hdiutil detach "$volume" -force || true; fi
+            done
+          done
 
       - name: Remove the Apple key
         if: always()
