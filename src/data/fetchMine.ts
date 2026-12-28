@@ -3,7 +3,7 @@ import { dedupItems } from '../rules/board'
 import { GithubError, ResourceLimitError, gql } from './graphql'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
 import {
-  PARENTS_QUERY, PROJECT_ITEMS_QUERY, PROJECT_LIST_QUERY, PROJECT_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
+  ITEMS_QUERY, PARENTS_QUERY, PROJECT_LIST_QUERY, PROJECT_QUERY, REVIEWED_ITEMS_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
 } from './queries'
 
 /** Project metadata (fields, options, iterations) changes rarely: it is kept in memory this long. */
@@ -77,9 +77,9 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) 
 
 /** How many of the whole board's heavy requests run at once. */
 const BOARD_CONCURRENCY = 2
-/** A page's size, halved each time GitHub finds a page too heavy, down to the smallest. */
-const PAGE = 50
-/** The light list of what is on a project: as many as GitHub gives. */
+/** How many reads of my work run at once: they are few, and the board waits for them. */
+const MINE_CONCURRENCY = 4
+/** A light list's page, as many as GitHub gives; halved each time GitHub finds a page too heavy, down to the smallest. */
 const LIST_PAGE = 100
 /** Items read by id in one request: 50 come close to the ten seconds after which GitHub's gateway gives up, 25 take three. */
 const ITEM_BATCH = 25
@@ -127,17 +127,15 @@ async function allPages<N>(
   }
 }
 
-/** Every result of one search. */
-async function searchAll(
-  token: string, q: string, query: string, viewer: string, fetchImpl: typeof fetch,
-): Promise<{ search: { nodes: unknown[] } }> {
-  const nodes = await allPages(PAGE, async (send, cursor, first) =>
-    (await send<{ search: PageOf<unknown> }>(token, query, { q, cursor, viewer, first }, fetchImpl)).search)
-  return { search: { nodes } }
-}
-
 /** What the list says of an item: enough to know which issues to read with their sub-issues. */
 interface ListedItem { __typename: string; id?: string; subIssuesSummary?: { total: number }; parent?: { id: string } | null }
+
+/** Every result of one search. */
+async function listSearch(token: string, q: string, fetchImpl: typeof fetch): Promise<ListedItem[]> {
+  const nodes = await allPages(LIST_PAGE, async (send, cursor, first) =>
+    (await send<{ search: PageOf<ListedItem | null> }>(token, SEARCH_QUERY, { q, cursor, first }, fetchImpl)).search)
+  return nodes.filter((n): n is ListedItem => !!n?.id)
+}
 
 /** What is on one project that a filter keeps, drafts left out. */
 async function listProject(token: string, id: string, q: string, fetchImpl: typeof fetch): Promise<ListedItem[]> {
@@ -147,11 +145,6 @@ async function listProject(token: string, id: string, q: string, fetchImpl: type
 }
 
 type SubIssuePage = PageOf<unknown>
-interface LightIssue {
-  __typename: 'Issue'; id: string
-  subIssuesSummary?: { total: number }; parent?: { id: string } | null
-  subIssues?: SubIssuePage
-}
 interface ParentNode { id: string; subIssuesSummary?: { total: number }; subIssues?: SubIssuePage }
 /** Twenty parents with many sub-issues are often too heavy, which costs ten seconds to find out. */
 const PARENT_BATCH = 10
@@ -199,28 +192,32 @@ async function completeSubIssues(token: string, parent: ParentNode, fetchImpl: t
 }
 
 /**
- * Gives each searched issue its complete sub-issue list and its parent in full
- * (with that parent's sub-issues), the shape normalizeIssues reads. A parent
- * the token cannot see comes back null (gql accepts NOT_FOUND and FORBIDDEN as
- * partial data) and is skipped: the issue then has no parent.
+ * Reads the listed items in full, each once: an issue with its complete sub-issues and its parent in full (with that
+ * parent's sub-issues), the shape normalizeIssues reads. One the token cannot see comes back null (gql accepts NOT_FOUND
+ * and FORBIDDEN as partial data): it is left out, or as a parent, the issue has none. `reviewed` are the pull requests to
+ * read with each review of mine, not only the latest.
  */
-async function hydrateParents(
-  token: string, searches: { search: { nodes: unknown[] } }[], fetchImpl: typeof fetch,
-): Promise<void> {
-  const issues = searches.flatMap((r) => r.search.nodes)
-    .filter((n): n is LightIssue => (n as LightIssue | null)?.__typename === 'Issue')
-  const pages = await mapLimit(inBatches(parentIds(issues), PARENT_BATCH), BOARD_CONCURRENCY,
-    (ids) => nodesById<ParentNode>(token, PARENTS_QUERY, ids, {}, fetchImpl))
-  const parents = new Map(pages.flat().filter((n) => n !== null).map((n) => [n.id, n]))
-  await mapLimit([...parents.values()], BOARD_CONCURRENCY, (p) => completeSubIssues(token, p, fetchImpl))
-  for (const issue of issues) {
-    const own = parents.get(issue.id)
-    if (own) {
-      issue.subIssues = own.subIssues
-      issue.subIssuesSummary = own.subIssuesSummary
-    }
-    if (issue.parent) issue.parent = parents.get(issue.parent.id) ?? null
-  }
+async function readItems(
+  token: string, listed: ReadonlyMap<string, ListedItem>, viewer: string, limit: number, fetchImpl: typeof fetch, reviewed: ReadonlySet<string> = new Set(),
+): Promise<Map<string, unknown>> {
+  // An issue with sub-issues comes with them, and has every field an item has. Those are the slowest, so first.
+  const parents = parentIds([...listed.values()])
+  const withSubs = new Set(parents)
+  const items = [...listed.keys()].filter((id) => !withSubs.has(id))
+  const read = (query: string, size: number, ids: string[], variables: object = {}) =>
+    inBatches(ids, size).map((batch) => () => nodesById<ParentNode>(token, query, batch, variables, fetchImpl))
+  const nodes = (await mapLimit([
+    ...read(PARENTS_QUERY, PARENT_BATCH, parents),
+    ...read(REVIEWED_ITEMS_QUERY, ITEM_BATCH, items.filter((id) => reviewed.has(id)), { viewer }),
+    ...read(ITEMS_QUERY, ITEM_BATCH, items.filter((id) => !reviewed.has(id)), { viewer }),
+  ], limit, (job) => job())).flat()
+  const byId = new Map(nodes.filter((n) => n !== null).map((n) => [n.id, n]))
+  await mapLimit(parents.flatMap((id) => byId.get(id) ?? []), limit, (p) => completeSubIssues(token, p, fetchImpl))
+  return new Map([...listed].flatMap(([id, l]): [string, unknown][] => {
+    const node = byId.get(id)
+    if (!node) return []
+    return [[id, l.__typename === 'Issue' ? { ...node, parent: l.parent ? byId.get(l.parent.id) ?? null : null } : node]]
+  }))
 }
 
 /** The projects these items are on, each fetched once per call and kept for PROJECT_CACHE_MS. */
@@ -243,21 +240,7 @@ export async function fetchBoard(
   const streams = projectIds.flatMap((id) => [{ id, q: 'is:open' }, { id, q: `is:closed closed:>=${doneSince}` }])
   const lists = await mapLimit(streams, BOARD_CONCURRENCY, (s) => listProject(token, s.id, s.q, fetchImpl))
   const listed = new Map(lists.flat().map((i) => [i.id!, i]))
-  // An issue with sub-issues is read once, with them; it has every field an item has. Those are the slowest, so first.
-  const parents = parentIds([...listed.values()])
-  const withSubs = new Set(parents)
-  const read = <N>(query: string, ids: string[], variables: object) => () => nodesById<N>(token, query, ids, variables, fetchImpl)
-  const nodes = (await mapLimit([
-    ...inBatches(parents, PARENT_BATCH).map((ids) => read<ParentNode>(PARENTS_QUERY, ids, {})),
-    ...inBatches([...listed.keys()].filter((id) => !withSubs.has(id)), ITEM_BATCH).map((ids) => read<ParentNode>(PROJECT_ITEMS_QUERY, ids, { viewer })),
-  ], BOARD_CONCURRENCY, (job) => job())).flat()
-  const byId = new Map(nodes.filter((n) => n !== null).map((n) => [n.id, n]))
-  await mapLimit(parents.flatMap((id) => byId.get(id) ?? []), BOARD_CONCURRENCY, (p) => completeSubIssues(token, p, fetchImpl))
-  const found = [...listed.values()].flatMap((l) => {
-    const node = byId.get(l.id!)
-    if (!node) return []
-    return l.__typename === 'Issue' ? { ...node, parent: l.parent ? byId.get(l.parent.id) ?? null : null } : node
-  })
+  const found = [...(await readItems(token, listed, viewer, BOARD_CONCURRENCY, fetchImpl)).values()]
   const items = dedupItems(normalizeIssues({ search: { nodes: found } }, null))
   return { items, projects: await metasOf(token, items, fetchImpl) }
 }
@@ -271,14 +254,15 @@ export async function fetchMine(
 ): Promise<{
   viewer: string; viewerName: string | null; items: WorkItem[]; reviews: ReviewItem[]; projects: ProjectMeta[]
 }> {
-  const { viewer: { login: viewer, name } } = await ask<{ viewer: { login: string; name: string | null } }>(
-    token, VIEWER_QUERY, {}, fetchImpl,
-  )
-
   const plan = searchPlan(mine, doneSince)
-  const results = await Promise.all(plan.map((s) =>
-    searchAll(token, s.q, s.kind === 'reviewed' ? REVIEWED_SEARCH_QUERY : SEARCH_QUERY, viewer, fetchImpl)))
-  await hydrateParents(token, results, fetchImpl)
+  const [{ viewer: { login: viewer, name } }, lists] = await Promise.all([
+    ask<{ viewer: { login: string; name: string | null } }>(token, VIEWER_QUERY, {}, fetchImpl),
+    Promise.all(plan.map((s) => listSearch(token, s.q, fetchImpl))),
+  ])
+  const listed = new Map(lists.flat().map((i) => [i.id!, i]))
+  const reviewedIds = new Set(lists.flatMap((l, i) => (plan[i].kind === 'reviewed' ? l.map((n) => n.id!) : [])))
+  const nodes = await readItems(token, listed, viewer, MINE_CONCURRENCY, fetchImpl, reviewedIds)
+  const results = lists.map((l) => ({ search: { nodes: l.flatMap((n) => nodes.get(n.id!) ?? []) } }))
 
   const items: WorkItem[] = []
   let requested: unknown = null
