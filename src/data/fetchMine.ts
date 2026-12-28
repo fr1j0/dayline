@@ -3,7 +3,7 @@ import { dedupItems } from '../rules/board'
 import { GithubError, ResourceLimitError, gql } from './graphql'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
 import {
-  PARENTS_QUERY, PROJECT_ITEMS_QUERY, PROJECT_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
+  PARENTS_QUERY, PROJECT_ITEMS_QUERY, PROJECT_LIST_QUERY, PROJECT_QUERY, REVIEWED_SEARCH_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
 } from './queries'
 
 /** Project metadata (fields, options, iterations) changes rarely: it is kept in memory this long. */
@@ -59,7 +59,7 @@ export function buildSearchQueries(mine: MineSettings, doneSince: string): strin
   return searchPlan(mine, doneSince).map((s) => s.q)
 }
 
-interface ItemsPage { node: { items: PageOf<{ content: unknown }> } | null }
+interface ListPage { node: { items: PageOf<{ content: ListedItem | null }> } | null }
 
 /** Runs `fn` over `items`, at most `limit` at once, keeping their order: GitHub refuses many heavy requests at once. */
 async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -79,8 +79,10 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) 
 const BOARD_CONCURRENCY = 2
 /** A page's size, halved each time GitHub finds a page too heavy, down to the smallest. */
 const PAGE = 50
-/** A project's items take GitHub longer: 50 come close to the ten seconds after which its gateway gives up, 25 take three. */
-const BOARD_PAGE = 25
+/** The light list of what is on a project: as many as GitHub gives. */
+const LIST_PAGE = 100
+/** Items read by id in one request: 50 come close to the ten seconds after which GitHub's gateway gives up, 25 take three. */
+const ITEM_BATCH = 25
 const SMALLEST_PAGE = 10
 
 /** GitHub's gateway gave up on a heavy request (502, 504): it usually answers the same one on a second try. */
@@ -134,13 +136,14 @@ async function searchAll(
   return { search: { nodes } }
 }
 
-/** Every item of one project that a filter keeps, in the search's shape. */
-async function projectItems(
-  token: string, id: string, q: string, viewer: string, fetchImpl: typeof fetch,
-): Promise<{ search: { nodes: unknown[] } }> {
-  const nodes = await allPages(BOARD_PAGE, async (send, cursor, first) =>
-    (await send<ItemsPage>(token, PROJECT_ITEMS_QUERY, { id, q, cursor, viewer, first }, fetchImpl)).node?.items ?? null)
-  return { search: { nodes: nodes.map((n) => n.content) } }
+/** What the list says of an item: enough to know which issues to read with their sub-issues. */
+interface ListedItem { __typename: string; id?: string; subIssuesSummary?: { total: number }; parent?: { id: string } | null }
+
+/** What is on one project that a filter keeps, drafts left out. */
+async function listProject(token: string, id: string, q: string, fetchImpl: typeof fetch): Promise<ListedItem[]> {
+  const nodes = await allPages(LIST_PAGE, async (send, cursor, first) =>
+    (await send<ListPage>(token, PROJECT_LIST_QUERY, { id, q, cursor, first }, fetchImpl)).node?.items ?? null)
+  return nodes.map((n) => n.content).filter((c): c is ListedItem => !!c?.id)
 }
 
 type SubIssuePage = PageOf<unknown>
@@ -150,7 +153,35 @@ interface LightIssue {
   subIssues?: SubIssuePage
 }
 interface ParentNode { id: string; subIssuesSummary?: { total: number }; subIssues?: SubIssuePage }
-const PARENT_BATCH = 20
+/** Twenty parents with many sub-issues are often too heavy, which costs ten seconds to find out. */
+const PARENT_BATCH = 10
+
+const inBatches = <T>(list: readonly T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))
+
+/** Things by id, null for one the token cannot see. A batch GitHub finds too heavy is split in two, down to single ones. */
+async function nodesById<N>(token: string, query: string, ids: string[], variables: object, fetchImpl: typeof fetch): Promise<(N | null)[]> {
+  try {
+    return (await (ids.length > 1 ? gql : ask)<{ nodes: (N | null)[] }>(token, query, { ids, ...variables }, fetchImpl)).nodes
+  } catch (e) {
+    if (!tooHeavy(e) || ids.length < 2) throw e
+    const half = Math.ceil(ids.length / 2)
+    return [
+      ...await nodesById<N>(token, query, ids.slice(0, half), variables, fetchImpl),
+      ...await nodesById<N>(token, query, ids.slice(half), variables, fetchImpl),
+    ]
+  }
+}
+
+/** The issues to read with their sub-issues: those that have some, and the parents of the others. */
+function parentIds(issues: Omit<ListedItem, '__typename'>[]): string[] {
+  const ids = new Set<string>()
+  for (const issue of issues) {
+    if ((issue.subIssuesSummary?.total ?? 0) > 0) ids.add(issue.id!)
+    if (issue.parent) ids.add(issue.parent.id)
+  }
+  return [...ids]
+}
 
 /** Fetches the rest of a parent's sub-issues, page by page, until complete. */
 async function completeSubIssues(token: string, parent: ParentNode, fetchImpl: typeof fetch): Promise<void> {
@@ -178,25 +209,8 @@ async function hydrateParents(
 ): Promise<void> {
   const issues = searches.flatMap((r) => r.search.nodes)
     .filter((n): n is LightIssue => (n as LightIssue | null)?.__typename === 'Issue')
-  const ids = new Set<string>()
-  for (const issue of issues) {
-    if ((issue.subIssuesSummary?.total ?? 0) > 0) ids.add(issue.id)
-    if (issue.parent) ids.add(issue.parent.id)
-  }
-  const batches: string[][] = []
-  const list = [...ids]
-  for (let i = 0; i < list.length; i += PARENT_BATCH) batches.push(list.slice(i, i + PARENT_BATCH))
-  // A batch GitHub finds too heavy is split in two, until each part passes or is a single parent.
-  const parentsOf = async (ids: string[]): Promise<(ParentNode | null)[]> => {
-    try {
-      return (await (ids.length > 1 ? gql : ask)<{ nodes: (ParentNode | null)[] }>(token, PARENTS_QUERY, { ids }, fetchImpl)).nodes
-    } catch (e) {
-      if (!tooHeavy(e) || ids.length < 2) throw e
-      const half = Math.ceil(ids.length / 2)
-      return [...await parentsOf(ids.slice(0, half)), ...await parentsOf(ids.slice(half))]
-    }
-  }
-  const pages = await mapLimit(batches, BOARD_CONCURRENCY, parentsOf)
+  const pages = await mapLimit(inBatches(parentIds(issues), PARENT_BATCH), BOARD_CONCURRENCY,
+    (ids) => nodesById<ParentNode>(token, PARENTS_QUERY, ids, {}, fetchImpl))
   const parents = new Map(pages.flat().filter((n) => n !== null).map((n) => [n.id, n]))
   await mapLimit([...parents.values()], BOARD_CONCURRENCY, (p) => completeSubIssues(token, p, fetchImpl))
   for (const issue of issues) {
@@ -227,9 +241,24 @@ export async function fetchBoard(
   token: string, projectIds: readonly string[], doneSince: string, viewer: string, fetchImpl: typeof fetch = fetch,
 ): Promise<{ items: WorkItem[]; projects: ProjectMeta[] }> {
   const streams = projectIds.flatMap((id) => [{ id, q: 'is:open' }, { id, q: `is:closed closed:>=${doneSince}` }])
-  const pages = await mapLimit(streams, BOARD_CONCURRENCY, (s) => projectItems(token, s.id, s.q, viewer, fetchImpl))
-  await hydrateParents(token, pages, fetchImpl)
-  const items = dedupItems(pages.flatMap((p) => normalizeIssues(p, null)))
+  const lists = await mapLimit(streams, BOARD_CONCURRENCY, (s) => listProject(token, s.id, s.q, fetchImpl))
+  const listed = new Map(lists.flat().map((i) => [i.id!, i]))
+  // An issue with sub-issues is read once, with them; it has every field an item has. Those are the slowest, so first.
+  const parents = parentIds([...listed.values()])
+  const withSubs = new Set(parents)
+  const read = <N>(query: string, ids: string[], variables: object) => () => nodesById<N>(token, query, ids, variables, fetchImpl)
+  const nodes = (await mapLimit([
+    ...inBatches(parents, PARENT_BATCH).map((ids) => read<ParentNode>(PARENTS_QUERY, ids, {})),
+    ...inBatches([...listed.keys()].filter((id) => !withSubs.has(id)), ITEM_BATCH).map((ids) => read<ParentNode>(PROJECT_ITEMS_QUERY, ids, { viewer })),
+  ], BOARD_CONCURRENCY, (job) => job())).flat()
+  const byId = new Map(nodes.filter((n) => n !== null).map((n) => [n.id, n]))
+  await mapLimit(parents.flatMap((id) => byId.get(id) ?? []), BOARD_CONCURRENCY, (p) => completeSubIssues(token, p, fetchImpl))
+  const found = [...listed.values()].flatMap((l) => {
+    const node = byId.get(l.id!)
+    if (!node) return []
+    return l.__typename === 'Issue' ? { ...node, parent: l.parent ? byId.get(l.parent.id) ?? null : null } : node
+  })
+  const items = dedupItems(normalizeIssues({ search: { nodes: found } }, null))
   return { items, projects: await metasOf(token, items, fetchImpl) }
 }
 
