@@ -1,13 +1,14 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Card as CardModel, Lane, Person, PullSignal, Signal } from '../../domain/types'
 import { urgentSignal, type CardSize, type UrgentSignal } from '../../rules/cardSize'
 import type { CardChange } from '../../rules/changed'
+import { raisedOn } from '../../rules/raised'
 import { cardValues } from '../../rules/signal'
 import { extraStatus } from '../../rules/statusPill'
 import { statusTone } from '../../rules/statusTone'
 import { updatedAgo } from '../../rules/time'
 import { CardActions } from './CardActions'
-import { CardDetail } from './CardDetail'
+import { CardDescription, CardDetail, CardFacts } from './CardDetail'
 import { arrived, changedPart, ChangeTag } from '../ChangeTag'
 import { Collapse } from '../Collapse'
 import { PullIcon } from '../PullIcon'
@@ -15,7 +16,7 @@ import { Icon, type OcticonName } from '../Icon'
 import { NumberLink } from '../NumberLink'
 
 const SIGNAL_ICON: Partial<Record<Signal['kind'], OcticonName>> = {
-  checks_failing: 'x-circle', overdue: 'alert', due_soon: 'calendar', awaiting_approval: 'clock',
+  checks_failing: 'x-circle', overdue: 'alert', due_soon: 'calendar', awaiting_approval: 'clock', changes_requested: 'file-diff',
   merged: 'git-merge', approved: 'check', from: 'clock',
 }
 const TONE_CLASS: Record<Signal['tone'], string> = {
@@ -93,7 +94,7 @@ export const markClass = (project: CardModel['project']) => `pm ${project ? `c${
 export function ProjectTag({ card }: { card: CardModel }) {
   const noun = card.alsoIn === 1 ? 'project' : 'projects'
   return (
-    // The tooltip carries the name when a narrow medium card hides it beside the colour mark.
+    // The tooltip carries the whole name when it is cut.
     <span className="pj" title={card.project?.title ?? 'No project'}>
       <span className={markClass(card.project)} aria-hidden="true" />
       <span className="pj-n">{card.project?.title ?? 'No project'}</span>
@@ -102,18 +103,37 @@ export function ProjectTag({ card }: { card: CardModel }) {
   )
 }
 
+/** A medium or large card's first line: its project, and its number, which opens it on GitHub. */
+export function CardTop({ card, onOpen, numberId }: { card: CardModel; onOpen(url: string): void; numberId: string }) {
+  return (
+    <div className="cd-top">
+      <ProjectTag card={card} />
+      <NumberLink id={numberId} number={card.item.number} url={card.item.url} onOpen={onOpen} />
+    </div>
+  )
+}
+
+/** Room for the card's hover buttons beside its number, which must not cover it. */
+export const numberRoom = (card: CardModel) => ({ '--num': `${String(card.item.number).length + 2}ch` }) as CSSProperties
+
+/** How much was raised on it that does not block it, in plain grey: open comments and failing optional checks. */
+function RaisedCount({ card }: { card: CardModel }) {
+  const { count, said } = raisedOn(card.item)
+  if (count === 0) return null
+  return <span className="st raised" title={said.join('\n')}><Icon name="comment" size={12} />{count}<span className="vh"> raised: {said.join(', ')}</span></span>
+}
+
 /**
- * The card's meta row: the project (with any status worth a pill) on the left; on the right its signal,
- * or `signals` when the card has several, then the people on it.
+ * Where the card stands: its signal (or `signals`, when the card has its own) and how much was raised; then its status, unless it
+ * says no more than the column, and the people on it. Open, the signal takes a tint of its tone.
  */
-export function CardMeta({ card, signals, change }: { card: CardModel; signals?: ReactNode; change?: CardChange }) {
+export function CardStatus({ card, signals, change }: { card: CardModel; signals?: ReactNode; change?: CardChange }) {
+  const signal = signals === undefined ? card.signal && <SignalText signal={card.signal} className={changedPart(change, 'signal')} /> : signals
+  const pill = <StatusPill card={card} change={change} />
   return (
     <div className="ft">
-      <span className="ft-l"><ProjectTag card={card} /><StatusPill card={card} change={change} /></span>
-      <span className="ft-r">
-        {signals ?? (card.signal && <SignalText signal={card.signal} className={changedPart(change, 'signal')} />)}
-        <People people={card.item.people} />
-      </span>
+      <span className="ft-l">{signal || pill}<RaisedCount card={card} /></span>
+      <span className="ft-r">{signal && pill}<People people={card.item.people} /></span>
     </div>
   )
 }
@@ -134,11 +154,13 @@ export function DimNote({ dim }: { dim: CardModel['dim'] }) {
 /**
  * The title is the card's button: J and K focus it, Enter and Space press it,
  * and its text (number and title) is its name. A click anywhere on the card
- * reaches the same handler, but for the number, which opens the item on GitHub. A bug shows the bug icon right before its number;
- * a small card puts its project mark first. A clamped title keeps the whole
+ * reaches the same handler, but for the number, which opens the item on GitHub. A bug shows the bug icon first;
+ * a small card puts its project mark first, and its number in the title. The others have the number above (`numberId`). A clamped title keeps the whole
  * title in the tooltip.
  */
-export function CardTitle({ number, url, onOpen, title, bug = false, dim, project, lines, expanded }: {
+export function CardTitle({ number, url, onOpen, title, bug = false, dim, project, lines, expanded, numberId }: {
+  /** The number's own element, where the title does not hold it: the button is named by both. */
+  numberId?: string
   number: number; url: string; onOpen(url: string): void; title: string; bug?: boolean; dim?: CardModel['dim']
   /** On the board, whether the card is open: the title is the button that opens and folds it. */
   expanded?: boolean
@@ -147,18 +169,19 @@ export function CardTitle({ number, url, onOpen, title, bug = false, dim, projec
   /** The most lines the title may take; small cards take one, with an ellipsis. */
   lines?: 1 | 2 | 4
 }) {
+  const id = useId()
   const text = (
     <>
       {project !== undefined && <span className={markClass(project)} aria-hidden="true" />}
       {bug && <Icon name="bug" size={12} className="i-bad nb" />}
-      <NumberLink number={number} url={url} onOpen={onOpen} />{' '}{title}<DimNote dim={dim} />
+      {!numberId && <><NumberLink number={number} url={url} onOpen={onOpen} />{' '}</>}{title}<DimNote dim={dim} />
     </>
   )
   return (
     <div className="tt">
-      <button type="button" className="tl" data-card="" aria-expanded={expanded} title={lines ? `#${number} ${title}` : undefined}>
+      <button type="button" className="tl" data-card="" aria-expanded={expanded} aria-labelledby={numberId && `${numberId} ${id}`} title={lines ? `#${number} ${title}` : undefined}>
         {/* The clamp box must hold the text itself: a button lays out as one atomic box. */}
-        {lines ? <span className={`tc l${lines}`}>{text}</span> : text}
+        {lines ? <span id={id} className={`tc l${lines}`}>{text}</span> : text}
       </button>
     </div>
   )
@@ -183,7 +206,7 @@ const CHECKS_TEXT: Record<PullSignal['checks'], { text: string; tone: string; ic
 const REVIEW_TEXT: Record<NonNullable<PullSignal['reviewDecision']>, { text: string; tone: string }> = {
   approved: { text: 'Approved', tone: 'ok' },
   changes_requested: { text: 'Changes requested', tone: 'bad' },
-  review_required: { text: 'Review required', tone: 'muted' },
+  review_required: { text: 'Needs review', tone: 'muted' },
 }
 
 /** A large card's linked pull requests, one line each: number, state, checks and review. Each opens its pull. */
@@ -235,8 +258,10 @@ export const SIZE_CLASS: Record<CardSize, string> = { small: 'sm', medium: 'md',
 /**
  * One card, in the board's three sizes.
  * - Small: one line, the title with the project mark and bug icon, then the most urgent signal.
- * - Medium (the default): the title on up to two lines, then one meta line (project, pill, signal, people).
- * - Large: the title on up to four lines, the meta row, each pull request, then labels and when it changed.
+ * - Medium (the default): the project and number, the title on up to two lines, then where it stands (CardStatus).
+ * - Large: the same with the title on up to four lines, then each pull request, its labels and when it changed.
+ * Open, the last two put the description under the title, and the facts on a band at the bottom: the ticket's words, where it
+ * stands, then the details.
  */
 export function Card({ card, onOpen, size = 'medium', today, change, anchor, expanded, still, loadDescription }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize
@@ -256,18 +281,18 @@ export function Card({ card, onOpen, size = 'medium', today, change, anchor, exp
   const done = card.lane === 'done' ? ' done' : ''
   const now = today ?? new Date()
   const open = expanded ? ' open' : ''
-  const detail = expanded !== undefined && (
-    <Collapse open={expanded} className="cdx-fold">
-      <CardDetail card={card} size={size} today={now} onOpen={onOpen} loadDescription={loadDescription} />
-    </Collapse>
-  )
+  const numberId = useId()
   if (size === 'small') {
     const signal = urgentSignal(card, now)
     return (
       <article className={cardClass(`cd sm${done}${open}`, card, change)} data-flip={still ? undefined : card.key} data-anchor={anchor} data-peek={item.id}>
         <CardTitle number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} project={card.project} lines={1} expanded={expanded} />
         {signal && <UrgentText signal={signal} className={changedPart(change, 'signal')} />}
-        {detail}
+        {expanded !== undefined && (
+          <Collapse open={expanded} className="cdx-fold">
+            <CardDetail card={card} size={size} today={now} onOpen={onOpen} loadDescription={loadDescription} />
+          </Collapse>
+        )}
         <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />
         <ChangeTag change={change} />
       </article>
@@ -275,12 +300,14 @@ export function Card({ card, onOpen, size = 'medium', today, change, anchor, exp
   }
   const large = size === 'large'
   return (
-    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}${open}`, card, change)} data-flip={still ? undefined : card.key} data-anchor={anchor} data-peek={item.id}>
-      <CardTitle number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
-      <CardMeta card={card} change={change} />
-      {detail}
+    <article className={cardClass(`cd ${SIZE_CLASS[size]}${done}${open}`, card, change)} data-flip={still ? undefined : card.key} data-anchor={anchor} data-peek={item.id} style={numberRoom(card)}>
+      <CardTop card={card} onOpen={onOpen} numberId={numberId} />
+      <CardTitle numberId={numberId} number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
+      {expanded !== undefined && <CardDescription open={expanded} card={card} loadDescription={loadDescription} />}
+      <CardStatus card={card} change={change} />
       {large && <PullLines pulls={item.pulls} onOpen={onOpen} change={change} />}
       {large && <LargeFooter card={card} today={now} />}
+      {expanded !== undefined && <CardFacts open={expanded} card={card} size={size} today={now} onOpen={onOpen} />}
       <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />
       <ChangeTag change={change} />
     </article>

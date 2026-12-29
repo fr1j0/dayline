@@ -31,7 +31,7 @@ describe('CardDetail', () => {
     await waitFor(() => expect(within(detail()).getByText('Keep field values between refreshes.')).toBeInTheDocument())
     expect(within(detail()).getByText(/^Due /)).toBeInTheDocument()
     const pr = within(detail()).getByRole('button', { name: 'Open #431 on GitHub' })
-    expect(pr.closest('li')).toHaveTextContent('Waiting on review')
+    expect(pr.closest('li')).toHaveTextContent('Needs review')
     fireEvent.click(pr)
     expect(onOpen).toHaveBeenCalledWith('https://github.com/acme/app/pull/431')
     expect(detail()).toHaveTextContent('jo-park')

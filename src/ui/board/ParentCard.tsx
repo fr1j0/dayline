@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Card as CardModel, Lane, ParentSummary } from '../../domain/types'
 import type { CardSize } from '../../rules/cardSize'
 import type { CardChange } from '../../rules/changed'
@@ -9,9 +9,9 @@ import { useEscape } from '../escape'
 import { Icon } from '../Icon'
 import { reducedMotion } from '../motion'
 import { NumberLink } from '../NumberLink'
-import { Card, CardMeta, CardTitle, LargeFooter, PullLines, SIZE_CLASS, SignalText, cardClass } from './Card'
+import { Card, CardStatus, CardTitle, CardTop, LargeFooter, PullLines, SIZE_CLASS, SignalText, cardClass, numberRoom } from './Card'
 import { CardActions } from './CardActions'
-import { CardDetail } from './CardDetail'
+import { CardDescription, CardDetail, CardFacts } from './CardDetail'
 
 /** Sub-issues listed before "Show all N". */
 const FOLDED = 8
@@ -83,7 +83,7 @@ function Bar({ s }: { s: ParentSummary }) {
  */
 export function ParentCard({ card, onOpen, size = 'medium', today, change, anchor, still, expanded, loadDescription }: {
   card: CardModel; onOpen: (url: string) => void; size?: CardSize; today?: Date
-  /** On the board: whether the card is open, its details between its own lines and its sub-issues. */
+  /** On the board: whether the card is open, its description under its title, and its facts at the bottom. */
   expanded?: boolean
   loadDescription?(id: string): Promise<string | null>
   /** What the last refresh changed on it, to mark. */
@@ -93,6 +93,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, change, ancho
   still?: boolean
 }) {
   const large = size === 'large'
+  const numberId = useId()
   const [listOpen, setListOpen] = useState(large)
   const [all, setAll] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -153,20 +154,22 @@ export function ParentCard({ card, onOpen, size = 'medium', today, change, ancho
   )
 
   return (
-    <article className={classes} data-flip={still ? undefined : card.key} data-anchor={anchor} data-peek={card.item.id}>
+    <article className={classes} data-flip={still ? undefined : card.key} data-anchor={anchor} data-peek={card.item.id} style={numberRoom(card)}>
+      <CardTop card={card} onOpen={onOpen} numberId={numberId} />
       <div className="ph">
         <Icon name="issue-tracks" className="pi" />
-        <CardTitle number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
+        <CardTitle numberId={numberId} number={item.number} url={item.url} onOpen={onOpen} title={item.title} bug={card.isBug} dim={card.dim} lines={large ? 4 : 2} expanded={expanded} />
       </div>
+      {expanded !== undefined && <CardDescription open={expanded} card={card} loadDescription={loadDescription} />}
       <button
         ref={toggleRef} type="button" className={`pb-b${changedPart(change, 'progress')}`} aria-expanded={listOpen} aria-label={`Sub-issues: ${progress}`}
         onClick={(e) => { e.stopPropagation(); setListOpen(!listOpen); setKid(null) }}
       >
         <Bar s={s} /><span className="pb-t">{progress}</span><Icon name="chevron-down" size={12} className="chev" />
       </button>
-      <CardMeta
+      <CardStatus
         card={card} change={change}
-        signals={(
+        signals={(hiddenFailure || s.bugCount > 0 || s.unfetched > 0) && (
           <span className="sts">
             {hiddenFailure && card.signal && <SignalText signal={card.signal} className={changedPart(change, 'signal')} />}
             {s.bugCount > 0 && (
@@ -176,11 +179,6 @@ export function ParentCard({ card, onOpen, size = 'medium', today, change, ancho
           </span>
         )}
       />
-      {expanded !== undefined && (
-        <Collapse open={expanded} className="cdx-fold">
-          <CardDetail card={card} size={size} today={today ?? new Date()} onOpen={onOpen} loadDescription={loadDescription} />
-        </Collapse>
-      )}
       {children.length > 0 && (
         <Collapse open={listed} className="kids-fold">
           {/* Its own region: a click in it (a gap, Show all) is never a click on the card. */}
@@ -204,6 +202,7 @@ export function ParentCard({ card, onOpen, size = 'medium', today, change, ancho
       )}
       {large && <PullLines pulls={item.pulls} onOpen={onOpen} change={change} />}
       {large && <LargeFooter card={card} today={today ?? new Date()} />}
+      {expanded !== undefined && <CardFacts open={expanded} card={card} size={size} today={today ?? new Date()} onOpen={onOpen} />}
       <CardActions url={item.url} onOpen={onOpen} className="cd-ca" focusable />
       <ChangeTag change={change} />
     </article>

@@ -2,6 +2,7 @@ import type { MineReason, MineSettings, ProjectMeta, ReviewItem, WorkItem } from
 import { dedupItems } from '../rules/board'
 import { GithubError, ResourceLimitError, gql } from './graphql'
 import { normalizeIssues, normalizeProject, normalizeReviews } from './normalize'
+import { addPullNotes } from './pullNotes'
 import {
   ITEMS_QUERY, PARENTS_QUERY, PROJECT_LIST_QUERY, PROJECT_QUERY, REVIEWED_ITEMS_QUERY, SEARCH_QUERY, SUB_ISSUES_PAGE_QUERY, VIEWER_QUERY,
 } from './queries'
@@ -213,6 +214,7 @@ async function readItems(
   ], limit, (job) => job())).flat()
   const byId = new Map(nodes.filter((n) => n !== null).map((n) => [n.id, n]))
   await mapLimit(parents.flatMap((id) => byId.get(id) ?? []), limit, (p) => completeSubIssues(token, p, fetchImpl))
+  await addPullNotes(token, [...byId.values()], limit, fetchImpl)
   return new Map([...listed].flatMap(([id, l]): [string, unknown][] => {
     const node = byId.get(id)
     if (!node) return []

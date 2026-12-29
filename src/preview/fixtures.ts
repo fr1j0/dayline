@@ -140,9 +140,9 @@ export const board: Board = {
           tag(1), { kind: 'checks_failing', text: 'Checks failing on #310', tone: 'bad' }, { parent }),
         card(item(427, 'Cache project fields between refreshes', {
           kind: 'pr', repo: 'acme/api', projectValues: pv(2, 'In review', 3, 'Low', '2026-12-18'),
-          pulls: [{ number: 427, url: 'https://github.com/acme/api/pull/427', state: 'open', isDraft: false, checks: 'pass', reviewDecision: 'review_required', title: 'Cache project fields between refreshes', author: 'jo-park' }],
+          pulls: [{ number: 427, url: 'https://github.com/acme/api/pull/427', state: 'open', isDraft: false, checks: 'pass', reviewDecision: 'review_required', title: 'Cache project fields between refreshes', author: 'jo-park', optional: ['Bundle size'], comments: 2 }],
         }), 'work', 'progress',
-          tag(2), { kind: 'awaiting_approval', text: 'Waiting on approval', tone: 'muted' }),
+          tag(2), { kind: 'awaiting_approval', text: 'Needs review', tone: 'muted' }),
       ],
       done: [
         card(item(350, 'Empty state translations', { state: 'closed', projectValues: pv(0, 'Done', 'S') }), 'work', 'done', tag(0), merged),

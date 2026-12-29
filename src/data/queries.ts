@@ -24,7 +24,7 @@ const LAST_COMMIT = `
 
 const CLOSING_PULLS = `
   closedByPullRequestsReferences(first: 5, includeClosedPrs: true) {
-    nodes { number title url state isDraft reviewDecision author { login } ${LAST_COMMIT} }
+    nodes { id number title url state isDraft reviewDecision author { login } ${LAST_COMMIT} }
   }`
 
 const ASSIGNEES = `
@@ -51,7 +51,7 @@ const SUB_ISSUE = `
   labels(first: 5) { nodes { name } }
   ${PROJECT_ITEMS(3, 20)}
   closedByPullRequestsReferences(first: 3, includeClosedPrs: true) {
-    nodes { number title url state isDraft reviewDecision author { login } ${LAST_COMMIT} }
+    nodes { id number title url state isDraft reviewDecision author { login } ${LAST_COMMIT} }
   }`
 
 // An issue or pull request as the board reads it, from a search or from a project's items. My reviews on a pull
@@ -134,6 +134,22 @@ query SubIssues($id: ID!, $cursor: String) {
       subIssues(first: 50, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { ${SUB_ISSUE} } }
     }
   }
+}`
+
+// What was raised on open pull requests, many at once: their review threads and, for those whose checks fail, each check and
+// whether merging requires it. GitHub answers that last only for a named pull request, hence a variable for each.
+export const pullNotesQuery = (failing: readonly boolean[]) => `
+query PullNotes(${failing.map((_, i) => `$p${i}: ID!`).join(', ')}) {
+  ${failing.map((checks, i) => `p${i}: node(id: $p${i}) { ... on PullRequest {
+    reviewThreads(first: 100) { nodes { isResolved } }
+    ${checks ? `commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) {
+      pageInfo { hasNextPage }
+      nodes {
+        ... on CheckRun { name conclusion isRequired(pullRequestId: $p${i}) }
+        ... on StatusContext { context state isRequired(pullRequestId: $p${i}) }
+      }
+    } } } } }` : ''}
+  } }`).join('\n  ')}
 }`
 
 export const PROJECT_QUERY = `

@@ -35,6 +35,15 @@ export function dueText(kind: 'overdue' | 'due_soon', days: number, targetDate: 
   return `Due ${WEEKDAYS[dateOf(targetDate).getDay()]}`
 }
 
+/** Where the review of the item's open pull requests stands, the one furthest from merging first; null when none has a review to wait for. */
+export function reviewOf(item: WorkItem): Signal | null {
+  const open = item.pulls.filter((p) => p.state === 'open' && !p.isDraft)
+  if (open.some((p) => p.reviewDecision === 'changes_requested')) return { kind: 'changes_requested', text: 'Changes requested', tone: 'bad' }
+  if (open.some((p) => p.reviewDecision === 'review_required')) return { kind: 'awaiting_approval', text: 'Needs review', tone: 'muted' }
+  if (open.length > 0 && open.every((p) => p.reviewDecision === 'approved')) return { kind: 'approved', text: 'Approved', tone: 'ok' }
+  return null
+}
+
 const MERGED: Signal = { kind: 'merged', text: 'Merged', tone: 'merged' }
 
 export function pickSignal(args: {
@@ -67,9 +76,8 @@ export function pickSignal(args: {
   }
   // An open issue whose pull merged: the forgotten close stays visible.
   if (item.kind === 'issue' && item.state === 'open' && hasMergedPull) return MERGED
-  if (item.pulls.some((p) => p.state === 'open' && !p.isDraft && p.reviewDecision === 'review_required')) {
-    return { kind: 'awaiting_approval', text: 'Waiting on approval', tone: 'muted' }
-  }
+  const review = reviewOf(item)
+  if (review) return review
   if (parent && parent.total > 0) {
     return { kind: 'subissues', text: `${parent.done} of ${parent.total} done`, tone: 'muted' }
   }

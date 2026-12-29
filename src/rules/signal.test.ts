@@ -59,11 +59,19 @@ describe('pickSignal', () => {
   })
   it('waits on approval only for an open, non-draft pull needing review', () => {
     const waiting = mk({ kind: 'pr', pulls: [pull({ reviewDecision: 'review_required' })] })
-    expect(pick({ item: waiting })).toEqual({ kind: 'awaiting_approval', text: 'Waiting on approval', tone: 'muted' })
+    expect(pick({ item: waiting })).toEqual({ kind: 'awaiting_approval', text: 'Needs review', tone: 'muted' })
     const draft = mk({ pulls: [pull({ isDraft: true, reviewDecision: 'review_required' })] })
     expect(pick({ item: draft })).toBeNull()
     const closed = mk({ pulls: [pull({ state: 'closed', reviewDecision: 'review_required' })] })
     expect(pick({ item: closed })).toBeNull()
+  })
+  it('says how the review went, once there is nothing more urgent', () => {
+    const of = (...d: PullSignal['reviewDecision'][]) => pick({ item: mk({ kind: 'pr', pulls: d.map((reviewDecision) => pull({ reviewDecision })) }) })
+    expect(of('approved')).toEqual({ kind: 'approved', text: 'Approved', tone: 'ok' })
+    expect(of('changes_requested', 'approved')).toEqual({ kind: 'changes_requested', text: 'Changes requested', tone: 'bad' })
+    expect(of('approved', 'review_required')?.text).toBe('Needs review')
+    expect(of('approved', null)).toBeNull()
+    expect(pick({ item: mk({ kind: 'pr', pulls: [pull({ checks: 'fail', reviewDecision: 'approved' })] }) })?.text).toBe('Checks failing')
   })
   it('shows sub-issue progress', () => {
     expect(pick({ parent: parentSummary() })).toEqual({ kind: 'subissues', text: '2 of 14 done', tone: 'muted' })

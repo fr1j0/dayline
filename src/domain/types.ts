@@ -30,10 +30,13 @@ export interface ProjectValues {
 export type ChecksState = 'pass' | 'fail' | 'pending' | 'none'
 export interface PullSignal {
   number: number; url: string; state: 'open' | 'closed' | 'merged'; isDraft: boolean
+  /** For merging it: an optional check that fails is in `optional`, and fails nothing. */
   checks: ChecksState
   reviewDecision: 'approved' | 'changes_requested' | 'review_required' | null
   /** Its title and author's login; absent in caches written before they were read, and for an author GitHub no longer has. */
   title?: string; author?: string
+  /** The failing checks that block merging, and those that do not, by name; the review comments not resolved yet. Absent when none. */
+  blocking?: string[]; optional?: string[]; comments?: number
 }
 /** Someone on an item: an assignee, or the author who asked for a review. */
 export interface Person { login: string; avatarUrl: string }
@@ -74,7 +77,7 @@ export type TimeMode =
 
 export type SignalTone = 'bad' | 'warn' | 'muted' | 'merged' | 'ok' | 'review'
 export interface Signal {
-  kind: 'checks_failing' | 'overdue' | 'due_soon' | 'awaiting_approval' | 'subissues' | 'size' | 'merged' | 'approved' | 'from' | 'reopened'
+  kind: 'checks_failing' | 'overdue' | 'due_soon' | 'awaiting_approval' | 'subissues' | 'size' | 'merged' | 'approved' | 'from' | 'reopened' | 'changes_requested'
   text: string; tone: SignalTone
 }
 export interface ParentSummary {
