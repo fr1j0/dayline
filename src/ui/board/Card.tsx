@@ -91,13 +91,15 @@ export function People({ people }: { people: Person[] }) {
 /** The project's square colour mark, the same on cards and in legends. */
 export const markClass = (project: CardModel['project']) => `pm ${project ? `c${project.colorIndex % 6}` : 'none'}`
 
+/** The card's project; in none, as most pull requests are, its repository, beside the grey mark. */
 export function ProjectTag({ card }: { card: CardModel }) {
+  const { repo } = card.item
   const noun = card.alsoIn === 1 ? 'project' : 'projects'
   return (
     // The tooltip carries the whole name when it is cut.
-    <span className="pj" title={card.project?.title ?? 'No project'}>
+    <span className="pj" title={card.project?.title ?? `${repo}, in no project`}>
       <span className={markClass(card.project)} aria-hidden="true" />
-      <span className="pj-n">{card.project?.title ?? 'No project'}</span>
+      <span className="pj-n">{card.project?.title ?? repo.slice(repo.indexOf('/') + 1)}</span>
       {card.alsoIn > 0 && <span className="also" title={`Also in ${card.alsoIn} more ${noun}`}>+{card.alsoIn} {noun}</span>}
     </span>
   )

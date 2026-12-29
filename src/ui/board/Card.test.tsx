@@ -114,9 +114,11 @@ describe('Card', () => {
     expect(container.firstElementChild).not.toHaveAttribute('tabindex')
   })
 
-  it('says "No project" without a project', () => {
-    render(<Card card={card({ project: null })} onOpen={() => {}} />)
-    expect(screen.getByText('No project')).toBeInTheDocument()
+  it('names the repository where there is no project, its tooltip saying so', () => {
+    const { container } = render(<Card card={card({ project: null, item: item({ repo: 'acme/web' }) })} onOpen={() => {}} />)
+    expect(container.querySelector('.cd-top .pj')).toHaveTextContent(/^web$/)
+    expect(container.querySelector('.cd-top .pj')).toHaveAttribute('title', 'acme/web, in no project')
+    expect(container.querySelector('.cd-top .pm')).toHaveClass('none')
   })
 
   it('notes the other projects the item is in as a short badge, saying it in full in its tooltip', () => {
