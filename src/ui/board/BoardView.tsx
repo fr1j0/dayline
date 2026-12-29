@@ -113,7 +113,7 @@ export function BoardView({
   /** What the last refresh changed, by card: marked until it has been seen, then `fading`. */
   changes?: CardChanges
   fading?: boolean
-  /** A column with every group folded shows a picture in the room that leaves. */
+  /** A column with room to spare under its groups shows a picture there. */
   artworks?: boolean
   /** Fetches an item's description when its card opens. */
   loadDescription?(id: string): Promise<string | null>
@@ -254,7 +254,7 @@ export function BoardView({
               {groups.length + before.length > 0 && (board.hidden?.[lane] ?? 0) > 0 && (
                 <p className="col-hidden">{board.hidden![lane]} more hidden by filters</p>
               )}
-              {artworks && groups.every((g) => foldedGroups.includes(g.kind)) && <ColumnArt lane={lane} bare={groups.length + before.length === 0} />}
+              {artworks && <ColumnArt lane={lane} bare={groups.length + before.length === 0} />}
             </div>
           </section>
         )

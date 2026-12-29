@@ -57,7 +57,7 @@ export interface Settings {
   weekStart: WeekStart
   /** The week bar shows Saturday and Sunday too; today always shows. */
   showWeekends: boolean
-  /** A board column whose groups are all folded shows a picture below them. */
+  /** A board column with room to spare under its groups shows a picture there. */
   artworks: boolean
   /** Dayline checks for new versions on its own; the version dismissed with Later stays hidden until a newer one. */
   updates: { auto: boolean; skipped: string | null }

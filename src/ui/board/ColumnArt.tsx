@@ -42,7 +42,7 @@ const ART: Record<Lane, Art> = {
 /** How many loops it plays before it rests. */
 const LOOPS = 2
 /** The least room between the last group and the picture. */
-const ROOM = 8
+const ROOM = 16
 
 /** The theme on screen (useEffectiveTheme sets it on the page). */
 const watchTheme = (changed: () => void) => {
@@ -56,8 +56,9 @@ const themeNow = () => (document.documentElement.dataset.theme === 'light' ? 'li
 let plays = 0
 
 /**
- * What fills a column whose groups are all folded: a picture with a title and a tagline, at the same height in every
- * column, where it fits below the groups. It plays as it shows, as Dayline opens and under the pointer, then rests.
+ * What fills the room under a column's groups, folded or few: a picture with a title and a tagline, at the same height
+ * in every column, while it fits whole. Cards that need the room slide over it as it fades. It plays as it shows, as
+ * Dayline opens and under the pointer, then rests.
  * `bare` leaves the words out, for a column that already says why it is empty. Decoration only: hidden from VoiceOver.
  */
 export function ColumnArt({ lane, bare = false }: { lane: Lane; bare?: boolean }) {
@@ -79,29 +80,37 @@ export function ColumnArt({ lane, bare = false }: { lane: Lane; bare?: boolean }
   }, [])
 
   const [playing, setPlaying] = useState<string | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** Set from the start of a play until it rests; leaving the picture alone meanwhile, even as it fades out. */
+  const stop = useRef<(() => void) | null>(null)
   const { moving } = picture
   const play = useCallback(() => {
-    if (reducedMotion()) return
-    clearTimeout(timer.current)
+    if (stop.current || reducedMotion()) return
     const src = `${moving}?${++plays}`
-    // The still stays until the picture can move; where it cannot load, for good.
+    let timer: ReturnType<typeof setTimeout> | undefined
     const image = new Image()
+    const rest = () => {
+      clearTimeout(timer)
+      image.onload = image.onerror = null
+      stop.current = null
+      setPlaying(null)
+    }
+    stop.current = rest
+    // The still stays until the picture can move; where it cannot load, for good.
     image.onload = () => {
       setPlaying(src)
-      timer.current = setTimeout(() => setPlaying(null), loop * LOOPS)
+      timer = setTimeout(rest, loop * LOOPS)
     }
+    image.onerror = rest
     image.src = src
   }, [moving, loop])
-  useEffect(() => {
-    if (fits) play()
-    return () => { clearTimeout(timer.current); setPlaying(null) }
-  }, [fits, play])
+  // Another theme has another picture: the one playing stops.
+  useEffect(() => () => stop.current?.(), [moving])
+  useEffect(() => { if (fits) play() }, [fits, play])
   useOnShow(() => { if (fits) play() })
 
   return (
     <div className="art-gap" ref={gap} aria-hidden="true">
-      <div className={fits ? 'art on' : 'art'} ref={art} onPointerEnter={() => { if (fits && playing === null) play() }}>
+      <div className={fits ? 'art on' : 'art'} ref={art} onPointerEnter={() => { if (fits) play() }}>
         <span className="art-pic"><img src={playing ?? picture.still} width={width} height={height} alt="" draggable={false} /></span>
         {!bare && <><b>{title}</b><span>{tagline}</span></>}
       </div>

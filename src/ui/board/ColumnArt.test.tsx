@@ -38,7 +38,7 @@ const shown = (root: HTMLElement) => arts(root).filter((a) => a.classList.contai
 const pictures = (root: HTMLElement) => arts(root).map((a) => a.querySelector('img')!.getAttribute('src')!)
 const moving = (src: string) => src.includes('.avif')
 
-describe('the artwork under folded groups', () => {
+describe('the artwork under a column’s groups', () => {
   it('fills each column whose groups are all folded, with its title and tagline', () => {
     const { container } = show()
     expect(shown(container)).toBe(3)
@@ -51,11 +51,23 @@ describe('the artwork under folded groups', () => {
     text('Done this week').getByText('Enjoy the breathing room.')
   })
 
-  it('makes way in the columns where a group is open', () => {
-    // In progress has no reviews: with only those open, its own groups are all folded.
-    const { container } = show({ foldedGroups: ['bugs', 'work'] })
-    expect(arts(container).map((a) => a.closest('section')!.getAttribute('aria-label'))).toContain('In progress')
-    expect(within(screen.getByRole('region', { name: 'Next' })).queryByText('Ready when you are.')).toBeNull()
+  it('stays with a group open while it still fits, and goes when the cards need its room', () => {
+    const { container } = show({ foldedGroups: ['bugs', 'reviews'] })
+    expect(shown(container)).toBe(3)
+    at.gap = 420
+    act(() => resized.forEach((run) => run()))
+    expect(shown(container)).toBe(0)
+  })
+
+  it('goes on moving as it fades out, and does not start over when it comes straight back', () => {
+    const { container } = show()
+    const before = pictures(container)
+    at.gap = 420
+    act(() => resized.forEach((run) => run()))
+    expect(pictures(container)).toEqual(before)
+    at.gap = 200
+    act(() => resized.forEach((run) => run()))
+    expect(pictures(container)).toEqual(before)
   })
 
   it('stays away when turned off', () => {

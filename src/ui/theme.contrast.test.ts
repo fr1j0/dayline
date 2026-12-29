@@ -341,8 +341,9 @@ describe('theme.css opacity', () => {
   // the same fold's first frame for a table row a fold adds (.collapse.open.enter). @keyframes pop-in is a
   // popover's first frame as it opens, and @keyframes su-in Standup's; both end at full opacity.
   // Flow's "Syncing…" is at 0 only while hidden from view as well, and at 1 all the time it is said.
+  // A column's artwork (.art) too: at 0 it is hidden, and it is at 1 all the time it shows.
   const ALLOWED = [
-    '.day:disabled i', '@keyframes pop-in', '.collapse', '.dim .av', '@starting-style', '@keyframes su-in', '@keyframes su-beat',
+    '.day:disabled i', '@keyframes pop-in', '.collapse', '.art', '.dim .av', '@starting-style', '@keyframes su-in', '@keyframes su-beat',
     '.mt-head .mt-busy',
   ]
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
