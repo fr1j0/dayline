@@ -337,6 +337,15 @@ describe('Card sizes', () => {
   })
 })
 
+describe('A large card that is done', () => {
+  it('keeps its labels and does not say when it was updated', () => {
+    const { container, rerender } = render(<Card card={card({ lane: 'done', item: item({ labels: ['docs'] }) })} onOpen={() => {}} size="large" />)
+    expect(container.querySelector('.lg-ft')).toHaveTextContent(/^docs$/)
+    rerender(<Card card={card({ lane: 'done', item: item({ labels: [] }) })} onOpen={() => {}} size="large" />)
+    expect(container.querySelector('.lg-ft')).toBeNull()
+  })
+})
+
 describe('What was raised, and an open card', () => {
   const pull = { number: 101, url: 'u', state: 'open' as const, isDraft: false, checks: 'pass' as const, reviewDecision: 'approved' as const }
   const approved = (over: object = {}) => card({

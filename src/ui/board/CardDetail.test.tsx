@@ -95,6 +95,14 @@ describe('CardDetail', () => {
     })
   })
 
+  it('never says when done work was updated, and leaves out the band with nothing else to say', () => {
+    const { container, rerender } = render(<CardFacts open card={card({ lane: 'done' }, { pulls: [] })} today={today} onOpen={() => {}} />)
+    expect(container).toBeEmptyDOMElement()
+    rerender(<CardDetail card={card({ lane: 'done' })} link today={today} onOpen={() => {}} />)
+    expect(within(detail()).getByRole('button', { name: 'Open #427 on GitHub' })).toBeInTheDocument()
+    expect(detail()).not.toHaveTextContent('Updated')
+  })
+
   it('leaves out the band of a large card that has nothing to add', () => {
     const c = card({}, { projectValues: [], pulls: [] })
     const { container } = render(<CardFacts open card={c} size="large" today={today} onOpen={() => {}} />)

@@ -35,7 +35,7 @@ export function CardDescription({ card, open, loadDescription }: { card: Card; o
   return loadDescription && <Collapse open={open} className="cd-desc"><Description id={card.item.id} load={loadDescription} /></Collapse>
 }
 
-/** On a medium or large card: its facts, on a band of their own at the bottom, unless a large card says them all itself. */
+/** On a medium or large card: its facts, on a band of their own at the bottom, when it has any. */
 export function CardFacts({ open, ...props }: Omit<Props, 'link'> & { open: boolean }) {
   const { facts, pulls, asks } = useFacts(props)
   if (facts.length + pulls.length + asks.length === 0 && !props.card.unsureOf) return null
@@ -71,7 +71,7 @@ const failed = (names: string[]) => ({ text: names.length === 1 ? `${names[0]} f
 
 /**
  * An item's facts by name, always in this order, so each keeps its place: how its checks went, its review, the comments still
- * open, when it changed, then its due date when it has one the card's signal does not give. An issue's pull requests are listed
+ * open, when it changed unless it is done, then its due date when it has one the card's signal does not give. An issue's pull requests are listed
  * with their own state, and a large card lists its pulls and says when it changed itself: there, only what that leaves out.
  * A pull request of mine that needs a review can be asked for: where its review would be said, beside its number in the
  * list, or on a line each (`asks`) when a large card has several.
@@ -109,8 +109,8 @@ function useFacts({ card, size = 'medium', today, link = false }: Omit<Props, 'o
   }
   if (raised.comments > 0) facts.push({ name: 'Comments', value: `${raised.comments} open` })
   else if (own?.comments === 0) facts.push({ name: 'Comments', value: <i>None</i> })
-  // A sub-issue says it beside its way to GitHub.
-  if (!large && !link) facts.push({ name: 'Updated', value: updatedAgo(item.updatedAt, today).replace(/^Updated /, '') })
+  // A sub-issue says it beside its way to GitHub. Of done work it says nothing useful.
+  if (!large && !link && card.lane !== 'done') facts.push({ name: 'Updated', value: updatedAgo(item.updatedAt, today).replace(/^Updated /, '') })
   if (target && card.lane !== 'done' && !signalSaysDue) facts.push({ name: 'Due', value: dayText(target) })
   const people = item.people.map((p) => p.login)
   const who = people.length > SHOWN_PEOPLE ? `${people.slice(0, SHOWN_PEOPLE).join(', ')} +${people.length - SHOWN_PEOPLE}` : people.join(', ')
@@ -164,7 +164,7 @@ function Facts(props: Props) {
           <button type="button" className="cdx-link kid-gh" aria-label={`Open #${item.number} on GitHub`} onClick={() => onOpen(item.url)}>
             <Icon name="mark-github" size={12} />Open on GitHub
           </button>
-          <span className="cdx-upd">{updatedAgo(item.updatedAt, today)}</span>
+          {card.lane !== 'done' && <span className="cdx-upd">{updatedAgo(item.updatedAt, today)}</span>}
         </div>
       )}
     </>
