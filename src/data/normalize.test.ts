@@ -353,6 +353,11 @@ describe('what was raised on a pull request', () => {
     const [pull] = normalizeIssues({ search: { nodes: [node] } }, 'created')[0].pulls
     expect(pull).toMatchObject({ checks: 'pass', optional: ['lint'], comments: 2 })
     expect(pull).not.toHaveProperty('blocking')
+    // No answer about it is not the same as none.
+    const [unread] = normalizeIssues({ search: { nodes: [{ ...node, notes: undefined }] } }, 'created')[0].pulls
+    expect(unread).not.toHaveProperty('comments')
+    const quiet = { ...node, notes: { ...node.notes, reviewThreads: { nodes: [] } } }
+    expect(normalizeIssues({ search: { nodes: [quiet] } }, 'created')[0].pulls[0].comments).toBe(0)
   })
 })
 

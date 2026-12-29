@@ -1392,6 +1392,40 @@ const CHECKS: Check[] = [
     },
   },
   {
+    // An open pull request's facts in the smallest window: each whole in its place, clear of its neighbour, and asking for a
+    // review from among them moves nothing.
+    name: "A pull request's facts at 820×520: each whole in its own place, and answering moves nothing",
+    view: 'expanded',
+    params: 'frame=window',
+    run: async (page) => {
+      await atMinimumWindow(page)
+      const card = page.locator('.board article[data-peek]', { hasText: '#427' })
+      await card.locator('[data-card]').click()
+      await settle(page)
+      const read = () => card.evaluate((c) => [...c.querySelectorAll('.facts > div')].map((d) => {
+        const dd = d.querySelector('dd')!, r = d.getBoundingClientRect(), box = c.getBoundingClientRect()
+        // The value's own ink, which a grid cell would let run over its neighbour.
+        const range = document.createRange()
+        range.selectNodeContents(dd)
+        const ask = dd.querySelector('.ask')?.getBoundingClientRect().right ?? range.getBoundingClientRect().right
+        // Within the card, which its column may still be scrolling into view.
+        return { text: d.textContent ?? '', at: [r.left - box.left, r.top - box.top, r.right - box.left, r.bottom - box.top].map((v) => Math.round(v * 10) / 10), over: ask > r.right + 1, cut: dd.scrollHeight > dd.clientHeight + 1 }
+      }))
+      const before = await read()
+      if (before.length < 5) return [`only ${before.length} facts`]
+      const covered = await page.evaluate(() => [...document.querySelectorAll('.board .ft')].filter((f) => {
+        const last = [...f.querySelectorAll('.ft-l .st, .ft-l .spill')].at(-1)?.getBoundingClientRect(), end = f.querySelector('.ft-r')!.getBoundingClientRect()
+        return last && end.width > 0 && last.right > end.left && last.bottom > end.top && last.top < end.bottom
+      }).map((f) => `"${f.querySelector('.ft-l')!.textContent}" runs under the people beside it`))
+      const problems = covered.concat(before.filter((e) => e.over || e.cut).map((e) => `"${e.text}" does not fit its place`))
+      await card.getByRole('button', { name: 'Ask for review of #427' }).click()
+      await page.waitForSelector('.ask:is(.copied, .failed)')
+      const after = await read()
+      after.forEach((e, i) => { if (e.at.join() !== before[i].at.join()) problems.push(`"${before[i].text}" moved when the button answered`) })
+      return problems
+    },
+  },
+  {
     // Done's earlier work: under today's cards, faded and out of reach until opened. Opening it, then another day,
     // moves nothing above, and every line stays inside the column.
     name: "Done's earlier work at 820×520: under today's, and opening it moves nothing above",

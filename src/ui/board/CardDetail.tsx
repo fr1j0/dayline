@@ -1,4 +1,4 @@
-import { use } from 'react'
+import { use, type ReactNode } from 'react'
 import type { Card } from '../../domain/types'
 import { canAsk } from '../../rules/askForReview'
 import { urgentSignal, type CardSize } from '../../rules/cardSize'
@@ -35,8 +35,10 @@ export function CardDescription({ card, open, loadDescription }: { card: Card; o
   return loadDescription && <Collapse open={open} className="cd-desc"><Description id={card.item.id} load={loadDescription} /></Collapse>
 }
 
-/** On a medium or large card: its facts, on a band of their own at the bottom. */
+/** On a medium or large card: its facts, on a band of their own at the bottom, unless a large card says them all itself. */
 export function CardFacts({ open, ...props }: Omit<Props, 'link'> & { open: boolean }) {
+  const { facts, pulls, asks } = useFacts(props)
+  if (facts.length + pulls.length + asks.length === 0 && !props.card.unsureOf) return null
   return (
     <Collapse open={open} className="cd-facts">
       <div className="cdx" role="region" aria-label={labelOf(props.card)}><Facts {...props} /></div>
@@ -62,46 +64,68 @@ export function CardDetail({ loadDescription, ...props }: Props & { loadDescript
   )
 }
 
-const REVIEW_KINDS = ['approved', 'changes_requested', 'awaiting_approval']
-const REVIEW_ICON = { approved: 'check', changes_requested: 'file-diff', awaiting_approval: 'clock' } as const
+interface Fact { name: string; value: ReactNode; tone?: 'ok' | 'bad'; title?: string }
+
+/** Failing checks, in words: the one that failed by name, several by count, with every name in the tooltip. */
+const failed = (names: string[]) => ({ text: names.length === 1 ? `${names[0]} failed` : `${names.length} checks failed`, title: names.join(', ') })
 
 /**
- * An item's facts, only what the card does not already say. What fails and what was raised on its pull requests, and how a pull
- * request's review stands when the card's signal says something else; the due date, unless that signal gives it; an issue's pull
- * requests with their state, unless a large card lists them; who is on it and
- * when it changed, that last unless a large card says it; and that its lane was only guessed, when it was. A parent's sub-issues stay in its own list.
- * Each open pull request of mine that needs a review can be asked for: beside its number, or on a line of its own where the
- * card is the pull request or lists them itself.
+ * An item's facts by name, always in this order, so each keeps its place: how its checks went, its review, the comments still
+ * open, when it changed, then its due date when it has one the card's signal does not give. An issue's pull requests are listed
+ * with their own state, and a large card lists its pulls and says when it changed itself: there, only what that leaves out.
+ * A pull request of mine that needs a review can be asked for: where its review would be said, beside its number in the
+ * list, or on a line each (`asks`) when a large card has several.
  */
-function Facts({ card, size = 'medium', today, onOpen, link = false }: Props) {
+function useFacts({ card, size = 'medium', today, link = false }: Omit<Props, 'onOpen'>) {
   const { item } = card
   const large = size === 'large'
-  const target = cardValues(card)?.targetDate ?? null
+  const viewer = use(Viewer)
+  const pulls = item.kind === 'pr' || large ? [] : [...item.pulls].sort((a, b) => pullState(a).rank - pullState(b).rank)
+  const asks = pulls.length > 0 ? [] : item.pulls.filter((p) => canAsk(p, viewer))
+  const raised = raisedOn(item)
+  // The pull request this card is, while it can still be merged: the one whose checks and review nothing else here says.
+  const own = item.kind === 'pr' && !large ? item.pulls.find((p) => p.state === 'open' && !p.isDraft) : undefined
+  const review = own && reviewOf(item)
   // A small card's one signal may be the due date itself; a larger card's own signal, too.
   const shown = size === 'small' ? urgentSignal(card, today) : card.signal
   const signalSaysDue = shown?.kind === 'overdue' || shown?.kind === 'due_soon'
-  const due = target && card.lane !== 'done' && !signalSaysDue ? target : null
-  const pulls = item.kind === 'pr' || large ? [] : [...item.pulls].sort((a, b) => pullState(a).rank - pullState(b).rank)
-  const viewer = use(Viewer)
-  const asks = pulls.length > 0 ? [] : item.pulls.filter((p) => canAsk(p, viewer))
+  const target = cardValues(card)?.targetDate ?? null
+
+  const facts: Fact[] = []
+  if (raised.blocking.length > 0) {
+    const { text, title } = failed(raised.blocking)
+    facts.push({ name: 'Checks', value: text, title, tone: 'bad' })
+  } else if (raised.optional.length > 0) {
+    const { text, title } = failed(raised.optional)
+    facts.push({ name: 'Checks', value: <>{text} <i>optional</i></>, title })
+  } else if (own?.checks === 'pass') facts.push({ name: 'Checks', value: 'Passed', tone: 'ok' })
+  else if (own?.checks === 'pending') facts.push({ name: 'Checks', value: 'Running' })
+  else if (own?.checks === 'fail') facts.push({ name: 'Checks', value: 'Failing', tone: 'bad' })
+
+  if (asks.length === 1) facts.push({ name: 'Review', value: <AskForReview pull={asks[0]} /> })
+  else if (review) {
+    const tone = review.tone === 'ok' || review.tone === 'bad' ? review.tone : undefined
+    facts.push({ name: 'Review', value: review.kind === 'awaiting_approval' ? 'Needed' : review.text, tone })
+  }
+  if (raised.comments > 0) facts.push({ name: 'Comments', value: `${raised.comments} open` })
+  else if (own?.comments === 0) facts.push({ name: 'Comments', value: <i>None</i> })
+  // A sub-issue says it beside its way to GitHub.
+  if (!large && !link) facts.push({ name: 'Updated', value: updatedAgo(item.updatedAt, today).replace(/^Updated /, '') })
+  if (target && card.lane !== 'done' && !signalSaysDue) facts.push({ name: 'Due', value: dayText(target) })
   const people = item.people.map((p) => p.login)
-  const who = people.length > SHOWN_PEOPLE
-    ? `${people.slice(0, SHOWN_PEOPLE).join(', ')} +${people.length - SHOWN_PEOPLE}`
-    : people.join(', ')
+  const who = people.length > SHOWN_PEOPLE ? `${people.slice(0, SHOWN_PEOPLE).join(', ')} +${people.length - SHOWN_PEOPLE}` : people.join(', ')
+  // The other cards show their people.
+  if (size === 'small' && !link && who) facts.push({ name: 'Who', value: who, title: people.join(', ') })
+  return { facts, pulls, asks: asks.length > 1 ? asks : [], who }
+}
 
-  const raised = raisedOn(item)
-  const review = item.kind === 'pr' && !large && item.state === 'open' && !(shown && REVIEW_KINDS.includes(shown.kind)) ? reviewOf(item) : null
-
+function Facts(props: Props) {
+  const { card, today, onOpen, link = false } = props
+  const { item } = card
+  const viewer = use(Viewer)
+  const { facts, pulls, asks, who } = useFacts(props)
   return (
     <>
-      {raised.blocking.length > 0 && <div className="cdx-row"><Icon name="x-circle" size={12} className="i-bad" /><span className="cdx-t cdx-r">{raised.blocking.join(', ')}</span></div>}
-      {review && <div className={`cdx-row ${review.tone}`}><Icon name={REVIEW_ICON[review.kind as keyof typeof REVIEW_ICON]} size={12} />{review.text}</div>}
-      {raised.said.map((said, i) => (
-        <div key={said} className="cdx-row"><Icon name={i === 0 && raised.optional.length > 0 ? 'x-circle' : 'comment'} size={12} /><span className="cdx-r">{said}</span></div>
-      ))}
-      {due && (
-        <div className="cdx-row"><Icon name="calendar" size={12} /><span className="cdx-t">Due {dayText(due)}</span></div>
-      )}
       {pulls.length > 0 && (
         <ul className="cdx-prs" aria-label="Pull requests">
           {pulls.map((p) => {
@@ -119,7 +143,12 @@ function Facts({ card, size = 'medium', today, onOpen, link = false }: Props) {
           })}
         </ul>
       )}
-      {asks.map((p) => <div key={p.number} className="cdx-row"><AskForReview pull={p} named={asks.length > 1} /></div>)}
+      {asks.map((p) => <div key={p.number} className="cdx-row"><AskForReview pull={p} named /></div>)}
+      {facts.length > 0 && (
+        <dl className="facts">
+          {facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd className={f.tone} title={f.title}>{f.value}</dd></div>)}
+        </dl>
+      )}
       {card.unsureOf && (
         <div className="cdx-row cdx-unsure">
           <Icon name="question" size={12} />
@@ -136,12 +165,6 @@ function Facts({ card, size = 'medium', today, onOpen, link = false }: Props) {
             <Icon name="mark-github" size={12} />Open on GitHub
           </button>
           <span className="cdx-upd">{updatedAgo(item.updatedAt, today)}</span>
-        </div>
-      )}
-      {!link && (who || !large) && (
-        <div className="cdx-row cdx-ft">
-          {who && <span className="cdx-who">{who}</span>}
-          {!large && <span className="cdx-upd">{updatedAgo(item.updatedAt, today)}</span>}
         </div>
       )}
     </>

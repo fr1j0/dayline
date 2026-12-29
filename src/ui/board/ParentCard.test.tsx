@@ -259,7 +259,7 @@ describe('ParentCard: a sub-issue opens in place', () => {
     fireEvent.click(kid(202))
     expect(kid(202)).toHaveAttribute('aria-expanded', 'true')
     expect(await within(details(202)!).findByText('About I_202')).toBeInTheDocument()
-    expect(details(202)).toHaveTextContent(/Due .*21/)
+    expect(details(202)).toHaveTextContent(/Due.*21/)
     expect(details(202)).toHaveTextContent('jo-park')
     fireEvent.click(kid(202))
     expect(kid(202)).toHaveAttribute('aria-expanded', 'false')

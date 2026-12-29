@@ -35,7 +35,7 @@ export interface PullSignal {
   reviewDecision: 'approved' | 'changes_requested' | 'review_required' | null
   /** Its title and author's login; absent in caches written before they were read, and for an author GitHub no longer has. */
   title?: string; author?: string
-  /** The failing checks that block merging, and those that do not, by name; the review comments not resolved yet. Absent when none. */
+  /** The failing checks that block merging, and those that do not, by name, absent when none; the review comments not resolved yet, absent when not known. */
   blocking?: string[]; optional?: string[]; comments?: number
 }
 /** Someone on an item: an assignee, or the author who asked for a review. */
