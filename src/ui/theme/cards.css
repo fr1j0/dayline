@@ -14,10 +14,17 @@
 .cdx-prs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .cdx-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cdx-t, .cdx-link { color: var(--tx); }
+/* The facts by name, two to a line, each always in its own place: its name small above it. */
+.facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(104px, auto); gap: 8px 12px; margin: 0; }
+.facts dt { font-size: 11px; line-height: 16px; color: var(--mt); }
+.facts dd { margin: 0; font-weight: 500; color: var(--tx); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.facts dd.ok { color: var(--ok); } .facts dd.bad { color: var(--bad); }
+.facts dd:has(.ask) { display: block; overflow: visible; }
+.facts i { font-style: normal; font-weight: 400; color: var(--mt); }
+.facts .ask { gap: 4px; font-weight: 500; }
 .cdx-unsure { align-items: flex-start; }
 .cdx-unsure svg { flex: none; margin-top: 2px; }
 .cdx-unsure .cdx-t { min-width: 0; overflow-wrap: anywhere; }
-.cdx-r { min-width: 0; overflow-wrap: anywhere; }
 .cdx-row > svg { flex: none; }
 .cdx-link { padding: 0; border: 0; background: none; font: inherit; border-radius: var(--r-chip); }
 .cdx-link:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -89,10 +96,11 @@
 .cd-top .nm { flex: none; margin-right: 0; }
 /* Where it stands: the signal and what was raised on the left; the status and the people right. */
 .ft {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; margin-top: 8px;
   font-size: 12px; line-height: 16px; min-height: 20px;
 }
-.ft-l { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+/* Always whole: in a narrow column the people go under it, never over it. */
+.ft-l { display: flex; align-items: center; gap: 8px; flex: 1 0 auto; max-width: 100%; }
 .ft-r { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; margin-left: auto; }
 .ft-r .spill { flex-shrink: 1; min-width: 0; }
 .raised { color: var(--mt); }
@@ -112,7 +120,8 @@
 .cd.open > .ft .st.bad { background: var(--tone-bad); }
 .cd.open > .ft .st.due { background: var(--tone-due); }
 .cd.open > .ft .st.merged { background: var(--tone-mrg); }
-.cd.open > .ft .raised { color: var(--tx); }
+/* Open, its facts say what the count is of. */
+.cd.open > .ft .raised { display: none; }
 .cd > .cd-desc { margin-bottom: 0; }
 .cd > .cd-desc > .collapse-in { margin: 0; padding: 0; }
 .cd-desc .cdx-desc { padding-top: 4px; font-size: 12px; line-height: 16px; }
@@ -126,7 +135,6 @@
 .cd > .cd-facts > .collapse-in { margin: 0; padding: 0; }
 .cd-facts > .collapse-in > .cdx { margin: 0; padding: 8px var(--card-pad); border-top: 0; }
 .cd.lg.open > .cd-facts, .cd.pc.open > .kids-fold.open + .cd-facts { margin-top: 8px; }
-.cd-facts .cdx-t:not(.cdx-r) { color: var(--mt); }
 .spill {
   display: inline-block; flex-shrink: 0; max-width: 110px; padding: 1px 8px; border-radius: var(--r-pill);
   font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

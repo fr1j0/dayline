@@ -337,6 +337,15 @@ describe('Card sizes', () => {
   })
 })
 
+describe('A large card that is done', () => {
+  it('keeps its labels and does not say when it was updated', () => {
+    const { container, rerender } = render(<Card card={card({ lane: 'done', item: item({ labels: ['docs'] }) })} onOpen={() => {}} size="large" />)
+    expect(container.querySelector('.lg-ft')).toHaveTextContent(/^docs$/)
+    rerender(<Card card={card({ lane: 'done', item: item({ labels: [] }) })} onOpen={() => {}} size="large" />)
+    expect(container.querySelector('.lg-ft')).toBeNull()
+  })
+})
+
 describe('What was raised, and an open card', () => {
   const pull = { number: 101, url: 'u', state: 'open' as const, isDraft: false, checks: 'pass' as const, reviewDecision: 'approved' as const }
   const approved = (over: object = {}) => card({
@@ -356,16 +365,14 @@ describe('What was raised, and an open card', () => {
     const order = ['.cd-top', '.tt', '.cd-desc', '.ft', '.cd-facts'].map((s) => container.querySelector(s)!)
     order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
     expect(container.querySelector('.ft .st')).toHaveClass('ok')
-    expect(container.querySelector('.cd-facts')).toHaveTextContent('1 optional check failing: lint')
-    expect(container.querySelector('.cd-facts')).toHaveTextContent('2 open comments')
+    expect(container.querySelector('.cd-facts')).toHaveTextContent('Checkslint failed optional')
+    expect(container.querySelector('.cd-facts')).toHaveTextContent('Comments2 open')
   })
 
-  it('names the checks that block it, and how the review stands when the signal does not', () => {
+  it('names the check that blocks it, and how the review stands', () => {
     const failing = card({ signal: { kind: 'checks_failing', text: 'Checks failing', tone: 'bad' }, item: item({ kind: 'pr', pulls: [{ ...pull, checks: 'fail', blocking: ['unit'] }] }) })
-    const { container, rerender } = render(<Card card={failing} onOpen={() => {}} expanded />)
-    expect(container.querySelector('.cd-facts')).toHaveTextContent(/^unitApproved/)
-    rerender(<Card card={approved()} onOpen={() => {}} expanded />)
-    expect(container.querySelector('.cd-facts')).not.toHaveTextContent('Approved')
+    const { container } = render(<Card card={failing} onOpen={() => {}} expanded />)
+    expect(container.querySelector('.cd-facts')).toHaveTextContent(/^Checksunit failedReviewApproved/)
   })
 
   it('leaves its status on the left when it has no signal', () => {

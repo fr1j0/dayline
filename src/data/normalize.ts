@@ -86,7 +86,7 @@ function pullSignal(p: RawPull | RawPullRequest): PullSignal {
     checks: stand.checks, reviewDecision: decision(p.reviewDecision),
     title: p.title, author: p.author?.login,
     ...(stand.blocking.length > 0 && { blocking: stand.blocking }), ...(stand.optional.length > 0 && { optional: stand.optional }),
-    ...(comments > 0 && { comments }),
+    ...(p.notes?.reviewThreads && { comments }),
   }
 }
 

@@ -236,9 +236,11 @@ export function PullLines({ pulls, onOpen, change }: { pulls: PullSignal[]; onOp
 
 const SHOWN_LABELS = 4
 
-/** A large card's last line: its labels on the left, when it last changed on the right. */
+/** A large card's last line: its labels on the left, when it last changed on the right, unless it is done. */
 export function LargeFooter({ card, today }: { card: CardModel; today: Date }) {
   const { labels } = card.item
+  const done = card.lane === 'done'
+  if (done && labels.length === 0) return null
   return (
     <div className="lg-ft">
       {labels.length > 0 && (
@@ -247,7 +249,7 @@ export function LargeFooter({ card, today }: { card: CardModel; today: Date }) {
           {labels.length > SHOWN_LABELS && <span className="lbl-more" title={labels.slice(SHOWN_LABELS).join(', ')}>+{labels.length - SHOWN_LABELS}</span>}
         </span>
       )}
-      <span className="cd-upd">{updatedAgo(card.item.updatedAt, today)}</span>
+      {!done && <span className="cd-upd">{updatedAgo(card.item.updatedAt, today)}</span>}
     </div>
   )
 }
