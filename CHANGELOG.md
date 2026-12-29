@@ -1,5 +1,16 @@
 # dayline
 
+## 0.17.0
+
+### Minor Changes
+
+- 9450034: New: Clearer cards. Medium and large cards show the project and number first, then the title, then where the work stands. Open one and its description sits under the title, its status stands out, and its checks, review and open comments each have a name and a fixed place below.
+- 9450034: Improved: "Checks failing" only when it blocks merging. A pull request that is approved now says so, and optional checks that fail and open comments show as a quiet count beside it. A review still to come reads "Needs review".
+
+### Patch Changes
+
+- 9450034: Fixed: Small cards cut their titles short. The title now uses the whole line.
+
 ## 0.16.0
 
 ### Minor Changes
