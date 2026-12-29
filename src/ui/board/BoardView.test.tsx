@@ -163,11 +163,11 @@ describe('BoardView columns and groups', () => {
     const seen: string[] = []
     for (let i = 0; i < order.length; i++) {
       fireEvent.keyDown(document.body, { key: 'j' })
-      seen.push(/#\d+/.exec(document.activeElement!.textContent!)![0])
+      seen.push(document.activeElement!.closest('article')!.querySelector('.nm')!.textContent!)
     }
     expect(seen).toEqual(order)
     fireEvent.keyDown(document.body, { key: 'k' })
-    expect(document.activeElement).toHaveTextContent(order[order.length - 2])
+    expect(document.activeElement).toHaveAccessibleName(expect.stringContaining(order[order.length - 2]))
   })
 
   it('walks the cards with the up and down arrows once a card has focus, leaving them to scroll otherwise', () => {
@@ -176,11 +176,11 @@ describe('BoardView columns and groups', () => {
     expect(down).toBe(true)
     expect(document.activeElement).toBe(document.body)
     fireEvent.keyDown(document.body, { key: 'j' })
-    expect(document.activeElement).toHaveTextContent('#412')
+    expect(document.activeElement).toHaveAccessibleName(expect.stringMatching(/^#412 /))
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
-    expect(document.activeElement).toHaveTextContent(`#${board.cells.work.next[0].item.number}`)
+    expect(document.activeElement).toHaveAccessibleName(expect.stringContaining(`#${board.cells.work.next[0].item.number} `))
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
-    expect(document.activeElement).toHaveTextContent('#412')
+    expect(document.activeElement).toHaveAccessibleName(expect.stringMatching(/^#412 /))
   })
 })
 
@@ -374,7 +374,7 @@ describe('BoardView folding motion', () => {
     // Mid-animation the bug cards are still in the DOM, but J passes over them.
     expect(wrap.querySelector('[data-card]')).not.toBeNull()
     fireEvent.keyDown(document.body, { key: 'j' })
-    expect(document.activeElement).toHaveTextContent(`#${board.cells.work.next[0].item.number}`)
+    expect(document.activeElement).toHaveAccessibleName(expect.stringContaining(`#${board.cells.work.next[0].item.number} `))
     expect(container.querySelector('[inert] [data-card]:focus')).toBeNull()
   })
 })

@@ -16,6 +16,7 @@ export interface PeekSource { item: WorkItem; card: Card | null }
 const SIGNAL_ICON: Record<Signal['kind'], OcticonName> = {
   checks_failing: 'x-circle', overdue: 'clock', due_soon: 'calendar', awaiting_approval: 'eye', merged: 'git-merge',
   approved: 'check-circle', from: 'eye', subissues: 'issue-tracks', size: 'issue-tracks', reopened: 'issue-opened',
+  changes_requested: 'file-diff',
 }
 const PILL: Record<Signal['tone'], string> = { bad: 'bad', warn: 'due', review: 'rv', ok: 'ok', merged: 'mrg', muted: '' }
 
@@ -28,7 +29,7 @@ export function pullState(p: PullSignal): { text: string; tone: string; rank: nu
   if (p.isDraft) return { text: 'Draft', tone: '', rank: 4 }
   if (p.checks === 'pending') return { text: 'Checks running', tone: '', rank: 3 }
   if (p.reviewDecision === 'approved') return { text: 'Approved', tone: 'ok', rank: 5 }
-  return { text: 'Waiting on review', tone: 'rv', rank: 2 }
+  return { text: 'Needs review', tone: 'rv', rank: 2 }
 }
 
 const dateText = (ymd: string) =>

@@ -1,6 +1,5 @@
 /* An open card (a click on it, on the board): a 1px accent edge, and its details under its own lines. */
 .cd.open, .cd.open:hover { box-shadow: 0 0 0 1px var(--ac), var(--sh-card); }
-.cd.sm.open { flex-wrap: wrap; }
 .cd.sm > .cdx-fold { flex-basis: 100%; }
 .cd.sm.open .cd-ca { top: 4px; translate: none; }
 .cdx {
@@ -18,6 +17,8 @@
 .cdx-unsure { align-items: flex-start; }
 .cdx-unsure svg { flex: none; margin-top: 2px; }
 .cdx-unsure .cdx-t { min-width: 0; overflow-wrap: anywhere; }
+.cdx-r { min-width: 0; overflow-wrap: anywhere; }
+.cdx-row > svg { flex: none; }
 .cdx-link { padding: 0; border: 0; background: none; font: inherit; border-radius: var(--r-chip); }
 .cdx-link:focus-visible { outline: none; box-shadow: var(--focus); }
 .cdx-prs .cdx-row { flex-wrap: wrap; row-gap: 0; }
@@ -72,23 +73,57 @@
   --ok: var(--dim-mt); --mrg: var(--dim-mt); --rv: var(--dim-mt); --ac: var(--dim-mt);
   --lane-next-ink: var(--dim-mt); --lane-doing-ink: var(--dim-mt); --lane-done-ink: var(--dim-mt);
   --done-tx: var(--dim-tx); --done-mt: var(--dim-mt);
+  --tone-ok: var(--tone-dim); --tone-bad: var(--tone-dim); --tone-due: var(--tone-dim); --tone-mrg: var(--tone-dim); --tone-mt: var(--tone-dim);
   color: var(--tx);
 }
 .dim .av { filter: grayscale(1); opacity: .55; }
 /* A bug is marked by its icon before the number, never by a coloured edge. */
 .tl .nb { margin-right: 4px; vertical-align: -1px; }
-.tt { font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; padding-right: 16px; }
+.tt { font-size: 14px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+.cd:is(.md, .lg) .tt { font-weight: 600; }
 .nm { color: var(--fa); font-weight: 400; margin-right: 8px; }
 /* The real space after the number (0.197em in Instrument Sans) plus this margin keep the 6px gap. */
 .tl .nm { margin-right: calc(4px - .197em); }
-/* The meta row: the project (and a pill worth showing) on the left; the signal and the people right. */
+/* A medium or large card's first line: its project, then its number at the right edge. */
+.cd-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 18px; }
+.cd-top .nm { flex: none; margin-right: 0; }
+/* Where it stands: the signal and what was raised on the left; the status and the people right. */
 .ft {
-  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 8px; margin-top: 8px;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px;
   font-size: 12px; line-height: 16px; min-height: 20px;
 }
-/* When the row is too narrow, the right side drops to a line of its own rather than cutting the project. */
 .ft-l { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
-.ft-r { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
+.ft-r { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; margin-left: auto; }
+.ft-r .spill { flex-shrink: 1; min-width: 0; }
+.raised { color: var(--mt); }
+/* Open, a card is three layers from edge to edge: its words, where it stands on a tint of that, and its facts on a band. */
+.cd { --card-pad: 16px; --card-end: 12px; }
+.cd.md { --card-pad: 12px; --card-end: 8px; }
+.cd > .ft {
+  margin-left: calc(-1 * var(--card-pad)); margin-right: calc(-1 * var(--card-pad)); padding: 0 var(--card-pad);
+  transition: background-color var(--fold-ms) var(--ease), padding var(--fold-ms) var(--ease);
+}
+.cd.open > .ft { padding-top: 8px; padding-bottom: 8px; background: var(--tone-mt); --av-ring: var(--tone-mt); }
+.cd.open > .ft.t-ok { background: var(--tone-ok); --av-ring: var(--tone-ok); }
+.cd.open > .ft.t-bad { background: var(--tone-bad); --av-ring: var(--tone-bad); }
+.cd.open > .ft.t-due { background: var(--tone-due); --av-ring: var(--tone-due); }
+.cd.open > .ft.t-merged { background: var(--tone-mrg); --av-ring: var(--tone-mrg); }
+.cd.open > .ft .st { font-weight: 600; }
+.cd.open > .ft .raised { color: var(--tx); }
+.cd > .cd-desc { margin-bottom: 0; }
+.cd > .cd-desc > .collapse-in { margin: 0; padding: 0; }
+.cd-desc .cdx-desc { padding-top: 4px; font-size: 12px; line-height: 16px; }
+/* As tall as the three lines it stands for, so nothing moves when they come. */
+.cd-desc .cdx-shim { padding-top: 8px; }
+.cd > .cd-facts {
+  margin: 0 calc(-1 * var(--card-pad)); border-bottom-left-radius: var(--r-card); border-bottom-right-radius: var(--r-card); background: var(--band); overflow: hidden;
+  transition: grid-template-rows var(--fold-ms) var(--ease), opacity var(--fold-ms) var(--ease), margin var(--fold-ms) var(--ease);
+}
+.cd.open > .cd-facts { margin-bottom: calc(-1 * var(--card-end)); }
+.cd > .cd-facts > .collapse-in { margin: 0; padding: 0; }
+.cd-facts > .collapse-in > .cdx { margin: 0; padding: 8px var(--card-pad); border-top: 0; }
+.cd.lg.open > .cd-facts, .cd.pc.open > .kids-fold.open + .cd-facts { margin-top: 8px; }
+.cd-facts .cdx-t:not(.cdx-r) { color: var(--mt); }
 .spill {
   display: inline-block; flex-shrink: 0; max-width: 110px; padding: 1px 8px; border-radius: var(--r-pill);
   font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -132,28 +167,21 @@
 .cd.sm .tc, .cd.md .tc, .cd.lg .tc { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .tc.l4 { -webkit-line-clamp: 4; line-clamp: 4; }
 /* Small: one line, 34px (an 18px line in 8px padding): mark, bug icon, number, the title cut with an ellipsis, then one signal. */
-.cd.sm { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 8px 12px; }
-.cd.sm .tt { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 18px; padding-right: 0; }
+/* Its details fold on a line of their own, open or not: on the first they would take the title's room. */
+.cd.sm { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 34px; padding: 8px 12px; }
+.cd.sm .tt { flex: 1 1 0; min-width: 0; font-size: 13px; line-height: 18px; padding-right: 0; }
 .cd.sm .tc.l1 { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .cd.sm .pm { margin-right: 4px; vertical-align: 1px; }
 .cd.sm .st { font-size: 12px; line-height: 16px; }
 .rv { color: var(--rv); }
-/* Medium, the default: tighter than the large card. One meta line, the project name giving way first. */
+/* Medium, the default: tighter than the large card. */
 .cd.md { padding: 8px 12px; }
-.cd.md .tt { font-size: 13px; line-height: 17px; padding-right: 16px; }
-.cd.md .ft { flex-wrap: nowrap; margin-top: 2px; min-height: 18px; }
-/* A narrow medium card keeps the project's colour mark and drops its name (it stays in the tooltip) rather
-   than show a lone "A…". The meta's left side is a size container, so it takes what the right side leaves;
-   the name goes once that space can't hold a readable piece of it beside the pill and "+N projects".
-   Container conditions cannot read custom properties, so the thresholds are numbers, built up at 12px:
-   72 is the mark and its gap (14) plus about seven characters of name with the ellipsis (58); 150 adds a
-   status pill as long as "In review" with its gap (78); 210 adds "+1 project" with its gap (60). */
-.cd.md .ft-l { container: meta / inline-size; }
-@container meta (max-width: 72px) { .pj-n { display: none; } }
-@container meta (max-width: 150px) { .ft-l:is(:has(.spill), :has(.also)) .pj-n { display: none; } }
-@container meta (max-width: 210px) { .ft-l:has(.spill):has(.also) .pj-n { display: none; } }
+.cd.md .tt { margin-top: 2px; padding-right: 0; font-size: 13px; line-height: 18px; }
+.cd.md .ft { margin-top: 4px; }
 .cd.md .av { width: 18px; height: 18px; }
-.cd.md .cd-ca { top: 4px; right: 4px; }
+/* On the first line, before the number: that stays in sight and can be clicked. */
+.cd.md > .cd-ca { top: 5px; right: calc(var(--card-pad) + var(--num)); font-size: 12px; }
+.cd.lg > .cd-ca { top: 9px; right: calc(var(--card-pad) + var(--num)); font-size: 12px; }
 .cd.sm .cd-ca { top: 50%; right: 4px; translate: 0 -50%; }
 /* Large: the title on up to four lines, the pull requests, then labels and when it last changed. */
 .prl { list-style: none; margin: 8px 0 0; padding: 4px 0 0; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 2px; }
@@ -202,8 +230,6 @@
 .kid .nm { margin-right: 0; }
 /* Open, a sub-issue and its details sit on one band across the whole card, in a colour the card has neither at rest nor
    hovered. The list's folds reach the card's edges to let it; the line that was clicked stays where it was. */
-.pc { --card-pad: 16px; }
-.pc.md { --card-pad: 12px; }
 .pc .kids-fold > .collapse-in, .kid-w { margin-left: calc(-1 * var(--card-pad)); margin-right: calc(-1 * var(--card-pad)); padding-left: var(--card-pad); padding-right: var(--card-pad); }
 .kid-w { transition: background-color var(--fold-ms) var(--ease), margin-bottom var(--fold-ms) var(--ease); }
 .kid-w.open { margin-bottom: 4px; background: var(--grp); }

@@ -20,7 +20,9 @@ export function reviewMessage(p: PullSignal): { text: string; html: string } {
   const ref = repo ? `${repo} #${p.number}` : `#${p.number}`
   const title = p.title ?? ref
   const ask = p.reviewDecision === 'changes_requested' ? 'Ready for another look:' : 'Review please:'
-  const checks = CHECKS[p.checks] ? ` · ${CHECKS[p.checks]}` : ''
+  // Only a check that blocks merging fails here: one that does not is said apart, so the message holds back nothing.
+  const optional = p.optional?.length ? `, ${p.optional.length} optional failing` : ''
+  const checks = CHECKS[p.checks] ? ` · ${CHECKS[p.checks]}${optional}` : ''
   return {
     text: `${ask} ${title}\n${p.url}\n${ref}${checks}`,
     html: `<b>${ask}</b> <a href="${escape(p.url)}">${escape(title)}</a><br><code>${escape(ref)}</code>${checks}`,

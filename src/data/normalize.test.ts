@@ -78,7 +78,7 @@ describe('normalizeIssues', () => {
 
   it("reads each closing pull request's title and author, which is how Dayline knows mine", () => {
     for (const q of [ITEMS_QUERY, PARENTS_QUERY, SUB_ISSUES_PAGE_QUERY]) {
-      expect(q).toMatch(/closedByPullRequestsReferences\([^)]*\) \{\s*nodes \{ number title url state isDraft reviewDecision author \{ login \}/)
+      expect(q).toMatch(/closedByPullRequestsReferences\([^)]*\) \{\s*nodes \{ id number title url state isDraft reviewDecision author \{ login \}/)
     }
   })
 
@@ -338,6 +338,24 @@ describe('buildSearchQueries', () => {
   })
 })
 
+describe('what was raised on a pull request', () => {
+  it('counts open comments and optional checks apart from what blocks it', () => {
+    const node = {
+      __typename: 'PullRequest', id: 'P1', number: 1, title: 't', url: 'u', state: 'OPEN', closedAt: null, updatedAt: '2026-12-15T00:00:00Z', isDraft: false,
+      reviewDecision: 'APPROVED', repository: { nameWithOwner: 'acme/app' }, author: null, labels: { nodes: [] }, projectItems: { nodes: [] }, reviews: { nodes: [] },
+      commits: { nodes: [{ commit: { committedDate: '', statusCheckRollup: { state: 'FAILURE' } } }] },
+      notes: {
+        reviewThreads: { nodes: [{ isResolved: false }, { isResolved: true }, { isResolved: false }] },
+        commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { pageInfo: { hasNextPage: false }, nodes: [
+          { name: 'lint', conclusion: 'FAILURE', isRequired: false }, { name: 'unit', conclusion: 'SUCCESS', isRequired: true }] } } } }] },
+      },
+    }
+    const [pull] = normalizeIssues({ search: { nodes: [node] } }, 'created')[0].pulls
+    expect(pull).toMatchObject({ checks: 'pass', optional: ['lint'], comments: 2 })
+    expect(pull).not.toHaveProperty('blocking')
+  })
+})
+
 describe('fetchMine', () => {
   // The search returns light issues: a sub-issue count and the parent's id.
   // Sub-issue lists come from one batched follow-up query, for parents only.
@@ -368,10 +386,11 @@ describe('fetchMine', () => {
     const f = vi.fn(async (_url: string, init: RequestInit) => {
       const { query, variables } = JSON.parse(init.body as string)
       const kind = query.includes('search(') ? 'search' : query.includes('items(first') ? 'list' : query.includes('query Items(') ? 'items' : query.includes('nodes(ids') ? 'parents'
-        : query.includes('subIssues(') ? 'subpage' : query.includes('viewer') ? 'viewer' : 'project'
+        : query.includes('query PullNotes(') ? 'notes' : query.includes('subIssues(') ? 'subpage' : query.includes('viewer') ? 'viewer' : 'project'
       calls.push({ kind, vars: variables, query })
       let data: unknown
-      if (kind === 'viewer') data = { viewer: { login: 'rowan-dev', name: 'Rowan de Vries' } }
+      if (kind === 'notes') data = {}
+      else if (kind === 'viewer') data = { viewer: { login: 'rowan-dev', name: 'Rowan de Vries' } }
       else if (kind === 'project') data = { node: { ...projectMeta.node, id: variables.id } }
       else if (kind === 'parents') data = { nodes: (variables.ids as string[]).map((id) => parentsById.get(id) ?? null) }
       else if (kind === 'items') data = { nodes: (variables.ids as string[]).map((id) => [theirs, ...light, ...reviewNodes].find((n) => n.id === id) ?? null) }

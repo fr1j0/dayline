@@ -53,6 +53,8 @@
   /* The same caps on a popover's surface. */
   --key-pop: #EEF1F6; --keyb-pop: #B4BCC9;
   --rv: #6F40B8; --rvbg: #F1EAFB;
+  /* An open card's status row, a tint of its tone over the card, and the band its facts sit on. */
+  --tone-ok: #E1ECE6; --tone-bad: #F5E4E6; --tone-due: #EEE9DE; --tone-mrg: #EBE7F7; --tone-mt: #E8EAEC; --tone-dim: #E8EAEC; --band: #F1F3F7;
   /* Lanes: a soft tint through the column, and the lane's ink on its pills, its name and its legend mark. */
   --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;
   --lane-doing: #F7E8CC; --lane-doing-pill: #FBE5BF; --lane-doing-ink: #875000;
@@ -87,6 +89,7 @@
   --day-pl: #1D3550; --day-ink: #8CCBFF; --day-past: rgba(140,203,255,.5); --day-future-ring: #465066;
   --key: #2A3244; --keyb: #4A556B; --key-pop: #3A4459; --keyb-pop: #64718A;
   --rv: #CDB6FF; --rvbg: #33294F;
+  --tone-ok: #374D53; --tone-bad: #4A4453; --tone-due: #48494B; --tone-mrg: #42475F; --tone-mt: #414959; --tone-dim: #2B3240; --band: #232A37;
   /* One lifted, desaturated family, so no lane reads brown or swampy beside the navy one. */
   --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
   --lane-doing: #26231B; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;

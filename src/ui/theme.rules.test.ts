@@ -282,18 +282,16 @@ describe('theme.css fonts', () => {
   })
 })
 
-describe('theme.css medium meta', () => {
-  it('drops the project name, never its mark, when the medium meta line runs short', () => {
-    expect(bodyOf('.cd.md .ft-l')).toMatch(/container:\s*meta\s*\/\s*inline-size/)
-    const queries = [...css.matchAll(/@container meta \(max-width: (\d+)px\) \{([^{}]+)\{([^{}]*)\}/g)]
-    expect(queries.map((q) => Number(q[1]))).toEqual([72, 150, 210])
-    for (const q of queries) {
-      expect(q[2]).toMatch(/\.pj-n\s*$/)
-      expect(q[3]).toMatch(/display:\s*none/)
-    }
+describe('theme.css card layers', () => {
+  it("keeps the hover buttons clear of the number, which stays in sight and can be clicked", () => {
+    for (const size of ['md', 'lg']) expect(bodyOf(`.cd.${size} > .cd-ca`)).toMatch(/right:\s*calc\(var\(--card-pad\) \+ var\(--num\)\)/)
+  })
+
+  it('tints the status row and shows the band only on an open card', () => {
+    expect(bodyOf('.cd > .ft')).not.toMatch(/background:/)
+    for (const tone of ['ok', 'bad', 'due']) expect(bodyOf(`.cd.open > .ft.t-${tone}`)).toMatch(new RegExp(`background:\\s*var\\(--tone-${tone}\\)`))
   })
 })
-
 
 describe('theme.css consistency', () => {
   it('draws one focus ring: every focus state is var(--focus), or none where a parent draws it', () => {
@@ -582,8 +580,8 @@ describe('theme.css Refresh button', () => {
     expect(bodyOf('.cd.open')).toMatch(/box-shadow:[^;]*0 0 0 1px var\(--ac\)/)
     expect(bodyOf('.cdx')).toMatch(/border-top:\s*1px solid var\(--sep\)/)
     expect(bodyOf('.cdx-desc')).toMatch(/-webkit-line-clamp:\s*3/)
-    // A small card is one line: open, it wraps, its details on their own full-width line.
-    expect(bodyOf('.cd.sm.open')).toMatch(/flex-wrap:\s*wrap/)
+    // A small card is one line: its details fold on their own full-width line.
+    expect(bodyOf('.cd.sm')).toMatch(/flex-wrap:\s*wrap/)
     expect(bodyOf('.cd.sm > .cdx-fold')).toMatch(/flex-basis:\s*100%/)
     // Its GitHub and copy buttons stay by its first line, not over the details.
     expect(bodyOf('.cd.sm.open .cd-ca')).toMatch(/top:\s*4px/)

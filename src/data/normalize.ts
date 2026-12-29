@@ -2,6 +2,7 @@ import type {
   ChecksState, Iteration, MineReason, Person, ProjectMeta, ProjectValues, PullSignal, ReviewItem, StatusField, WorkItem,
 } from '../domain/types'
 import { isBug } from '../rules/bugs'
+import { settled, type PullNotes } from './pullNotes'
 
 // The response shapes of the queries in queries.ts, as far as they are read here.
 interface Named { name: string }
@@ -12,6 +13,7 @@ interface RawPull {
   number: number; title?: string; url: string; state: string; isDraft: boolean; reviewDecision: string | null
   author?: { login: string } | null
   commits: Nodes<RawCommit>
+  notes?: PullNotes
 }
 interface RawFieldValue {
   __typename: string; field?: Named
@@ -33,6 +35,7 @@ interface RawPullRequest {
   isDraft: boolean; reviewDecision: string | null; repository: { nameWithOwner: string }
   author: RawPerson | null; assignees?: Nodes<RawPerson>; labels: Nodes<Named>; projectItems: Nodes<RawProjectItem>
   commits: Nodes<RawCommit>
+  notes?: PullNotes
   reviews: Nodes<{ submittedAt: string | null; author: { login: string } | null }>
 }
 interface RawSearch { search: { nodes: (RawIssue | RawPullRequest | { __typename: string } | null)[] } }
@@ -76,10 +79,14 @@ function lastCommit(commits: Nodes<RawCommit>): RawCommit['commit'] | null {
 }
 
 function pullSignal(p: RawPull | RawPullRequest): PullSignal {
+  const stand = settled(checks(lastCommit(p.commits)?.statusCheckRollup?.state), p.notes?.commits && present(p.notes.commits)[0]?.commit.statusCheckRollup?.contexts)
+  const comments = present(p.notes?.reviewThreads).filter((t) => !t.isResolved).length
   return {
     number: p.number, url: p.url, state: pullState(p.state), isDraft: p.isDraft,
-    checks: checks(lastCommit(p.commits)?.statusCheckRollup?.state), reviewDecision: decision(p.reviewDecision),
+    checks: stand.checks, reviewDecision: decision(p.reviewDecision),
     title: p.title, author: p.author?.login,
+    ...(stand.blocking.length > 0 && { blocking: stand.blocking }), ...(stand.optional.length > 0 && { optional: stand.optional }),
+    ...(comments > 0 && { comments }),
   }
 }
 

@@ -45,6 +45,7 @@ describe('reviewMessage', () => {
 
   it('says how the checks stand, and nothing when there are none', () => {
     const last = (checks: PullSignal['checks']) => reviewMessage(pull({ checks })).text.split('\n')[2]
+    expect(reviewMessage(pull({ checks: 'pass', optional: ['lint'] })).text).toMatch(/ · checks passing, 1 optional failing$/)
     expect(last('pending')).toBe('acme/app #431 · checks running')
     expect(last('fail')).toBe('acme/app #431 · checks failing')
     expect(last('none')).toBe('acme/app #431')

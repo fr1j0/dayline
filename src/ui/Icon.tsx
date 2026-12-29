@@ -2,6 +2,7 @@ import alert from '@primer/octicons/build/svg/alert-16.svg?raw'
 import pulse from '@primer/octicons/build/svg/pulse-16.svg?raw'
 import gitPullRequestDraft from '@primer/octicons/build/svg/git-pull-request-draft-16.svg?raw'
 import chevronLeft from '@primer/octicons/build/svg/chevron-left-16.svg?raw'
+import comment from '@primer/octicons/build/svg/comment-16.svg?raw'
 import commentDiscussion from '@primer/octicons/build/svg/comment-discussion-16.svg?raw'
 import dash from '@primer/octicons/build/svg/dash-16.svg?raw'
 import plus from '@primer/octicons/build/svg/plus-16.svg?raw'
@@ -52,6 +53,7 @@ import table from '@primer/octicons/build/svg/table-16.svg?raw'
 import triangleDown from '@primer/octicons/build/svg/triangle-down-16.svg?raw'
 import triangleRight from '@primer/octicons/build/svg/triangle-right-16.svg?raw'
 import triangleUp from '@primer/octicons/build/svg/triangle-up-16.svg?raw'
+import fileDiff from '@primer/octicons/build/svg/file-diff-16.svg?raw'
 import xCircle from '@primer/octicons/build/svg/x-circle-16.svg?raw'
 
 import bell from '@primer/octicons/build/svg/bell-16.svg?raw'
@@ -88,7 +90,7 @@ const SOURCES = {
   'issue-closed': issueClosed, 'issue-opened': issueOpened, 'issue-tracks': issueTracks, key, 'link-external': linkExternal, 'mark-github': markGithub,
   moon, pin, 'pin-fill': pinFill, project, rows, 'screen-full': screenFull, 'screen-normal': screenNormal, refresh, search, 'sign-out': signOut, sliders, sun, table, 'triangle-down': triangleDown, 'triangle-right': triangleRight,
   'triangle-up': triangleUp, 'x-circle': xCircle, bell, bookmark, 'kebab-horizontal': kebabHorizontal, pencil, person, 'person-fill': personFill, star,
-  'star-fill': starFill, x, 'arrow-up': arrowUp, dash, pause, play, plus, 'chevron-left': chevronLeft, 'comment-discussion': commentDiscussion, lock, stack, typography, undo, filter, iterations, tag,
+  'star-fill': starFill, x, 'arrow-up': arrowUp, dash, pause, play, plus, 'chevron-left': chevronLeft, comment, 'comment-discussion': commentDiscussion, 'file-diff': fileDiff, lock, stack, typography, undo, filter, iterations, tag,
   pulse, 'git-pull-request-draft': gitPullRequestDraft,
 }
 

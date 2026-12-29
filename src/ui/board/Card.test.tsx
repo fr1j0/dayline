@@ -59,14 +59,14 @@ describe('Card', () => {
     expect(done.firstElementChild).toHaveClass('done')
   })
 
-  it('shows a bug with the bug icon right before its number, not an accent class', () => {
+  it('shows a bug with the bug icon first in its title, not an accent class', () => {
     for (const lane of ['next', 'done'] as const) {
       const { container, unmount } = render(<Card card={card({ isBug: true, row: 'bugs', lane })} onOpen={() => {}} />)
       // The clamp box inside the title button holds its text.
       const title = container.querySelector('[data-card] .tc')!
       expect(title.firstElementChild?.tagName.toLowerCase()).toBe('svg')
       expect(title.firstElementChild).toHaveClass('i-bad')
-      expect(title.firstElementChild?.nextElementSibling).toHaveTextContent('#101')
+      expect(title).toHaveTextContent('Retry button on the export dialog')
       expect(container.firstElementChild).not.toHaveClass('bug')
       unmount()
     }
@@ -163,13 +163,13 @@ describe('Card', () => {
     expect(container.querySelector('.spill')).toBeNull()
   })
 
-  it('puts the people on the meta row, after the signal, right-aligned', () => {
+  it('says where it stands on the left, and who is on it at the right', () => {
     const people = [{ login: 'ana-r', avatarUrl: 'data:image/svg+xml,a' }]
     const { container } = render(
       <Card card={card({ item: item({ people }), signal: { kind: 'due_soon', text: 'Due Friday', tone: 'warn' } })} onOpen={() => {}} />,
     )
-    const end = container.querySelector('.ft .ft-r')!
-    expect([...end.children].map((c) => c.className)).toEqual(['st due', 'avs'])
+    expect([...container.querySelector('.ft .ft-l')!.children].map((c) => c.className)).toEqual(['st due'])
+    expect([...container.querySelector('.ft .ft-r')!.children].map((c) => c.className)).toEqual(['avs'])
     expect(container.querySelector('.cf')).toBeNull()
   })
 
@@ -291,13 +291,13 @@ describe('Card sizes', () => {
     expect(container.querySelector('.st')).toBeNull()
   })
 
-  it('medium (the default): two title lines, one meta line with project, signal and avatars, no extras', () => {
+  it('medium (the default): its project and number, two title lines, one line with signal and avatars, no extras', () => {
     const { container } = render(<Card card={rich()} onOpen={() => {}} today={today} />)
     const cd = container.firstElementChild!
     expect(cd).toHaveClass('cd', 'md')
     expect(cd.querySelector('.tc.l2')).not.toBeNull()
     expect(cd.querySelectorAll('.ft')).toHaveLength(1)
-    expect(cd.querySelector('.ft .pj')).toHaveTextContent('Acme App')
+    expect(cd.querySelector('.cd-top')).toHaveTextContent('Acme App#101')
     expect(cd.querySelector('.ft .st')).toHaveTextContent('Checks failing')
     expect(cd.querySelector('.ft .avs')).not.toBeNull()
     for (const gone of ['.lbls', '.prl', '.cd-upd']) expect(cd.querySelector(gone)).toBeNull()
@@ -309,7 +309,7 @@ describe('Card sizes', () => {
     const cd = container.firstElementChild!
     expect(cd).toHaveClass('cd', 'lg')
     expect(cd.querySelector('.tc.l4')).not.toBeNull()
-    expect(cd.querySelector('.ft .pj')).not.toBeNull()
+    expect(cd.querySelector('.cd-top .pj')).not.toBeNull()
     expect([...cd.querySelectorAll('.lbl')].map((l) => l.textContent)).toEqual(['ui', 'export'])
     const pr = screen.getByRole('button', { name: /#9/ })
     expect(pr).toHaveTextContent('Checks failing')
@@ -326,11 +326,52 @@ describe('Card sizes', () => {
     expect(container.querySelector('.prl')).toBeNull()
   })
 
-  it('sets the medium card tighter in the stylesheet: 8px 12px padding, 13px title, 18px avatars, one meta line', () => {
+  it('sets the medium card tighter in the stylesheet: 8px 12px padding, 13px title, 18px avatars', () => {
     expect(css).toMatch(/\.cd\.md \{[^}]*padding: 8px 12px/)
     expect(css).toMatch(/\.cd\.md \.tt \{[^}]*font-size: 13px/)
     expect(css).toMatch(/\.cd\.md \.av \{[^}]*width: 18px; height: 18px/)
-    expect(css).toMatch(/\.cd\.md \.ft \{[^}]*flex-wrap: nowrap/)
     expect(css).toMatch(/\.cd\.sm \{[^}]*min-height: 34px/)
+    // A folded card's details never share the title's line, which would cut it short.
+    expect(css).toMatch(/\.cd\.sm \{[^}]*flex-wrap: wrap/)
+    expect(css).toMatch(/\.cd\.sm \.tt \{[^}]*flex: 1 1 0/)
+  })
+})
+
+describe('What was raised, and an open card', () => {
+  const pull = { number: 101, url: 'u', state: 'open' as const, isDraft: false, checks: 'pass' as const, reviewDecision: 'approved' as const }
+  const approved = (over: object = {}) => card({
+    signal: { kind: 'approved', text: 'Approved', tone: 'ok' }, item: item({ kind: 'pr', pulls: [{ ...pull, ...over }] }),
+  })
+
+  it('counts what does not block it beside its status, in words for a screen reader, and nothing when there is none', () => {
+    const { container, rerender } = render(<Card card={approved({ optional: ['lint'], comments: 2 })} onOpen={() => {}} />)
+    expect(container.querySelector('.ft-l')).toHaveTextContent('Approved3 raised: 1 optional check failing: lint, 2 open comments')
+    rerender(<Card card={approved()} onOpen={() => {}} />)
+    expect(container.querySelector('.raised')).toBeNull()
+  })
+
+  it.each(['medium', 'large'] as const)('%s, open: the description under the title, then where it stands, then the facts', async (size) => {
+    const { container } = render(<Card card={approved({ optional: ['lint'], comments: 2 })} onOpen={() => {}} size={size} expanded loadDescription={async () => 'Its words.'} />)
+    expect(await screen.findByText('Its words.')).toBeInTheDocument()
+    const order = ['.cd-top', '.tt', '.cd-desc', '.ft', '.cd-facts'].map((s) => container.querySelector(s)!)
+    order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
+    expect(container.querySelector('.ft')).toHaveClass('t-ok')
+    expect(container.querySelector('.cd-facts')).toHaveTextContent('1 optional check failing: lint')
+    expect(container.querySelector('.cd-facts')).toHaveTextContent('2 open comments')
+  })
+
+  it('names the checks that block it, and how the review stands when the signal does not', () => {
+    const failing = card({ signal: { kind: 'checks_failing', text: 'Checks failing', tone: 'bad' }, item: item({ kind: 'pr', pulls: [{ ...pull, checks: 'fail', blocking: ['unit'] }] }) })
+    const { container, rerender } = render(<Card card={failing} onOpen={() => {}} expanded />)
+    expect(container.querySelector('.cd-facts')).toHaveTextContent(/^unitApproved/)
+    rerender(<Card card={approved()} onOpen={() => {}} expanded />)
+    expect(container.querySelector('.cd-facts')).not.toHaveTextContent('Approved')
+  })
+
+  it('leaves its status on the left when it has no signal', () => {
+    const values = { projectId: 'P1', updatedAt: '', status: { fieldName: 'Status', option: 'Ready' }, iterationId: null, size: null, estimate: null, targetDate: null, priority: null }
+    const { container } = render(<Card card={card({ item: item({ projectValues: [values] }) })} onOpen={() => {}} />)
+    expect(container.querySelector('.ft-l .spill')).toHaveTextContent('Ready')
+    expect(container.querySelector('.ft-r .spill')).toBeNull()
   })
 })

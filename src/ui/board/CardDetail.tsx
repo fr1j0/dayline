@@ -2,8 +2,10 @@ import { use } from 'react'
 import type { Card } from '../../domain/types'
 import { canAsk } from '../../rules/askForReview'
 import { urgentSignal, type CardSize } from '../../rules/cardSize'
-import { cardValues } from '../../rules/signal'
+import { raisedOn } from '../../rules/raised'
+import { cardValues, reviewOf } from '../../rules/signal'
 import { updatedAgo } from '../../rules/time'
+import { Collapse } from '../Collapse'
 import { PullIcon } from '../PullIcon'
 import { Icon } from '../Icon'
 import { pullState } from '../panel/CardPeek'
@@ -17,25 +19,62 @@ const SHOWN_PEOPLE = 3
 const dayText = (ymd: string) =>
   new Date(`${ymd}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 
-/**
- * An open card's details, in the card itself, under its own lines (the board's answer to a click, as the table's
- * row details are): only what the card does not already say. The start of the description; the due date, unless the
- * card's signal gives it; an issue's pull requests with their state, unless a large card lists them; who is on it and
- * when it changed, that last unless a large card says it; and that its lane was only guessed, when it was. A parent's sub-issues stay in its own list, below.
- * Each open pull request of mine that needs a review can be asked for: beside its number, or on a line of its own where the
- * card is the pull request or lists them itself.
- */
-export function CardDetail({ card, size = 'medium', today, onOpen, loadDescription, link = false }: {
+type Load = (id: string) => Promise<string | null>
+
+/** The start of the description, or what stands in for it. */
+function Description({ id, load }: { id: string; load?: Load }) {
+  const loaded = useDescription(id, load)
+  if (!load) return null
+  if (loaded.state === 'loading') return <div className="cdx-shim" role="status" aria-label="Loading the description"><i /><i /><i /></div>
+  const text = loaded.state === 'loaded' ? loaded.text : null
+  return <p className={text ? 'cdx-desc' : 'cdx-desc none'}>{text ?? missingText(loaded)}</p>
+}
+
+/** On a medium or large card: the description, under the title. */
+export function CardDescription({ card, open, loadDescription }: { card: Card; open: boolean; loadDescription?: Load }) {
+  return loadDescription && <Collapse open={open} className="cd-desc"><Description id={card.item.id} load={loadDescription} /></Collapse>
+}
+
+/** On a medium or large card: its facts, on a band of their own at the bottom. */
+export function CardFacts({ open, ...props }: Omit<Props, 'link'> & { open: boolean }) {
+  return (
+    <Collapse open={open} className="cd-facts">
+      <div className="cdx" role="region" aria-label={labelOf(props.card)}><Facts {...props} /></div>
+    </Collapse>
+  )
+}
+
+interface Props {
   card: Card; size?: CardSize; today: Date
   /** A sub-issue's: they end with a way to GitHub, beside when it changed, and the people take a line of their own. */
   link?: boolean
   onOpen(url: string): void
-  loadDescription?(id: string): Promise<string | null>
-}) {
-  const { item } = card
-  const loaded = useDescription(item.id, loadDescription)
-  const description = loaded.state === 'loaded' ? loaded.text : null
+}
+const labelOf = ({ item }: Card) => `Details of #${item.number} ${item.title}`
 
+/** A small card's details, and a sub-issue's, all in one place: the start of the description, then the facts. */
+export function CardDetail({ loadDescription, ...props }: Props & { loadDescription?: Load }) {
+  return (
+    <div className="cdx" role="region" aria-label={labelOf(props.card)}>
+      <Description id={props.card.item.id} load={loadDescription} />
+      <Facts {...props} />
+    </div>
+  )
+}
+
+const REVIEW_KINDS = ['approved', 'changes_requested', 'awaiting_approval']
+const REVIEW_ICON = { approved: 'check', changes_requested: 'file-diff', awaiting_approval: 'clock' } as const
+
+/**
+ * An item's facts, only what the card does not already say. What fails and what was raised on its pull requests, and how a pull
+ * request's review stands when the card's signal says something else; the due date, unless that signal gives it; an issue's pull
+ * requests with their state, unless a large card lists them; who is on it and
+ * when it changed, that last unless a large card says it; and that its lane was only guessed, when it was. A parent's sub-issues stay in its own list.
+ * Each open pull request of mine that needs a review can be asked for: beside its number, or on a line of its own where the
+ * card is the pull request or lists them itself.
+ */
+function Facts({ card, size = 'medium', today, onOpen, link = false }: Props) {
+  const { item } = card
   const large = size === 'large'
   const target = cardValues(card)?.targetDate ?? null
   // A small card's one signal may be the due date itself; a larger card's own signal, too.
@@ -50,13 +89,16 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
     ? `${people.slice(0, SHOWN_PEOPLE).join(', ')} +${people.length - SHOWN_PEOPLE}`
     : people.join(', ')
 
+  const raised = raisedOn(item)
+  const review = item.kind === 'pr' && !large && item.state === 'open' && !(shown && REVIEW_KINDS.includes(shown.kind)) ? reviewOf(item) : null
+
   return (
-    <div className="cdx" role="region" aria-label={`Details of #${item.number} ${item.title}`}>
-      {loadDescription && (
-        loaded.state === 'loading'
-          ? <div className="cdx-shim" role="status" aria-label="Loading the description"><i /><i /><i /></div>
-          : <p className={description ? 'cdx-desc' : 'cdx-desc none'}>{description ?? missingText(loaded)}</p>
-      )}
+    <>
+      {raised.blocking.length > 0 && <div className="cdx-row"><Icon name="x-circle" size={12} className="i-bad" /><span className="cdx-t cdx-r">{raised.blocking.join(', ')}</span></div>}
+      {review && <div className={`cdx-row ${review.tone}`}><Icon name={REVIEW_ICON[review.kind as keyof typeof REVIEW_ICON]} size={12} />{review.text}</div>}
+      {raised.said.map((said, i) => (
+        <div key={said} className="cdx-row"><Icon name={i === 0 && raised.optional.length > 0 ? 'x-circle' : 'comment'} size={12} /><span className="cdx-r">{said}</span></div>
+      ))}
       {due && (
         <div className="cdx-row"><Icon name="calendar" size={12} /><span className="cdx-t">Due {dayText(due)}</span></div>
       )}
@@ -102,6 +144,6 @@ export function CardDetail({ card, size = 'medium', today, onOpen, loadDescripti
           {!large && <span className="cdx-upd">{updatedAgo(item.updatedAt, today)}</span>}
         </div>
       )}
-    </div>
+    </>
   )
 }

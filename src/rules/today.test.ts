@@ -114,7 +114,7 @@ describe('pickColumns: Next and In progress', () => {
     const waiting: PullSignal = { ...pull(60, 'pass'), reviewDecision: 'review_required' }
     const c = cols([
       card('work', 'next', 6, { due: '2026-12-17' }),
-      card('work', 'progress', 7, { kind: 'pr', pulls: [waiting], signal: { kind: 'awaiting_approval', text: 'Waiting on approval', tone: 'muted' } }),
+      card('work', 'progress', 7, { kind: 'pr', pulls: [waiting], signal: { kind: 'awaiting_approval', text: 'Needs review', tone: 'muted' } }),
     ])
     expect([...c.next.cards, ...c.progress.cards].map((r) => r.signal)).toEqual([null, null])
   })

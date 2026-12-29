@@ -53,13 +53,13 @@ function ratio(a: RGBA, b: RGBA): number {
 const TEXT = ['mt', 'fa', 'bad', 'due', 'mrg', 'ok', 'ac', 'rv', 'done-tx', 'done-mt']
 const LANES = ['next', 'doing', 'done']
 const SURFACES = [
-  'bg', 'lane', 'card', 'card-hover', 'pcb', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'pop-hover', 'btn', 'key', 'key-pop',
+  'bg', 'lane', 'card', 'card-hover', 'pcb', 'band', 'panel', 'pill', 'head', 'grp', 'hover', 'pop', 'pop-hover', 'btn', 'key', 'key-pop',
   ...LANES.map((l) => `lane-${l}`),
 ]
 
 const DIM = ['dim-tx', 'dim-mt']
 const DIM_SURFACES = [
-  'bg', 'lane', 'card', 'pcb', 'panel', 'hover', 'grp', 'pill', 'acbg', 'rvbg', ...LANES.map((l) => `lane-${l}-pill`),
+  'bg', 'lane', 'card', 'pcb', 'band', 'panel', 'hover', 'grp', 'pill', 'acbg', 'rvbg', ...LANES.map((l) => `lane-${l}-pill`),
 ]
 
 const THEMES = [
@@ -94,6 +94,12 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
       expect(ratio(c(text), surface)).toBeGreaterThanOrEqual(4.5)
     },
   )
+
+  it.each(['ok', 'bad', 'due', 'mrg', 'mt'])('an open card says --%s, and its count, readably on its own tint', (tone) => {
+    expect(ratio(c(tone), c(`tone-${tone}`))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c('tx'), c(`tone-${tone}`))).toBeGreaterThanOrEqual(7)
+    expect(ratio(c('dim-mt'), c('tone-dim'))).toBeGreaterThanOrEqual(4.5)
+  })
 
   // De-emphasised cards (a browsed day's other work) re-point their text tokens to these, never an opacity overlay.
   // Still text to read, so 4.5:1 on everything a dimmed card, row or pill can put under them.
