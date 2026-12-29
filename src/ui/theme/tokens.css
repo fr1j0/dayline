@@ -53,7 +53,7 @@
   /* The same caps on a popover's surface. */
   --key-pop: #EEF1F6; --keyb-pop: #B4BCC9;
   --rv: #6F40B8; --rvbg: #F1EAFB;
-  /* An open card's status row, a tint of its tone over the card, and the band its facts sit on. */
+  /* Behind an open card's status, a tint of its tone over the card, and the band its facts sit on. */
   --tone-ok: #E1ECE6; --tone-bad: #F5E4E6; --tone-due: #EEE9DE; --tone-mrg: #EBE7F7; --tone-mt: #E8EAEC; --tone-dim: #E8EAEC; --band: #F1F3F7;
   /* Lanes: a soft tint through the column, and the lane's ink on its pills, its name and its legend mark. */
   --lane-next: #E2E9F8; --lane-next-pill: #D6E2FA; --lane-next-ink: #2F55B4;

@@ -355,7 +355,7 @@ describe('What was raised, and an open card', () => {
     expect(await screen.findByText('Its words.')).toBeInTheDocument()
     const order = ['.cd-top', '.tt', '.cd-desc', '.ft', '.cd-facts'].map((s) => container.querySelector(s)!)
     order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
-    expect(container.querySelector('.ft')).toHaveClass('t-ok')
+    expect(container.querySelector('.ft .st')).toHaveClass('ok')
     expect(container.querySelector('.cd-facts')).toHaveTextContent('1 optional check failing: lint')
     expect(container.querySelector('.cd-facts')).toHaveTextContent('2 open comments')
   })

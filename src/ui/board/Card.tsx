@@ -125,13 +125,13 @@ function RaisedCount({ card }: { card: CardModel }) {
 
 /**
  * Where the card stands: its signal (or `signals`, when the card has its own) and how much was raised; then its status, unless it
- * says no more than the column, and the people on it. Open, the row takes a tint of its signal's tone.
+ * says no more than the column, and the people on it. Open, the signal takes a tint of its tone.
  */
 export function CardStatus({ card, signals, change }: { card: CardModel; signals?: ReactNode; change?: CardChange }) {
   const signal = signals === undefined ? card.signal && <SignalText signal={card.signal} className={changedPart(change, 'signal')} /> : signals
   const pill = <StatusPill card={card} change={change} />
   return (
-    <div className={`ft t-${(signal && card.signal && TONE_CLASS[card.signal.tone]) || 'muted'}`}>
+    <div className="ft">
       <span className="ft-l">{signal || pill}<RaisedCount card={card} /></span>
       <span className="ft-r">{signal && pill}<People people={card.item.people} /></span>
     </div>

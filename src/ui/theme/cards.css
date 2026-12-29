@@ -96,19 +96,22 @@
 .ft-r { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; margin-left: auto; }
 .ft-r .spill { flex-shrink: 1; min-width: 0; }
 .raised { color: var(--mt); }
-/* Open, a card is three layers from edge to edge: its words, where it stands on a tint of that, and its facts on a band. */
+/* Open, a card is its words, where it stands, with a tint behind the status alone, and its facts on a band from edge to edge. */
 .cd { --card-pad: 16px; --card-end: 12px; }
 .cd.md { --card-pad: 12px; --card-end: 8px; }
-.cd > .ft {
-  margin-left: calc(-1 * var(--card-pad)); margin-right: calc(-1 * var(--card-pad)); padding: 0 var(--card-pad);
-  transition: background-color var(--fold-ms) var(--ease), padding var(--fold-ms) var(--ease);
+.cd > .ft { transition: padding var(--fold-ms) var(--ease); }
+.cd.open > .ft { padding-top: 8px; padding-bottom: 8px; }
+.cd > .ft .st:not(.raised) {
+  border-radius: var(--r-ctl);
+  transition: background-color var(--fold-ms) var(--ease), padding var(--fold-ms) var(--ease), margin var(--fold-ms) var(--ease);
 }
-.cd.open > .ft { padding-top: 8px; padding-bottom: 8px; background: var(--tone-mt); --av-ring: var(--tone-mt); }
-.cd.open > .ft.t-ok { background: var(--tone-ok); --av-ring: var(--tone-ok); }
-.cd.open > .ft.t-bad { background: var(--tone-bad); --av-ring: var(--tone-bad); }
-.cd.open > .ft.t-due { background: var(--tone-due); --av-ring: var(--tone-due); }
-.cd.open > .ft.t-merged { background: var(--tone-mrg); --av-ring: var(--tone-mrg); }
 .cd.open > .ft .st { font-weight: 600; }
+.cd.open > .ft .st:not(.raised) { margin-top: -2px; margin-bottom: -2px; padding: 2px 8px; background: var(--tone-mt); }
+.cd.open > .ft .st:not(.raised):first-child { margin-left: -8px; }
+.cd.open > .ft .st.ok { background: var(--tone-ok); }
+.cd.open > .ft .st.bad { background: var(--tone-bad); }
+.cd.open > .ft .st.due { background: var(--tone-due); }
+.cd.open > .ft .st.merged { background: var(--tone-mrg); }
 .cd.open > .ft .raised { color: var(--tx); }
 .cd > .cd-desc { margin-bottom: 0; }
 .cd > .cd-desc > .collapse-in { margin: 0; padding: 0; }
