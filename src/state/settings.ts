@@ -57,6 +57,8 @@ export interface Settings {
   weekStart: WeekStart
   /** The week bar shows Saturday and Sunday too; today always shows. */
   showWeekends: boolean
+  /** A board column whose groups are all folded shows a picture below them. */
+  artworks: boolean
   /** Dayline checks for new versions on its own; the version dismissed with Later stays hidden until a newer one. */
   updates: { auto: boolean; skipped: string | null }
 }
@@ -94,6 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   expandedSize: null,
   weekStart: 'monday',
   showWeekends: false,
+  artworks: true,
   updates: { auto: true, skipped: null },
 }
 
@@ -181,6 +184,7 @@ export function mergeSettings(stored: StoredSettings | undefined | null): Settin
     reviewFilter: knownStrings(stored.reviewFilter, /^(me|team|[^\s/]+\/[^\s/]+)$/),
     weekStart: stored.weekStart === 'sunday' ? 'sunday' : 'monday',
     showWeekends: stored.showWeekends === true,
+    artworks: stored.artworks !== false,
     filterProjectId: idOrNull(stored.filterProjectId),
     filters: withMine(knownFilters(stored.filters)),
     query: knownQuery(stored.query),

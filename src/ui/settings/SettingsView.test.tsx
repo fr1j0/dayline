@@ -167,6 +167,8 @@ describe('SettingsView', () => {
     expect(weekends).not.toBeChecked()
     fireEvent.click(weekends)
     expect(last().showWeekends).toBe(true)
+    fireEvent.click(screen.getByRole('switch', { name: 'Artwork under folded groups' }))
+    expect(last().artworks).toBe(false)
   })
 
   it('signs out', () => {

@@ -238,6 +238,7 @@ export function SettingsView({ settings, projects, onChange, onSignOut, onClose,
               />
             </div>
             <Switch label="Show weekends" checked={settings.showWeekends} onChange={(showWeekends) => onChange({ ...settings, showWeekends })} />
+            <Switch label="Artwork under folded groups" checked={settings.artworks} onChange={(artworks) => onChange({ ...settings, artworks })} />
           </section>
 
           {updates && (

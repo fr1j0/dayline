@@ -29,6 +29,9 @@ describe('DEFAULT_SETTINGS', () => {
     expect(DEFAULT_SETTINGS.expandedSize).toBeNull()
     expect(DEFAULT_SETTINGS.weekStart).toBe('monday')
     expect(DEFAULT_SETTINGS.showWeekends).toBe(false)
+    expect(DEFAULT_SETTINGS.artworks).toBe(true)
+    expect(mergeSettings({ artworks: false })).toMatchObject({ artworks: false })
+    expect(mergeSettings({ artworks: 'no' } as never)).toMatchObject({ artworks: true })
   })
 
   it('keeps a stored week start and weekends switch, and reads anything else as the defaults', () => {

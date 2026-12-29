@@ -475,7 +475,7 @@ export default function App() {
                 foldedGroups={settings.foldedGroups} onFoldedGroupsChange={onFoldedGroupsChange}
                 filtersActive={settings.filters.length > 0 || settings.query.length > 0} onClearFilters={onClearFilters} cardSize={settings.cardSize}
                 layoutKey={`${settings.filterProjectId}|${settings.filters.join(',')}|${settings.query.join(' ')}|${settings.appliedViewId}`}
-                refreshId={news?.id} loadDescription={loadDescription} {...shownMarks}
+                refreshId={news?.id} artworks={settings.artworks} loadDescription={loadDescription} {...shownMarks}
               />
             )}
         </div>

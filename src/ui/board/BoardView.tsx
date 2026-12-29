@@ -13,6 +13,7 @@ import { reducedMotion } from '../motion'
 import { useFlip } from '../useFlip'
 import { useScrollFade } from '../useScrollFade'
 import { Card, LANE_TONE, UrgentText } from './Card'
+import { ColumnArt } from './ColumnArt'
 import { EarlierDone } from './EarlierDone'
 import { ParentCard } from './ParentCard'
 
@@ -94,7 +95,7 @@ const itemCount = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
  */
 export function BoardView({
   board, onOpen, doneWindowDays = 7, foldedGroups = [], onFoldedGroupsChange, filtersActive = false, onClearFilters,
-  cardSize = 'medium', layoutKey = '', refreshId, changes = NO_CHANGES, fading = false, loadDescription,
+  cardSize = 'medium', layoutKey = '', refreshId, changes = NO_CHANGES, fading = false, loadDescription, artworks = true,
 }: {
   board: Board; onOpen: (url: string) => void; doneWindowDays?: number
   /** How much each card shows. */
@@ -112,6 +113,8 @@ export function BoardView({
   /** What the last refresh changed, by card: marked until it has been seen, then `fading`. */
   changes?: CardChanges
   fading?: boolean
+  /** A column with every group folded shows a picture in the room that leaves. */
+  artworks?: boolean
   /** Fetches an item's description when its card opens. */
   loadDescription?(id: string): Promise<string | null>
 }) {
@@ -251,6 +254,7 @@ export function BoardView({
               {groups.length + before.length > 0 && (board.hidden?.[lane] ?? 0) > 0 && (
                 <p className="col-hidden">{board.hidden![lane]} more hidden by filters</p>
               )}
+              {artworks && groups.every((g) => foldedGroups.includes(g.kind)) && <ColumnArt lane={lane} bare={groups.length + before.length === 0} />}
             </div>
           </section>
         )
