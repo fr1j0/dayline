@@ -118,7 +118,15 @@ describe('Card', () => {
     const { container } = render(<Card card={card({ project: null, item: item({ repo: 'acme/web' }) })} onOpen={() => {}} />)
     expect(container.querySelector('.cd-top .pj')).toHaveTextContent(/^web$/)
     expect(container.querySelector('.cd-top .pj')).toHaveAttribute('title', 'acme/web, in no project')
-    expect(container.querySelector('.cd-top .pm')).toHaveClass('none')
+    // The code icon, not a square: a grey square reads as one more project.
+    expect(container.querySelector('.cd-top .pm')).toBeNull()
+    expect(container.querySelector('.cd-top .pj')!.firstElementChild).toHaveClass('ic', 'i-repo')
+  })
+
+  it('marks a small card in no project with the code icon too, before the number', () => {
+    const { container } = render(<Card card={card({ project: null })} size="small" onOpen={() => {}} />)
+    expect(container.querySelector('.tl .pm')).toBeNull()
+    expect(container.querySelector('.tl .tc')!.firstElementChild).toHaveClass('ic', 'i-repo')
   })
 
   it('notes the other projects the item is in as a short badge, saying it in full in its tooltip', () => {
