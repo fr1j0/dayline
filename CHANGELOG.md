@@ -1,5 +1,15 @@
 # dayline
 
+## 0.18.0
+
+### Minor Changes
+
+- 629f511: Improved: An open card is easier to match with the closed one. Failing optional checks and open comments have the same icon and amber colour in both, optional checks are named, and Needs review has the review colour.
+
+### Patch Changes
+
+- bac1f91: Fixed: Comments and optional checks are counted apart. A card added failing optional checks to its comment count, so it could show a comment where there was none; each now has its own icon and number. Both stay in sight when the card opens.
+
 ## 0.17.2
 
 ### Patch Changes
