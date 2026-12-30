@@ -120,11 +120,21 @@ export function CardTop({ card, onOpen, numberId }: { card: CardModel; onOpen(ur
 /** Room for the card's hover buttons beside its number, which must not cover it. */
 export const numberRoom = (card: CardModel) => ({ '--num': `${String(card.item.number).length + 2}ch` }) as CSSProperties
 
-/** How much was raised on it that does not block it, in plain grey: open comments and failing optional checks. */
-function RaisedCount({ card }: { card: CardModel }) {
-  const { count, said } = raisedOn(card.item)
+/** What was raised on it that does not block it, in plain grey, each with its own icon and count: failing optional checks, then open comments. */
+function RaisedCounts({ card }: { card: CardModel }) {
+  const { optional, comments, said } = raisedOn(card.item)
+  return (
+    <>
+      <RaisedCount icon="x-circle" count={optional.length} said={said.optional} />
+      <RaisedCount icon="comment" count={comments} said={said.comments} />
+    </>
+  )
+}
+
+/** The words, for a screen reader and the tooltip, start with the count. */
+function RaisedCount({ icon, count, said }: { icon: OcticonName; count: number; said: string }) {
   if (count === 0) return null
-  return <span className="st raised" title={said.join('\n')}><Icon name="comment" size={12} />{count}<span className="vh"> raised: {said.join(', ')}</span></span>
+  return <span className="st raised" title={said}><Icon name={icon} size={12} /><span aria-hidden="true">{count}</span><span className="vh">{said}</span></span>
 }
 
 /**
@@ -136,7 +146,7 @@ export function CardStatus({ card, signals, change }: { card: CardModel; signals
   const pill = <StatusPill card={card} change={change} />
   return (
     <div className="ft">
-      <span className="ft-l">{signal || pill}<RaisedCount card={card} /></span>
+      <span className="ft-l">{signal || pill}<RaisedCounts card={card} /></span>
       <span className="ft-r">{signal && pill}<People people={card.item.people} /></span>
     </div>
   )

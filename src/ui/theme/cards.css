@@ -113,15 +113,12 @@
   border-radius: var(--r-ctl);
   transition: background-color var(--fold-ms) var(--ease), padding var(--fold-ms) var(--ease), margin var(--fold-ms) var(--ease);
 }
-.cd.open > .ft .st { font-weight: 600; }
-.cd.open > .ft .st:not(.raised) { margin-top: -2px; margin-bottom: -2px; padding: 2px 8px; background: var(--tone-mt); }
+.cd.open > .ft .st:not(.raised) { margin-top: -2px; margin-bottom: -2px; padding: 2px 8px; background: var(--tone-mt); font-weight: 600; }
 .cd.open > .ft .st:not(.raised):first-child { margin-left: -8px; }
 .cd.open > .ft .st.ok { background: var(--tone-ok); }
 .cd.open > .ft .st.bad { background: var(--tone-bad); }
 .cd.open > .ft .st.due { background: var(--tone-due); }
 .cd.open > .ft .st.merged { background: var(--tone-mrg); }
-/* Open, its facts say what the count is of. */
-.cd.open > .ft .raised { display: none; }
 .cd > .cd-desc { margin-bottom: 0; }
 .cd > .cd-desc > .collapse-in { margin: 0; padding: 0; }
 .cd-desc .cdx-desc { padding-top: 4px; font-size: 12px; line-height: 16px; }

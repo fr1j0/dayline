@@ -6,14 +6,14 @@ const pull = (over: Partial<PullSignal> = {}): PullSignal => ({ number: 1, url: 
 const on = (...pulls: PullSignal[]) => raisedOn({ pulls } as WorkItem)
 
 describe('raisedOn', () => {
-  it('counts what does not block merging: optional checks that fail and open comments, in words too', () => {
-    expect(on(pull({ optional: ['lint'], comments: 2 }))).toMatchObject({ count: 3, said: ['1 optional check failing: lint', '2 open comments'] })
-    expect(on(pull({ optional: ['lint', 'size'], comments: 1 })).said).toEqual(['2 optional checks failing: lint, size', '1 open comment'])
-    expect(on(pull())).toMatchObject({ count: 0, said: [], blocking: [] })
+  it('keeps apart what does not block merging: optional checks that fail and open comments, in words too', () => {
+    expect(on(pull({ optional: ['lint'], comments: 2 }))).toMatchObject({ optional: ['lint'], comments: 2, said: { optional: '1 optional check failing: lint', comments: '2 open comments' } })
+    expect(on(pull({ optional: ['lint', 'size'], comments: 1 })).said).toEqual({ optional: '2 optional checks failing: lint, size', comments: '1 open comment' })
+    expect(on(pull())).toMatchObject({ optional: [], comments: 0, said: { optional: '', comments: '' }, blocking: [] })
   })
 
   it('names what blocks apart, and leaves out drafts and finished pull requests', () => {
-    expect(on(pull({ checks: 'fail', blocking: ['unit'] }))).toMatchObject({ count: 0, blocking: ['unit'] })
-    expect(on(pull({ state: 'merged', comments: 4 }), pull({ isDraft: true, optional: ['lint'] })).count).toBe(0)
+    expect(on(pull({ checks: 'fail', blocking: ['unit'] }))).toMatchObject({ optional: [], comments: 0, blocking: ['unit'] })
+    expect(on(pull({ state: 'merged', comments: 4 }), pull({ isDraft: true, optional: ['lint'] }))).toMatchObject({ optional: [], comments: 0 })
   })
 })
