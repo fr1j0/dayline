@@ -1,5 +1,11 @@
 # dayline
 
+## 0.17.1
+
+### Patch Changes
+
+- cd8485d: Improved: Cards in no project show their repository. Most pull requests are in none, and "No project" said nothing about where the work is.
+
 ## 0.17.0
 
 ### Minor Changes
