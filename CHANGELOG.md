@@ -1,5 +1,11 @@
 # dayline
 
+## 0.17.2
+
+### Patch Changes
+
+- e4e3f05: Improved: A repository has its own icon on cards. Cards in no project show GitHub's code icon beside the repository's name, where a grey square looked like one more project.
+
 ## 0.17.1
 
 ### Patch Changes
