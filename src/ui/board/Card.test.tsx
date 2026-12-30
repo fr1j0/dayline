@@ -362,9 +362,14 @@ describe('What was raised, and an open card', () => {
     signal: { kind: 'approved', text: 'Approved', tone: 'ok' }, item: item({ kind: 'pr', pulls: [{ ...pull, ...over }] }),
   })
 
-  it('counts what does not block it beside its status, in words for a screen reader, and nothing when there is none', () => {
+  it('counts failing optional checks and open comments apart, each in words for a screen reader, and nothing when there is none', () => {
     const { container, rerender } = render(<Card card={approved({ optional: ['lint'], comments: 2 })} onOpen={() => {}} />)
-    expect(container.querySelector('.ft-l')).toHaveTextContent('Approved3 raised: 1 optional check failing: lint, 2 open comments')
+    expect(container.querySelector('.ft-l')).toHaveTextContent('Approved11 optional check failing: lint22 open comments')
+    expect([...container.querySelectorAll('.raised')].map((el) => el.getAttribute('title'))).toEqual(['1 optional check failing: lint', '2 open comments'])
+    // A failing check is no comment: open, this card says it has none.
+    rerender(<Card card={approved({ optional: ['lint'], comments: 0 })} onOpen={() => {}} />)
+    expect(container.querySelector('.ft-l')).toHaveTextContent('Approved11 optional check failing: lint')
+    expect(container.querySelectorAll('.raised')).toHaveLength(1)
     rerender(<Card card={approved()} onOpen={() => {}} />)
     expect(container.querySelector('.raised')).toBeNull()
   })

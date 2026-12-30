@@ -296,6 +296,13 @@ describe('theme.css card layers', () => {
     expect(bodyOf('.cd.open > .ft .st:not(.raised)')).toMatch(/padding:\s*2px 8px/)
     expect(bodyOf('.cd.open > .ft .st:not(.raised):first-child')).toMatch(/margin-left:\s*-8px/)
   })
+
+  it('keeps what a folded card says in sight when it opens, and as it was', () => {
+    for (const [sel, body] of rules) {
+      if (/\.open\b.*\.raised(?!\))/.test(sel)) expect(body, sel).not.toMatch(/display:\s*none/)
+    }
+    expect(bodyOf('.cd.open > .ft .st:not(.raised)')).toMatch(/font-weight:\s*600/)
+  })
 })
 
 describe('theme.css consistency', () => {

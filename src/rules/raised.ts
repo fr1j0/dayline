@@ -6,8 +6,8 @@ export interface Raised {
   blocking: string[]
   /** Failing checks that do not, by name, and the review comments not resolved yet. */
   optional: string[]; comments: number
-  /** How many of those last two there are, and each in words. */
-  count: number; said: string[]
+  /** Those last two in words, each empty when there is none. */
+  said: { optional: string; comments: string }
 }
 
 export function raisedOn(item: WorkItem): Raised {
@@ -16,10 +16,10 @@ export function raisedOn(item: WorkItem): Raised {
   const optional = names('optional')
   const comments = open.reduce((n, p) => n + (p.comments ?? 0), 0)
   return {
-    blocking: names('blocking'), optional, comments, count: optional.length + comments,
-    said: [
-      ...(optional.length > 0 ? [`${optional.length} optional ${optional.length === 1 ? 'check' : 'checks'} failing: ${optional.join(', ')}`] : []),
-      ...(comments > 0 ? [`${comments} open ${comments === 1 ? 'comment' : 'comments'}`] : []),
-    ],
+    blocking: names('blocking'), optional, comments,
+    said: {
+      optional: optional.length > 0 ? `${optional.length} optional ${optional.length === 1 ? 'check' : 'checks'} failing: ${optional.join(', ')}` : '',
+      comments: comments > 0 ? `${comments} open ${comments === 1 ? 'comment' : 'comments'}` : '',
+    },
   }
 }
