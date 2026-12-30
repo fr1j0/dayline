@@ -25,8 +25,10 @@ const TONE_CLASS: Record<Signal['tone'], string> = {
 
 export function SignalText({ signal, className = '' }: { signal: Signal; className?: string }) {
   const icon = SIGNAL_ICON[signal.kind]
+  // The review colour is for a review it still needs; one asked of me is already in its own group.
+  const tone = signal.kind === 'awaiting_approval' ? 'rv' : TONE_CLASS[signal.tone]
   return (
-    <span className={`st ${TONE_CLASS[signal.tone]}${className}`}>
+    <span className={`st ${tone}${className}`}>
       {icon && <Icon name={icon} size={12} />}
       {signal.text}
     </span>
@@ -120,7 +122,7 @@ export function CardTop({ card, onOpen, numberId }: { card: CardModel; onOpen(ur
 /** Room for the card's hover buttons beside its number, which must not cover it. */
 export const numberRoom = (card: CardModel) => ({ '--num': `${String(card.item.number).length + 2}ch` }) as CSSProperties
 
-/** What was raised on it that does not block it, in plain grey, each with its own icon and count: failing optional checks, then open comments. */
+/** What was raised on it that does not block it, in amber, each with its own icon and count: failing optional checks, then open comments. */
 function RaisedCounts({ card }: { card: CardModel }) {
   const { optional, comments, said } = raisedOn(card.item)
   return (
@@ -134,7 +136,7 @@ function RaisedCounts({ card }: { card: CardModel }) {
 /** The words, for a screen reader and the tooltip, start with the count. */
 function RaisedCount({ icon, count, said }: { icon: OcticonName; count: number; said: string }) {
   if (count === 0) return null
-  return <span className="st raised" title={said}><Icon name={icon} size={12} /><span aria-hidden="true">{count}</span><span className="vh">{said}</span></span>
+  return <span className="st due raised" title={said}><Icon name={icon} size={12} /><span aria-hidden="true">{count}</span><span className="vh">{said}</span></span>
 }
 
 /**
@@ -220,7 +222,7 @@ const CHECKS_TEXT: Record<PullSignal['checks'], { text: string; tone: string; ic
 const REVIEW_TEXT: Record<NonNullable<PullSignal['reviewDecision']>, { text: string; tone: string }> = {
   approved: { text: 'Approved', tone: 'ok' },
   changes_requested: { text: 'Changes requested', tone: 'bad' },
-  review_required: { text: 'Needs review', tone: 'muted' },
+  review_required: { text: 'Needs review', tone: 'rv' },
 }
 
 /** A large card's linked pull requests, one line each: number, state, checks and review. Each opens its pull. */

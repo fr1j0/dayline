@@ -7,7 +7,7 @@ import { cardValues, reviewOf } from '../../rules/signal'
 import { updatedAgo } from '../../rules/time'
 import { Collapse } from '../Collapse'
 import { PullIcon } from '../PullIcon'
-import { Icon } from '../Icon'
+import { Icon, type OcticonName } from '../Icon'
 import { pullState } from '../panel/CardPeek'
 import { missingText, useDescription } from '../useDescription'
 import { Viewer } from '../viewer'
@@ -64,13 +64,17 @@ export function CardDetail({ loadDescription, ...props }: Props & { loadDescript
   )
 }
 
-interface Fact { name: string; value: ReactNode; tone?: 'ok' | 'bad'; title?: string }
+interface Fact {
+  name: string; value: ReactNode; tone?: 'ok' | 'bad' | 'due'; title?: string
+  /** What the folded card counts or says with an icon has the same one here, in the same tone. */
+  icon?: OcticonName
+}
 
 /** Failing checks, in words: the one that failed by name, several by count, with every name in the tooltip. */
 const failed = (names: string[]) => ({ text: names.length === 1 ? `${names[0]} failed` : `${names.length} checks failed`, title: names.join(', ') })
 
 /**
- * An item's facts by name, always in this order, so each keeps its place: how its checks went, its review, the comments still
+ * An item's facts by name, always in this order, so each keeps its place: how its checks went and which optional ones failed, its review, the comments still
  * open, when it changed unless it is done, then its due date when it has one the card's signal does not give. An issue's pull requests are listed
  * with their own state, and a large card lists its pulls and says when it changed itself: there, only what that leaves out.
  * A pull request of mine that needs a review can be asked for: where its review would be said, beside its number in the
@@ -94,20 +98,24 @@ function useFacts({ card, size = 'medium', today, link = false }: Omit<Props, 'o
   const facts: Fact[] = []
   if (raised.blocking.length > 0) {
     const { text, title } = failed(raised.blocking)
-    facts.push({ name: 'Checks', value: text, title, tone: 'bad' })
+    facts.push({ name: 'Checks', value: text, title, tone: 'bad', icon: 'x-circle' })
   } else if (raised.optional.length > 0) {
-    const { text, title } = failed(raised.optional)
-    facts.push({ name: 'Checks', value: <>{text} <i>optional</i></>, title })
+    // Its own fact, next: "Passed" beside it would be one more thing to weigh.
   } else if (own?.checks === 'pass') facts.push({ name: 'Checks', value: 'Passed', tone: 'ok' })
   else if (own?.checks === 'pending') facts.push({ name: 'Checks', value: 'Running' })
   else if (own?.checks === 'fail') facts.push({ name: 'Checks', value: 'Failing', tone: 'bad' })
+
+  if (raised.optional.length > 0) {
+    const names = raised.optional.join(', ')
+    facts.push({ name: 'Optional checks', value: names, title: names, tone: 'due', icon: 'x-circle' })
+  }
 
   if (asks.length === 1) facts.push({ name: 'Review', value: <AskForReview pull={asks[0]} /> })
   else if (review) {
     const tone = review.tone === 'ok' || review.tone === 'bad' ? review.tone : undefined
     facts.push({ name: 'Review', value: review.kind === 'awaiting_approval' ? 'Needed' : review.text, tone })
   }
-  if (raised.comments > 0) facts.push({ name: 'Comments', value: `${raised.comments} open` })
+  if (raised.comments > 0) facts.push({ name: 'Comments', value: `${raised.comments} open`, tone: 'due', icon: 'comment' })
   else if (own?.comments === 0) facts.push({ name: 'Comments', value: <i>None</i> })
   // A sub-issue says it beside its way to GitHub. Of done work it says nothing useful.
   if (!large && !link && card.lane !== 'done') facts.push({ name: 'Updated', value: updatedAgo(item.updatedAt, today).replace(/^Updated /, '') })
@@ -146,7 +154,12 @@ function Facts(props: Props) {
       {asks.map((p) => <div key={p.number} className="cdx-row"><AskForReview pull={p} named /></div>)}
       {facts.length > 0 && (
         <dl className="facts">
-          {facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd className={f.tone} title={f.title}>{f.value}</dd></div>)}
+          {facts.map((f) => (
+            <div key={f.name}>
+              <dt>{f.name}</dt>
+              <dd className={f.icon ? `mk ${f.tone}` : f.tone} title={f.title}>{f.icon ? <><Icon name={f.icon} size={12} /><span>{f.value}</span></> : f.value}</dd>
+            </div>
+          ))}
         </dl>
       )}
       {card.unsureOf && (

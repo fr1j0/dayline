@@ -374,13 +374,19 @@ describe('What was raised, and an open card', () => {
     expect(container.querySelector('.raised')).toBeNull()
   })
 
+  it('says a review is needed in the review colour, and what does not block in amber', () => {
+    const waiting = card({ signal: { kind: 'awaiting_approval', text: 'Needs review', tone: 'muted' }, item: item({ kind: 'pr', pulls: [{ ...pull, optional: ['lint'], comments: 2 }] }) })
+    const { container } = render(<Card card={waiting} onOpen={() => {}} />)
+    expect([...container.querySelectorAll('.ft-l .st')].map((el) => el.className)).toEqual(['st rv', 'st due raised', 'st due raised'])
+  })
+
   it.each(['medium', 'large'] as const)('%s, open: the description under the title, then where it stands, then the facts', async (size) => {
     const { container } = render(<Card card={approved({ optional: ['lint'], comments: 2 })} onOpen={() => {}} size={size} expanded loadDescription={async () => 'Its words.'} />)
     expect(await screen.findByText('Its words.')).toBeInTheDocument()
     const order = ['.cd-top', '.tt', '.cd-desc', '.ft', '.cd-facts'].map((s) => container.querySelector(s)!)
     order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
     expect(container.querySelector('.ft .st')).toHaveClass('ok')
-    expect(container.querySelector('.cd-facts')).toHaveTextContent('Checkslint failed optional')
+    expect(container.querySelector('.cd-facts')).toHaveTextContent('Optional checkslint')
     expect(container.querySelector('.cd-facts')).toHaveTextContent('Comments2 open')
   })
 

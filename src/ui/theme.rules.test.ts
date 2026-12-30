@@ -289,8 +289,8 @@ describe('theme.css card layers', () => {
 
   it('puts a tint behind the status itself, only on an open card, and leaves the rest of its row plain', () => {
     for (const row of ['.cd > .ft', '.cd.open > .ft']) expect(bodyOf(row)).not.toMatch(/background/)
-    for (const [tone, token] of [['ok', 'ok'], ['bad', 'bad'], ['due', 'due'], ['merged', 'mrg']]) {
-      expect(bodyOf(`.cd.open > .ft .st.${tone}`)).toMatch(new RegExp(`background:\\s*var\\(--tone-${token}\\)`))
+    for (const [tone, token] of [['ok', 'ok'], ['bad', 'bad'], ['due', 'due'], ['merged', 'mrg'], ['rv', 'rv']]) {
+      expect(bodyOf(`.cd.open > .ft .st.${tone}${tone === 'due' ? ':not(.raised)' : ''}`)).toMatch(new RegExp(`background:\\s*var\\(--tone-${token}\\)`))
     }
     // The first one's patch reaches out to the left by its own padding, so its words stay where they were.
     expect(bodyOf('.cd.open > .ft .st:not(.raised)')).toMatch(/padding:\s*2px 8px/)

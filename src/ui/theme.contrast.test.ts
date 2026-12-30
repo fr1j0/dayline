@@ -95,7 +95,7 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
     },
   )
 
-  it.each(['ok', 'bad', 'due', 'mrg', 'mt'])('an open card says --%s, and its count, readably on its own tint', (tone) => {
+  it.each(['ok', 'bad', 'due', 'mrg', 'mt', 'rv'])('an open card says --%s, and its count, readably on its own tint', (tone) => {
     expect(ratio(c(tone), c(`tone-${tone}`))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c('tx'), c(`tone-${tone}`))).toBeGreaterThanOrEqual(7)
     expect(ratio(c('dim-mt'), c('tone-dim'))).toBeGreaterThanOrEqual(4.5)
