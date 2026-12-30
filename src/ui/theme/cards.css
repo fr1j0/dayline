@@ -19,6 +19,11 @@
 .facts dt { font-size: 11px; line-height: 16px; color: var(--mt); }
 .facts dd { margin: 0; font-weight: 500; color: var(--tx); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .facts dd.ok { color: var(--ok); } .facts dd.bad { color: var(--bad); }
+/* A mark the folded card has too: the same icon and tone; words that say what failed take its tone only when it blocks. */
+.facts dd.mk { display: flex; gap: 4px; }
+.facts dd.mk svg { flex: none; margin-top: 2px; }
+.facts dd.mk.due svg { color: var(--due); }
+.facts dd.mk span { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .facts dd:has(.ask) { display: block; overflow: visible; }
 .facts i { font-style: normal; font-weight: 400; color: var(--mt); }
 .facts .ask { gap: 4px; font-weight: 500; }
@@ -80,7 +85,7 @@
   --ok: var(--dim-mt); --mrg: var(--dim-mt); --rv: var(--dim-mt); --ac: var(--dim-mt);
   --lane-next-ink: var(--dim-mt); --lane-doing-ink: var(--dim-mt); --lane-done-ink: var(--dim-mt);
   --done-tx: var(--dim-tx); --done-mt: var(--dim-mt);
-  --tone-ok: var(--tone-dim); --tone-bad: var(--tone-dim); --tone-due: var(--tone-dim); --tone-mrg: var(--tone-dim); --tone-mt: var(--tone-dim);
+  --tone-ok: var(--tone-dim); --tone-bad: var(--tone-dim); --tone-due: var(--tone-dim); --tone-mrg: var(--tone-dim); --tone-mt: var(--tone-dim); --tone-rv: var(--tone-dim);
   color: var(--tx);
 }
 .dim .av { filter: grayscale(1); opacity: .55; }
@@ -103,7 +108,6 @@
 .ft-l { display: flex; align-items: center; gap: 8px; flex: 1 0 auto; max-width: 100%; }
 .ft-r { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; margin-left: auto; }
 .ft-r .spill { flex-shrink: 1; min-width: 0; }
-.raised { color: var(--mt); }
 /* Open, a card is its words, where it stands, with a tint behind the status alone, and its facts on a band from edge to edge. */
 .cd { --card-pad: 16px; --card-end: 12px; }
 .cd.md { --card-pad: 12px; --card-end: 8px; }
@@ -117,8 +121,9 @@
 .cd.open > .ft .st:not(.raised):first-child { margin-left: -8px; }
 .cd.open > .ft .st.ok { background: var(--tone-ok); }
 .cd.open > .ft .st.bad { background: var(--tone-bad); }
-.cd.open > .ft .st.due { background: var(--tone-due); }
+.cd.open > .ft .st.due:not(.raised) { background: var(--tone-due); }
 .cd.open > .ft .st.merged { background: var(--tone-mrg); }
+.cd.open > .ft .st.rv { background: var(--tone-rv); }
 .cd > .cd-desc { margin-bottom: 0; }
 .cd > .cd-desc > .collapse-in { margin: 0; padding: 0; }
 .cd-desc .cdx-desc { padding-top: 4px; font-size: 12px; line-height: 16px; }

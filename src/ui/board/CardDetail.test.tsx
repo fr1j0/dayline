@@ -70,7 +70,17 @@ describe('CardDetail', () => {
       expect(within(detail()).getByTitle('Unit tests, Build')).toBeInTheDocument()
       unmount()
       show({ optional: ['Bundle size'] })
-      expect(facts()[0]).toEqual(['Checks', 'Bundle size failed optional'])
+      expect(facts()[0]).toEqual(['Optional checks', 'Bundle size'])
+    })
+
+    it('marks what the folded card counts with the same icon and tone, naming every optional check that failed', () => {
+      const { unmount } = show({ checks: 'fail', blocking: ['Unit tests'], optional: ['Bundle size', 'Lint'], comments: 2 })
+      expect(facts().slice(0, 2)).toEqual([['Checks', 'Unit tests failed'], ['Optional checks', 'Bundle size, Lint']])
+      const marked = () => [...detail().querySelectorAll('dd.mk')].map((el) => [el.previousElementSibling!.textContent, el.className, el.querySelectorAll('svg').length])
+      expect(marked()).toEqual([['Checks', 'mk bad', 1], ['Optional checks', 'mk due', 1], ['Comments', 'mk due', 1]])
+      unmount()
+      show({})
+      expect(marked()).toEqual([])
     })
 
     it('says no more than it knows', () => {
