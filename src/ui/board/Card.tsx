@@ -88,17 +88,19 @@ export function People({ people }: { people: Person[] }) {
   )
 }
 
-/** The project's square colour mark, the same on cards and in legends. */
-export const markClass = (project: CardModel['project']) => `pm ${project ? `c${project.colorIndex % 6}` : 'none'}`
+/** The project's square colour mark, as in legends; for a repository, GitHub's code icon, as a grey square reads as one more project. */
+function Mark({ project }: { project: CardModel['project'] }) {
+  return project ? <span className={`pm c${project.colorIndex % 6}`} aria-hidden="true" /> : <Icon name="code" size={12} className="i-repo nb" />
+}
 
-/** The card's project; in none, as most pull requests are, its repository, beside the grey mark. */
+/** The card's project; in none, as most pull requests are, its repository, beside the code icon. */
 export function ProjectTag({ card }: { card: CardModel }) {
   const { repo } = card.item
   const noun = card.alsoIn === 1 ? 'project' : 'projects'
   return (
     // The tooltip carries the whole name when it is cut.
     <span className="pj" title={card.project?.title ?? `${repo}, in no project`}>
-      <span className={markClass(card.project)} aria-hidden="true" />
+      <Mark project={card.project} />
       <span className="pj-n">{card.project?.title ?? repo.slice(repo.indexOf('/') + 1)}</span>
       {card.alsoIn > 0 && <span className="also" title={`Also in ${card.alsoIn} more ${noun}`}>+{card.alsoIn} {noun}</span>}
     </span>
@@ -174,7 +176,7 @@ export function CardTitle({ number, url, onOpen, title, bug = false, dim, projec
   const id = useId()
   const text = (
     <>
-      {project !== undefined && <span className={markClass(project)} aria-hidden="true" />}
+      {project !== undefined && <Mark project={project} />}
       {bug && <Icon name="bug" size={12} className="i-bad nb" />}
       {!numberId && <><NumberLink number={number} url={url} onOpen={onOpen} />{' '}</>}{title}<DimNote dim={dim} />
     </>

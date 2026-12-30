@@ -163,9 +163,11 @@
 .also { color: var(--fa); flex-shrink: 0; white-space: nowrap; }
 /* The project's square colour mark, the same on cards and in the legend. */
 .pm { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; background: var(--track); }
-.pm.none { background: var(--fa); }
+.i-repo { color: var(--mt); }
 .pm.c0 { background: var(--p0); } .pm.c1 { background: var(--p1); } .pm.c2 { background: var(--p2); }
 .pm.c3 { background: var(--p3); } .pm.c4 { background: var(--p4); } .pm.c5 { background: var(--p5); }
+/* On a card the square takes the 12px of the code icon that stands for a repository, so every name starts at one place: a clear rim round the same 8px. */
+.pj .pm, .cd.sm .pm { width: 12px; height: 12px; border: 2px solid transparent; border-radius: var(--r-xs); background-clip: padding-box; }
 .st { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }
 .sts { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .muted { color: var(--mt); }
@@ -183,7 +185,7 @@
 .cd.sm { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 34px; padding: 8px 12px; }
 .cd.sm .tt { flex: 1 1 0; min-width: 0; font-size: 13px; line-height: 18px; padding-right: 0; }
 .cd.sm .tc.l1 { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.cd.sm .pm { margin-right: 4px; vertical-align: 1px; }
+.cd.sm .pm { margin-right: 4px; vertical-align: -1px; }
 .cd.sm .st { font-size: 12px; line-height: 16px; }
 .rv { color: var(--rv); }
 /* Medium, the default: tighter than the large card. */
