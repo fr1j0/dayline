@@ -15,7 +15,9 @@
 .cdx-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cdx-t, .cdx-link { color: var(--tx); }
 /* The facts by name, two to a line, each always in its own place: its name small above it. */
-.facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(104px, auto); gap: 8px 12px; margin: 0; }
+.facts { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(55%); gap: 8px 12px; margin: 0; }
+/* Wide enough for most, so the column keeps its place from card to card; never much over half, however long a value is. */
+.facts > :nth-child(even) { min-width: 104px; }
 .facts dt { font-size: 11px; line-height: 16px; color: var(--mt); }
 .facts dd { margin: 0; font-weight: 500; color: var(--tx); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .facts dd.ok { color: var(--ok); } .facts dd.bad { color: var(--bad); }
