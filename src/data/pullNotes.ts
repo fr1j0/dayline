@@ -48,8 +48,10 @@ export function settled(checks: ChecksState, contexts: RawContexts | undefined):
   if (checks !== 'fail') return { checks, blocking: [], optional: [] }
   const failed = list.filter((c) => FAILED.includes(result(c)))
   const required = list.filter((c) => c.isRequired)
-  const unsure = contexts?.pageInfo.hasNextPage || !all.some((c) => FAILED.includes(result(c)))
   const rest = (of: RawContext[]) => (of.some((c) => !result(c) || RUNNING.includes(result(c))) ? 'pending' : 'pass')
+  // GitHub's answer is read a moment before its list: with no failure in that, its checks have started again since.
+  if (contexts && !contexts.pageInfo.hasNextPage && failed.length === 0 && rest(list) === 'pending') return { checks: rest(required.length > 0 ? required : list), blocking: [], optional: [] }
+  const unsure = contexts?.pageInfo.hasNextPage || !all.some((c) => FAILED.includes(result(c)))
   if (required.length === 0) return { checks: failed.length > 0 || unsure ? checks : rest(list), blocking: names(failed), optional: [] }
   const blocking = names(failed.filter((c) => c.isRequired))
   const optional = names(failed.filter((c) => !c.isRequired))
