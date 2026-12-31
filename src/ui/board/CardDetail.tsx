@@ -103,7 +103,7 @@ function useFacts({ card, size = 'medium', today, link = false }: Omit<Props, 'o
     // Its own fact, next: "Passed" beside it would be one more thing to weigh.
   } else if (own?.checks === 'pass') facts.push({ name: 'Checks', value: 'Passed', tone: 'ok' })
   else if (own?.checks === 'pending') facts.push({ name: 'Checks', value: 'Running' })
-  else if (own?.checks === 'fail') facts.push({ name: 'Checks', value: 'Failing', tone: 'bad' })
+  else if (own?.checks === 'fail') facts.push({ name: 'Checks', value: 'Failing', tone: 'bad', icon: 'x-circle' })
 
   if (raised.optional.length > 0) {
     const names = raised.optional.join(', ')

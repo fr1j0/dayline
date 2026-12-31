@@ -92,6 +92,8 @@ describe('CardDetail', () => {
     it('says no more than it knows', () => {
       const { unmount } = show({ checks: 'fail', comments: undefined, reviewDecision: null })
       expect(facts()).toEqual([['Checks', 'Failing'], ['Updated', '2h ago']])
+      // Marked as the folded card marks it, with a name or without.
+      expect(detail().querySelector('dd.mk.bad svg')).toBeInTheDocument()
       unmount()
       show({ state: 'merged' })
       expect(facts()).toEqual([['Updated', '2h ago']])

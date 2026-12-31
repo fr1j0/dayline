@@ -25,6 +25,12 @@ describe('settled', () => {
     expect(settled('fail', contexts([run('build', 'SUCCESS', true)])).checks).toBe('fail')
   })
 
+  it('is running when none of its checks has failed and some still run: they started again after GitHub said failing', () => {
+    expect(settled('fail', contexts([run('unit', null, true), run('lint', 'SUCCESS', false)]))).toEqual({ checks: 'pending', blocking: [], optional: [] })
+    expect(settled('fail', contexts([run('unit', null, false)])).checks).toBe('pending')
+    expect(settled('fail', contexts([run('unit', null, true)], true)).checks).toBe('fail')
+  })
+
   it('leaves other states as they are, and names a check once', () => {
     expect(settled('pending', undefined)).toEqual({ checks: 'pending', blocking: [], optional: [] })
     expect(settled('fail', contexts([run('lint', 'FAILURE', false), run('lint', 'FAILURE', false), run('build', 'SUCCESS', true)])).optional).toEqual(['lint'])
