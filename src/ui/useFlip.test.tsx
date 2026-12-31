@@ -53,6 +53,17 @@ describe('useFlip', () => {
     for (const [, frames] of calls()) expect(frames[1].transform).toBe('none')
   })
 
+  it("keeps its column's tint on a leaving card, whose ghost lies outside the column", () => {
+    function Board({ ids }: { ids: string[] }) {
+      const root = useRef<HTMLDivElement>(null)
+      useFlip(root, ids.join())
+      return <div ref={root}><section data-tint="doing">{ids.map((id) => <div key={id} data-flip={id}>{id}</div>)}</section></div>
+    }
+    const { container, rerender } = render(<Board ids={['a', 'b']} />)
+    rerender(<Board ids={['a']} />)
+    expect(container.querySelector('[data-flip-ghost]')).toHaveAttribute('data-tint', 'doing')
+  })
+
   it('fades a leaving element out where it was, from a ghost that goes when the fade ends', () => {
     const { rerender, container } = render(<List ids={['a', 'b']} layout="one" />)
     rerender(<List ids={['a']} layout="two" />)

@@ -57,23 +57,26 @@ const SURFACES = [
   ...LANES.map((l) => `lane-${l}`),
 ]
 
+// In Night shift a column's cards take a touch of its colour: at rest, hovered, with sub-issues, and an open one's band.
+const TINTED = ['card', 'card-hover', 'pcb', 'band'].flatMap((s) => LANES.map((l) => `${s}-${l}`))
+
 const DIM = ['dim-tx', 'dim-mt']
 const DIM_SURFACES = [
   'bg', 'lane', 'card', 'pcb', 'band', 'panel', 'hover', 'grp', 'pill', 'acbg', 'rvbg', ...LANES.map((l) => `lane-${l}-pill`),
 ]
 
 const THEMES = [
-  { name: 'Daylight', main: tokens(':root'), panel: tokens('.yd') },
-  { name: 'Night shift', main: { ...tokens(':root'), ...tokens('[data-theme=dark]') }, panel: { ...tokens('.yd'), ...tokens('[data-theme=dark] .yd') } },
+  { name: 'Daylight', tinted: [], main: tokens(':root'), panel: tokens('.yd') },
+  { name: 'Night shift', tinted: TINTED, main: { ...tokens(':root'), ...tokens('[data-theme=dark]') }, panel: { ...tokens('.yd'), ...tokens('[data-theme=dark] .yd') } },
 ]
 
-describe.each(THEMES)('$name contrast', ({ main, panel }) => {
+describe.each(THEMES)('$name contrast', ({ main, panel, tinted }) => {
   const c = (name: string) => parse(main[name])
   // The panel's tint is translucent over the window's vibrancy; the window background stands in for what shows through.
   const panelBg = over(parse(panel['yd-pn']), c('bg'))
   const panelLane = over(parse(panel['yd-hov']), panelBg)
   const surfaces: [string, RGBA][] = [
-    ...SURFACES.map((s): [string, RGBA] => [s, c(s)]),
+    ...[...SURFACES, ...tinted].map((s): [string, RGBA] => [s, c(s)]),
     ['panel tint', panelBg], ['panel lane', panelLane],
   ]
 
@@ -104,7 +107,7 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
   // De-emphasised cards (a browsed day's other work) re-point their text tokens to these, never an opacity overlay.
   // Still text to read, so 4.5:1 on everything a dimmed card, row or pill can put under them.
   const dimSurfaces: [string, RGBA][] = [
-    ...DIM_SURFACES.map((s): [string, RGBA] => [s, c(s)]), ['panel tint', panelBg], ['panel lane', panelLane],
+    ...[...DIM_SURFACES, ...tinted.filter((s) => !s.startsWith('card-hover'))].map((s): [string, RGBA] => [s, c(s)]), ['panel tint', panelBg], ['panel lane', panelLane],
   ]
   it.each(DIM.flatMap((t) => dimSurfaces.map(([s, rgb]): [string, string, RGBA] => [t, s, rgb])))(
     'dimmed --%s is at least 4.5:1 on %s', (text, _, surface) => {
@@ -325,6 +328,18 @@ describe.each(THEMES)('$name contrast', ({ main, panel }) => {
 describe('Night shift layering', () => {
   const dark = THEMES[1].main
   const lum = (name: string) => luminance(parse(dark[name]))
+
+  it.each(['next', 'doing', 'done'])("tints the %s column's cards, still clear of their column, and lighter when hovered", (lane) => {
+    for (const surface of ['card', 'card-hover', 'pcb', 'band']) {
+      expect(css).toMatch(new RegExp(`\\[data-theme=dark\\] \\[data-tint=${lane}\\] \\{[^}]*--${surface}: var\\(--${surface}-${lane}\\);`))
+    }
+    expect(ratio(parse(dark[`card-${lane}`]), parse(dark[`lane-${lane}`]))).toBeGreaterThanOrEqual(1.2)
+    expect(lum(`card-hover-${lane}`)).toBeGreaterThan(lum(`card-${lane}`))
+  })
+
+  it('leaves yellow and red at least as readable on In progress cards as on the plain ones', () => {
+    for (const ink of ['due', 'bad']) expect(ratio(parse(dark[ink]), parse(dark['card-doing'])), ink).toBeGreaterThanOrEqual(ratio(parse(dark[ink]), parse(dark.card)))
+  })
 
   it('runs from a dark background, through lanes, to noticeably lighter cards', () => {
     expect(lum('bg')).toBeLessThan(lum('lane'))

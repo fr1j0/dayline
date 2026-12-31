@@ -17,7 +17,8 @@ export interface FlipOptions {
 /** A refresh that has more than this many come or go moves nothing: that many at once is no longer easy to follow. */
 const REFRESH_CAP = 8
 
-interface Seen { el: HTMLElement; box: Box; clip: Box | null }
+/** `tint` is the column's whose colour it takes, read while it is still there. */
+interface Seen { el: HTMLElement; box: Box; clip: Box | null; tint?: string }
 
 /** Marks a group's heading among the ids: it moves with the cards after a refresh, and is not one of them. */
 const HEAD = 'head:'
@@ -32,7 +33,9 @@ function measure(root: HTMLElement | null, heads: boolean): Map<string, Seen> {
   const seen = new Map<string, Seen>()
   for (const el of root?.querySelectorAll<HTMLElement>(heads ? '[data-flip], [data-flip-head]' : '[data-flip]') ?? []) {
     const clipper = el.parentElement?.closest('[data-flip-clip]')
-    seen.set(el.dataset.flip ?? `${HEAD}${el.dataset.flipHead}`, { el, box: boxOf(el), clip: clipper ? boxOf(clipper) : null })
+    seen.set(el.dataset.flip ?? `${HEAD}${el.dataset.flipHead}`, {
+      el, box: boxOf(el), clip: clipper ? boxOf(clipper) : null, tint: el.closest<HTMLElement>('[data-tint]')?.dataset.tint,
+    })
   }
   return seen
 }
@@ -124,8 +127,9 @@ export function useFlip<T extends HTMLElement>(root: RefObject<T | null>, layout
     }
     const at = plan.leave.length ? boxOf(host) : null
     for (const id of plan.leave) {
-      const { el, box, clip } = was.get(id)!
+      const { el, box, clip, tint } = was.get(id)!
       const ghost = ghostOf(el, box, clip, host, at!)
+      if (ghost && tint) ghost.dataset.tint = tint
       if (ghost) fadeGhost(ghost, calm ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, leaveTo], MOTION.med)
     }
     for (const id of plan.enter) {

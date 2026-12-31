@@ -191,7 +191,7 @@ export function BoardView({
         const count = GROUPS.reduce((n, g) => n + cardsIn(g.kind, lane).length, 0)
         return (
           <section
-            key={lane} className={`col ${LANE_TONE[lane]}${board.day && lane === 'done' ? ' on-day' : ''}`} aria-label={name(lane)}
+            key={lane} className={`col ${LANE_TONE[lane]}${board.day && lane === 'done' ? ' on-day' : ''}`} data-tint={LANE_TONE[lane]} aria-label={name(lane)}
           >
             <div className="ch" data-anchor={`heading-${lane}`}>
               <span className="cn">{name(lane)}</span>

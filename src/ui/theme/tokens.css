@@ -94,6 +94,11 @@
   --lane-next: #172238; --lane-next-pill: #22345A; --lane-next-ink: #9CC0FF;
   --lane-doing: #26231B; --lane-doing-pill: #3D2F14; --lane-doing-ink: #F2C46E;
   --lane-done: #17251F; --lane-done-pill: #1B3D2B; --lane-done-ink: #7EDBA8;
+  /* Cards take a touch of their column's colour, as bright as the plain ones: at rest, hovered, with sub-issues, and
+     an open one's band. Amber the least, so yellow text keeps standing out on it. White cards need none by day. */
+  --card-next: #2E3747; --card-hover-next: #303A4C; --pcb-next: #2C3546; --band-next: #27303F;
+  --card-doing: #303339; --card-hover-doing: #34373F; --pcb-doing: #2E3137; --band-doing: #282A2E;
+  --card-done: #2A3A3C; --card-hover-done: #2C3D40; --pcb-done: #28393B; --band-done: #233334;
   --dim-tx: #9DA5B6; --dim-mt: #99A1B2;
   --done-tx: #B7BFCF; --done-mt: #A9B1C2;
   --ch-pr: #4C86F0; --ch-iss: #17A68F; --ch-stale: #D9A441;
