@@ -1,5 +1,11 @@
 # dayline
 
+## 0.19.0
+
+### Minor Changes
+
+- 984e7df: Improved: Cards take a touch of their column's colour in the dark theme. Next, In progress and Done are easier to tell apart; the light theme keeps its white cards.
+
 ## 0.18.2
 
 ### Patch Changes
