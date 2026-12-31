@@ -145,8 +145,8 @@ query PullNotes(${failing.map((_, i) => `$p${i}: ID!`).join(', ')}) {
     ${checks ? `commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) {
       pageInfo { hasNextPage }
       nodes {
-        ... on CheckRun { name conclusion isRequired(pullRequestId: $p${i}) }
-        ... on StatusContext { context state isRequired(pullRequestId: $p${i}) }
+        ... on CheckRun { name conclusion startedAt checkSuite { workflowRun { event workflow { name } } } isRequired(pullRequestId: $p${i}) }
+        ... on StatusContext { context state createdAt isRequired(pullRequestId: $p${i}) }
       }
     } } } } }` : ''}
   } }`).join('\n  ')}

@@ -107,7 +107,8 @@ function useFacts({ card, size = 'medium', today, link = false }: Omit<Props, 'o
 
   if (raised.optional.length > 0) {
     const names = raised.optional.join(', ')
-    facts.push({ name: 'Optional checks', value: names, title: names, tone: 'due', icon: 'x-circle' })
+    // Two still fit by name; more are counted, as on the folded card.
+    facts.push({ name: 'Optional checks', value: raised.optional.length > 2 ? `${raised.optional.length} failed` : names, title: names, tone: 'due', icon: 'x-circle' })
   }
 
   if (asks.length === 1) facts.push({ name: 'Review', value: <AskForReview pull={asks[0]} /> })

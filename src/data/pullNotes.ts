@@ -4,7 +4,12 @@ import { pullNotesQuery } from './queries'
 
 interface Nodes<T> { nodes: (T | null)[] }
 /** A check run, or an older commit status, which says the same under other names. */
-interface RawContext { name?: string; conclusion?: string | null; context?: string; state?: string; isRequired: boolean }
+interface RawContext {
+  name?: string; conclusion?: string | null; startedAt?: string | null
+  checkSuite?: { workflowRun: { event: string; workflow: { name: string } } | null } | null
+  context?: string; state?: string; createdAt?: string
+  isRequired: boolean
+}
 type RawContexts = Nodes<RawContext> & { pageInfo: { hasNextPage: boolean } }
 /** What GitHub says of an open pull request beyond its state: its review threads, and its checks when some fail. */
 export interface PullNotes {
@@ -16,21 +21,40 @@ const FAILED = ['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED',
 const RUNNING = ['PENDING', 'EXPECTED']
 
 /**
+ * Each check's latest run. The same commit can have several: a run cancelled for a newer one stays in GitHub's list, and
+ * in its overall answer, though only the newest counts for merging. One that has not started yet is the newest.
+ */
+function latest(list: RawContext[]): RawContext[] {
+  const byCheck = new Map<string, RawContext>()
+  const when = (c: RawContext) => (c.startedAt === null ? '~' : c.startedAt ?? c.createdAt ?? '')
+  for (const c of list) {
+    const run = c.checkSuite?.workflowRun
+    const key = JSON.stringify([run?.workflow.name, run?.event, c.name ?? c.context])
+    const known = byCheck.get(key)
+    if (!known || when(c) >= when(known)) byCheck.set(key, c)
+  }
+  return [...byCheck.values()]
+}
+
+/**
  * How a pull request's checks stand for merging it. GitHub's own answer is "failing" as soon as one fails, optional ones
  * too; here only a required one does. Where nothing is required, or GitHub did not say, any failure counts.
  */
 export function settled(checks: ChecksState, contexts: RawContexts | undefined): { checks: ChecksState; blocking: string[]; optional: string[] } {
-  const list = (contexts?.nodes ?? []).filter((c) => c !== null)
+  const all = (contexts?.nodes ?? []).filter((c) => c !== null)
+  const list = latest(all)
   const result = (c: RawContext) => c.conclusion ?? c.state ?? ''
   const names = (of: RawContext[]) => [...new Set(of.map((c) => c.name ?? c.context ?? '').filter(Boolean))]
   if (checks !== 'fail') return { checks, blocking: [], optional: [] }
   const failed = list.filter((c) => FAILED.includes(result(c)))
   const required = list.filter((c) => c.isRequired)
-  if (required.length === 0) return { checks, blocking: names(failed), optional: [] }
+  const unsure = contexts?.pageInfo.hasNextPage || !all.some((c) => FAILED.includes(result(c)))
+  const rest = (of: RawContext[]) => (of.some((c) => !result(c) || RUNNING.includes(result(c))) ? 'pending' : 'pass')
+  if (required.length === 0) return { checks: failed.length > 0 || unsure ? checks : rest(list), blocking: names(failed), optional: [] }
   const blocking = names(failed.filter((c) => c.isRequired))
   const optional = names(failed.filter((c) => !c.isRequired))
-  if (blocking.length > 0 || failed.length === 0 || contexts!.pageInfo.hasNextPage) return { checks, blocking, optional }
-  return { checks: required.some((c) => !result(c) || RUNNING.includes(result(c))) ? 'pending' : 'pass', blocking, optional }
+  if (blocking.length > 0 || unsure) return { checks, blocking, optional }
+  return { checks: rest(required), blocking, optional }
 }
 
 interface RawPull {

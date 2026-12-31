@@ -83,6 +83,12 @@ describe('CardDetail', () => {
       expect(marked()).toEqual([])
     })
 
+    it('counts optional checks when more than two failed, as the folded card does, naming them in the tooltip', () => {
+      show({ optional: ['Bundle size', 'Lint', 'Docs'] })
+      expect(facts()[0]).toEqual(['Optional checks', '3 failed'])
+      expect(within(detail()).getByTitle('Bundle size, Lint, Docs')).toBeInTheDocument()
+    })
+
     it('says no more than it knows', () => {
       const { unmount } = show({ checks: 'fail', comments: undefined, reviewDecision: null })
       expect(facts()).toEqual([['Checks', 'Failing'], ['Updated', '2h ago']])

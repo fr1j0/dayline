@@ -1422,6 +1422,14 @@ const CHECKS: Check[] = [
       await page.waitForSelector('.ask:is(.copied, .failed)')
       const after = await read()
       after.forEach((e, i) => { if (e.at.join() !== before[i].at.join()) problems.push(`"${before[i].text}" moved when the button answered`) })
+      // However long a value is, the two columns stay apart, and the first keeps its room.
+      const squeezed = await card.evaluate((c) => {
+        const cells = [...c.querySelectorAll<HTMLElement>('.facts > div')]
+        for (const d of cells) (d.querySelector('dd.mk span') ?? d.querySelector('dd'))!.textContent = 'Workspace tests, migration checks, bundle size '.repeat(4)
+        const all = c.querySelector('.facts')!.getBoundingClientRect().width
+        return cells.filter((d, i) => i % 2 === 0 && d.getBoundingClientRect().width < all * .35).length
+      })
+      if (squeezed) problems.push(`long values squeeze ${squeezed} facts of the first column`)
       return problems
     },
   },
