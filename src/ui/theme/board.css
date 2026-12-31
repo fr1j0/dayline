@@ -8,6 +8,10 @@
 .col.next { background: var(--lane-next); }
 .col.doing { background: var(--lane-doing); }
 .col.done { background: var(--lane-done); }
+/* Night shift's cards lean to their column's colour; a leaving card's stand-in carries the mark with it (useFlip). */
+[data-theme=dark] [data-tint=next] { --card: var(--card-next); --card-hover: var(--card-hover-next); --pcb: var(--pcb-next); --band: var(--band-next); }
+[data-theme=dark] [data-tint=doing] { --card: var(--card-doing); --card-hover: var(--card-hover-doing); --pcb: var(--pcb-doing); --band: var(--band-doing); }
+[data-theme=dark] [data-tint=done] { --card: var(--card-done); --card-hover: var(--card-hover-done); --pcb: var(--pcb-done); --band: var(--band-done); }
 .ch { display: flex; gap: 8px; align-items: baseline; padding: 8px 8px 0; }
 .col > .ch { flex: none; padding: 8px 16px 4px; }
 .col-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 8px; }
