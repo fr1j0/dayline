@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@fontsource/caveat": "^5.3.1",
-    "@fontsource/instrument-sans": "^5.3.1",
+    "@fontsource/instrument-sans": "^6.0.0",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@primer/octicons": "^19.44.0",
     "@tauri-apps/api": "^2",
