@@ -18,7 +18,7 @@
   "dependencies": {
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/instrument-sans": "^5.3.1",
-    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^6.0.1",
     "@primer/octicons": "^19.44.0",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-autostart": "^2.7.0",
